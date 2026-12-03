@@ -65,6 +65,8 @@ to PASS/FAIL**, and no exactly-once guarantee is made.
   IDs; same-key retry stays at one effect, new-key retry exposes a duplicate.
 - **Target discovery probe** — persist MCP server name/version, negotiated
   protocol, capabilities, last-seen and redacted probe errors.
+- **Static replay demo** — [`/demo`](apps/web/app/demo/page.tsx) renders a
+  bundled synthetic FAIL run with no API key or target execution.
 
 ## Quick start (Docker Compose)
 

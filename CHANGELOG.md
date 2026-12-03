@@ -19,6 +19,9 @@
 - Target discovery metadata: explicit probe persists MCP server name/version,
   negotiated protocol, capabilities, instructions, last-seen and redacted probe
   errors.
+- Static read-only `/demo` replay of a synthetic FAIL run: no API key, Control
+  API request, or target execution; includes Oracle verdict, violations, faults
+  and three-lane timeline.
 - Bilingual README: English (`README.md`) and Simplified Chinese
   (`README.zh-CN.md`) with a top-of-page language switch.
 

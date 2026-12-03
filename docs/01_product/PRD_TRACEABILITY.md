@@ -84,7 +84,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-065 Replay prevents real side effects | 5 | ASL-0604 | DONE | local/docker target required; INSERT-only sandbox role; no production target |
 | FR-066 JUnit / Pytest case export | 5 | ASL-0704 | DONE | JUnit XML + executable generated Pytest case (subprocess test) |
 | FR-067 GitHub Actions example | 5 | ASL-0801 | PARTIAL | CI exists; no remote/branch protection yet |
-| FR-068 static read-only demo | 5 | ASL-0804 (P1) | OPEN | P1 |
+| FR-068 static read-only demo | 5 | ASL-0804 / ASL-0902 | DONE | `/demo` renders bundled synthetic run data; no API key, Control API call, or target execution |
 
 ## 8. Agent Adapter
 
