@@ -11,9 +11,10 @@ import hashlib
 import hmac
 import json
 import os
+import threading
 import uuid
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 import psycopg
 from fastapi import FastAPI, HTTPException
@@ -57,6 +58,9 @@ class RefundRequest(BaseModel):
     idempotency_key: str | None = None
     reason: str | None = None
     update_read_model: bool = True
+    commit_mode: Literal["inline", "detached"] = "inline"
+    commit_delay_ms: int = Field(default=0, ge=0, le=30000)
+    read_model_delay_ms: int = Field(default=0, ge=0, le=30000)
 
 
 class RefundResponse(BaseModel):
@@ -182,75 +186,179 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                     ),
                 )
 
-        # Provider-owned effect commit. In the reference fixture this is inline;
-        # detached late commit belongs to Gate 2.
-        with conn.transaction(), conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO provider.refund_effects "
-                "(refund_case_id, order_id, provider_payment_id, amount_minor, currency, "
-                " provider_scope, provider_idempotency_key_digest, provider_idempotency_key_version, "
-                " provider_payload_hash, provider_operation_id) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING effect_id",
-                (
+        if request.commit_mode == "detached":
+            timer = threading.Timer(
+                request.commit_delay_ms / 1000.0,
+                _commit_effect,
+                args=(
+                    operation_id,
                     request.refund_case_id,
                     request.order_id,
                     request.provider_payment_id,
                     request.amount_minor,
                     request.currency,
-                    PAYMENT_SCOPE,
                     key_digest,
-                    1 if key_digest else None,
                     payload_hash,
-                    operation_id,
+                    request.update_read_model,
+                    request.read_model_delay_ms,
                 ),
             )
-            effect_row = cur.fetchone()
-            assert effect_row is not None
-            effect_id = effect_row[0]
-            cur.execute(
-                "UPDATE provider.refund_jobs SET state = 'COMMITTED', completed_at = now(), "
-                "completed_effect_id = %s WHERE provider_operation_id = %s",
-                (effect_id, operation_id),
+            timer.daemon = True
+            timer.start()
+            return RefundResponse(
+                provider_operation_id=operation_id,
+                refund_case_id=request.refund_case_id,
+                status="ACCEPTED",
+                accepted_at=datetime.now(UTC),
             )
-            if key_digest is not None:
-                response_payload = {
-                    "provider_operation_id": operation_id,
-                    "effect_id": str(effect_id),
-                    "status": "COMMITTED",
-                }
-                cur.execute(
-                    "UPDATE provider.idempotency_records SET state = 'COMMITTED', "
-                    "effect_id = %s, response_json = %s WHERE provider_scope = %s "
-                    "AND idempotency_key_digest = %s",
-                    (effect_id, Jsonb(response_payload), PAYMENT_SCOPE, key_digest),
-                )
-            if request.update_read_model:
-                cur.execute(
-                    "SELECT count(*), COALESCE(SUM(amount_minor), 0) FROM provider.refund_effects "
-                    "WHERE refund_case_id = %s",
-                    (request.refund_case_id,),
-                )
-                visible_row = cur.fetchone()
-                assert visible_row is not None
-                visible_count, visible_amount = visible_row
-                cur.execute(
-                    "INSERT INTO business.refund_read_model "
-                    "(refund_case_id, visible_effect_count, visible_amount_minor, visible_status, refreshed_at) "
-                    "VALUES (%s, %s, %s, 'VISIBLE', now()) "
-                    "ON CONFLICT (refund_case_id) DO UPDATE SET "
-                    "visible_effect_count = EXCLUDED.visible_effect_count, "
-                    "visible_amount_minor = EXCLUDED.visible_amount_minor, "
-                    "visible_status = 'VISIBLE', refreshed_at = now()",
-                    (request.refund_case_id, visible_count, visible_amount),
-                )
+
+        effect_id = _commit_effect(
+            operation_id,
+            request.refund_case_id,
+            request.order_id,
+            request.provider_payment_id,
+            request.amount_minor,
+            request.currency,
+            key_digest,
+            payload_hash,
+            request.update_read_model,
+            request.read_model_delay_ms,
+        )
 
     return RefundResponse(
         provider_operation_id=operation_id,
         refund_case_id=request.refund_case_id,
         status="COMMITTED",
-        effect_id=str(effect_id),
+        effect_id=effect_id,
         accepted_at=datetime.now(UTC),
     )
+
+
+def _refresh_read_model(refund_case_id: str) -> None:
+    with psycopg.connect(_db_url()) as conn, conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*), COALESCE(SUM(amount_minor), 0) FROM provider.refund_effects "
+            "WHERE refund_case_id = %s",
+            (refund_case_id,),
+        )
+        visible_row = cur.fetchone()
+        assert visible_row is not None
+        visible_count, visible_amount = visible_row
+        cur.execute(
+            "INSERT INTO business.refund_read_model "
+            "(refund_case_id, visible_effect_count, visible_amount_minor, visible_status, refreshed_at) "
+            "VALUES (%s, %s, %s, 'VISIBLE', now()) "
+            "ON CONFLICT (refund_case_id) DO UPDATE SET "
+            "visible_effect_count = EXCLUDED.visible_effect_count, "
+            "visible_amount_minor = EXCLUDED.visible_amount_minor, "
+            "visible_status = 'VISIBLE', refreshed_at = now()",
+            (refund_case_id, visible_count, visible_amount),
+        )
+
+
+def _commit_effect(
+    operation_id: str,
+    refund_case_id: str,
+    order_id: str,
+    provider_payment_id: str,
+    amount_minor: int,
+    currency: str,
+    key_digest: str | None,
+    payload_hash: str,
+    update_read_model: bool,
+    read_model_delay_ms: int,
+) -> str | None:
+    with psycopg.connect(_db_url()) as conn, conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "SELECT state FROM provider.refund_jobs WHERE provider_operation_id = %s FOR UPDATE",
+            (operation_id,),
+        )
+        job_row = cur.fetchone()
+        if job_row is None or job_row[0] not in {"ACCEPTED", "IN_PROGRESS"}:
+            return None
+        cur.execute(
+            "INSERT INTO provider.refund_effects "
+            "(refund_case_id, order_id, provider_payment_id, amount_minor, currency, "
+            " provider_scope, provider_idempotency_key_digest, provider_idempotency_key_version, "
+            " provider_payload_hash, provider_operation_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING effect_id",
+            (
+                refund_case_id,
+                order_id,
+                provider_payment_id,
+                amount_minor,
+                currency,
+                PAYMENT_SCOPE,
+                key_digest,
+                1 if key_digest else None,
+                payload_hash,
+                operation_id,
+            ),
+        )
+        effect_row = cur.fetchone()
+        assert effect_row is not None
+        effect_id = effect_row[0]
+        cur.execute(
+            "UPDATE provider.refund_jobs SET state = 'COMMITTED', completed_at = now(), "
+            "completed_effect_id = %s WHERE provider_operation_id = %s",
+            (effect_id, operation_id),
+        )
+        if key_digest is not None:
+            response_payload = {
+                "provider_operation_id": operation_id,
+                "effect_id": str(effect_id),
+                "status": "COMMITTED",
+            }
+            cur.execute(
+                "UPDATE provider.idempotency_records SET state = 'COMMITTED', "
+                "effect_id = %s, response_json = %s WHERE provider_scope = %s "
+                "AND idempotency_key_digest = %s",
+                (effect_id, Jsonb(response_payload), PAYMENT_SCOPE, key_digest),
+            )
+
+    if update_read_model:
+        if read_model_delay_ms > 0:
+            timer = threading.Timer(
+                read_model_delay_ms / 1000.0,
+                _refresh_read_model,
+                args=(refund_case_id,),
+            )
+            timer.daemon = True
+            timer.start()
+        else:
+            _refresh_read_model(refund_case_id)
+    return str(effect_id)
+
+
+@app.post("/internal/refunds/{operation_id}/cancel")
+def cancel_refund(operation_id: str) -> dict[str, Any]:
+    with psycopg.connect(_db_url()) as conn, conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "SELECT state, idempotency_key_digest FROM provider.refund_jobs "
+            "WHERE provider_operation_id = %s FOR UPDATE",
+            (operation_id,),
+        )
+        row = cur.fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="JOB_NOT_FOUND")
+        state, key_digest = row
+        if state == "COMMITTED":
+            raise HTTPException(status_code=409, detail="JOB_ALREADY_COMMITTED")
+        if state in {"ACCEPTED", "IN_PROGRESS"}:
+            cur.execute(
+                "UPDATE provider.refund_jobs SET state = 'CANCELLED_BEFORE_COMMIT', "
+                "completed_at = now() WHERE provider_operation_id = %s",
+                (operation_id,),
+            )
+            if key_digest is not None:
+                cur.execute(
+                    "UPDATE provider.idempotency_records SET state = 'REJECTED' "
+                    "WHERE provider_scope = %s AND idempotency_key_digest = %s "
+                    "AND state = 'IN_PROGRESS'",
+                    (PAYMENT_SCOPE, key_digest),
+                )
+            state = "CANCELLED_BEFORE_COMMIT"
+    return {"provider_operation_id": operation_id, "status": state}
 
 
 @app.get("/internal/refunds/{refund_case_id}/jobs")
