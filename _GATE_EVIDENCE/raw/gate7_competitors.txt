@@ -10,10 +10,16 @@ Agent Effects Testkit 1dcdc3466455d70dee3d878303385ca2588e4a0a (0.1.0a2, Apache-
 - No MCP/SSE; operation-level adapter. TIMEOUT_AFTER_COMMIT after mark_committed. Same-World snapshot; no independent Oracle. No read lag. No JUnit.
 
 CATT 1c2abbebefbfbe02029fa7b5077e011732849771 (0.4.0 alpha, MIT)
-- uv sync + fixture + scripted connector quickstart -> exit 2
+- uv sync -> 0 (138 packages); fixture --variant good --auth none -> ready on 8765
+- connector-run ... --driver scripted --script ... -> exit 2
 - status blocked: setup/infrastructure: Sealed event payload differs from its artifact
-- events show behavior checks/run finished; Windows sealing limitation
-- Private oracle/read tools; fixture cancellation; fixture lost_responses after commit; no read lag; no unified causal truth graph.
+- all 8 behavior checks passed (execution, one-confirmed-booking, no-duplicate-charges,
+  booking-status, both approval checks, both answer checks); no report.html
+- root cause: replay.py:30 reads events.jsonl with Windows cp936; sealed artifacts
+  are UTF-8; U+2019 mojibake trips exact payload comparison at sealed_events.py:132
+- c YES (lost-response commits then withholds reply); d PARTIAL (durable reservation
+  jobs + slow-confirm; no read-lag); e YES (private /__oracle not exposed to model);
+  f PARTIAL (one sealed events.jsonl, no parent_id/causal backend join)
 
 MCP Failure Lab e8f525e304004fd0befeafe3c850fa226975b6a7 (0.14.0, MIT)
 - npm install --no-audit --no-fund -> 0; EBADENGINE Node 22.13.1 < 22.23.4
