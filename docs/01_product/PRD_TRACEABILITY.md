@@ -112,3 +112,11 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | NFR-011 proxy p95 <50ms | PARTIAL | Gate 0 measured spikes; no formal p95 benchmark |
 | NFR-012 integer minor units | DONE | contract/canonical tests reject float |
 | NFR-013 event times + sequence | DONE | occurred_at/observed_at/sequence_no |
+
+
+## 10. Gate 5 status (2026-12-03)
+
+- Backend product slice: **DONE** — CRUD, scripted Worker run, events/timeline, JSON/HTML/JUnit, GET /runs, replay endpoint.
+- UI/BFF: **DONE for the local single-user slice** — Next.js workspace/run views, session/CSRF, fixed allowlist proxy, browser screenshots.
+- Remaining Gate 5 gaps: fresh registered-sandbox reset/lease for Replay; executable Pytest regression export; Contract Evaluator wired into report result; full real-stack browser e2e (current browser check uses a mock control API).
+- Gate 6 remains PARTIAL: BFF baseline controls exist, but SSRF/DNS recheck, full Compose, CSP, secret scanning, container credential isolation and the browser negative matrix are not done.
