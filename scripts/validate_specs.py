@@ -68,9 +68,36 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+# Generated or dependency directories that are not part of the package contents.
+# The pack is docs-only, but an implementation checkout installs Python/Node
+# dependencies and caches inside the repo; static validation must ignore them.
+IGNORED_DIR_PARTS = frozenset(
+    {
+        ".git",
+        ".venv",
+        "node_modules",
+        "__pycache__",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".ruff_cache",
+        ".scratch",
+        "htmlcov",
+        ".next",
+        "dist",
+        "build",
+        "artifacts",
+        "local-data",
+    }
+)
+
+
 def all_files() -> list[Path]:
     return sorted(
-        (p for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts),
+        (
+            p
+            for p in ROOT.rglob("*")
+            if p.is_file() and not (IGNORED_DIR_PARTS & set(p.parts))
+        ),
         key=lambda p: p.relative_to(ROOT).as_posix(),
     )
 
