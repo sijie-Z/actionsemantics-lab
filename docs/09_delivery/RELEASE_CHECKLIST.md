@@ -1,6 +1,6 @@
 # Release checklist
 
-**Target:** local-first developer workbench v0.1 / proof-of-concept
+**Target:** local-first developer workbench v0.1.0-rc.1 (pre-release)
 **Date:** 2026-12-03
 **License:** Apache-2.0 (`LICENSE`, `NOTICE`)
 
@@ -16,7 +16,7 @@
 - [x] CodeQL default setup configured (`actions`, `python`); JS/TS not detected by GitHub language stats
 - [x] CodeQL first analysis run observed (run 47113322986; `actions` + `python` success); one validator logging alert was fixed; after the main scan, open CodeQL alerts = 0
 - [x] `supply-chain` is an eighth required check
-- [ ] Optional: tag `v0.1.0` and publish release notes
+- [x] Tag `v0.1.0-rc.1` as a GitHub pre-release
 
 ## Supply chain
 
@@ -60,7 +60,7 @@ python scripts/validate_specs.py --check-manifest
    CSP allows inline Next bootstrap, browser screenshot check is local/mock,
    no full MCP conformance claim, no exactly-once guarantee.
 
-## Not a release blocker for v0.1
+## Not a release blocker for v0.1.0-rc.1
 
 - Real LLM lane (P1).
 - LIMBO public harness (none available); IdempotencyBench real-model pilot

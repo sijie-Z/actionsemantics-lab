@@ -88,3 +88,7 @@ Editable Mermaid sources and the remaining diagrams are indexed in [`diagrams/RE
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Version
+
+Current pre-release: **v0.1.0-rc.1** (2026-12-03). See [CHANGELOG.md](CHANGELOG.md) and [release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md).

@@ -10,7 +10,7 @@ resolution-markers = [
 
 [[package]]
 name = "actionsemantics-lab"
-version = "0.0.0"
+version = "0.1.0rc1"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },

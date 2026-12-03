@@ -1,6 +1,6 @@
 {
   "name": "actionsemantics-lab",
-  "version": "0.0.0",
+  "version": "0.1.0-rc.1",
   "private": true,
   "packageManager": "pnpm@10.15.1",
   "scripts": {
