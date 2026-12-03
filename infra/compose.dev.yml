@@ -1,6 +1,18 @@
-# Bootstrap-only compose. The implementation agent should extend this file
-# when API, worker, proxy, MCP fixture and web applications exist.
+# Local-only full stack. No production targets, credentials or payment systems.
 name: actionsemantics-lab
+
+x-python-image: &python-image
+  image: actionsemantics-lab/python:local
+  restart: unless-stopped
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  networks: [asl-local]
+
+x-db-env: &db-env
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-me}
+
 services:
   postgres:
     image: postgres:17.6
@@ -23,12 +35,128 @@ services:
       - no-new-privileges:true
     networks: [asl-local, asl-dev]
 
+  migrate:
+    <<: *python-image
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.python
+    restart: "no"
+    command: ["python", "scripts/bootstrap_db.py"]
+    environment:
+      <<: *db-env
+      MIGRATION_DATABASE_URL: postgresql+psycopg://asl_bootstrap:${POSTGRES_PASSWORD:-local-only-change-me}@postgres:5432/actionsemantics
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  payment_simulator:
+    <<: *python-image
+    pull_policy: never
+    command: ["uvicorn", "services.payment_simulator.app:app", "--host", "0.0.0.0", "--port", "58002"]
+    environment:
+      PAYMENT_DATABASE_URL: postgresql+psycopg://asl_payment_login:local-payment-only-change-me@postgres:5432/actionsemantics
+      PAYMENT_IDEMPOTENCY_HMAC_SECRET: ${PAYMENT_IDEMPOTENCY_HMAC_SECRET:-local-only-replace-with-32-random-bytes}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:58002/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mcp:
+    <<: *python-image
+    pull_policy: never
+    command: ["uvicorn", "services.mcp_refund_server.app:app", "--host", "0.0.0.0", "--port", "58001"]
+    environment:
+      BUSINESS_DATABASE_URL: postgresql+psycopg://asl_business_login:local-business-only-change-me@postgres:5432/actionsemantics
+      PAYMENT_SIM_BASE_URL: http://payment_simulator:58002
+      MCP_ALLOWED_HOSTS: mcp:58001,proxy:58003,127.0.0.1:*,localhost:*
+      MCP_ALLOWED_ORIGINS: http://127.0.0.1:*,http://localhost:*
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      payment_simulator:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:58001/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  proxy:
+    <<: *python-image
+    pull_policy: never
+    command: ["uvicorn", "services.proxy.main:app", "--host", "0.0.0.0", "--port", "58003"]
+    environment:
+      PROXY_UPSTREAM_URL: http://mcp:58001/mcp
+      PROXY_MODE: strict
+    depends_on:
+      mcp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:58003/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *python-image
+    pull_policy: never
+    command: ["uvicorn", "services.api.app:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://asl_control_login:local-control-only-change-me@postgres:5432/actionsemantics
+      SANDBOX_DATABASE_URL: postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@postgres:5432/actionsemantics
+      ORACLE_DATABASE_URL: postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@postgres:5432/actionsemantics
+      ASL_CONTROL_API_TOKEN: ${ASL_CONTROL_API_TOKEN:-local-only-generate-a-random-32-byte-secret}
+      ASL_ALLOWED_TARGET_HOSTS: mcp,proxy,localhost,127.0.0.1
+      ASL_HTTPS: "0"
+      ASL_PUBLIC_DEMO: "false"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+    image: actionsemantics-lab/web:local
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      ASL_CONTROL_API_TOKEN: ${ASL_CONTROL_API_TOKEN:-local-only-generate-a-random-32-byte-secret}
+      ASL_UI_BOOTSTRAP_TOKEN: ${ASL_UI_BOOTSTRAP_TOKEN:-local-only-generate-a-different-random-32-byte-secret}
+      ASL_SESSION_SECRET: ${ASL_SESSION_SECRET:-local-only-generate-another-random-32-byte-secret}
+      CONTROL_API_BASE_URL: http://api:8080
+      ASL_ALLOWED_ORIGINS: http://127.0.0.1:3000,http://localhost:3000
+      ASL_ALLOWED_HOSTS: 127.0.0.1,localhost
+      ASL_HTTPS: "0"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks: [asl-local, asl-dev]
+
 volumes:
   asl_pgdata:
 
 networks:
   asl-local:
     internal: true
-  # Non-internal network used only to publish the loopback-bound Postgres port
-  # for the host-run development profile. Do not attach app services here.
+  # Loopback-published web/postgres only. Application services stay on asl-local.
   asl-dev:

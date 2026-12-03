@@ -8,7 +8,6 @@ import os
 import uuid
 from collections.abc import Callable
 from typing import Any, Literal
-from urllib.parse import urlsplit
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
@@ -23,6 +22,7 @@ from services.api.export import render_pytest
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
 from services.sandbox.reset import provision_sandbox
+from services.security.target_policy import validate_target_endpoint
 from services.worker.runner import execute_scripted_refund
 from services.worker.store import RunStore
 
@@ -107,25 +107,10 @@ def _scenario_validator() -> Draft202012Validator:
 
 
 def _validate_target(endpoint: str, environment_profile: str) -> None:
-    parsed = urlsplit(endpoint)
-    if parsed.scheme not in {"http", "https"}:
-        raise HTTPException(400, "target endpoint must be http(s)")
-    if parsed.username or parsed.password:
-        raise HTTPException(400, "target endpoint must not contain credentials")
-    if parsed.hostname is None:
-        raise HTTPException(400, "target endpoint must include a host")
-    allowed = {
-        item.strip()
-        for item in os.environ.get("ASL_ALLOWED_TARGET_HOSTS", "127.0.0.1,localhost,::1").split(",")
-        if item.strip()
-    }
-    if parsed.hostname not in allowed:
-        raise HTTPException(400, "target host is not in the local allowlist")
-    if (
-        environment_profile == "approved_staging"
-        and os.environ.get("ASL_ALLOW_APPROVED_STAGING") != "1"
-    ):
-        raise HTTPException(400, "approved_staging targets are disabled by default")
+    try:
+        validate_target_endpoint(endpoint, environment_profile)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 def build_app(
@@ -139,6 +124,7 @@ def build_app(
         raise RuntimeError("ASL_CONTROL_API_TOKEN is required")
     repo = repository or Repository()
     run_worker = runner or execute_scripted_refund
+    public_demo = os.environ.get("ASL_PUBLIC_DEMO", "false").lower() == "true"
 
     async def require_bearer(authorization: str | None = Header(default=None)) -> None:
         if not authorization or not authorization.startswith("Bearer "):
@@ -320,12 +306,15 @@ def build_app(
         background_tasks: BackgroundTasks,
         _: None = Depends(require_bearer),
     ) -> JSONResponse:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         scenario = repo.get_scenario(str(body.scenario_id))
         if scenario is None:
             raise HTTPException(404, "scenario not found")
         target = repo.get_target(scenario["target_id"])
         if target is None:
             raise HTTPException(404, "target not found")
+        _validate_target(target["endpoint"], target["environment_profile"])
         scenario_doc = scenario["scenario"]
         agent = dict(scenario_doc.get("agent_profile") or {})
         if body.agent_profile_override:
@@ -477,6 +466,8 @@ def build_app(
         background_tasks: BackgroundTasks,
         _: None = Depends(require_bearer),
     ) -> JSONResponse:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         run = repo.get_run(run_id)
         if run is None:
             raise HTTPException(404, "run not found")
@@ -489,6 +480,7 @@ def build_app(
         target = repo.get_target(target_id)
         if target is None or target["environment_profile"] not in {"local", "docker_compose"}:
             raise HTTPException(403, "replay target is not a registered local sandbox")
+        _validate_target(target["endpoint"], target["environment_profile"])
         scenario_doc = scenario["scenario"]
         initial_state = scenario_doc["initial_state"]
         try:

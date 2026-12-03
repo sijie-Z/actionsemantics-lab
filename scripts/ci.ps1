@@ -30,6 +30,7 @@ Invoke-Checked "spec validation" { uv run --with-requirements scripts/requiremen
 Invoke-Checked "manifest" { uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-manifest }
 
 if ($Integration) {
+    Invoke-Checked "compose config" { docker compose -f infra/compose.dev.yml config --quiet }
     Invoke-Checked "postgres compose" { docker compose -f infra/compose.dev.yml up -d postgres }
     $env:ASL_PG_HOST = "127.0.0.1"
     $env:ASL_PG_PORT = "55432"

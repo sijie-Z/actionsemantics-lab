@@ -25,6 +25,7 @@ uv run --with-requirements scripts/requirements-validation.txt python scripts/va
 
 if [[ "${1:-}" == "--integration" ]]; then
   echo "== integration =="
+  docker compose -f infra/compose.dev.yml config --quiet
   docker compose -f infra/compose.dev.yml up -d postgres
   export ASL_PG_HOST=127.0.0.1
   export ASL_PG_PORT=55432

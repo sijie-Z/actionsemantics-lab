@@ -113,7 +113,7 @@ class Repository:
             return cur.fetchone()
 
     def create_contract(self, project_id: str, contract: EffectContract) -> dict[str, Any]:
-        payload = contract.model_dump(mode="json")
+        payload = contract.model_dump(mode="json", exclude_none=True)
         digest = self.content_hash(payload)
         with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
             cur.execute(

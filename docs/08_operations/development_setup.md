@@ -45,19 +45,33 @@ actionsemantics-lab/
 └── scripts/
 ```
 
-## 3. Bootstrap sequence (to be implemented)
+## 3. Bootstrap sequence (implemented)
 
-1. Copy `.env.example` to `.env` and fill only local development values. Compose reads the `.env` next to the compose file by default; either pass `--env-file .env` explicitly or place `.env` in `infra/`.
-2. `docker compose --env-file .env -f infra/compose.dev.yml up -d postgres`.
-3. Run `alembic upgrade head` using `MIGRATION_DATABASE_URL` (the disposable local migration/bootstrap owner). Then run `database/roles.sql` as that same database owner to create application LOGIN roles and grant privileges; **re-run it after every migration that adds a table or changes access**. Seed synthetic refund data. `database/schema.sql` is a reviewed reference snapshot to reconcile into the first Alembic revision; Compose no longer executes it automatically, and once Alembic exists do not run the snapshot as a second schema writer. These placeholder passwords are for disposable local development only; replace them with secret-managed values outside local Compose. Never use the migration/bootstrap owner from application services.
-4. Generate four distinct secrets (`ASL_CONTROL_API_TOKEN`, `ASL_UI_BOOTSTRAP_TOKEN`, `ASL_SESSION_SECRET`, `PAYMENT_IDEMPOTENCY_HMAC_SECRET`), configure exact `ASL_ALLOWED_ORIGINS` and `ASL_ALLOWED_HOSTS`; see `local_authentication.md`.
-5. Start API and Worker.
-6. Start Payment Simulator and Reference MCP Server.
-7. Start Proxy.
-8. Start Next.js Web UI on `127.0.0.1:3000`. The browser must use same-origin Next.js BFF routes; FastAPI Bearer tokens remain server-side. FastAPI `/docs`, `/redoc` and `/openapi.json` must be disabled or Bearer-protected.
-9. Run `uv run pytest -m reference_e2e` and `pnpm test:e2e`.
+1. Copy `.env.example` to `.env` and replace the four disposable secrets:
+   `ASL_CONTROL_API_TOKEN`, `ASL_UI_BOOTSTRAP_TOKEN`, `ASL_SESSION_SECRET`,
+   `PAYMENT_IDEMPOTENCY_HMAC_SECRET`. Do not reuse any value.
+2. Start the full local stack:
 
-The compose file in this pack is an infrastructure bootstrap example that currently starts PostgreSQL only, not the final full product topology. The `.env.example` is a host-run development profile (`127.0.0.1` endpoints). When the coding agent adds API/Worker/Proxy/MCP/Payment containers to Compose, it must provide a separate internal Compose environment profile using service DNS names (for example `http://mcp-refund-server:8001/mcp`, `http://payment-sim:8002`) and must not reuse host-loopback addresses from inside containers.
+   ```bash
+   docker compose --env-file .env -f infra/compose.dev.yml up -d --build --wait
+   ```
+
+   The `migrate` service runs Alembic, `database/roles.sql` and the deterministic
+   Gate 1 seed. Application containers run as non-root (`app`, uid 10001; web
+   `node`, uid 1000), have no Docker socket and only web/Postgres publish
+   loopback ports.
+3. Open `http://127.0.0.1:3000/login` and enter `ASL_UI_BOOTSTRAP_TOKEN`.
+4. Register the Compose MCP target in the UI with:
+   - endpoint `http://mcp:58001/mcp`
+   - environment `Docker Compose (private network)`
+   - protocol `mcp-http-2026-07-28`
+   The API resolves `mcp` to a private address and revalidates it at run start.
+5. The FastAPI Control API is intentionally **not published** to the host; the
+   browser uses the same-origin Next.js BFF. `/docs`, `/redoc` and
+   `/openapi.json` are disabled.
+
+For host-run development, use the host-loopback profile from `.env.example` and
+`scripts/ci.ps1 -Integration`; do not mix host-loopback URLs into containers.
 
 ## 4. Environment variables (proposed)
 

@@ -8,7 +8,8 @@
     "start": "next start",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "node --test tests/bff-e2e.mjs",
-    "browser-check": "node tests/browser-check.mjs"
+    "browser-check": "node tests/browser-check.mjs",
+    "real-stack-check": "node tests/real-stack-check.mjs"
   },
   "dependencies": {
     "next": "16.5.0",
