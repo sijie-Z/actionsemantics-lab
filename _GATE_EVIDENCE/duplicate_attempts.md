@@ -43,7 +43,8 @@ uv run ruff format --check .
 96 files already formatted
 ```
 
-GitHub CI for this branch is pending; this evidence is local only.
+GitHub Actions PR #19: 9/9 required checks green, including `real-stack` and
+`Analyze (javascript-typescript)`.
 
 ## Limitations
 
