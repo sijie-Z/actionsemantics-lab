@@ -1,6 +1,6 @@
 # Release polish — 2026-12-03
 
-**Implementation commit:** `82bbe961` (release-polish branch; final merge pending)
+**Final merge:** PR #10 → develop `f8cfa49`, PR #11 → main `40893e1`; 8/8 Actions green; CodeQL open alerts 0.
 **Scope:** supply chain, secret scanning, CodeQL, release checklist, external benchmark feasibility.
 
 ---
@@ -50,8 +50,8 @@ job passes on commit `37cb4ed` after the cross-platform snapshot fix.
   error message; commit `82bbe96` removes the key from the logged message.
   Next CodeQL scan must confirm the alert is closed. If it remains, dismiss only
   after reviewing the SARIF data path and recording the reason.
-- Branch protection remains the 8 checks; CodeQL is an additional PR signal but
-  is not yet a required context.
+- Branch protection requires the 8 checks; CodeQL is an additional PR signal, and
+  the main scan after release shows **0 open CodeQL alerts**.
 
 ## 4. IdempotencyBench / LIMBO
 
@@ -71,7 +71,7 @@ job passes on commit `37cb4ed` after the cross-platform snapshot fix.
 - Release checklist: `docs/09_delivery/RELEASE_CHECKLIST.md`.
 - Validator `all_files()` now prunes ignored directories with `os.walk`; this
   fixes a Windows access-violation when `.venv` contained a problematic symlink.
-- MANIFEST regenerated (274 files at the implementation commit).
+- MANIFEST regenerated (274 files at the implementation commit); final main is `40893e1`.
 
 ## 6. Limitations
 

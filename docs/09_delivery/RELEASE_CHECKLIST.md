@@ -9,13 +9,13 @@
 - [x] Public repository: https://github.com/sijie-Z/actionsemantics-lab
 - [x] Apache-2.0 LICENSE + NOTICE, package metadata, GitHub license detection
 - [x] `develop` and `main` branch protection: PR required, force-push/deletion disabled
-- [x] Required checks: `lint`, `typecheck`, `test`, `integration`, `contract`, `compose`, `node`
+- [x] Required checks: `lint`, `typecheck`, `test`, `integration`, `contract`, `compose`, `node`, `supply-chain`
 - [x] GitHub Actions green on PRs and `develop`/`main`
 - [x] GitHub secret scanning + push protection enabled (non-provider patterns / validity checks unavailable on this plan)
 - [x] Dependabot alerts + security updates enabled
 - [x] CodeQL default setup configured (`actions`, `python`); JS/TS not detected by GitHub language stats
-- [x] CodeQL first analysis run observed (run 47113322986; `actions` + `python` success); one validator logging alert was fixed in `82bbe96` and awaits the next CodeQL scan
-- [ ] Add `supply-chain` as an eighth required check after this PR is green
+- [x] CodeQL first analysis run observed (run 47113322986; `actions` + `python` success); one validator logging alert was fixed; after the main scan, open CodeQL alerts = 0
+- [x] `supply-chain` is an eighth required check
 - [ ] Optional: tag `v0.1.0` and publish release notes
 
 ## Supply chain
