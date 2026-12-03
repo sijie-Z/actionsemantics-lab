@@ -69,12 +69,12 @@ The integration job starts the local PostgreSQL 17.6 Compose service, applies Al
 
 Observed on GitHub after release polish:
 
-- PR #16: 9/9 required checks green, including `real-stack` (1m54s) and CodeQL JavaScript/TypeScript.
+- PR #16: 9/9 required checks green, including `real-stack` (1m54s); CodeQL default setup covers `javascript-typescript`.
 - Tag `v0.1.0-rc.1`: the same CI workflow ran and passed.
 - CodeQL default setup: `actions` + `python`, 0 open alerts after the validator
   logging fix.
-- New `.github/workflows/codeql.yml` adds `javascript-typescript` analysis;
-  first GitHub run is pending.
+- Default CodeQL setup already covers `javascript-typescript`; the advanced
+  workflow is a disabled manual placeholder to avoid a GitHub configuration conflict.
 
 ## Templates## Templates
 
@@ -86,6 +86,6 @@ Observed on GitHub after release polish:
 ## Limitations
 
 - `real-stack` is now a required branch-protection context; it runs a full Compose build and may be the long pole.
-- CodeQL JS/TS is verified on GitHub (PR #16 Analyze (javascript-typescript): success).
+- CodeQL JS/TS is verified through GitHub default setup (PR #16 Analyze (javascript-typescript): success).
 - Worker recovery marks orphaned runs `ERROR`/`UNKNOWN`; it intentionally does not auto-retry the effect.
 - CI uses test-only local passwords and a synthetic Payment Simulator; no production secrets.

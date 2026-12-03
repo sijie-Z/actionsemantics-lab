@@ -75,23 +75,28 @@ GitHub Actions execution: PR #16 `real-stack` job passed in 1m54s; the
 
 ## 3. CodeQL JavaScript/TypeScript
 
-Commit: `f7a4da1` (worktree branch; cherry-picked as `c448e88`)
+GitHub's **default CodeQL setup** already reports languages
+`actions`, `python`, `javascript-typescript` and `typescript`; PR #16's
+default-setup run completed successfully with `Analyze (javascript-typescript)`.
 
-- New `.github/workflows/codeql.yml` (`codeql-js`) analyzes
-  `javascript-typescript` with `build-mode: none` on push/PR to `develop`/`main`
-  and a weekly schedule.
-- Permissions: `security-events: write`, `actions: read`, `contents: read`,
-  `packages: read`.
-- No Python/actions analysis is duplicated; default setup still owns
-  `actions`/`python`, and adding JS/TS here avoids language overlap.
+An advanced `.github/workflows/codeql.yml` was initially added, but GitHub rejected
+its SARIF upload with:
 
-Validation: YAML parsed and structural assertions passed; `actionlint` was not
-installed; GitHub Actions not executed locally.
+```text
+CodeQL analyses from advanced configurations cannot be processed when the
+default setup is enabled
+```
+
+Therefore the repository keeps default setup as the single CodeQL configuration.
+The advanced workflow was converted to a manual no-op placeholder
+(`codeql-js-disabled`) so it cannot conflict with default setup; deleting the
+placeholder requires separate owner approval. No Python/actions analysis was
+moved out of default setup.
 
 ## 4. CI status
 
 - `real-stack` is now the 9th required branch-protection context.
-- CodeQL JS/TS was verified on GitHub in PR #16 (`Analyze (javascript-typescript)` success).
+- CodeQL JS/TS is covered by GitHub default setup; PR #16 `Analyze (javascript-typescript)` passed. The advanced workflow is a disabled placeholder pending deletion approval.
 - If GitHub later adds JS/TS to default setup, disable that language in default
   setup rather than adding overlapping languages.
 

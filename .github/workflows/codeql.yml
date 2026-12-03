@@ -1,41 +1,22 @@
-name: codeql-js
+# Disabled placeholder.
+#
+# GitHub CodeQL default setup already analyzes actions, python,
+# javascript-typescript and typescript for this repository. GitHub rejects
+# SARIF uploads from an advanced CodeQL configuration while default setup is
+# enabled, so this workflow must not run CodeQL.
+#
+# It is kept only as a manual no-op; delete it after owner approval rather than
+# maintaining an advanced CodeQL configuration.
+name: codeql-js-disabled
 
 on:
-  push:
-    branches: [develop, main]
-  pull_request:
-    branches: [develop, main]
-  schedule:
-    - cron: "17 3 * * 1"
+  workflow_dispatch:
 
 permissions:
-  security-events: write
-  actions: read
   contents: read
-  packages: read
-
-concurrency:
-  group: codeql-js-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
-  analyze:
-    name: Analyze (${{ matrix.language }})
+  notice:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        language: [javascript-typescript]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
-        with:
-          languages: ${{ matrix.language }}
-          build-mode: none
-      - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v3
-        with:
-          category: "/language:${{ matrix.language }}"
+      - run: echo "JS/TS CodeQL is handled by GitHub default setup; no advanced analysis runs."

@@ -6,7 +6,8 @@
   `ERROR`/`UNKNOWN` with an append-only `run.recovered` event; no auto-retry.
 - Real-stack Playwright browser check added to CI, with cross-platform Chromium
   resolution and a full Compose stack.
-- Advanced CodeQL workflow for JavaScript/TypeScript.
+- Confirmed GitHub CodeQL default setup covers JavaScript/TypeScript;
+  avoided a conflicting advanced workflow.
 
 ## v0.1.0-rc.1 — 2026-12-03
 
