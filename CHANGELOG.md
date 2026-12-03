@@ -27,6 +27,9 @@
 - Optional real LLM Agent Adapter (Anthropic Messages API): server-side key,
   finite budget/timeout, model/version/usage recording, validation before any
   MCP call; mocked tests only, not a required CI lane.
+- OTel trace/span non-identity coverage and legacy 2025-11-25 proxy
+  call/cancellation compatibility tests; legacy GET back-channel 405 is
+  documented as a proxy limitation.
 - Bilingual README: English (`README.md`) and Simplified Chinese
   (`README.zh-CN.md`) with a top-of-page language switch.
 

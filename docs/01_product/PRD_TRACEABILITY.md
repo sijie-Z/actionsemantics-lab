@@ -21,7 +21,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-011 Header/Body validation, Base64 sentinel | 2 | ASL-0202 | DONE | `test_gate2.py`; `-32020` |
 | FR-012 Protocol version/JSON-RPC/method/timestamps | 2/4 | ASL-0201/0404 | DONE | run events + `control.mcp_requests` |
 | FR-013 Modern request-scoped SSE cancel | 0 | ASL-0102 | DONE | Gate 0 cancel tests |
-| FR-014 Legacy session/cancel | 0/2 | ASL-0204 | PARTIAL | legacy client through proxy; legacy GET back-channel not proxied |
+| FR-014 Legacy session/cancel | 0/2 | ASL-0204 | DONE (proxy limitation documented) | legacy client through proxy basic call + notifications/cancelled reach upstream; GET back-channel/DELETE not proxied (405) |
 | FR-015 Transparent no-fault path | 2 | ASL-0201 | DONE | Gate 2 proxy tests; body hash compare |
 | FR-016 Cancellation attempted/observed/effective/unknown | 0/2 | ASL-0203 | PARTIAL | Gate 2 cancel is provider-layer; full transport→provider chain is Gate 5/6 |
 
@@ -70,7 +70,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-051 deterministic context/business entity link | 4 | ASL-0404 | DONE | logical_action + refund_case_id |
 | FR-052 protocol + business dual track | 4/5 | ASL-0404/0602 | DONE | `/runs/{id}/timeline` |
 | FR-053 link_method/confidence labels | 4 | ASL-0404 | DONE | events; weakest aggregation in evaluator |
-| FR-054 OTel trace/span optional, not identity | 4 | ASL-0404 (P1) | PARTIAL | columns/store exist; dedicated non-identity test missing |
+| FR-054 OTel trace/span optional, not identity | 4 | ASL-0404 | DONE | same trace/span across distinct actions stays separate; same action across traces stays one action; timeline/report use explicit fields |
 
 ## 7. Run / Report / Replay / CI
 
