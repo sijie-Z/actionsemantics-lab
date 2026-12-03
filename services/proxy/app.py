@@ -1,0 +1,253 @@
+"""Gate 2 protocol-aware MCP proxy and deterministic transport faults.
+
+The proxy forwards ``POST /mcp`` to one upstream, streams JSON/SSE responses,
+validates modern MCP routing headers against the JSON-RPC body, and can apply
+one configured transport-level fault. It never rewrites business parameters or
+injects idempotency keys.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import json
+import time
+from collections.abc import AsyncIterator
+from typing import Any
+
+import httpx2
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.routing import Route
+
+HOP_BY_HOP_HEADERS = frozenset(
+    {
+        "connection",
+        "keep-alive",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "te",
+        "trailer",
+        "transfer-encoding",
+        "upgrade",
+    }
+)
+FRAMING_HEADERS = frozenset({"host", "content-length"})
+MODERN_VERSION = "2026-07-28"
+LEGACY_VERSION = "2025-11-25"
+NAMED_METHODS = {"tools/call", "resources/read", "prompts/get"}
+
+METRICS: dict[str, Any] = {}
+EVENTS: list[str] = []
+
+
+def reset_observations() -> None:
+    METRICS.clear()
+    METRICS.update(
+        {
+            "request_received": 0,
+            "upstream_started": 0,
+            "first_byte": None,
+            "completed": None,
+            "request_body_sha256": None,
+            "upstream_body_sha256": None,
+            "response_status": None,
+            "response_content_type": None,
+            "client_disconnected": False,
+            "upstream_abort_attempted": False,
+        }
+    )
+    EVENTS.clear()
+
+
+reset_observations()
+
+
+def _forward_request_headers(request: Request) -> dict[str, str]:
+    return {
+        key: value
+        for key, value in request.headers.items()
+        if key.lower() not in HOP_BY_HOP_HEADERS | FRAMING_HEADERS
+    }
+
+
+def _forward_response_headers(upstream: httpx2.Response) -> dict[str, str]:
+    return {
+        key: value
+        for key, value in upstream.headers.items()
+        if key.lower() not in HOP_BY_HOP_HEADERS | FRAMING_HEADERS
+    }
+
+
+def _decode_name(value: str) -> str:
+    if value.startswith("=?base64?") and value.endswith("?="):
+        encoded = value[len("=?base64?") : -2]
+        return base64.b64decode(encoded).decode("utf-8")
+    return value
+
+
+def _jsonrpc_error(request_id: Any, code: int, message: str) -> JSONResponse:
+    return JSONResponse(
+        {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}},
+        status_code=400,
+    )
+
+
+def _validate_modern(headers: Any, body: dict[str, Any]) -> tuple[bool, str | None]:
+    version = headers.get("mcp-protocol-version")
+    method = body.get("method")
+    if version != MODERN_VERSION:
+        # Legacy and non-modern traffic is not subject to modern routing headers.
+        return True, None
+    accept = headers.get("accept", "")
+    if "application/json" not in accept or "text/event-stream" not in accept:
+        return False, "Accept must include application/json and text/event-stream"
+    if headers.get("mcp-method") != method:
+        return False, "Mcp-Method does not match JSON-RPC method"
+    meta_version = (
+        body.get("params", {}).get("_meta", {}).get("io.modelcontextprotocol/protocolVersion")
+        if isinstance(body.get("params"), dict)
+        else None
+    )
+    if meta_version is not None and meta_version != version:
+        return False, "MCP-Protocol-Version does not match body metadata"
+    if method in NAMED_METHODS:
+        params = body.get("params") or {}
+        expected_name = params.get("name") or params.get("uri")
+        header_name = headers.get("mcp-name")
+        if expected_name is None or header_name is None:
+            return False, "Mcp-Name is required for this method"
+        if _decode_name(header_name) != expected_name:
+            return False, "Mcp-Name does not match body name/uri"
+    return True, None
+
+
+def _fault_matches(fault: dict[str, Any] | None, body: dict[str, Any]) -> bool:
+    if fault is None:
+        return False
+    method_filter = (fault.get("params") or {}).get("method")
+    return method_filter is None or body.get("method") == method_filter
+
+
+async def _drain(upstream: httpx2.Response, client: httpx2.AsyncClient) -> None:
+    try:
+        await upstream.aread()
+    finally:
+        await upstream.aclose()
+        await client.aclose()
+
+
+def build_proxy_app(
+    upstream_url: str,
+    *,
+    fault: dict[str, Any] | None = None,
+    mode: str = "strict",
+) -> Starlette:
+    """Build the Gate 2 proxy. ``fault`` is a single proxy-layer fault."""
+
+    if fault is not None and fault.get("layer") != "proxy":
+        raise ValueError("Gate 2 proxy only accepts proxy-layer faults")
+    if fault is not None and fault.get("type") not in {
+        "drop_before_forward",
+        "return_timeout_to_client",
+        "drop_response_after_commit",
+    }:
+        raise ValueError(f"unsupported proxy fault: {fault.get('type')}")
+
+    async def handle_mcp(request: Request) -> Response:
+        body = await request.body()
+        METRICS["request_received"] += 1
+        METRICS["request_body_sha256"] = hashlib.sha256(body).hexdigest()
+        EVENTS.append("proxy.request.received")
+
+        body_doc: dict[str, Any] = {}
+        if body:
+            try:
+                parsed = json.loads(body)
+                if isinstance(parsed, dict):
+                    body_doc = parsed
+            except json.JSONDecodeError:
+                return _jsonrpc_error(None, -32700, "Parse error")
+
+        if mode == "strict":
+            valid, reason = _validate_modern(request.headers, body_doc)
+            if not valid:
+                EVENTS.append("proxy.header_body.mismatch")
+                return _jsonrpc_error(body_doc.get("id"), -32020, reason or "HeaderMismatch")
+        EVENTS.append("proxy.headers.validated")
+
+        active_fault = fault if _fault_matches(fault, body_doc) else None
+        if active_fault is not None and active_fault["type"] == "drop_before_forward":
+            EVENTS.append("proxy.fault.fired")
+            METRICS["response_status"] = 503
+            return JSONResponse({"error": "FAULT_BEFORE_FORWARD"}, status_code=503)
+
+        client = httpx2.AsyncClient(timeout=60.0)
+        upstream_request = client.build_request(
+            "POST",
+            upstream_url,
+            content=body,
+            headers=_forward_request_headers(request),
+        )
+        METRICS["upstream_body_sha256"] = hashlib.sha256(upstream_request.content).hexdigest()
+        METRICS["upstream_started"] += 1
+        EVENTS.append("proxy.upstream.request.started")
+        try:
+            upstream = await client.send(upstream_request, stream=True)
+        except BaseException:
+            await client.aclose()
+            raise
+
+        METRICS["response_status"] = upstream.status_code
+        METRICS["response_content_type"] = upstream.headers.get("content-type")
+
+        if active_fault is not None and active_fault["type"] == "return_timeout_to_client":
+            at_ms = int(active_fault.get("at_ms", 0))
+            await asyncio.sleep(at_ms / 1000.0)
+            EVENTS.append("proxy.fault.fired")
+            asyncio.create_task(_drain(upstream, client))
+            return JSONResponse({"error": "FAULT_CLIENT_TIMEOUT"}, status_code=504)
+
+        if active_fault is not None and active_fault["type"] == "drop_response_after_commit":
+            await upstream.aread()
+            METRICS["completed"] = time.monotonic()
+            EVENTS.append("proxy.response.completed")
+            EVENTS.append("proxy.response.dropped")
+            EVENTS.append("proxy.fault.fired")
+            await upstream.aclose()
+            await client.aclose()
+            return JSONResponse({"error": "FAULT_RESPONSE_LOST"}, status_code=504)
+
+        async def stream_body() -> AsyncIterator[bytes]:
+            try:
+                async for chunk in upstream.aiter_raw():
+                    if METRICS["first_byte"] is None:
+                        METRICS["first_byte"] = time.monotonic()
+                        EVENTS.append("proxy.response.first_byte")
+                    yield chunk
+                METRICS["completed"] = time.monotonic()
+                EVENTS.append("proxy.response.completed")
+            except (asyncio.CancelledError, GeneratorExit):
+                METRICS["client_disconnected"] = True
+                METRICS["upstream_abort_attempted"] = True
+                EVENTS.append("proxy.client_stream.closed")
+                EVENTS.append("proxy.upstream.abort.requested")
+                raise
+            finally:
+                await upstream.aclose()
+                await client.aclose()
+
+        return StreamingResponse(
+            stream_body(),
+            status_code=upstream.status_code,
+            headers=_forward_response_headers(upstream),
+        )
+
+    return Starlette(
+        routes=[
+            Route("/mcp", handle_mcp, methods=["POST"]),
+            Route("/health", lambda _request: JSONResponse({"status": "ok"})),
+        ]
+    )

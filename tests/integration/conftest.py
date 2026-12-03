@@ -14,6 +14,7 @@ from alembic.config import Config
 
 from services.mcp_refund_server.app import app as mcp_app
 from services.payment_simulator.app import app as payment_app
+from services.proxy.app import build_proxy_app
 from tests.protocol.uvicorn_runner import RunningAsgiApp, start_asgi_app, stop_asgi_app
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -106,3 +107,20 @@ def gate1_services(gate1_database: None) -> Iterator[dict[str, Any]]:
     finally:
         stop_asgi_app(mcp)
         stop_asgi_app(payment)
+
+
+@pytest.fixture
+def proxy_factory(gate1_services: dict[str, Any]):
+    started: list[RunningAsgiApp] = []
+
+    def start(
+        fault: dict[str, Any] | None = None,
+        mode: str = "strict",
+    ) -> str:
+        proxy = start_asgi_app(build_proxy_app(gate1_services["mcp_url"], fault=fault, mode=mode))
+        started.append(proxy)
+        return f"{proxy.base_url}/mcp"
+
+    yield start
+    for proxy in started:
+        stop_asgi_app(proxy)
