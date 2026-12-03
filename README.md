@@ -84,3 +84,7 @@ Give the archive to your coding agent and ask it to read `START_HERE_FOR_AGENT.m
 ![Core data model](diagrams/svg/data_model.png)
 
 Editable Mermaid sources and the remaining diagrams are indexed in [`diagrams/README.md`](diagrams/README.md).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
