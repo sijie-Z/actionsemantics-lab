@@ -130,5 +130,5 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - BFF Origin/Fetch-Metadata/CSRF/Host/cookie/CSP: **DONE** (CSP allows inline Next bootstrap; nonce/hash later).
 - Full Compose stack: **DONE** locally, including an isolated clean-volume stack and real-stack browser run.
 - Non-root, no Docker socket, loopback ports, token/log scans: **DONE**.
-- **GitHub-hosted CI: BLOCKED** — private repo created and `main` pushed, but the available PAT lacks `workflow` scope; pushes adding/updating `.github/workflows/ci.yml` are rejected. `develop`/feature branches and PRs cannot be pushed until a workflow-scoped credential is provided.
+- **GitHub-hosted CI: DONE** — private repo, issue #1, PR #2 merged at `2f12d2d`; all 7 Actions jobs green on PR and develop. Branch protection is unavailable on the private free plan (403 upgrade), so required checks are documented but not server-enforced.
 - API/worker holds `ORACLE_DATABASE_URL`; Agent/Proxy/MCP/Payment/browser do not. Separate Oracle service is future hardening.

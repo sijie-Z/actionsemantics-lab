@@ -37,11 +37,12 @@
 
 ## Not executed / not claimed
 
-- GitHub-hosted Actions: **not run** (PAT lacks workflow scope); local CI and full Compose are green.
+- GitHub Actions: **7/7 jobs green** on PR #2 and `develop`; branch protection unavailable on private free plan.
+
 - Full Docker Compose app stack: not started; only PostgreSQL compose is exercised.
 - Real LLM adapter, LIMBO/IdempotencyBench executions: not part of Gate 0–5; research only.
 - Cross-container Oracle credential isolation and SSRF/cloud-metadata tests: Gate 6.
-- GitHub branch protection, required checks, CodeQL/secret scanning: not configured; repository exists but workflow push is blocked.
+- GitHub branch protection/required checks: not configured (private free plan 403); CodeQL/secret scanning not configured.
 
 A successful static check does not imply runtime correctness. This repository is a partial implementation with Gate evidence, not a completed public product.
 
