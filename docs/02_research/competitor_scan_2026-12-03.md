@@ -10,7 +10,7 @@ Legend: **Y** = documented with code/release present; **P** = partial/indirect; 
 
 | Project | License / latest visible | Profile writes | Stream close/cancel | Post-commit loss | Late commit/read lag | Independent oracle | Unified timeline | UI/report/JUnit |
 |---|---|---|---|---|---|---|---|---|
-| Agent Effects Testkit | No public artifact found on 2026-12-03 | — | — | — | — | — | — | — |
+| Agent Effects Testkit (`eschmidt01/agent-effects-testkit`) | Apache-2.0, `1dcdc34` (v0.1.0a2, 2026-08-19) | N | N | P (adapter `timeout_after_commit`) | N (AE-121 planned) | P (same World, no separate credential) | P (trace + manual COMMIT) | HTML + failure bundle; no JUnit |
 | CATT (`Coverage-Cat/consumer-agent-testing-tool`) | MIT, v0.4.0 (2026-10-31) | N | N (MCP Apps `tool-cancelled` only) | P (uncertain writes) | N | Y (private oracle/read tools) | P | HTML + JUnit |
 | MCP Failure Lab (`anilloutombam/mcp-failure-lab`) | MIT, v0.14.0 (2026-11-23) | N | P | P (generic disconnect/truncation) | N | N | N | JSON/JUnit |
 | AgentCheck (`aritra741/AgentCheck`) | MIT code / CC BY 4.0 paper, arXiv 2607.11098v3 | N | N | N (replayed response faults) | P (stale value, not backend lag) | N | N | React/FastAPI dashboard; no JUnit |
@@ -22,7 +22,7 @@ Legend: **Y** = documented with code/release present; **P** = partial/indirect; 
 
 ## Takeaways
 
-- **Agent Effects Testkit has no public artifact** in this scan, despite appearing in the original parity plan. The earlier local probe used a clone; re-verify its origin/commit before citing it in Gate 7. If it was removed or is private, mark it unverified rather than a competitor.
+- **Agent Effects Testkit is public** at `github.com/eschmidt01/agent-effects-testkit` (Apache-2.0, commit `1dcdc34`, v0.1.0a2). The earlier exact-name scan missed it; the clone is authoritative. It is an operation/adapter-level fault harness, not MCP wire-level.
 - Only **ToolChaos** explicitly models post-commit response loss; **faultbench** reproduces the business consequence but not a distinct commit-phase fault operator.
 - Independent durable-effect oracles exist in **CATT** (private oracle/read tools) and **faultbench** (world end-state); protocol-fault tools stop at the wire.
 - Request-level cancel/stream-close observation is absent or undocumented across the field. **MCP Failure Lab** and **ToolChaos** inject cancellation, but client-side observation is not documented.
