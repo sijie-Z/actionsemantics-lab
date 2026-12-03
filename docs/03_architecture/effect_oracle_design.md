@@ -115,3 +115,82 @@ Contract 至少定义：
 ```
 
 该示例代表一个 reference fixture 的失败结果，不是所有服务都能提供同等的 Oracle。若外部业务系统不提供可靠只读状态，则结果必须降级为 UNKNOWN。
+
+## 10. Oracle Adapter 接口（P1 / FR-044）
+
+### 10.1 统一接口
+
+`services/oracle/base.py` 定义最小只读协议：
+
+```python
+class OracleAdapter(Protocol):
+    query_version: str
+
+    def snapshot(
+        self,
+        refund_case_id: str,
+        *,
+        run_id: str | None = None,
+        order_id: str | None = None,
+    ) -> dict[str, Any]: ...
+```
+
+- `query_version`：适配器实现的查询版本，用于在证据中标注快照来源版本。
+- `snapshot(refund_case_id, run_id=..., order_id=...)`：返回该逻辑退款 case 的只读快照，至少包含 `outcome`、`confidence`、`effect_count`、`total_amount_minor`、`observed_at`、`evidence_source`、`query_version`。
+- `run_id` 仅作为快照作用域/审计元数据记录；合成 provider ledger 没有 run_id 列，不能用它做虚假的 SQL 过滤。`order_id` 是业务实体 fence：DB adapter 的 effect/job 查询同时按 case 和 order 过滤；case 存在但 order 不匹配时返回 `UNKNOWN`（`ORACLE_SCOPE_MISMATCH`），不读取其他订单的效果。
+- `services/oracle/reader.py` 中的 `OracleReader` 保留原有 PostgreSQL 只读实现与名称；`PostgresOracleAdapter` 是注册表使用的默认适配器，既有 import 和测试保持兼容。
+- `get_oracle_adapter()`（`services/oracle/registry.py`）按 `ASL_ORACLE_ADAPTER` 选择 `postgres`（默认）或 `http`；未知值直接报错，禁止静默回退到其他证据源。
+- Worker（`services/worker/runner.py`）每次 Run 创建一个适配器实例，baseline 与 final checkpoint 使用同一实例。默认 `postgres` 路径行为不变。
+- 适配器自身不得把不可读、超时或格式错误的数据推断成 PASS/FAIL，也不得虚构 effect 数；失败时只返回 UNKNOWN 快照。
+
+### 10.2 HTTP Adapter（可选、仅本地）
+
+HTTP adapter 用于接入遵循本契约的本地 Oracle 服务，默认关闭。它只允许本地/显式白名单主机，绝不能配置生产或公网 URL。
+
+配置：
+
+| 变量 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `ASL_ORACLE_ADAPTER` | 否 | `postgres` | `postgres` 或 `http` |
+| `ASL_ORACLE_HTTP_URL` | `http` 时必填 | — | Oracle 基地址，如 `http://127.0.0.1:58004`；docker compose 可用 `http://oracle:<port>` |
+| `ASL_ORACLE_HTTP_TOKEN` | 否 | 空 | 设置后以 `Authorization: Bearer <token>` 发送；空值不发送该 header |
+| `ASL_ORACLE_HTTP_TIMEOUT_SECONDS` | 否 | `5` | 正数请求超时 |
+| `ASL_ORACLE_HTTP_ALLOWED_HOSTS` | 否 | `oracle,localhost,127.0.0.1` | 逗号分隔的主机白名单（大小写不敏感，忽略末尾点） |
+
+URL 策略：
+
+- 仅接受 `http`/`https`；拒绝 URL 内嵌用户名/密码；拒绝带 query 或 fragment 的基地址。
+- 主机名必须命中 `ASL_ORACLE_HTTP_ALLOWED_HOSTS`，或直接是 loopback IP；`refund_case_id` 只能作为 query 参数参与请求，不能拼接路径。
+- 不跟随重定向，且禁用系统代理（`trust_env=False`），避免通过 3xx 或环境代理绕过主机白名单。
+- 白名单基于主机名；部署方必须保证白名单中的名称只解析到本地服务。
+
+请求契约：
+
+```http
+GET {ASL_ORACLE_HTTP_URL}/snapshot?refund_case_id=<refund_case_id>&run_id=<run_id>&order_id=<order_id>
+Accept: application/json
+Authorization: Bearer <token>    # 仅在配置 token 时
+```
+
+响应契约（JSON object）：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `outcome` | string | `COMMITTED`、`IN_FLIGHT`、`CANCELLED_BEFORE_COMMIT`、`FAILED_CONFIRMED`、`NOT_DISPATCHED`、`PENDING_VISIBILITY` 或 `UNKNOWN` |
+| `confidence` | string | `HIGH`、`MEDIUM`、`LOW` 或 `UNKNOWN` |
+| `effect_count` | integer >= 0 | 不得为布尔值或浮点数 |
+| `total_amount_minor` | integer >= 0 | minor units |
+| `observed_at` | string | 非空 ISO-8601 时间 |
+| `evidence_source` | string | 非空证据源标识 |
+| `query_version` | string | 远端 Oracle 的查询版本 |
+
+可选字段：`refund_case_id`、`run_id`、`order_id`（若提供必须与请求作用域一致，否则 UNKNOWN/`ORACLE_HTTP_SCOPE_MISMATCH`）、`snapshot_id`、`snapshot_hash`（保留；缺省时由 adapter 按规范化 JSON 重算）、`effects`、`jobs`、`currency`、`link_method`、`refund_case_exists`、`read_model_visible_status`、`read_model_visible_effect_count`。未知字段不会被转发进快照。
+
+失败契约：传输失败、非 200 状态、非法 JSON、缺少必需键、类型错误或 `refund_case_id` 不匹配时，adapter 返回安全 UNKNOWN 快照：
+
+- `outcome=UNKNOWN`、`confidence=UNKNOWN`、`effect_count=0`、`total_amount_minor=0`、`effects=[]`；
+- `evidence_source=http_oracle.error`；
+- `error_code`（如 `ORACLE_HTTP_TRANSPORT_ERROR`、`ORACLE_HTTP_STATUS_ERROR`、`ORACLE_HTTP_INVALID_JSON`、`ORACLE_HTTP_INVALID_SNAPSHOT`、`ORACLE_HTTP_SCOPE_MISMATCH`）与脱敏后的 `error_class`（仅异常类名）；
+- 存在 HTTP status 时记录 `http_status`，诊断日志只记录 error code、异常类名和主机名。
+
+安全边界：token 只从环境读取，不进入日志、快照或错误信息；URL 内嵌凭据在构造阶段即被拒绝；HTTP adapter 是可选项，默认 `postgres` 路径不依赖任何网络出口。

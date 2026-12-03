@@ -25,6 +25,14 @@ CREATE TABLE IF NOT EXISTS control.targets (
     auth_ref TEXT,
     environment_profile TEXT NOT NULL DEFAULT 'local' CHECK (environment_profile IN ('local','docker_compose','approved_staging')),
     approved_at TIMESTAMPTZ,
+    server_name TEXT,
+    server_version TEXT,
+    protocol_version TEXT,
+    capabilities JSONB NOT NULL DEFAULT '{}'::jsonb,
+    instructions TEXT,
+    last_seen_at TIMESTAMPTZ,
+    last_probe_error TEXT,
+    probe_count INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (environment_profile <> 'approved_staging' OR approved_at IS NOT NULL)
 );

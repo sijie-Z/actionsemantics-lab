@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -11,16 +12,68 @@ const bootstrap =
 const outputDir = path.resolve(process.cwd(), "../../_GATE_EVIDENCE/raw");
 const runSuffix = Date.now().toString(36);
 
+function which(command) {
+  try {
+    const resolved = execFileSync("which", [command], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return resolved.length > 0 ? resolved : null;
+  } catch {
+    return null;
+  }
+}
+
 function chromiumPath() {
-  if (process.env.PLAYWRIGHT_CHROMIUM) return process.env.PLAYWRIGHT_CHROMIUM;
-  const root = path.join(process.env.LOCALAPPDATA ?? "", "ms-playwright");
-  for (const revision of ["chromium-1248", "chromium-1243", "chromium-1208"]) {
-    for (const folder of ["chrome-win64", "chrome-win"]) {
-      const candidate = path.join(root, revision, folder, "chrome.exe");
-      if (fs.existsSync(candidate)) return candidate;
+  const explicit = process.env.PLAYWRIGHT_CHROMIUM ?? process.env.CHROME_PATH;
+  if (explicit) {
+    if (!fs.existsSync(explicit)) {
+      throw new Error(
+        `PLAYWRIGHT_CHROMIUM/CHROME_PATH points to a missing file: ${explicit}`,
+      );
+    }
+    return explicit;
+  }
+
+  const candidates = [];
+  if (process.platform === "win32") {
+    const root = path.join(process.env.LOCALAPPDATA ?? "", "ms-playwright");
+    for (const revision of [
+      "chromium-1248",
+      "chromium-1243",
+      "chromium-1208",
+    ]) {
+      for (const folder of ["chrome-win64", "chrome-win"]) {
+        candidates.push(path.join(root, revision, folder, "chrome.exe"));
+      }
+    }
+  } else {
+    candidates.push(
+      "/usr/bin/google-chrome",
+      "/usr/bin/google-chrome-stable",
+      "/usr/bin/chromium",
+      "/usr/bin/chromium-browser",
+    );
+    for (const command of [
+      "google-chrome",
+      "google-chrome-stable",
+      "chromium",
+      "chromium-browser",
+      "chrome",
+    ]) {
+      const resolved = which(command);
+      if (resolved) candidates.push(resolved);
     }
   }
-  throw new Error("No cached Chromium found; set PLAYWRIGHT_CHROMIUM");
+
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate)) return candidate;
+  }
+  throw new Error(
+    `No Chromium/Chrome executable found (platform ${process.platform}); ` +
+      `searched: ${candidates.join(", ") || "(none)"}. ` +
+      "Set PLAYWRIGHT_CHROMIUM or CHROME_PATH to a browser executable.",
+  );
 }
 
 const browser = await chromium.launch({

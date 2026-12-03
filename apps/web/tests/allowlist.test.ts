@@ -12,6 +12,7 @@ test("allowlisted method/path pairs pass", () => {
   assert.equal(isAllowed("GET", "/projects"), true);
   assert.equal(isAllowed("POST", "/projects"), true);
   assert.equal(isAllowed("GET", "/runs"), true);
+  assert.equal(isAllowed("GET", "/matrix"), true);
   assert.equal(isAllowed("POST", "/runs"), true);
   assert.equal(
     isAllowed("GET", "/runs/11111111-1111-4111-8111-111111111111"),
@@ -25,6 +26,21 @@ test("allowlisted method/path pairs pass", () => {
     isAllowed("POST", "/runs/11111111-1111-4111-8111-111111111111/replay"),
     true,
   );
+});
+
+test("fault-plan dry-run is allowlisted for POST only", () => {
+  assert.equal(isAllowed("POST", "/fault-plans/dry-run"), true);
+  assert.equal(isAllowed("GET", "/fault-plans/dry-run"), false);
+  assert.equal(isAllowed("POST", "/fault-plans"), false);
+  assert.equal(isAllowed("POST", "/fault-plans/dry-run/extra"), false);
+});
+
+test("target probe route is POST-only and requires a UUID", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.equal(isAllowed("POST", `/targets/${id}/probe`), true);
+  assert.equal(isAllowed("GET", `/targets/${id}/probe`), false);
+  assert.equal(isAllowed("POST", "/targets/not-a-uuid/probe"), false);
+  assert.equal(isAllowed("POST", `/targets/${id}/probe/extra`), false);
 });
 
 test("unlisted methods and arbitrary paths are rejected", () => {

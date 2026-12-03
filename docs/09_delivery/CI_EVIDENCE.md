@@ -1,6 +1,6 @@
 # ASL-0801 — CI / workflow delivery evidence
 
-**Branch commit:** `c36edc8` (this branch)
+**Branch commit:** post-RC iteration (see `_GATE_EVIDENCE/post_rc_iteration.md`)
 **Date:** 2026-12-03
 **Scope:** delivery infrastructure, not product behavior.
 
@@ -53,20 +53,38 @@ The integration job starts the local PostgreSQL 17.6 Compose service, applies Al
 
 ## GitHub Actions
 
-`.github/workflows/ci.yml` now has eight jobs:
+`.github/workflows/ci.yml` now has nine jobs:
 
 | Job | Content |
 |---|---|
 | lint | Ruff check + format check |
 | typecheck | Mypy over `services tests packages` |
 | test | unit + protocol |
-| integration | PostgreSQL 17.6 service, Alembic/roles/seed, `pytest -m integration` |
+| integration | PostgreSQL 17.6 service, Alembic/roles/seed, `pytest -m integration` + security |
 | contract | spec validation + MANIFEST check |
 | compose | Compose config validation |
 | supply-chain | SBOM/license snapshot check + tracked-file secret scan |
-| node | pnpm/prettier lock consistency |
+| node | pnpm lint/build/web tests + BFF e2e |
+| real-stack | full Compose stack + Playwright browser PASS check (required 9th context) |
 
-## Templates
+Observed on GitHub after release polish:
+
+- PR #16: 9/9 required checks green, including `real-stack` (1m54s); CodeQL default setup covers `javascript-typescript`.
+- PR #17: 9/9 required checks green for the Reliability Matrix and bilingual README; `real-stack` 1m58s.
+- PR #18: 9/9 required checks green for the fault-plan dry-run; `real-stack` 1m33s.
+- PR #19: 9/9 required checks green for duplicate/concurrent attempt semantics.
+- PR #21: 9/9 required checks green for target discovery metadata (migration + probe UI).
+- PR #24: 9/9 required checks green for the generic Oracle adapter and run/order scope.
+- PR #25: 9/9 required checks green for the optional real LLM adapter.
+- PR #26: 9/9 required checks green for OTel non-identity and legacy compatibility tests.
+- PR #27/#28: 9/9 required checks green for wall-clock concurrency and partial-commit crash semantics.
+- Tag `v0.1.0-rc.1`: the same CI workflow ran and passed.
+- CodeQL default setup: `actions` + `python`, 0 open alerts after the validator
+  logging fix.
+- Default CodeQL setup already covers `javascript-typescript`; the advanced
+  workflow is a disabled manual placeholder to avoid a GitHub configuration conflict.
+
+## Templates## Templates
 
 - `.github/ISSUE_TEMPLATE/gate-task.yml`: task ID, Gate, scope, acceptance, tests, risks, evidence.
 - `.github/ISSUE_TEMPLATE/bug.yml`: reproduction and Gate.
@@ -75,7 +93,7 @@ The integration job starts the local PostgreSQL 17.6 Compose service, applies Al
 
 ## Limitations
 
-- No GitHub remote is configured, so the workflow has not run on GitHub and branch protection/required checks/CodeQL/secret scanning are not enabled.
-- The integration job has not been executed in GitHub's runner; its commands are validated locally. The first remote run is the real check.
-- Node job only checks the existing Prettier/lock setup; there is no Next.js UI yet.
+- `real-stack` is now a required branch-protection context; it runs a full Compose build and may be the long pole.
+- CodeQL JS/TS is verified through GitHub default setup (PR #16 Analyze (javascript-typescript): success).
+- Worker recovery marks orphaned runs `ERROR`/`UNKNOWN`; it intentionally does not auto-retry the effect.
 - CI uses test-only local passwords and a synthetic Payment Simulator; no production secrets.

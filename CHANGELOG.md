@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.1.0 — 2026-12-04
+
+First stable local-first proof-of-concept release; promotes the RC plus all post-RC P1 work.
+
+- Worker crash/restart recovery: startup reconciliation marks orphaned runs
+  `ERROR`/`UNKNOWN` with an append-only `run.recovered` event; no auto-retry.
+- Real-stack Playwright browser check added to CI, with cross-platform Chromium
+  resolution and a full Compose stack.
+- Confirmed GitHub CodeQL default setup covers JavaScript/TypeScript;
+  avoided a conflicting advanced workflow.
+- Reliability Matrix API and UI: compare protocol profile, agent adapter,
+  contract version and fault signature across deterministic runs without
+  folding UNKNOWN/ERROR into PASS/FAIL.
+- Fault-plan dry-run API and `/faults` UI: validate and simulate event-gated
+  firing with no target execution, run creation, or database write.
+- Duplicate/concurrent attempt scenarios: same logical action with linked
+  attempts and request IDs; same-key retry produces one effect/PASS, new-key
+  retry produces two effects/FAIL and `duplicate_effect_count`.
+- Target discovery metadata: explicit probe persists MCP server name/version,
+  negotiated protocol, capabilities, instructions, last-seen and redacted probe
+  errors.
+- Static read-only `/demo` replay of a synthetic FAIL run: no API key, Control
+  API request, or target execution; includes Oracle verdict, violations, faults
+  and three-lane timeline.
+- Pluggable Oracle adapter: default PostgreSQL reader plus optional local-only
+  HTTP adapter, run/order scope fencing, and UNKNOWN-safe failure behavior.
+- Optional real LLM Agent Adapter (Anthropic Messages API): server-side key,
+  finite budget/timeout, model/version/usage recording, validation before any
+  MCP call; mocked tests only, not a required CI lane.
+- OTel trace/span non-identity coverage and legacy 2025-11-25 proxy
+  call/cancellation compatibility tests; legacy GET back-channel 405 is
+  documented as a proxy limitation.
+- Wall-clock concurrent duplicate attempts (`concurrent_attempt`,
+  `concurrent_duplicate_requests`): one MCP client per attempt, deterministic
+  attempt/request IDs, response events retained in attempt order.
+- Partial-commit crash (`crash_after_backend_success_before_response_record`):
+  Oracle sees one effect while the local run ends ERROR/UNKNOWN, never PASS.
+- Bilingual README: English (`README.md`) and Simplified Chinese
+  (`README.zh-CN.md`) with a top-of-page language switch.
+
 ## v0.1.0-rc.1 — 2026-12-03
 
 First tagged local-first proof-of-concept **release candidate**. The final v0.1.0 will be tagged only after remaining release criteria are met.

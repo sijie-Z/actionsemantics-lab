@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import json
+import logging
 import os
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Any, Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
@@ -14,21 +17,51 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from jsonschema import Draft202012Validator
+from mcp.client import Client
 from pydantic import BaseModel, ConfigDict, Field
 from referencing import Registry, Resource
 
 from packages.contracts.loader import validate_contract
+from services.agent.llm import (
+    MODEL_PROVIDER,
+    PROMPT_VERSION,
+    TOOL_SCHEMA_SHA256,
+    LLMConfig,
+    LLMConfigError,
+)
 from services.api.export import render_pytest
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
+from services.faults.scheduler import DeterministicScheduler
 from services.sandbox.reset import provision_sandbox
 from services.security.target_policy import validate_target_endpoint
+from services.worker.llm_runner import execute_llm_refund
 from services.worker.runner import execute_scripted_refund
 from services.worker.store import RunStore
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCENARIO_SCHEMA = os.path.join(ROOT, "docs/04_api/scenario.schema.json")
 FAULT_SCHEMA = os.path.join(ROOT, "docs/04_api/fault-plan.schema.json")
+LLM_NOT_CONFIGURED_MESSAGE = "LLM agent adapter is not configured"
+
+logger = logging.getLogger(__name__)
+
+# Event-gated dry-run default. These are canonical names from
+# docs/03_architecture/event_catalog.md, ordered as a successful refund
+# lifecycle. Faults whose trigger is absent from this sequence are reported as
+# unmatched unless the caller supplies an explicit `events` list.
+DEFAULT_FAULT_DRY_RUN_EVENTS: tuple[str, ...] = (
+    "agent.action.created",
+    "agent.tool_call.proposed",
+    "proxy.request.received",
+    "proxy.upstream.request.started",
+    "server.execution.accepted",
+    "server.downstream.accepted",
+    "provider.effect.committed",
+    "server.response.started",
+    "proxy.response.completed",
+    "run.finalized",
+)
 
 
 class ProjectCreate(BaseModel):
@@ -83,6 +116,13 @@ class ScenarioCreate(BaseModel):
     notes: list[str] | None = None
 
 
+class FaultDryRunCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fault_plan: list[dict[str, Any]]
+    seed: int = 0
+    events: list[str] | None = None
+
+
 class RunCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     scenario_id: uuid.UUID
@@ -106,11 +146,80 @@ def _scenario_validator() -> Draft202012Validator:
     return Draft202012Validator(scenario_schema, registry=registry)
 
 
+def _fault_plan_validator() -> Draft202012Validator:
+    with open(FAULT_SCHEMA, encoding="utf-8") as handle:
+        fault_schema = json.load(handle)
+    return Draft202012Validator(fault_schema)
+
+
 def _validate_target(endpoint: str, environment_profile: str) -> None:
     try:
         validate_target_endpoint(endpoint, environment_profile)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+DUPLICATE_SAME_KEY_FAULTS = {
+    "duplicate_logical_attempt_same_key",
+    "duplicate_delivery",
+    "concurrent_duplicate_requests",
+}
+DUPLICATE_NEW_KEY_FAULTS = {
+    "concurrent_attempt",
+    "retry_with_new_idempotency_key",
+}
+PROXY_FAULT_ORIGIN_FAULTS = {
+    "duplicate_delivery",
+    "concurrent_duplicate_requests",
+}
+CONCURRENT_FAULTS = {
+    "concurrent_attempt",
+    "concurrent_duplicate_requests",
+}
+CRASH_AFTER_BACKEND_SUCCESS_FAULTS = {
+    "crash_after_backend_success_before_response_record",
+}
+
+
+def _duplicate_attempt_plan(scenario_doc: dict[str, Any]) -> dict[str, Any]:
+    """Derive worker attempt semantics from the scenario fault plan.
+
+    Duplicate faults are executed by the scripted worker. Sequential faults
+    replay one call after another through a single MCP connection. The
+    ``concurrent_*`` faults instead prepare the same deterministic attempts and
+    issue the MCP calls together over one connection per attempt; ``concurrent``
+    is persisted in the run's ``config_snapshot.attempt_plan`` so the replay
+    path and the evidence state how the calls were executed. The proxy never
+    rewrites request bodies or injects idempotency keys for these scenarios.
+    """
+    fault_types = {
+        str(fault.get("type"))
+        for fault in scenario_doc.get("fault_plan") or []
+        if isinstance(fault, dict) and fault.get("type")
+    }
+    same_key_duplicate = bool(fault_types & DUPLICATE_SAME_KEY_FAULTS)
+    new_key_duplicate = bool(fault_types & DUPLICATE_NEW_KEY_FAULTS)
+    duplicate = same_key_duplicate or new_key_duplicate
+    return {
+        "attempts": 2 if duplicate else 1,
+        "attempt_origin": (
+            "PROXY_FAULT" if fault_types & PROXY_FAULT_ORIGIN_FAULTS else "TEST_DRIVER"
+        ),
+        "same_idempotency_key": not duplicate or same_key_duplicate,
+        "parent_attempt_links": True,
+        "concurrent": bool(fault_types & CONCURRENT_FAULTS),
+        "crash_after_backend_success": bool(fault_types & CRASH_AFTER_BACKEND_SUCCESS_FAULTS),
+    }
+
+
+def _model_json(value: Any) -> Any:
+    """Serialize an SDK Pydantic model into JSON-compatible data; None stays None."""
+    if value is None:
+        return None
+    dump = getattr(value, "model_dump", None)
+    if callable(dump):
+        return dump(mode="json", exclude_none=True)
+    return value
 
 
 def build_app(
@@ -123,8 +232,21 @@ def build_app(
     if not control_token:
         raise RuntimeError("ASL_CONTROL_API_TOKEN is required")
     repo = repository or Repository()
-    run_worker = runner or execute_scripted_refund
     public_demo = os.environ.get("ASL_PUBLIC_DEMO", "false").lower() == "true"
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if os.environ.get("ASL_RECOVER_ORPHANED_RUNS", "true").lower() != "false":
+            try:
+                recovered = await asyncio.to_thread(RunStore().recover_orphaned_runs)
+            except Exception as exc:  # noqa: BLE001 - startup must survive an absent database
+                logger.warning("orphaned-run recovery skipped: %s", exc)
+            else:
+                if recovered:
+                    logger.warning(
+                        "recovered %d orphaned run(s) after worker restart", len(recovered)
+                    )
+        yield
 
     async def require_bearer(authorization: str | None = Header(default=None)) -> None:
         if not authorization or not authorization.startswith("Bearer "):
@@ -139,6 +261,7 @@ def build_app(
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        lifespan=lifespan,
     )
 
     @app.exception_handler(HTTPException)
@@ -203,6 +326,44 @@ def build_app(
             status_code=201,
             headers={"Location": f"/api/v1/targets/{target['id']}"},
         )
+
+    @app.post("/api/v1/targets/{target_id}/probe")
+    async def probe_target(target_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
+        target = repo.get_target(target_id)
+        if target is None:
+            raise HTTPException(404, "target not found")
+        _validate_target(target["endpoint"], target["environment_profile"])
+        try:
+            async with Client(target["endpoint"], mode="auto", read_timeout_seconds=10.0) as client:
+                server_info = _model_json(client.server_info)
+                capabilities = _model_json(client.server_capabilities)
+                protocol_version = client.protocol_version
+                instructions = client.instructions
+        except Exception as exc:  # any connect/protocol failure is a probe result
+            repo.record_target_probe(
+                target_id,
+                server_name=None,
+                server_version=None,
+                protocol_version=None,
+                capabilities=None,
+                instructions=None,
+                error=type(exc).__name__,
+            )
+            raise HTTPException(502, "target probe failed") from exc
+        updated = repo.record_target_probe(
+            target_id,
+            server_name=server_info.get("name") if isinstance(server_info, dict) else None,
+            server_version=(server_info.get("version") if isinstance(server_info, dict) else None),
+            protocol_version=protocol_version,
+            capabilities=capabilities if isinstance(capabilities, dict) else {},
+            instructions=instructions,
+            error=None,
+        )
+        if updated is None:
+            raise HTTPException(404, "target not found")
+        return updated
 
     @app.post("/api/v1/contracts", status_code=201)
     async def create_contract(
@@ -292,6 +453,49 @@ def build_app(
             raise HTTPException(404, "scenario not found")
         return scenario["scenario"]
 
+    @app.post("/api/v1/fault-plans/dry-run")
+    async def dry_run_fault_plan(
+        body: FaultDryRunCreate, _: None = Depends(require_bearer)
+    ) -> dict[str, Any]:
+        """Simulate event-gated fault firing without a target, run, or DB write."""
+        try:
+            _fault_plan_validator().validate(body.fault_plan)
+        except Exception as exc:
+            raise HTTPException(422, f"invalid fault plan: {exc}") from exc
+        try:
+            scheduler = DeterministicScheduler(body.fault_plan, seed=body.seed)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(422, f"invalid fault plan: {exc}") from exc
+
+        events = body.events if body.events is not None else list(DEFAULT_FAULT_DRY_RUN_EVENTS)
+        fired: list[str] = []
+        fired_ids: set[str] = set()
+        timeline: list[dict[str, Any]] = []
+        for event in events:
+            matched = scheduler.on_event(event)
+            entry: list[dict[str, Any]] = []
+            for fault in matched:
+                if fault.id not in fired_ids:
+                    fired_ids.add(fault.id)
+                    fired.append(fault.id)
+                entry.append(
+                    {
+                        "id": fault.id,
+                        "type": fault.type,
+                        "at_ms": fault.at_ms,
+                        "delay_ms": fault.delay_ms,
+                    }
+                )
+            timeline.append({"event": event, "faults": entry})
+        unmatched = [fault.id for fault in scheduler.faults if fault.id not in fired_ids]
+        return {
+            "seed": scheduler.seed,
+            "fingerprint": scheduler.fingerprint(),
+            "events": timeline,
+            "fired": fired,
+            "unmatched": unmatched,
+        }
+
     @app.get("/api/v1/runs")
     async def list_runs(
         project_id: str | None = Query(default=None),
@@ -299,6 +503,14 @@ def build_app(
         _: None = Depends(require_bearer),
     ) -> list[dict[str, Any]]:
         return repo.list_runs(project_id=project_id, state=state)
+
+    @app.get("/api/v1/matrix")
+    async def reliability_matrix(
+        project_id: str | None = Query(default=None),
+        _: None = Depends(require_bearer),
+    ) -> dict[str, Any]:
+        rows = repo.reliability_matrix(project_id)
+        return {"rows": rows, "total_runs": sum(int(row["total"]) for row in rows)}
 
     @app.post("/api/v1/runs", status_code=202)
     async def create_run(
@@ -319,35 +531,77 @@ def build_app(
         agent = dict(scenario_doc.get("agent_profile") or {})
         if body.agent_profile_override:
             agent.update(body.agent_profile_override)
-        if agent.get("adapter", "scripted") != "scripted":
-            raise HTTPException(422, "LLM agent adapter is not implemented in Gate 5")
+        adapter = str(agent.get("adapter", "scripted"))
+        llm_config: LLMConfig | None = None
+        if adapter == "llm":
+            try:
+                llm_config = LLMConfig.from_env()
+            except LLMConfigError as exc:
+                raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
+        elif adapter != "scripted":
+            raise HTTPException(422, f"unsupported agent adapter: {adapter}")
         expected = int(
             (scenario_doc.get("expected_contract") or {}).get(
                 "expected_effect_count_for_this_arm", 1
             )
         )
+        attempt_plan = _duplicate_attempt_plan(scenario_doc)
+        config_snapshot: dict[str, Any] = {
+            "scenario_hash": scenario["content_hash"],
+            "target_ref": scenario["target_id"],
+            "max_duration_seconds": body.max_duration_seconds,
+            "cost_budget_usd": body.cost_budget_usd,
+            "adapter": adapter,
+            "agent_profile": agent,
+            "attempt_plan": attempt_plan,
+        }
+        model_provider: str | None = None
+        model_name: str | None = None
+        model_version: str | None = None
+        model_parameters: dict[str, Any] | None = None
+        if llm_config is not None:
+            model_provider = MODEL_PROVIDER
+            model_name = llm_config.model
+            declared_version = agent.get("model_version")
+            model_version = str(declared_version) if declared_version else None
+            model_parameters = llm_config.parameters()
+            config_snapshot["llm"] = {
+                "provider": MODEL_PROVIDER,
+                "model": llm_config.model,
+                "prompt_version": PROMPT_VERSION,
+                "tool_schema_sha256": TOOL_SCHEMA_SHA256,
+                "cost_budget_usd": str(llm_config.cost_budget_usd),
+                "parameters": model_parameters,
+            }
         run = repo.create_run(
             project_id=scenario["project_id"],
             scenario_id=scenario["id"],
             protocol_profile=scenario["protocol_profile"],
-            agent_adapter="scripted",
+            agent_adapter=adapter,
             seed=scenario["seed"],
-            config_snapshot={
-                "scenario_hash": scenario["content_hash"],
-                "target_ref": scenario["target_id"],
-                "max_duration_seconds": body.max_duration_seconds,
-                "cost_budget_usd": body.cost_budget_usd,
-                "agent_profile": agent,
-            },
+            config_snapshot=config_snapshot,
+            model_provider=model_provider,
+            model_name=model_name,
+            model_version=model_version,
+            model_parameters=model_parameters,
+        )
+        selected_worker = runner or (
+            execute_llm_refund if adapter == "llm" else execute_scripted_refund
         )
         background_tasks.add_task(
             _run_job,
-            run_worker,
+            selected_worker,
             run["run_id"],
             target["endpoint"],
             scenario_doc["initial_state"],
             expected,
             f"run-{run['run_id']}",
+            attempts=attempt_plan["attempts"],
+            attempt_origin=attempt_plan["attempt_origin"],
+            same_idempotency_key=attempt_plan["same_idempotency_key"],
+            parent_attempt_links=attempt_plan["parent_attempt_links"],
+            concurrent=attempt_plan["concurrent"],
+            crash_after_backend_success=attempt_plan["crash_after_backend_success"],
         )
         return JSONResponse(
             run,
@@ -362,6 +616,13 @@ def build_app(
         initial_state: dict[str, Any],
         expected_effect_count: int,
         idempotency_key: str,
+        *,
+        attempts: int = 1,
+        attempt_origin: str = "TEST_DRIVER",
+        same_idempotency_key: bool = True,
+        parent_attempt_links: bool = True,
+        concurrent: bool = False,
+        crash_after_backend_success: bool = False,
     ) -> None:
         store = RunStore()
         try:
@@ -372,6 +633,12 @@ def build_app(
                 initial_state=initial_state,
                 expected_effect_count=expected_effect_count,
                 idempotency_key=idempotency_key,
+                attempts=attempts,
+                attempt_origin=attempt_origin,
+                same_idempotency_key=same_idempotency_key,
+                parent_attempt_links=parent_attempt_links,
+                concurrent=concurrent,
+                crash_after_backend_success=crash_after_backend_success,
             )
         except Exception:  # noqa: BLE001 - a crashed worker must leave ERROR, never success
             store.finalize_run(run_id, state="ERROR", result="ERROR")
@@ -495,28 +762,70 @@ def build_app(
                 "expected_effect_count_for_this_arm", 1
             )
         )
+        attempt_plan = _duplicate_attempt_plan(scenario_doc)
+        replay_agent = dict(scenario_doc.get("agent_profile") or {})
+        replay_adapter = str(replay_agent.get("adapter", "scripted"))
+        replay_llm: LLMConfig | None = None
+        if replay_adapter == "llm":
+            try:
+                replay_llm = LLMConfig.from_env()
+            except LLMConfigError as exc:
+                raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
+        elif replay_adapter != "scripted":
+            raise HTTPException(422, f"unsupported agent adapter: {replay_adapter}")
+        replay_model_parameters = replay_llm.parameters() if replay_llm is not None else None
+        replay_snapshot: dict[str, Any] = {
+            "scenario_hash": scenario["content_hash"],
+            "target_ref": target_id,
+            "replay_of_run_id": run_id,
+            "replay_mode": body.replay_mode,
+            "sandbox": fresh_state,
+            "adapter": replay_adapter,
+            "agent_profile": replay_agent,
+            "attempt_plan": attempt_plan,
+        }
+        if replay_llm is not None:
+            replay_snapshot["llm"] = {
+                "provider": MODEL_PROVIDER,
+                "model": replay_llm.model,
+                "prompt_version": PROMPT_VERSION,
+                "tool_schema_sha256": TOOL_SCHEMA_SHA256,
+                "cost_budget_usd": str(replay_llm.cost_budget_usd),
+                "parameters": replay_model_parameters,
+            }
         replay = repo.create_run(
             project_id=scenario["project_id"],
             scenario_id=scenario["id"],
             protocol_profile=scenario["protocol_profile"],
-            agent_adapter="scripted",
+            agent_adapter=replay_adapter,
             seed=scenario["seed"],
-            config_snapshot={
-                "scenario_hash": scenario["content_hash"],
-                "target_ref": target_id,
-                "replay_of_run_id": run_id,
-                "replay_mode": body.replay_mode,
-                "sandbox": fresh_state,
-            },
+            config_snapshot=replay_snapshot,
+            model_provider=MODEL_PROVIDER if replay_llm is not None else None,
+            model_name=replay_llm.model if replay_llm is not None else None,
+            model_version=(
+                str(replay_agent["model_version"])
+                if replay_llm is not None and replay_agent.get("model_version")
+                else None
+            ),
+            model_parameters=replay_model_parameters,
+        )
+        replay_worker = runner or (
+            execute_llm_refund if replay_adapter == "llm" else execute_scripted_refund
         )
         background_tasks.add_task(
             _run_job,
-            run_worker,
+            replay_worker,
             replay["run_id"],
             target["endpoint"],
             fresh_state,
             expected,
             f"replay-{replay['run_id']}",
+            attempts=attempt_plan["attempts"],
+            attempt_origin=attempt_plan["attempt_origin"],
+            same_idempotency_key=attempt_plan["same_idempotency_key"],
+            parent_attempt_links=attempt_plan["parent_attempt_links"],
+            concurrent=attempt_plan["concurrent"],
+            crash_after_backend_success=attempt_plan["crash_after_backend_success"],
         )
         return JSONResponse(
             replay,

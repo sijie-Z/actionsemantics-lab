@@ -25,6 +25,14 @@ def _control_url() -> str:
     return url.replace("postgresql+psycopg://", "postgresql://")
 
 
+_TARGET_COLUMNS = (
+    "id::text AS id, project_id::text AS project_id, name, "
+    "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at, "
+    "server_name, server_version, protocol_version, capabilities, instructions, "
+    "last_seen_at, last_probe_error, probe_count"
+)
+
+
 class Repository:
     def __init__(self, url: str | None = None) -> None:
         self.url = (url or _control_url()).replace("postgresql+psycopg://", "postgresql://")
@@ -79,8 +87,7 @@ class Repository:
                 "INSERT INTO control.targets "
                 "(project_id, name, endpoint_url, protocol_profile, auth_ref, environment_profile, approved_at) "
                 "VALUES (%s, %s, %s, %s, %s, %s, now()) "
-                "RETURNING id::text AS id, project_id::text AS project_id, name, "
-                "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at",
+                f"RETURNING {_TARGET_COLUMNS}",
                 (project_id, name, endpoint, protocol_profile, auth_ref, environment_profile),
             )
             row = cur.fetchone()
@@ -88,11 +95,7 @@ class Repository:
             return row
 
     def list_targets(self, project_id: str | None = None) -> list[dict[str, Any]]:
-        query = (
-            "SELECT id::text AS id, project_id::text AS project_id, name, "
-            "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at "
-            "FROM control.targets"
-        )
+        query = f"SELECT {_TARGET_COLUMNS} FROM control.targets"
         params: tuple[Any, ...] = ()
         if project_id is not None:
             query += " WHERE project_id = %s"
@@ -105,10 +108,50 @@ class Repository:
     def get_target(self, target_id: str) -> dict[str, Any] | None:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT id::text AS id, project_id::text AS project_id, name, "
-                "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at "
-                "FROM control.targets WHERE id = %s",
+                f"SELECT {_TARGET_COLUMNS} FROM control.targets WHERE id = %s",
                 (target_id,),
+            )
+            return cur.fetchone()
+
+    def record_target_probe(
+        self,
+        target_id: str,
+        *,
+        server_name: str | None,
+        server_version: str | None,
+        protocol_version: str | None,
+        capabilities: dict[str, Any] | None,
+        instructions: str | None,
+        error: str | None,
+    ) -> dict[str, Any] | None:
+        """Persist one discovery probe outcome and return the updated target.
+
+        A successful probe stamps ``last_seen_at`` and clears ``last_probe_error``;
+        a failed probe records only the redacted error class name.
+        """
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "UPDATE control.targets SET "
+                "server_name = COALESCE(%s, server_name), "
+                "server_version = COALESCE(%s, server_version), "
+                "protocol_version = COALESCE(%s, protocol_version), "
+                "capabilities = COALESCE(%s, capabilities), "
+                "instructions = COALESCE(%s, instructions), "
+                "last_seen_at = CASE WHEN %s THEN now() ELSE last_seen_at END, "
+                "last_probe_error = %s, "
+                "probe_count = probe_count + 1 "
+                "WHERE id = %s "
+                f"RETURNING {_TARGET_COLUMNS}",
+                (
+                    server_name,
+                    server_version,
+                    protocol_version,
+                    None if capabilities is None else Jsonb(capabilities),
+                    instructions,
+                    error is None,
+                    error,
+                    target_id,
+                ),
             )
             return cur.fetchone()
 
@@ -258,12 +301,17 @@ class Repository:
         agent_adapter: str,
         seed: int,
         config_snapshot: dict[str, Any],
+        model_provider: str | None = None,
+        model_name: str | None = None,
+        model_version: str | None = None,
+        model_parameters: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO control.runs "
-                "(project_id, scenario_id, state, protocol_profile, agent_adapter, seed, config_snapshot) "
-                "VALUES (%s, %s, 'QUEUED', %s, %s, %s, %s) "
+                "(project_id, scenario_id, state, protocol_profile, agent_adapter, seed, "
+                " config_snapshot, model_provider, model_name, model_version, model_parameters) "
+                "VALUES (%s, %s, 'QUEUED', %s, %s, %s, %s, %s, %s, %s, %s) "
                 "RETURNING id::text AS run_id, state",
                 (
                     project_id,
@@ -272,6 +320,10 @@ class Repository:
                     agent_adapter,
                     seed,
                     Jsonb(config_snapshot),
+                    model_provider,
+                    model_name,
+                    model_version,
+                    Jsonb(model_parameters or {}),
                 ),
             )
             row = cur.fetchone()
@@ -304,11 +356,56 @@ class Repository:
             cur.execute(query, tuple(params))
             return list(cur.fetchall())
 
+    def reliability_matrix(self, project_id: str | None = None) -> list[dict[str, Any]]:
+        """Aggregate run outcomes by profile, contract and fault signature.
+
+        The fault signature is the sorted, de-duplicated set of fault ``type``
+        values from ``scenario_json->'fault_plan'`` joined with ``+`` (or
+        ``none``). Runs whose result is absent or outside PASS/FAIL/UNKNOWN/
+        ERROR are counted in ``other`` and never folded into a verdict.
+        """
+        query = (
+            "SELECT r.protocol_profile, r.agent_adapter, "
+            "c.contract_id, c.version AS contract_version, f.faults, "
+            "count(*) AS total, "
+            "count(*) FILTER (WHERE r.result = 'PASS') AS pass, "
+            "count(*) FILTER (WHERE r.result = 'FAIL') AS fail, "
+            "count(*) FILTER (WHERE r.result = 'UNKNOWN') AS unknown, "
+            "count(*) FILTER (WHERE r.result = 'ERROR') AS error, "
+            "count(*) FILTER (WHERE r.result IS NULL "
+            "OR r.result NOT IN ('PASS','FAIL','UNKNOWN','ERROR')) AS other "
+            "FROM control.runs r "
+            "JOIN control.scenarios s ON s.id = r.scenario_id "
+            "JOIN control.effect_contracts c ON c.id = s.contract_id "
+            "CROSS JOIN LATERAL ("
+            "SELECT COALESCE(string_agg(fault_type, '+' ORDER BY fault_type), 'none') AS faults "
+            "FROM ("
+            "SELECT DISTINCT elem->>'type' AS fault_type "
+            "FROM jsonb_array_elements("
+            "CASE WHEN jsonb_typeof(s.scenario_json->'fault_plan') = 'array' "
+            "THEN s.scenario_json->'fault_plan' ELSE '[]'::jsonb END) AS elem "
+            "WHERE jsonb_typeof(elem) = 'object' AND elem ? 'type'"
+            ") fault_types"
+            ") f "
+        )
+        params: tuple[Any, ...] = ()
+        if project_id is not None:
+            query += "WHERE r.project_id = %s "
+            params = (project_id,)
+        query += (
+            "GROUP BY r.protocol_profile, r.agent_adapter, c.contract_id, c.version, f.faults "
+            "ORDER BY r.protocol_profile, r.agent_adapter, c.contract_id, c.version, f.faults"
+        )
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(query, params)
+            return list(cur.fetchall())
+
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT id::text AS run_id, state, result, protocol_profile, seed, "
                 "project_id::text AS project_id, scenario_id::text AS scenario_id, "
+                "agent_adapter, model_provider, model_name, model_version, model_parameters, "
                 "started_at, finished_at, config_snapshot, error_code, error_message_redacted "
                 "FROM control.runs WHERE id = %s",
                 (run_id,),

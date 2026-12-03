@@ -12,6 +12,15 @@ type Target = {
   name: string;
   endpoint: string;
   protocol_profile: string;
+  environment_profile: string;
+  server_name: string | null;
+  server_version: string | null;
+  protocol_version: string | null;
+  capabilities: Record<string, unknown> | null;
+  instructions: string | null;
+  last_seen_at: string | null;
+  last_probe_error: string | null;
+  probe_count: number;
 };
 type ContractCreated = { id: string; contract_id: string; version: number };
 type ScenarioCreated = { id: string; scenario_id: string; version: number };
@@ -89,6 +98,19 @@ function statusClass(value: string | null): string {
   if (value === "FAIL" || value === "ERROR" || value === "FAILED")
     return "badge bad";
   return "badge";
+}
+
+function capabilitySummary(
+  capabilities: Record<string, unknown> | null,
+): string {
+  const names = capabilities ? Object.keys(capabilities) : [];
+  return names.length > 0 ? names.join(", ") : "none advertised";
+}
+
+function formatTimestamp(value: string | null): string {
+  if (!value) return "Never";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
 }
 
 export default function WorkspacePage() {
@@ -199,6 +221,20 @@ export default function WorkspacePage() {
         }),
       });
       await loadProjectData(projectId);
+    });
+  }
+
+  async function probeTarget(id: string) {
+    if (!projectId) return;
+    await runAction(async () => {
+      try {
+        await apiJson<Target>(`/targets/${id}/probe`, {
+          method: "POST",
+          body: JSON.stringify({}),
+        });
+      } finally {
+        await loadProjectData(projectId);
+      }
     });
   }
 
@@ -366,6 +402,65 @@ export default function WorkspacePage() {
               </button>
             </div>
           </form>
+          {targets.length > 0 ? (
+            <table style={{ marginTop: 12 }}>
+              <thead>
+                <tr>
+                  <th>Target</th>
+                  <th>Protocol</th>
+                  <th>Server</th>
+                  <th>Last seen</th>
+                  <th>Probe</th>
+                </tr>
+              </thead>
+              <tbody>
+                {targets.map((target) => (
+                  <tr key={target.id}>
+                    <td>
+                      <div>{target.name}</div>
+                      <div className="muted mono">{target.endpoint}</div>
+                      {target.last_probe_error ? (
+                        <div className="error" style={{ marginTop: 6 }}>
+                          {target.last_probe_error}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td>
+                      <div className="mono">{target.protocol_profile}</div>
+                      <div className="muted mono">
+                        {target.protocol_version ?? "not discovered"}
+                      </div>
+                    </td>
+                    <td>
+                      <div>
+                        {target.server_name ?? "Unknown server"}
+                        {target.server_version
+                          ? ` ${target.server_version}`
+                          : ""}
+                      </div>
+                      <div className="muted">
+                        {capabilitySummary(target.capabilities)}
+                      </div>
+                    </td>
+                    <td className="mono">
+                      {formatTimestamp(target.last_seen_at)}
+                      <div className="muted">probes: {target.probe_count}</div>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => void probeTarget(target.id)}
+                      >
+                        Probe
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
           <p className="muted" style={{ marginTop: 12 }}>
             {targets.length} registered target{targets.length === 1 ? "" : "s"}.
           </p>

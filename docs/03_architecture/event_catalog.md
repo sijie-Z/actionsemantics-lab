@@ -7,6 +7,8 @@
 | Event | Producer | Lane | Trust / notes |
 |---|---|---|---|
 | `agent.action.created` | Agent Adapter / Test Driver | Agent | Explicit logical action identity; does not prove dispatch |
+| `agent.model.decision` | Real LLM Agent Adapter | Agent | Model/tool decision metadata (provider, model, version, usage, budget, prompt/schema hashes); never contains keys or raw responses, and is not proof of execution |
+| `agent.model.error` | Real LLM Agent Adapter | Agent | LLM call or preflight failed; no MCP call is made for this attempt |
 | `agent.tool_call.proposed` | Agent Adapter | Agent | Proposed call; may not reach MCP |
 | `agent.retry.decision` | Agent Adapter | Agent | Record policy and attempt origin; redact prompt content |
 | `agent.final_claim` | Agent Adapter | Agent | User-facing claim; never treated as business truth |

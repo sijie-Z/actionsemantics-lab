@@ -30,6 +30,10 @@ artifacts/
 *.sqlite
 *.db
 *.log
+*.tsbuildinfo
+
+# Agent worktrees (local only)
+.claude/worktrees/
 
 # Editors / OS
 .DS_Store

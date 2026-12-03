@@ -1,5 +1,6 @@
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_SOURCE =
+  "[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+const UUID = new RegExp(`^${UUID_SOURCE}$`, "i");
 
 type Rule = {
   method: "GET" | "POST";
@@ -11,10 +12,16 @@ const RULES: Rule[] = [
   { method: "POST", pattern: /^\/projects$/ },
   { method: "GET", pattern: /^\/targets$/ },
   { method: "POST", pattern: /^\/targets$/ },
+  {
+    method: "POST",
+    pattern: new RegExp(`^/targets/${UUID_SOURCE}/probe$`, "i"),
+  },
   { method: "POST", pattern: /^\/contracts$/ },
   { method: "GET", pattern: /^\/contracts\/[0-9a-f-]+$/i },
   { method: "POST", pattern: /^\/scenarios$/ },
   { method: "GET", pattern: /^\/scenarios\/[0-9a-f-]+$/i },
+  { method: "GET", pattern: /^\/matrix$/ },
+  { method: "POST", pattern: /^\/fault-plans\/dry-run$/ },
   { method: "GET", pattern: /^\/runs$/ },
   { method: "POST", pattern: /^\/runs$/ },
   { method: "GET", pattern: /^\/runs\/[0-9a-f-]+$/i },

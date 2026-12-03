@@ -10,7 +10,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 |---|---|---|---|---|
 | FR-001 Project create/list | 5 | ASL-0006 | DONE | `GET/POST /projects`; `test_gate5.py` |
 | FR-002 Register MCP target (URL/profile/auth_ref/allowlist) | 5 | ASL-0006 | DONE | `POST /targets`; local allowlist test |
-| FR-003 Target capability/version/last-seen | 5 | ASL-0006 (P1) | OPEN | Discovery metadata not persisted yet |
+| FR-003 Target capability/version/last-seen | 5 | ASL-0006 | DONE | Explicit probe persists server name/version, negotiated protocol, capabilities, instructions, last_seen_at, probe_count and redacted error |
 | FR-004 Default deny public/production | 5/6 | ASL-0006/0802 | PARTIAL | host allowlist implemented; SSRF/DNS recheck is Gate 6 |
 
 ## 2. MCP Proxy / Protocol Adapter
@@ -21,7 +21,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-011 Header/Body validation, Base64 sentinel | 2 | ASL-0202 | DONE | `test_gate2.py`; `-32020` |
 | FR-012 Protocol version/JSON-RPC/method/timestamps | 2/4 | ASL-0201/0404 | DONE | run events + `control.mcp_requests` |
 | FR-013 Modern request-scoped SSE cancel | 0 | ASL-0102 | DONE | Gate 0 cancel tests |
-| FR-014 Legacy session/cancel | 0/2 | ASL-0204 | PARTIAL | legacy client through proxy; legacy GET back-channel not proxied |
+| FR-014 Legacy session/cancel | 0/2 | ASL-0204 | DONE (proxy limitation documented) | legacy client through proxy basic call + notifications/cancelled reach upstream; GET back-channel/DELETE not proxied (405) |
 | FR-015 Transparent no-fault path | 2 | ASL-0201 | DONE | Gate 2 proxy tests; body hash compare |
 | FR-016 Cancellation attempted/observed/effective/unknown | 0/2 | ASL-0203 | PARTIAL | Gate 2 cancel is provider-layer; full transport→provider chain is Gate 5/6 |
 
@@ -35,10 +35,10 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-023 Gateway cancellation | 2 | ASL-0305 | PARTIAL | provider cancel + Gate 0 SSE cancel; combined chain open |
 | FR-024 Post-commit response loss | 2 | ASL-0303 | DONE | 1 effect, caller 504 |
 | FR-025 Detached late commit + read lag | 2 | ASL-0304 | DONE | ACCEPTED→IN_FLIGHT→COMMITTED; read lag |
-| FR-026 Duplicate delivery | 2 | ASL-0306 (P1) | OPEN | P1 |
+| FR-026 Duplicate delivery | 2 | ASL-0306 | DONE | Same-key duplicate delivery / logical retry: one effect and PASS; distinct attempt/request IDs recorded |
 | FR-027 Same-key/different payload | 3 | ASL-0403 | DONE | Gate 1 mismatch test |
-| FR-028 Concurrent write/partial commit | 3 | ASL-0306 (P1) | OPEN | P1 |
-| FR-029 Fault plan dry-run | 2 | ASL-0301 (P1) | OPEN | P1 |
+| FR-028 Concurrent write/partial commit | 3 | ASL-0306 | DONE | Wall-clock concurrent attempts; `crash_after_backend_success_before_response_record` produces Oracle effect 1 but local ERROR/UNKNOWN, never PASS |
+| FR-029 Fault plan dry-run | 2 | ASL-0301 | DONE | `POST /fault-plans/dry-run` validates and simulates firing without a target or DB write; `/faults` UI |
 
 ## 4. Effect Contract
 
@@ -59,7 +59,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-041 baseline/final scoped snapshot | 4 | ASL-0405 | DONE | RunStore snapshots; Gate 4 delta test |
 | FR-042 actual count/status/amount | 1 | ASL-0405 | DONE | OracleReader |
 | FR-043 evidence source/observed_at/confidence | 1 | ASL-0405 | DONE | snapshot fields |
-| FR-044 generic Oracle Adapter | 3 | ASL-0405 (P1) | OPEN | P1 |
+| FR-044 generic Oracle Adapter | 3 | ASL-0405 | DONE | Pluggable `OracleAdapter`: default PostgreSQL reader + optional local-only HTTP adapter; run/order scope; unavailable -> UNKNOWN |
 | FR-045 Oracle creds not exposed | 1 | ASL-0407 | DONE | subprocess import test; Gate 6 container test still needed |
 
 ## 6. Correlation
@@ -70,7 +70,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-051 deterministic context/business entity link | 4 | ASL-0404 | DONE | logical_action + refund_case_id |
 | FR-052 protocol + business dual track | 4/5 | ASL-0404/0602 | DONE | `/runs/{id}/timeline` |
 | FR-053 link_method/confidence labels | 4 | ASL-0404 | DONE | events; weakest aggregation in evaluator |
-| FR-054 OTel trace/span optional, not identity | 4 | ASL-0404 (P1) | PARTIAL | columns/store exist; dedicated non-identity test missing |
+| FR-054 OTel trace/span optional, not identity | 4 | ASL-0404 | DONE | same trace/span across distinct actions stays separate; same action across traces stays one action; timeline/report use explicit fields |
 
 ## 7. Run / Report / Replay / CI
 
@@ -83,16 +83,16 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-064 Replay fixed fault plan/fresh state | 5 | ASL-0604 | DONE | provisioning creates `CASE/ORDER/PAY-REPLAY-*` per replay; replay PASS; original effects immutable |
 | FR-065 Replay prevents real side effects | 5 | ASL-0604 | DONE | local/docker target required; INSERT-only sandbox role; no production target |
 | FR-066 JUnit / Pytest case export | 5 | ASL-0704 | DONE | JUnit XML + executable generated Pytest case (subprocess test) |
-| FR-067 GitHub Actions example | 5 | ASL-0801 | PARTIAL | CI exists; no remote/branch protection yet |
-| FR-068 static read-only demo | 5 | ASL-0804 (P1) | OPEN | P1 |
+| FR-067 GitHub Actions example | 5 | ASL-0801 | DONE | Public repo, 9 required checks, real-stack job, CodeQL/secret scanning, branch protection |
+| FR-068 static read-only demo | 5 | ASL-0804 / ASL-0902 | DONE | `/demo` renders bundled synthetic run data; no API key, Control API call, or target execution |
 
 ## 8. Agent Adapter
 
 | FR | Gate | Task | Status | Evidence / gap |
 |---|---|---|---|---|
 | FR-070 deterministic adapter | 4/5 | ASL-0501 | DONE | scripted worker |
-| FR-071 real LLM adapter | 5 | ASL-0502 (P1) | OPEN | P1, not a Gate condition |
-| FR-072 compare client/agent profiles | 5 | ASL-0502 (P1) | OPEN | P1 |
+| FR-071 real LLM adapter | 5 | ASL-0502 | DONE (optional observation lane) | Anthropic Messages tool-call adapter, server-side key, finite budget/timeout, model/version/usage recorded; mocked tests only, no paid call in CI |
+| FR-072 compare client/agent profiles | 5 | ASL-0703 | DONE | Reliability Matrix groups runs by protocol profile, agent adapter, contract and fault signature |
 | FR-073 Locus adapter | 7 | ASL-0503 (P2) | OPEN | research-only |
 
 ## 9. Non-functional requirements (summary)

@@ -34,7 +34,7 @@ Rules:
 4. `develop` is the integration branch. `main` only receives a release merge.
 5. No force-push to shared branches; no direct commits to `main`.
 
-Current remote: `github.com/sijie-Z/actionsemantics-lab` (public). `develop` and `main` are protected: required checks `lint,typecheck,test,integration,contract,compose,node`, PR required, force-push/deletion disabled.
+Current remote: `github.com/sijie-Z/actionsemantics-lab` (public). `develop` and `main` are protected: required checks `lint,typecheck,test,integration,contract,compose,node,supply-chain,real-stack`, PR required, force-push/deletion disabled.
 
 ## 3. Supervisor × Executor loop
 
