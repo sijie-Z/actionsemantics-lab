@@ -65,11 +65,11 @@ The integration job starts the local PostgreSQL 17.6 Compose service, applies Al
 | compose | Compose config validation |
 | supply-chain | SBOM/license snapshot check + tracked-file secret scan |
 | node | pnpm lint/build/web tests + BFF e2e |
-| real-stack | full Compose stack + Playwright browser PASS check (new; not yet a required context) |
+| real-stack | full Compose stack + Playwright browser PASS check (required 9th context) |
 
 Observed on GitHub after release polish:
 
-- `develop`/`main` pushes and PRs: 8/8 required checks green.
+- PR #16: 9/9 required checks green, including `real-stack` (1m54s) and CodeQL JavaScript/TypeScript.
 - Tag `v0.1.0-rc.1`: the same CI workflow ran and passed.
 - CodeQL default setup: `actions` + `python`, 0 open alerts after the validator
   logging fix.
@@ -85,7 +85,7 @@ Observed on GitHub after release polish:
 
 ## Limitations
 
-- The `real-stack` job is additive and not yet a required branch-protection context; promote it only after its first green GitHub run.
-- CodeQL JS/TS is not verified on GitHub until the new workflow runs.
+- `real-stack` is now a required branch-protection context; it runs a full Compose build and may be the long pole.
+- CodeQL JS/TS is verified on GitHub (PR #16 Analyze (javascript-typescript): success).
 - Worker recovery marks orphaned runs `ERROR`/`UNKNOWN`; it intentionally does not auto-retry the effect.
 - CI uses test-only local passwords and a synthetic Payment Simulator; no production secrets.

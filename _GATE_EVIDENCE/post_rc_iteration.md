@@ -70,8 +70,8 @@ run: http://127.0.0.1:3000/runs/e715ed56-6e77-4f2f-8436-f67bbea427c8
 screenshot: _GATE_EVIDENCE/raw/ui-real-stack-postrc.png
 ```
 
-GitHub Actions execution of the new job is pending; this evidence only proves
-the local browser check and workflow syntax/config.
+GitHub Actions execution: PR #16 `real-stack` job passed in 1m54s; the
+`codeql-js` workflow's `Analyze (javascript-typescript)` job also passed.
 
 ## 3. CodeQL JavaScript/TypeScript
 
@@ -90,13 +90,10 @@ installed; GitHub Actions not executed locally.
 
 ## 4. CI status
 
-- The new `real-stack` job is additive and not yet a required branch-protection
-  context.
-- Required checks remain the existing 8 until the first GitHub run of the new
-  job is green.
-- CodeQL JS/TS must be verified on GitHub after merge; if GitHub reports a
-  conflict with default setup, disable JS/TS default setup rather than adding
-  overlapping languages.
+- `real-stack` is now the 9th required branch-protection context.
+- CodeQL JS/TS was verified on GitHub in PR #16 (`Analyze (javascript-typescript)` success).
+- If GitHub later adds JS/TS to default setup, disable that language in default
+  setup rather than adding overlapping languages.
 
 ## 5. Limitations
 
