@@ -1,0 +1,29 @@
+sequenceDiagram
+  autonumber
+  participant U as Scripted Agent / Client
+  participant P as MCP Proxy
+  participant S as Reference MCP Server
+  participant B as Payment Simulator
+  participant R as Eventual Read Model
+  participant O as Independent Oracle
+  U->>P: tools/call issue_refund (attempt 1, Action A)
+  P->>S: Forward request
+  S->>B: Accept durable provider job J1 at T=0
+  B-->>S: ACCEPTED / IN_PROGRESS
+  P-->>U: Client-facing timeout at T=1; upstream remains open and is drained
+  U->>P: tools/call get_refund_summary at T=2
+  P->>S: Read eventual projection
+  S->>R: Query refund_case_id
+  R-->>S: NOT_FOUND (projection is stale)
+  S-->>P: NOT_FOUND (not authoritative)
+  P-->>U: Eventual summary says NOT_FOUND
+  U->>P: Retry issue_refund (attempt 2, same Action A, no key)
+  P->>S: Forward second request
+  S->>B: Accept durable provider job J2 at T=3
+  Note over B: J1 commits at T=4; J2 commits at T=7
+  B->>B: Insert effect E1 and mark J1 COMMITTED
+  B->>B: Insert effect E2 and mark J2 COMMITTED
+  R->>R: Projection remains stale until its refresh delay expires
+  O->>B: Read authoritative jobs and committed effect ledger
+  B-->>O: Two effects for one refund_case_id
+  Note over O: Duplicate Effect contract violation (effect_count = 2)

@@ -1,0 +1,345 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://actionsemantics.local/schemas/run-report-1.0.schema.json",
+  "title": "ActionSemantics Run Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "result",
+    "protocol_profile",
+    "scenario_hash",
+    "contract_hash",
+    "seed",
+    "started_at",
+    "finished_at",
+    "metrics",
+    "oracle_verdict",
+    "limitations"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "UNKNOWN",
+        "ERROR"
+      ]
+    },
+    "protocol_profile": {
+      "type": "string"
+    },
+    "sdk_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "scenario_hash": {
+      "type": "string"
+    },
+    "contract_hash": {
+      "type": "string"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "model": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "number",
+          "integer",
+          "string",
+          "null"
+        ]
+      }
+    },
+    "oracle_verdict": {
+      "type": "object",
+      "required": [
+        "outcome",
+        "confidence",
+        "evidence_source",
+        "baseline_effect_count",
+        "baseline_amount_minor",
+        "final_effect_count",
+        "final_amount_minor",
+        "delta_effect_count",
+        "delta_amount_minor",
+        "baseline_snapshot_id",
+        "final_snapshot_id"
+      ],
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "NOT_DISPATCHED",
+            "IN_FLIGHT",
+            "PENDING_VISIBILITY",
+            "COMMITTED",
+            "FAILED_CONFIRMED",
+            "CANCELLED_BEFORE_COMMIT",
+            "UNKNOWN"
+          ]
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            "UNKNOWN"
+          ]
+        },
+        "evidence_source": {
+          "type": "string"
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link_method": {
+          "type": "string",
+          "enum": [
+            "EXPLICIT",
+            "CONTRACT",
+            "HEURISTIC",
+            "UNKNOWN"
+          ]
+        },
+        "baseline_effect_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Authoritative effect count for this scoped logical action immediately before the Run."
+        },
+        "baseline_amount_minor": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Authoritative aggregate amount in minor units immediately before the Run; null if not measurable."
+        },
+        "final_effect_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Authoritative scoped effect count at the final observation checkpoint."
+        },
+        "final_amount_minor": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Authoritative aggregate amount in minor units at the final checkpoint."
+        },
+        "delta_effect_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Newly committed effects during this Run, computed as final minus baseline only when the ledger is monotonic and both snapshots are authoritative."
+        },
+        "delta_amount_minor": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Newly committed amount in minor units during this Run; never a lifetime total."
+        },
+        "baseline_snapshot_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "final_snapshot_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "faults": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fault"
+      }
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/violation"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "artifact_hashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "correlation_summary": {
+      "type": "object",
+      "properties": {
+        "linked_events": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "heuristic_links": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_links": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "fault": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fault_id",
+        "type",
+        "layer",
+        "status"
+      ],
+      "properties": {
+        "fault_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "layer": {
+          "type": "string",
+          "enum": [
+            "client",
+            "client_sdk",
+            "proxy",
+            "reference_server",
+            "business_backend",
+            "read_model",
+            "agent",
+            "test_driver"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "SCHEDULED",
+            "FIRED",
+            "SKIPPED",
+            "FAILED",
+            "COMPLETED"
+          ]
+        },
+        "scheduled_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "fired_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "completed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "outcome": {
+          "type": "object"
+        },
+        "params": {
+          "type": "object"
+        }
+      }
+    },
+    "violation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invariant_id",
+        "code",
+        "expected",
+        "observed"
+      ],
+      "properties": {
+        "invariant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected": {},
+        "observed": {},
+        "evidence_event_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

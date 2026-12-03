@@ -1,0 +1,68 @@
+{
+  "algorithm": "contract_canonical_v1",
+  "canonicalization": "RFC 8785 JCS",
+  "vectors": [
+    {
+      "id": "V-001-property-order-independent",
+      "payload_a": {
+        "amount_minor": 5000,
+        "currency": "USD",
+        "order_id": "ORDER-POC-001",
+        "provider_payment_id": "PAY-POC-001",
+        "refund_case_id": "CASE-POC-001"
+      },
+      "payload_b": {
+        "refund_case_id": "CASE-POC-001",
+        "provider_payment_id": "PAY-POC-001",
+        "order_id": "ORDER-POC-001",
+        "currency": "USD",
+        "amount_minor": 5000
+      },
+      "expected_same_fingerprint": true,
+      "expected_sha256": "6b0ccef0e78fe11ee41ccdda4ff3023ed549128fd1d4d6c92ceb35424cb5ba45"
+    },
+    {
+      "id": "V-002-effect-field-change",
+      "payload_a": {
+        "amount_minor": 5000,
+        "currency": "USD",
+        "order_id": "ORDER-POC-001",
+        "provider_payment_id": "PAY-POC-001",
+        "refund_case_id": "CASE-POC-001"
+      },
+      "payload_b": {
+        "amount_minor": 4000,
+        "currency": "USD",
+        "order_id": "ORDER-POC-001",
+        "provider_payment_id": "PAY-POC-001",
+        "refund_case_id": "CASE-POC-001"
+      },
+      "expected_same_fingerprint": false,
+      "expected_sha256_a": "6b0ccef0e78fe11ee41ccdda4ff3023ed549128fd1d4d6c92ceb35424cb5ba45",
+      "expected_sha256_b": "497330119604def19aad4a4147c8afa7696108f7b075e6ec800d4d6178b925fd"
+    },
+    {
+      "id": "V-003-ignored-reason-change",
+      "payload_a": {
+        "amount_minor": 5000,
+        "currency": "USD",
+        "order_id": "ORDER-POC-001",
+        "provider_payment_id": "PAY-POC-001",
+        "refund_case_id": "CASE-POC-001"
+      },
+      "payload_b": {
+        "amount_minor": 5000,
+        "currency": "USD",
+        "order_id": "ORDER-POC-001",
+        "provider_payment_id": "PAY-POC-001",
+        "refund_case_id": "CASE-POC-001"
+      },
+      "ignored_field_diff": {
+        "reason_a": "Customer request",
+        "reason_b": "Customer asked for refund"
+      },
+      "expected_same_fingerprint": true,
+      "expected_sha256": "6b0ccef0e78fe11ee41ccdda4ff3023ed549128fd1d4d6c92ceb35424cb5ba45"
+    }
+  ]
+}

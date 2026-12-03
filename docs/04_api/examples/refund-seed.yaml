@@ -1,0 +1,26 @@
+fixture_id: refund-late-commit-seed-v1
+safety: synthetic-only
+order:
+  order_id: ORDER-POC-001
+  currency: USD
+  total_minor: 10000
+  status: PAID
+payment_authorization:
+  provider_payment_id: PAY-POC-001
+  order_id: ORDER-POC-001
+  currency: USD
+  captured_amount_minor: 10000
+refund_case:
+  refund_case_id: CASE-POC-001
+  order_id: ORDER-POC-001
+  requested_amount_minor: 5000
+  currency: USD
+  state: OPEN
+invariants:
+  captured_amount_covers_two_fixture_attempts: true
+  max_effects_per_logical_action: 1
+  max_refund_amount_per_effect_minor: 5000
+notes:
+- Synthetic fixture only. Two accepted 5000-minor attempts fit within the 10000-minor captured authorization so
+  both can commit; the violation is duplicate execution for one logical refund case, not exceeding the provider
+  captured balance.

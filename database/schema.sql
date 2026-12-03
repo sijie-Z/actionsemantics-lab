@@ -1,0 +1,300 @@
+-- ActionSemantics Lab initial PostgreSQL schema reference snapshot.
+-- Implementation must translate/reconcile this baseline into Alembic revision 0001.
+-- Once Alembic is active, apply migrations only; do NOT run this snapshot as a second schema writer.
+-- Database is local test-only. Use separate service roles for control plane, payment simulator and read-only Oracle.
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE SCHEMA IF NOT EXISTS control;
+CREATE SCHEMA IF NOT EXISTS business;
+CREATE SCHEMA IF NOT EXISTS provider;
+
+CREATE TABLE IF NOT EXISTS control.projects (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+    description TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS control.targets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL REFERENCES control.projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    target_type TEXT NOT NULL DEFAULT 'mcp_streamable_http',
+    endpoint_url TEXT NOT NULL,
+    protocol_profile TEXT NOT NULL CHECK (protocol_profile IN ('mcp-http-2026-07-28', 'mcp-http-2025-11-25')),
+    auth_ref TEXT,
+    environment_profile TEXT NOT NULL DEFAULT 'local' CHECK (environment_profile IN ('local','docker_compose','approved_staging')),
+    approved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS control.effect_contracts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL REFERENCES control.projects(id) ON DELETE CASCADE,
+    contract_id TEXT NOT NULL,
+    version INTEGER NOT NULL CHECK (version > 0),
+    operation TEXT NOT NULL,
+    tool_name TEXT NOT NULL,
+    contract_json JSONB NOT NULL,
+    content_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (project_id, contract_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS control.scenarios (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL REFERENCES control.projects(id) ON DELETE CASCADE,
+    target_id UUID NOT NULL REFERENCES control.targets(id),
+    contract_id UUID NOT NULL REFERENCES control.effect_contracts(id),
+    name TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
+    protocol_profile TEXT NOT NULL CHECK (protocol_profile IN ('mcp-http-2026-07-28', 'mcp-http-2025-11-25')),
+    seed BIGINT NOT NULL CHECK (seed >= 0),
+    scenario_json JSONB NOT NULL,
+    content_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (project_id, name, version)
+);
+
+CREATE TABLE IF NOT EXISTS control.runs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL REFERENCES control.projects(id),
+    scenario_id UUID NOT NULL REFERENCES control.scenarios(id),
+    state TEXT NOT NULL CHECK (state IN ('QUEUED','PREPARING','RUNNING','CANCEL_REQUESTED','FINALIZING','COMPLETED','FAILED','UNKNOWN','ERROR','CANCELLED')),
+    result TEXT CHECK (result IN ('PASS','FAIL','UNKNOWN','ERROR')),
+    protocol_profile TEXT NOT NULL,
+    agent_adapter TEXT NOT NULL,
+    model_provider TEXT,
+    model_name TEXT,
+    model_version TEXT,
+    model_parameters JSONB NOT NULL DEFAULT '{}'::jsonb,
+    seed BIGINT NOT NULL,
+    config_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+    last_sequence BIGINT NOT NULL DEFAULT 0,
+    started_at TIMESTAMPTZ,
+    finished_at TIMESTAMPTZ,
+    error_code TEXT,
+    error_message_redacted TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS control.logical_actions (
+    id TEXT PRIMARY KEY,
+    run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
+    operation TEXT NOT NULL,
+    business_identity JSONB NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('CREATED','DISPATCHED','IN_FLIGHT','PENDING_VISIBILITY','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT','UNKNOWN')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS control.attempts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    logical_action_id TEXT NOT NULL REFERENCES control.logical_actions(id) ON DELETE CASCADE,
+    attempt_no INTEGER NOT NULL CHECK (attempt_no > 0),
+    status TEXT NOT NULL,
+    idempotency_key_fingerprint TEXT,
+    attempt_origin TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (attempt_origin IN ('AGENT','CLIENT_SDK','PROXY_FAULT','TEST_DRIVER','OPERATOR','UNKNOWN')),
+    parent_attempt_id UUID REFERENCES control.attempts(id) ON DELETE SET NULL,
+    started_at TIMESTAMPTZ,
+    finished_at TIMESTAMPTZ,
+    UNIQUE (logical_action_id, attempt_no)
+);
+
+CREATE TABLE IF NOT EXISTS control.mcp_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    attempt_id UUID REFERENCES control.attempts(id) ON DELETE SET NULL,
+    protocol_profile TEXT NOT NULL,
+    jsonrpc_request_id JSONB CHECK (jsonrpc_request_id IS NULL OR jsonb_typeof(jsonrpc_request_id) IN ('string','number')),
+    method TEXT NOT NULL,
+    tool_name TEXT,
+    header_method TEXT,
+    header_name TEXT,
+    headers_redacted JSONB NOT NULL DEFAULT '{}'::jsonb,
+    body_fingerprint TEXT,
+    request_started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    response_finished_at TIMESTAMPTZ,
+    client_disconnect_at TIMESTAMPTZ,
+    upstream_disconnect_at TIMESTAMPTZ,
+    cancellation_observed BOOLEAN,
+    protocol_violation_code TEXT
+);
+
+CREATE TABLE IF NOT EXISTS control.server_executions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    mcp_request_record_id UUID REFERENCES control.mcp_requests(id) ON DELETE SET NULL,
+    component_name TEXT NOT NULL,
+    phase TEXT NOT NULL,
+    phase_started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    phase_finished_at TIMESTAMPTZ,
+    cancellation_observed_at TIMESTAMPTZ,
+    commit_marker TEXT,
+    attributes JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE TABLE IF NOT EXISTS control.run_events (
+    event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
+    sequence_no BIGINT NOT NULL,
+    event_type TEXT NOT NULL,
+    occurred_at TIMESTAMPTZ NOT NULL,
+    observed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    source_component TEXT NOT NULL,
+    attempt_origin TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (attempt_origin IN ('AGENT','CLIENT_SDK','PROXY_FAULT','TEST_DRIVER','OPERATOR','UNKNOWN')),
+    logical_action_id TEXT,
+    attempt_id UUID,
+    mcp_request_record_id UUID REFERENCES control.mcp_requests(id) ON DELETE SET NULL,
+    jsonrpc_request_id JSONB CHECK (jsonrpc_request_id IS NULL OR jsonb_typeof(jsonrpc_request_id) IN ('string','number')),
+    server_execution_id UUID,
+    effect_id UUID,
+    trace_id TEXT,
+    span_id TEXT,
+    protocol_revision TEXT,
+    link_method TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (link_method IN ('EXPLICIT','CONTRACT','HEURISTIC','UNKNOWN')),
+    confidence TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (confidence IN ('HIGH','MEDIUM','LOW','UNKNOWN')),
+    redacted BOOLEAN NOT NULL DEFAULT TRUE,
+    attributes JSONB NOT NULL DEFAULT '{}'::jsonb,
+    UNIQUE (run_id, sequence_no)
+);
+CREATE INDEX IF NOT EXISTS ix_run_events_run_sequence ON control.run_events(run_id, sequence_no);
+CREATE INDEX IF NOT EXISTS ix_run_events_action ON control.run_events(logical_action_id);
+
+CREATE TABLE IF NOT EXISTS control.oracle_snapshots (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
+    logical_action_id TEXT,
+    checkpoint TEXT NOT NULL,
+    observed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    source TEXT NOT NULL,
+    confidence TEXT NOT NULL CHECK (confidence IN ('HIGH','MEDIUM','LOW','UNKNOWN')),
+    snapshot_hash TEXT,
+    snapshot_json JSONB NOT NULL,
+    outcome TEXT NOT NULL CHECK (outcome IN ('NOT_DISPATCHED','IN_FLIGHT','PENDING_VISIBILITY','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT','UNKNOWN'))
+);
+
+CREATE TABLE IF NOT EXISTS control.fault_executions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
+    fault_id TEXT NOT NULL,
+    injection_layer TEXT NOT NULL CHECK (injection_layer IN ('CLIENT','CLIENT_SDK','PROXY','REFERENCE_SERVER','BUSINESS_BACKEND','READ_MODEL','AGENT','TEST_DRIVER')),
+    fault_type TEXT NOT NULL,
+    scheduled_at TIMESTAMPTZ,
+    fired_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+    seed BIGINT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('SCHEDULED','FIRED','SKIPPED','FAILED','COMPLETED')),
+    outcome_json JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE TABLE IF NOT EXISTS control.artifacts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('HTML_REPORT','JSON_REPORT','JUNIT_XML','REPLAY_BUNDLE','EVENT_EXPORT')),
+    storage_key TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    redaction_profile TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Business reference environment. Use distinct DB role from the control plane.
+CREATE TABLE IF NOT EXISTS business.orders (
+    order_id TEXT PRIMARY KEY,
+    currency CHAR(3) NOT NULL,
+    total_minor BIGINT NOT NULL CHECK (total_minor >= 0),
+    status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS business.refund_cases (
+    refund_case_id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL REFERENCES business.orders(order_id),
+    requested_amount_minor BIGINT NOT NULL CHECK (requested_amount_minor > 0),
+    currency CHAR(3) NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('OPEN','PENDING','COMMITTED','FAILED','CANCELLED_BEFORE_COMMIT','UNKNOWN')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- The reference MCP Server is intentionally a thin adapter in the MVP 2x2 experiment.
+-- It does not deduplicate locally; provider idempotency is the isolated key-delivery factor.
+-- A local MCP-server ledger can be added as a separate P1 experimental profile, never silently
+-- enabled in the baseline because it would confound the provider-idempotency comparison.
+
+-- Provider simulator is a separate service/process and DB login boundary. The MVP shares
+-- one local PostgreSQL instance, so this is not physical database failure-domain isolation.
+-- The simulator owns payment authorizations, key digests and the authoritative effect ledger.
+-- Raw idempotency keys are never persisted; store a keyed HMAC digest in idempotency_key_digest.
+CREATE TABLE IF NOT EXISTS provider.payment_authorizations (
+    provider_payment_id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL,
+    currency CHAR(3) NOT NULL,
+    captured_amount_minor BIGINT NOT NULL CHECK (captured_amount_minor > 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS provider.refund_jobs (
+    provider_operation_id TEXT PRIMARY KEY,
+    refund_case_id TEXT NOT NULL,
+    order_id TEXT NOT NULL,
+    provider_payment_id TEXT NOT NULL REFERENCES provider.payment_authorizations(provider_payment_id),
+    amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+    currency CHAR(3) NOT NULL,
+    idempotency_key_digest TEXT,
+    payload_hash TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('ACCEPTED','IN_PROGRESS','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT','UNKNOWN')),
+    accepted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    scheduled_commit_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+    completed_effect_id UUID
+);
+CREATE INDEX IF NOT EXISTS ix_provider_refund_jobs_case ON provider.refund_jobs(refund_case_id, accepted_at);
+
+CREATE TABLE IF NOT EXISTS provider.idempotency_records (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    provider_scope TEXT NOT NULL,
+    idempotency_key_digest TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('IN_PROGRESS','COMMITTED','REJECTED')),
+    effect_id UUID,
+    response_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (provider_scope, idempotency_key_digest)
+);
+
+CREATE TABLE IF NOT EXISTS provider.refund_effects (
+    effect_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    refund_case_id TEXT NOT NULL,
+    order_id TEXT NOT NULL,
+    provider_payment_id TEXT NOT NULL REFERENCES provider.payment_authorizations(provider_payment_id),
+    amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+    currency CHAR(3) NOT NULL,
+    provider_scope TEXT NOT NULL,
+    provider_idempotency_key_digest TEXT,
+    provider_payload_hash TEXT NOT NULL,
+    provider_operation_id TEXT NOT NULL UNIQUE REFERENCES provider.refund_jobs(provider_operation_id),
+    committed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_provider_refund_effect_case ON provider.refund_effects(refund_case_id, committed_at);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_provider_refund_effect_idempotency_key
+    ON provider.refund_effects(provider_scope, provider_idempotency_key_digest)
+    WHERE provider_idempotency_key_digest IS NOT NULL;
+DO $$ BEGIN
+    ALTER TABLE provider.idempotency_records
+      ADD CONSTRAINT fk_provider_idempotency_effect
+      FOREIGN KEY (effect_id) REFERENCES provider.refund_effects(effect_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+    ALTER TABLE provider.refund_jobs
+      ADD CONSTRAINT fk_provider_refund_job_completed_effect
+      FOREIGN KEY (completed_effect_id) REFERENCES provider.refund_effects(effect_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+CREATE TABLE IF NOT EXISTS business.refund_read_model (
+    refund_case_id TEXT PRIMARY KEY REFERENCES business.refund_cases(refund_case_id),
+    visible_effect_count INTEGER NOT NULL DEFAULT 0,
+    visible_amount_minor BIGINT NOT NULL DEFAULT 0,
+    visible_status TEXT NOT NULL DEFAULT 'NOT_VISIBLE',
+    refreshed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Service LOGIN roles and grants are defined in database/roles.sql.

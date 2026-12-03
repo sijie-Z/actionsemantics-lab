@@ -1,0 +1,7 @@
+competitor,tested_date,version_or_commit,license_checked,quickstart_run,protocol_revision,stream_close_cancel_observed,server_commit_phase_hook,late_commit_read_lag,independent_oracle,action_to_effect_correlation,replay_determinism,report_artifact,exact_workflow_pass,limitations,evidence_path
+Agent Effects Testkit,,,,,,,,,,,,,,,
+CATT,,,,,,,,,,,,,,,
+MCP Failure Lab,,,,,,,,,,,,,,,
+AgentCheck,,,,,,,,,,,,,,,
+LIMBO,,,,,,,,,,,,,,,
+IdempotencyBench,,,,,,,,,,,,,,,

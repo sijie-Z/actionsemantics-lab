@@ -1,0 +1,19 @@
+erDiagram
+  PROJECT ||--o{ TARGET : registers
+  PROJECT ||--o{ EFFECT_CONTRACT : owns
+  PROJECT ||--o{ SCENARIO : defines
+  SCENARIO ||--o{ RUN : executes
+  RUN ||--o{ LOGICAL_ACTION : contains
+  LOGICAL_ACTION ||--o{ ATTEMPT : has
+  ATTEMPT ||--o{ MCP_REQUEST : sends
+  MCP_REQUEST ||--o{ SERVER_EXECUTION : enters
+  LOGICAL_ACTION ||--o{ ORACLE_SNAPSHOT : observed_as
+  LOGICAL_ACTION ||--o{ BUSINESS_EFFECT : causes
+  RUN ||--o{ RUN_EVENT : records
+  RUN ||--o{ FAULT_EXECUTION : injects
+  RUN ||--o{ ARTIFACT : exports
+  REFUND_CASE ||--o{ PROVIDER_REFUND_JOB : accepted_as
+  REFUND_CASE ||--o{ BUSINESS_EFFECT : commits
+  PROVIDER_REFUND_JOB ||--o| BUSINESS_EFFECT : produces
+  PROVIDER_REFUND_JOB ||--o| IDEMPOTENCY_RECORD : deduplicated_by
+  REFUND_CASE ||--o{ IDEMPOTENCY_RECORD : protects

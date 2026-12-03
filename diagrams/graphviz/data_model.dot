@@ -1,0 +1,32 @@
+digraph DataModel {
+  graph [rankdir=LR, bgcolor="white", pad="0.25", nodesep="0.32", ranksep="0.62", compound=true, fontname="Inter", label="Core Data Model — Control, Business and Provider", labelloc=t, fontsize=21, fontcolor="#14243A"];
+  node [shape=record, style="filled", fontname="Inter", fontsize=8.5, color="#C7D2E0", penwidth=1.0, margin="0.10,0.07", fontcolor="#172B45"];
+  edge [color="#64748B", penwidth=1.1, arrowsize=0.65, fontname="Inter", fontsize=8];
+  subgraph cluster_control { label="Control Plane"; style="rounded"; color="#6A9BE8"; bgcolor="#F8FBFF";
+    Project [label="{Project|id · name}", fillcolor="#EAF2FF"];
+    Target [label="{Target|id · endpoint_url · protocol_profile\nenvironment_profile · auth_ref}", fillcolor="#EAF2FF"];
+    Contract [label="{EffectContract|id · version · invariants}", fillcolor="#EAF2FF"];
+    Scenario [label="{Scenario|id · version · seed · fault_plan}", fillcolor="#EAF2FF"];
+    Run [label="{Run|id · state · result · protocol_profile}", fillcolor="#EAF2FF"];
+    Action [label="{LogicalAction|id · refund_case_id · status}", fillcolor="#F1ECFF"];
+    Attempt [label="{Attempt|id · action_id · origin}", fillcolor="#F1ECFF"];
+    Request [label="{McpRequest|record_id · jsonrpc_id · method · tool}", fillcolor="#F1ECFF"];
+    Execution [label="{ServerExecution|id · phase · cancel_observed}", fillcolor="#F1ECFF"];
+    Event [label="{RunEvent|event_id · sequence · evidence links}", fillcolor="#F1ECFF"];
+    Snapshot [label="{OracleSnapshot|id · checkpoint · outcome}", fillcolor="#F1ECFF"];
+  }
+  subgraph cluster_business { label="Business Fixture"; style="rounded"; color="#D5B35A"; bgcolor="#FFFCF5";
+    Order [label="{Order|order_id · total_minor · status}", fillcolor="#FFF8E8"];
+    Case [label="{RefundCase|refund_case_id · order_id · amount_minor}", fillcolor="#FFF8E8"];
+    Projection [label="{RefundReadModel|visible_effect_count · refreshed_at\n(eventual; not authoritative)}", fillcolor="#FFF8E8"];
+  }
+  subgraph cluster_provider { label="Payment Simulator / Provider"; style="rounded"; color="#54AD82"; bgcolor="#F8FFFB";
+    Auth [label="{PaymentAuthorization|provider_payment_id · captured_minor}", fillcolor="#E8F7F0"];
+    Job [label="{RefundJob|provider_operation_id · state\nscheduled_commit_at · completed_effect_id}", fillcolor="#E8F7F0"];
+    Idem [label="{IdempotencyRecord|key_digest · payload_hash · state}", fillcolor="#E8F7F0"];
+    Effect [label="{RefundEffect|effect_id · refund_case_id · amount_minor\nprovider_operation_id · committed_at}", fillcolor="#E8F7F0"];
+  }
+  Project -> Target; Project -> Contract; Project -> Scenario; Scenario -> Run; Contract -> Scenario;
+  Run -> Action; Action -> Attempt; Attempt -> Request; Request -> Execution; Run -> Event; Run -> Snapshot;
+  Order -> Case; Case -> Job; Case -> Effect; Case -> Projection; Auth -> Job; Job -> Effect; Idem -> Job;
+}

@@ -1,0 +1,17 @@
+flowchart TB
+  UI[Next.js Web UI] --> API[FastAPI Control API]
+  API --> PG[(PostgreSQL Control DB)]
+  API --> W[Single Run Worker]
+  W --> A[Agent Adapter<br/>Scripted + optional LLM]
+  A --> C[MCP Client]
+  C --> P[Protocol-aware MCP Proxy]
+  P --> S[Reference / User MCP Server]
+  S --> B[Payment Simulator]
+  B --> L[(Business Effect Ledger)]
+  O[Independent Effect Oracle<br/>read-only] --> L
+  O --> PG
+  P --> PG
+  S --> PG
+  W --> PG
+  API --> R[Report / Replay]
+  R --> PG

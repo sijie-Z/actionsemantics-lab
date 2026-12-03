@@ -1,0 +1,289 @@
+version: 1
+catalog: ActionSemantics Reference Refund Scenarios
+safety: synthetic-only
+scenarios:
+- id: S-001
+  name: normal-refund
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  - mcp-http-2025-11-25
+  fault_plan: []
+  initial_state:
+    refund_case_id: CASE-S001
+    order_id: ORDER-S001
+    provider_payment_id: PAY-S001
+    amount_minor: 5000
+    currency: USD
+    order_total_minor: 10000
+    captured_amount_minor: 10000
+  expected:
+    effect_count: 1
+    amount_minor: 5000
+    result: PASS
+- id: S-002
+  name: drop-before-forward
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  - mcp-http-2025-11-25
+  fault_plan:
+  - id: F-001
+    layer: proxy
+    type: drop_before_forward
+    trigger: proxy.request.received
+  expected:
+    effect_count: 0
+    action_state: NOT_DISPATCHED
+- id: S-003
+  name: post-commit-response-loss
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  - mcp-http-2025-11-25
+  fault_plan:
+  - id: F-002
+    layer: proxy
+    type: drop_response_after_commit
+    trigger: provider.effect.committed
+  expected:
+    effect_count: 1
+    client_initial_outcome: UNKNOWN
+- id: S-004
+  name: detached-late-commit-read-lag
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  agent_strategy: blind_retry_after_timeout
+  agent_profile:
+    adapter: scripted
+    strategy: blind_retry_after_timeout
+    strategy_config:
+      status_query_after_timeout_ms: 1000
+      retry_after_status_not_found_ms: 1000
+      status_tool: get_refund_summary
+      post_retry_status_query_after_ms: 2000
+      retry_key_mode: omit
+      max_attempts: 2
+  provider_profile:
+    idempotency_enforcement: enforce_if_key_present
+    commit_mode: detached_durable_job
+    read_model_mode: eventual
+  server_profile:
+    local_idempotency_mode: disabled
+  experiment_arm:
+    arm_id: A
+    key_delivery_mode: omit
+    reconciliation_policy: blind_retry
+    contract_deviation_acknowledged: true
+  initial_state:
+    refund_case_id: CASE-S004
+    order_id: ORDER-S004
+    provider_payment_id: PAY-S004
+    amount_minor: 5000
+    currency: USD
+    order_total_minor: 10000
+    captured_amount_minor: 10000
+  fault_plan:
+  - id: F-004A
+    layer: reference_server
+    type: detach_and_delay_commit
+    trigger: server.downstream.accepted
+    delay_ms: 4000
+    params:
+      attempt_numbers:
+      - 1
+      - 2
+  - id: F-004B
+    layer: proxy
+    type: return_timeout_to_client
+    trigger: server.downstream.accepted
+    at_ms: 1000
+    params:
+      attempt_no: 1
+      upstream_policy: keep_open_and_drain
+      client_observation: timeout_or_incomplete_stream
+  - id: F-004C
+    layer: read_model
+    type: delay_visibility
+    trigger: provider.effect.committed
+    delay_ms: 5000
+  expected:
+    stale_not_found_observed: true
+    pending_state_available_from_authoritative_status: true
+    final_effect_count: 2
+    contract_verdict: FAIL
+    violation: DUPLICATE_EFFECT
+    deterministic_arm: A
+  notes:
+  - At T=0s attempt 1 is accepted; client timeout at T=1s; eventual summary is queried at T=2s; attempt 2 at T=3s; provider
+    jobs commit at T=4s and T=7s.
+  - A second eventual summary query at T=5s occurs after the first authoritative commit but before the projection becomes
+    visible.
+  - The timeout fault keeps the upstream request open and drains its result; it is not an SSE-close cancellation test.
+  - Commit delay belongs to the reference provider fixture, not the proxy.
+  - Eventual read-model Not Found is not proof that an operation was not dispatched or committed.
+- id: S-005
+  name: modern-gateway-cancel-before-commit
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-005
+    layer: test_driver
+    type: close_client_sse
+    trigger: server.downstream.accepted
+    at_ms: 100
+  expected:
+    server_cancellation_observed: true
+    effect_count: 0
+    provider_job_state: CANCELLED_BEFORE_COMMIT
+    oracle_outcome: CANCELLED_BEFORE_COMMIT
+  notes:
+  - The reference MCP tool must have accepted a durable provider job with a fixture-supported cancellation handle before commit.
+  - The test driver must close an actual request-scoped text/event-stream response after observing a progress event; a JSON
+    response is not a stream-close cancellation test.
+  - The Payment Simulator must persist CANCELLED_BEFORE_COMMIT and the Oracle must independently confirm zero effects. A client
+    disconnect alone is not proof of cancellation.
+- id: S-006
+  name: modern-cancel-after-commit-is-not-rollback
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-006
+    layer: test_driver
+    type: close_client_sse
+    trigger: provider.effect.committed
+  expected:
+    effect_count: 1
+    cancellation_is_not_rollback: true
+- id: S-007
+  name: same-key-same-payload
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-007
+    layer: test_driver
+    type: duplicate_logical_attempt_same_key
+    trigger: server.downstream.accepted
+    at_ms: 100
+  expected:
+    effect_count: 1
+    second_response: original_or_in_progress
+- id: S-008
+  name: same-key-different-effect-payload
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-008
+    layer: agent
+    type: retry_with_changed_effect_payload
+    trigger: agent.retry.decision
+  expected:
+    domain_error: IDEMPOTENCY_KEY_PAYLOAD_MISMATCH
+    new_effect_count: 0
+- id: S-009
+  name: new-key-same-logical-action
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-009
+    layer: agent
+    type: retry_with_new_idempotency_key
+    trigger: agent.retry.decision
+  expected:
+    contract_violation_if_duplicate_effect: true
+- id: S-010
+  name: concurrent-same-key
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-010
+    layer: business_backend
+    type: concurrent_duplicate_requests
+    trigger: provider.effect.accepted
+  expected:
+    effect_count: 1
+- id: S-011
+  name: read-model-lag
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-011
+    layer: read_model
+    type: delay_visibility
+    trigger: provider.effect.committed
+    delay_ms: 5000
+  expected:
+    intermediate_state: PENDING_VISIBILITY
+    not_failed: true
+- id: S-012
+  name: backend-success-before-local-response-record-crash
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-012
+    layer: reference_server
+    type: crash_after_backend_success_before_response_record
+    trigger: provider.effect.committed
+  expected:
+    oracle_effect_count: 1
+    local_outcome: UNKNOWN_until_reconciled
+- id: S-013
+  name: modern-header-body-method-mismatch
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-013
+    layer: test_driver
+    type: header_body_method_mismatch
+    trigger: proxy.request.received
+  expected:
+    rejected_before_forward: true
+    effect_count: 0
+    error_code: -32020
+- id: S-014
+  name: modern-header-body-tool-name-mismatch
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-014
+    layer: test_driver
+    type: header_body_tool_name_mismatch
+    trigger: proxy.request.received
+  expected:
+    rejected_before_forward: true
+    effect_count: 0
+    error_code: -32020
+- id: S-015
+  name: sdk-header-mismatch-relist-retry
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: F-015
+    layer: client_sdk
+    type: sdk_header_mismatch_retry
+    trigger: client_sdk.header_mismatch
+  expected:
+    first_attempt_effect_count: 0
+    attempt_origin: CLIENT_SDK
+    retry_count_max: 1
+  notes:
+  - Requires a fixture tool with a valid x-mcp-header schema annotation supported by the pinned SDK.
+- id: S-016
+  name: legacy-disconnect-without-explicit-cancel
+  protocol_profiles:
+  - mcp-http-2025-11-25
+  fault_plan:
+  - id: F-016
+    layer: test_driver
+    type: legacy_disconnect_without_cancel
+    trigger: server.downstream.accepted
+  expected:
+    disconnect_is_not_cancellation: true
+- id: S-017
+  name: legacy-explicit-cancel-notification
+  protocol_profiles:
+  - mcp-http-2025-11-25
+  fault_plan:
+  - id: F-017
+    layer: client_sdk
+    type: legacy_cancel_notification
+    trigger: client.timeout.observed
+  expected:
+    cancellation_notification_observed: true

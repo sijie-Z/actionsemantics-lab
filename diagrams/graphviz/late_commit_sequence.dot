@@ -1,0 +1,16 @@
+digraph LateCommitSequence {
+  graph [rankdir=TB, bgcolor="white", pad="0.3", nodesep="0.28", ranksep="0.38", fontname="Inter", label="Late Commit + Read Lag — Deterministic Scenario A", labelloc=t, fontsize=21, fontcolor="#14243A"];
+  node [shape=box, style="rounded,filled", fontname="Inter", fontsize=10, color="#C7D2E0", penwidth=1.15, margin="0.16,0.09", fontcolor="#172B45", width=5.4];
+  edge [color="#64748B", penwidth=1.25, arrowsize=0.72, fontname="Inter", fontsize=9];
+  T0 [label="T+0s  Agent sends issue_refund (attempt 1, logical action A)\nMCP Server accepts durable provider job J1", fillcolor="#EAF2FF", color="#6A9BE8"];
+  T1 [label="T+1s  Proxy returns a client-facing timeout\nUpstream request remains open and is deliberately drained", fillcolor="#FFF3E7", color="#E7A15B"];
+  T2 [label="T+2s  Agent calls get_refund_summary\nEventual projection returns NOT_FOUND — this is not authoritative", fillcolor="#FFF8E8", color="#D5B35A"];
+  T3 [label="T+3s  Blind-retry strategy submits attempt 2\nMCP Server accepts durable provider job J2 (no stable key in arm A)", fillcolor="#EAF2FF", color="#6A9BE8"];
+  T4 [label="T+4s  Provider job J1 commits effect E1\nDurable job J1 becomes COMMITTED", fillcolor="#E8F7F0", color="#54AD82"];
+  T5 [label="T+5s  A second eventual-summary read may still return NOT_FOUND\nProjection lag is independent of the authoritative ledger", fillcolor="#FFF8E8", color="#D5B35A"];
+  T7 [label="T+7s  Provider job J2 commits effect E2\nTwo committed effects now belong to the same refund_case_id", fillcolor="#FDECEC", color="#D66B6B"];
+  O [label="Oracle reads provider.refund_jobs + provider.refund_effects\nObserved effect_count = 2; contract max = 1 → FAIL", fillcolor="#FDECEC", color="#D66B6B"];
+  T0 -> T1 -> T2 -> T3 -> T4 -> T5 -> T7 -> O;
+  Note [shape=note, width=3.2, label="Important distinction\nThe proxy timeout ends the client wait but does not close the upstream SSE stream. This scenario is NOT the cancellation test.", fillcolor="#F4F6FA", color="#9AA9BC"];
+  T1 -> Note [style=dashed, arrowhead=none];
+}

@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://actionsemantics.local/schemas/fault-plan-1.0.schema.json",
+  "title": "ActionSemantics Fault Plan",
+  "description": "Ordered, event-gated fault actions. at_ms is relative to trigger, not run start.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/fault"
+  },
+  "$defs": {
+    "fault": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "layer",
+        "type",
+        "trigger"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "layer": {
+          "type": "string",
+          "enum": [
+            "client",
+            "client_sdk",
+            "proxy",
+            "reference_server",
+            "business_backend",
+            "read_model",
+            "agent",
+            "test_driver"
+          ]
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "drop_before_forward",
+            "return_timeout_to_client",
+            "drop_response_after_commit",
+            "close_client_sse",
+            "detach_and_delay_commit",
+            "delay_visibility",
+            "duplicate_delivery",
+            "concurrent_attempt",
+            "crash_after_commit",
+            "duplicate_logical_attempt_same_key",
+            "retry_with_changed_effect_payload",
+            "retry_with_new_idempotency_key",
+            "concurrent_duplicate_requests",
+            "crash_after_backend_success_before_response_record",
+            "header_body_method_mismatch",
+            "header_body_tool_name_mismatch",
+            "sdk_header_mismatch_retry",
+            "legacy_disconnect_without_cancel",
+            "legacy_cancel_notification"
+          ]
+        },
+        "trigger": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Named event/barrier, such as server.downstream.accepted or provider.effect.committed."
+        },
+        "at_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Delay after trigger event; not an absolute wall-clock timestamp."
+        },
+        "delay_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    }
+  }
+}

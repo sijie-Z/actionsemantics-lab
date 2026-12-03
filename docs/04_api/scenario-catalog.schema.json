@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://actionsemantics.local/schemas/scenario-catalog-1.0.schema.json",
+  "title": "ActionSemantics Scenario Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "catalog",
+    "safety",
+    "scenarios"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "catalog": {
+      "type": "string",
+      "minLength": 1
+    },
+    "safety": {
+      "type": "string",
+      "enum": [
+        "synthetic-only"
+      ]
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "protocol_profiles",
+          "fault_plan",
+          "expected"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "protocol_profiles": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "mcp-http-2026-07-28",
+                "mcp-http-2025-11-25"
+              ]
+            }
+          },
+          "fault_plan": {
+            "$ref": "https://actionsemantics.local/schemas/fault-plan-1.0.schema.json"
+          },
+          "agent_strategy": {
+            "type": "string"
+          },
+          "initial_state": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "refund_case_id",
+              "order_id",
+              "provider_payment_id",
+              "amount_minor",
+              "currency",
+              "order_total_minor",
+              "captured_amount_minor"
+            ],
+            "properties": {
+              "refund_case_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "order_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provider_payment_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "amount_minor": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "order_total_minor": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "captured_amount_minor": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "expected": {
+            "type": "object"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "provider_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "idempotency_enforcement": {
+                "type": "string",
+                "enum": [
+                  "enforce_if_key_present",
+                  "disabled"
+                ]
+              },
+              "commit_mode": {
+                "type": "string",
+                "enum": [
+                  "inline",
+                  "detached_durable_job"
+                ]
+              },
+              "read_model_mode": {
+                "type": "string",
+                "enum": [
+                  "strong",
+                  "eventual"
+                ]
+              }
+            }
+          },
+          "server_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "local_idempotency_mode": {
+                "type": "string",
+                "enum": [
+                  "disabled",
+                  "observe_only",
+                  "enforce"
+                ]
+              }
+            }
+          },
+          "experiment_arm": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "arm_id",
+              "key_delivery_mode",
+              "reconciliation_policy",
+              "contract_deviation_acknowledged"
+            ],
+            "properties": {
+              "arm_id": {
+                "type": "string"
+              },
+              "key_delivery_mode": {
+                "type": "string",
+                "enum": [
+                  "omit",
+                  "stable_across_attempts",
+                  "new_per_attempt"
+                ]
+              },
+              "reconciliation_policy": {
+                "type": "string",
+                "enum": [
+                  "blind_retry",
+                  "reconcile_then_retry_only_if_authoritatively_not_dispatched",
+                  "wait_then_unknown"
+                ]
+              },
+              "contract_deviation_acknowledged": {
+                "type": "boolean"
+              }
+            }
+          },
+          "agent_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "adapter"
+            ],
+            "properties": {
+              "adapter": {
+                "type": "string",
+                "enum": [
+                  "scripted",
+                  "llm"
+                ]
+              },
+              "strategy": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "model_version": {
+                "type": "string"
+              },
+              "strategy_config": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

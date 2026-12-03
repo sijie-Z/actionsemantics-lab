@@ -1,0 +1,54 @@
+# Canonical Event Catalog
+
+**Purpose:** Fault plans, the event store, and the three-lane timeline must use the same event vocabulary. Event names below are domain events, not OpenTelemetry semantic conventions. They may be exported as OTel span events, but the ActionSemantics event schema remains the source of truth.
+
+## Canonical event types
+
+| Event | Producer | Lane | Trust / notes |
+|---|---|---|---|
+| `agent.action.created` | Agent Adapter / Test Driver | Agent | Explicit logical action identity; does not prove dispatch |
+| `agent.tool_call.proposed` | Agent Adapter | Agent | Proposed call; may not reach MCP |
+| `agent.retry.decision` | Agent Adapter | Agent | Record policy and attempt origin; redact prompt content |
+| `agent.final_claim` | Agent Adapter | Agent | User-facing claim; never treated as business truth |
+| `client.timeout.observed` | MCP Client Adapter | Agent/Client | Client-side observation only |
+| `client_sdk.header_mismatch` | MCP SDK instrumentation | MCP | A rejected call must be verified to have zero effects before SDK retry |
+| `proxy.request.received` | Proxy | MCP | Request received at proxy |
+| `proxy.headers.validated` | Proxy | MCP | Header syntax and profile validated |
+| `proxy.body.parsed` | Proxy | MCP | JSON-RPC envelope parsed |
+| `proxy.header_body.mismatch` | Proxy | MCP | Strict-mode rejection; no upstream dispatch |
+| `proxy.upstream.request.started` | Proxy | MCP | Upstream forwarding begins |
+| `proxy.client_stream.closed` | Proxy | MCP | Client-facing stream closed |
+| `proxy.upstream.abort.requested` | Proxy | MCP | Abort attempted, not proof the server stopped |
+| `proxy.upstream.connection.closed` | Proxy | MCP | Transport observation only |
+| `proxy.response.first_byte` | Proxy | MCP | First response bytes forwarded |
+| `proxy.response.completed` | Proxy | MCP | Response stream completed |
+| `proxy.response.dropped` | Proxy | MCP | Response intentionally suppressed by fault plan |
+| `proxy.fault.scheduled` | Fault Scheduler | MCP | Fault gate and plan version captured |
+| `proxy.fault.fired` | Fault Scheduler | MCP | Actual injection time and outcome captured |
+| `server.execution.accepted` | Reference MCP Server | Server | Handler began; not proof of business commit |
+| `server.execution.cancel_observed` | Reference MCP Server | Server | Handler observed cancellation; not proof of rollback |
+| `server.downstream.accepted` | Reference MCP Server | Server | Downstream operation accepted; exact semantics documented by fixture |
+| `provider.job.cancelled_before_commit` | Payment Simulator | Backend | Durable provider job was cancelled before any effect commit; requires persisted terminal job state |
+| `read_model.query.completed` | Read Model Simulator / MCP Server | Backend | Eventual projection query completed; never authoritative for commit or retry safety |
+| `server.commit.started` | Reference MCP Server / Provider Simulator | Server/Backend | Phase marker only |
+| `server.commit.completed` | Reference MCP Server / Provider Simulator | Server/Backend | Must be emitted after transaction commit |
+| `server.response.started` | Reference MCP Server | Server | Response begins |
+| `provider.effect.accepted` | Payment Simulator | Backend | Provider operation accepted |
+| `provider.effect.committed` | Payment Simulator | Backend | Authoritative durable effect exists |
+| `provider.effect.rejected` | Payment Simulator | Backend | Authoritative rejection |
+| `read_model.effect.visible` | Read Model Simulator | Backend | Projection visibility only; not authoritative commit |
+| `oracle.snapshot.completed` | Effect Oracle | Oracle | Scoped query completed, includes source and hash |
+| `oracle.outcome.classified` | Effect Oracle | Oracle | COMMITTED/FAILED/CANCELLED_BEFORE_COMMIT/UNKNOWN classification with evidence level |
+| `run.finalized` | Orchestrator | Control | Run terminal result; must not equate COMPLETED with PASS |
+
+## Fault trigger rules
+
+- `fault_plan.trigger` must reference a canonical event above or a namespaced custom event `custom.<owner>.<event>` registered by a fixture.
+- `at_ms` is a delay after the matching trigger event; `delay_ms` is the induced delay applied by the fault. They are not interchangeable.
+- A fault must define its event match cardinality when more than one matching event can occur. Use `params.attempt_numbers`, `params.attempt_no`, or an explicit `max_fires`; do not let an event-gated fault fire an undocumented number of times.
+- Event `occurred_at` is the producer's time; `observed_at` is when the collector received it. Store both. Cross-process clocks are not assumed perfectly synchronized; use monotonic durations within each process and show clock uncertainty where relevant.
+- A Proxy event never asserts a backend commit. A backend `provider.effect.committed` event must originate from the Payment Simulator after its DB transaction commits.
+
+## Required event envelope
+
+Every serialized event contains: `event_id`, `run_id`, `sequence_no`, `event_type`, `occurred_at`, `observed_at`, `source_component`, `link_method`, `confidence`, `redacted`, `attempt_origin`, and `attributes`. Nullable values are explicit `null`; secrets and full raw request bodies are not stored.

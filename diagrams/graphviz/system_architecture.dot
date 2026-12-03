@@ -1,0 +1,31 @@
+digraph ActionSemanticsArchitecture {
+  graph [rankdir=TB, bgcolor="white", pad="0.28", nodesep="0.34", ranksep="0.48", fontname="Inter", label="ActionSemantics Lab — System Architecture", labelloc=t, fontsize=22, fontcolor="#14243A"];
+  node [shape=box, style="rounded,filled", fontname="Inter", fontsize=10, color="#C7D2E0", penwidth=1.2, margin="0.16,0.10", fontcolor="#172B45"];
+  edge [color="#64748B", penwidth=1.35, arrowsize=0.75, fontname="Inter", fontsize=9];
+
+  UI [label="Next.js Web Workbench\nScenario & Contract · Effect Timeline · Reports", fillcolor="#EAF2FF", color="#6A9BE8"];
+  API [label="FastAPI Control API\nProjects · Targets · Contracts · Runs", fillcolor="#EAF2FF", color="#6A9BE8"];
+  Worker [label="Single Run Worker / Orchestrator\nDeterministic Scheduler · Run State · Budgets", fillcolor="#F1ECFF", color="#9A83DF"];
+  PG [shape=cylinder, label="PostgreSQL\nControl Events · Runs · Contracts · Snapshots", fillcolor="#F4F6FA"];
+  Agent [label="Agent Adapter\nScripted Agent + optional Real LLM", fillcolor="#F1ECFF", color="#9A83DF"];
+  Client [label="MCP Client / Protocol Profile\n2026-07-28 + 2025-11-25 compatibility", fillcolor="#F1ECFF", color="#9A83DF"];
+  Proxy [label="Protocol-aware MCP Proxy\nHeader/Body Validation · Streaming · Fault Injection", fillcolor="#FFF3E7", color="#E7A15B"];
+  Server [label="Reference / User MCP Server\nissue_refund · get_refund_status · get_refund_summary", fillcolor="#FFF3E7", color="#E7A15B"];
+  Payment [label="Payment Simulator\nDurable Jobs · Provider Idempotency · Commit Hooks", fillcolor="#E8F7F0", color="#54AD82"];
+  Jobs [shape=cylinder, label="provider.refund_jobs\nAuthoritative accepted / in-flight state", fillcolor="#E8F7F0", color="#54AD82"];
+  Effects [shape=cylinder, label="provider.refund_effects\nAuthoritative committed business effects", fillcolor="#E8F7F0", color="#54AD82"];
+  Projection [shape=cylinder, label="business.refund_read_model\nEventual projection (not retry authority)", fillcolor="#FFF8E8", color="#D5B35A"];
+  Oracle [label="Independent Effect Oracle\nColumn-level read-only DB role\nNo idempotency digests / no Agent credentials", fillcolor="#E8F7F0", color="#54AD82"];
+
+  UI -> API -> Worker;
+  API -> PG [dir=both];
+  Worker -> PG [dir=both];
+  Worker -> Agent -> Client -> Proxy -> Server -> Payment;
+  Payment -> Jobs [label="accept / update"];
+  Payment -> Effects [label="commit"];
+  Payment -> Projection [label="async refresh"];
+  Oracle -> Jobs [dir=both, arrowhead=none, style=dashed, label="read only"];
+  Oracle -> Effects [dir=both, arrowhead=none, style=dashed, label="read only"];
+  Oracle -> Projection [dir=both, arrowhead=none, style=dashed, label="read only"];
+  Oracle -> PG [label="snapshot / verdict"];
+}

@@ -1,0 +1,35 @@
+digraph ThreeLaneTimeline {
+  graph [rankdir=LR, bgcolor="white", pad="0.25", nodesep="0.28", ranksep="0.50", compound=true, fontname="Inter", label="Three-Lane Effect Timeline — Late Commit + Read Lag", labelloc=t, fontsize=21, fontcolor="#14243A"];
+  node [shape=box, style="rounded,filled", fontname="Inter", fontsize=9, color="#C7D2E0", penwidth=1.1, margin="0.14,0.08", fontcolor="#172B45"];
+  edge [color="#64748B", penwidth=1.15, arrowsize=0.68, fontname="Inter", fontsize=8];
+  subgraph cluster_agent { label="Agent / Client Lane"; color="#6A9BE8"; style="rounded"; bgcolor="#F8FBFF";
+    A1 [label="T+0\nCall issue_refund\nattempt 1", fillcolor="#EAF2FF"];
+    A2 [label="T+1\nReceive timeout", fillcolor="#EAF2FF"];
+    A3 [label="T+2\nget_refund_summary\nNOT_FOUND", fillcolor="#FFF8E8", color="#D5B35A"];
+    A4 [label="T+3\nBlind retry\nattempt 2", fillcolor="#EAF2FF"];
+    A5 [label="Final claim\nRefund succeeded", fillcolor="#FDECEC", color="#D66B6B"];
+    A1 -> A2 -> A3 -> A4 -> A5;
+  }
+  subgraph cluster_mcp { label="MCP Protocol / Server Lane"; color="#E7A15B"; style="rounded"; bgcolor="#FFFCF8";
+    M1 [label="POST tools/call\nrequest 1", fillcolor="#FFF3E7"];
+    M2 [label="Durable job J1\naccepted", fillcolor="#FFF3E7"];
+    M3 [label="Proxy ends client wait\nupstream remains open", fillcolor="#FFF3E7"];
+    M4 [label="POST tools/call\nrequest 2", fillcolor="#FFF3E7"];
+    M5 [label="Durable job J2\naccepted", fillcolor="#FFF3E7"];
+    M1 -> M2 -> M3 -> M4 -> M5;
+  }
+  subgraph cluster_business { label="Business Effect / Oracle Lane"; color="#54AD82"; style="rounded"; bgcolor="#F8FFFB";
+    B1 [label="J1 pending", fillcolor="#E8F7F0"];
+    B2 [label="T+4\nCommit effect E1", fillcolor="#E8F7F0"];
+    B3 [label="T+7\nCommit effect E2", fillcolor="#FDECEC", color="#D66B6B"];
+    B4 [label="Projection still stale\n(NOT authoritative)", fillcolor="#FFF8E8", color="#D5B35A"];
+    B5 [label="Oracle: 2 effects\nfor one logical action", fillcolor="#FDECEC", color="#D66B6B"];
+    B1 -> B2 -> B3 -> B4 -> B5;
+  }
+  A1 -> M1 [style=dashed, color="#6A9BE8", constraint=false];
+  M2 -> A2 [style=dashed, color="#E7A15B", constraint=false];
+  A3 -> M3 [style=dashed, color="#D5B35A", constraint=false];
+  A4 -> M4 [style=dashed, color="#6A9BE8", constraint=false];
+  M5 -> B2 [style=dashed, color="#54AD82", constraint=false];
+  B5 -> A5 [style=dashed, color="#D66B6B", constraint=false];
+}

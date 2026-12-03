@@ -1,0 +1,14 @@
+flowchart LR
+  R[run_id] --> A[logical_action_id]
+  A --> T1[attempt_id #1]
+  A --> T2[attempt_id #2]
+  T1 --> Q1[request record #1]
+  T2 --> Q2[request record #2]
+  Q1 --> S1[server_execution_id #1]
+  Q2 --> S2[server_execution_id #2]
+  S1 --> E1[effect_id #1]
+  S2 --> E2[effect_id #2]
+  E1 --> O[Oracle verdict]
+  E2 --> O
+  TR[trace_id / span_id] -. optional observability .-> Q1
+  TR -. optional observability .-> Q2

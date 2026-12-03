@@ -1,0 +1,6 @@
+ActionSemantics Lab Development Pack
+Package version: 1.0.8
+Research snapshot: 2026-12-03
+QA revision: 2026-12-03
+Status: Detailed development specification and coding-agent handoff package; not a completed application source tree.
+Primary entry: START_HERE_FOR_AGENT.md

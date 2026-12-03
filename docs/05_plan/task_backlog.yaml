@@ -1,0 +1,425 @@
+backlog_version: 1
+product: ActionSemantics Lab
+ordering_rule: Complete one epic and its acceptance gate before moving to the next.
+  Keep P0 scope only until M4 is green.
+epics:
+- id: EPIC-00
+  name: Repository Bootstrap and Gate 0
+  milestone: M0
+  tasks:
+  - id: ASL-0001
+    priority: P0
+    title: Create monorepo skeleton and developer commands
+    depends_on: []
+    acceptance:
+    - API, web, docs and infra directories exist
+    - lint/typecheck/test commands documented
+    - lockfiles committed
+  - id: ASL-0002
+    priority: P0
+    title: Pin and smoke-test MCP Python SDK v2
+    depends_on:
+    - ASL-0001
+    acceptance:
+    - exact mcp version in lockfile
+    - MCPServer starts
+    - Client can call one test tool
+  - id: ASL-0003
+    priority: P0
+    title: Test modern and legacy protocol profiles
+    depends_on:
+    - ASL-0002
+    acceptance:
+    - 2026-07-28 client path observed
+    - 2025-11-25 compatibility path observed or limitation documented
+  - id: ASL-0004
+    priority: P0
+    title: Test SSE disconnect and cancellation propagation
+    depends_on:
+    - ASL-0003
+    acceptance:
+    - modern request-scoped SSE close and legacy cancellation notification tested
+      separately
+    - json_response=True negative control recorded
+    - downstream close, upstream abort attempt and server cancellation observation
+      are separate events
+  - id: ASL-0005
+    priority: P0
+    title: Implement local Control API and same-origin BFF authentication
+    depends_on:
+    - ASL-0001
+    acceptance:
+    - all non-health FastAPI routes require Bearer token
+    - browser uses same-origin BFF and signed HttpOnly session
+    - mutations require exact Origin, same-origin Fetch Metadata and session-bound
+      CSRF
+    - FastAPI token never enters browser bundle or logs
+- id: EPIC-01
+  name: Refund Business Sandbox and Oracle
+  milestone: M1
+  tasks:
+  - id: ASL-0101
+    priority: P0
+    title: Create PostgreSQL schemas, roles and migrations
+    depends_on:
+    - ASL-0001
+    acceptance:
+    - control/business/provider schemas separated
+    - provider.refund_jobs durable operation table created
+    - Oracle role can read approved job/effect/read-model columns but not idempotency
+      records or digests
+    - Payment Simulator can access only provider tables and the explicitly required
+      business read-model projection
+    - runtime role negative privilege tests prove append-only rows cannot be updated/deleted
+    - seed data deterministic
+  - id: ASL-0102
+    priority: P0
+    title: Implement Payment Simulator refund endpoint
+    depends_on:
+    - ASL-0101
+    acceptance:
+    - refund records persist
+    - money uses integer minor units
+    - no external payment calls
+  - id: ASL-0103
+    priority: P0
+    title: Implement independent Effect Oracle
+    depends_on:
+    - ASL-0101
+    - ASL-0102
+    acceptance:
+    - scoped query by refund_case_id
+    - returns effect count/amount/status
+    - unknown supported
+  - id: ASL-0104
+    priority: P0
+    title: Implement Refund MCP Server tools
+    depends_on:
+    - ASL-0002
+    - ASL-0102
+    acceptance:
+    - issue_refund, authoritative get_refund_status and eventual get_refund_summary
+      callable
+    - server execution phases emitted
+- id: EPIC-02
+  name: Protocol-aware Proxy
+  milestone: M2
+  tasks:
+  - id: ASL-0201
+    priority: P0
+    title: Implement no-fault Streamable HTTP forwarder
+    depends_on:
+    - ASL-0004
+    - ASL-0104
+    acceptance:
+    - JSON response passes through
+    - SSE streamed incrementally
+    - timeouts bounded
+  - id: ASL-0202
+    priority: P0
+    title: Parse modern MCP routing headers and Body
+    depends_on:
+    - ASL-0201
+    acceptance:
+    - Accept contains application/json and text/event-stream for modern request POSTs
+    - method/name extracted from required headers and checked against Body
+    - header/body mismatch rejected before forwarding
+    - notification POST header behavior is tested separately
+    - secrets redacted
+  - id: ASL-0203
+    priority: P0
+    title: Track client/upstream disconnect separately
+    depends_on:
+    - ASL-0201
+    acceptance:
+    - distinct events recorded
+    - no false inference of business rollback
+  - id: ASL-0204
+    priority: P1
+    title: Legacy session/cancellation compatibility tests
+    depends_on:
+    - ASL-0201
+    acceptance:
+    - legacy profile tests pass or known SDK limitation documented
+- id: EPIC-03
+  name: Deterministic Fault Scheduler
+  milestone: M3
+  tasks:
+  - id: ASL-0301
+    priority: P0
+    title: Define Fault Plan schema and deterministic clock
+    depends_on:
+    - ASL-0201
+    acceptance:
+    - seeded plan serializable
+    - scheduled and fired times persisted
+  - id: ASL-0302
+    priority: P0
+    title: Implement before-forward drop and client timeout
+    depends_on:
+    - ASL-0301
+    acceptance:
+    - no server execution on before-forward drop
+    - timeout observable
+  - id: ASL-0303
+    priority: P0
+    title: Implement post-commit response loss
+    depends_on:
+    - ASL-0104
+    - ASL-0301
+    acceptance:
+    - Oracle observes effect while client sees timeout/EOF
+  - id: ASL-0304
+    priority: P0
+    title: Implement detached late commit and read-model lag hooks
+    depends_on:
+    - ASL-0102
+    - ASL-0301
+    acceptance:
+    - commit happens after client timeout
+    - read visibility delay independently configurable
+  - id: ASL-0305
+    priority: P0
+    title: Implement gateway cancellation before commit
+    depends_on:
+    - ASL-0203
+    - ASL-0301
+    acceptance:
+    - server cancellation handler observation
+    - pre-commit cancel stops fixture effect
+  - id: ASL-0306
+    priority: P1
+    title: Implement duplicate delivery and concurrency scenarios
+    depends_on:
+    - ASL-0303
+    acceptance:
+    - request id / attempt differences explicit
+    - duplicate effect can be detected
+- id: EPIC-04
+  name: Effect Contract and Correlation
+  milestone: M4
+  tasks:
+  - id: ASL-0401
+    priority: P0
+    title: Validate Effect Contract with JSON Schema and Pydantic
+    depends_on:
+    - ASL-0103
+    acceptance:
+    - valid example accepted
+    - unknown fields rejected
+    - contract version immutable
+  - id: ASL-0402
+    priority: P0
+    title: Implement semantic payload fingerprint
+    depends_on:
+    - ASL-0401
+    acceptance:
+    - effect fields included
+    - ignored diagnostic fields excluded
+    - currency/amount deterministic
+    - maintained RFC 8785 JCS library pinned; upstream/edge vectors cover Unicode
+      and numeric serialization; cross-language digests match
+  - id: ASL-0403
+    priority: P0
+    title: Implement idempotency key behavior in reference backend
+    depends_on:
+    - ASL-0402
+    - ASL-0102
+    acceptance:
+    - same key/same payload returns original
+    - same key/different payload rejects
+    - no second effect
+  - id: ASL-0404
+    priority: P0
+    title: Implement Run/Action/Attempt/Request/Execution/Effect ID lineage
+    depends_on:
+    - ASL-0301
+    acceptance:
+    - IDs persisted
+    - event link_method/confidence emitted
+  - id: ASL-0405
+    priority: P0
+    title: Implement before/after Oracle snapshots and effect diff
+    depends_on:
+    - ASL-0103
+    - ASL-0404
+    acceptance:
+    - scoped baseline/final snapshot
+    - unknown is not treated as not committed
+- id: EPIC-05
+  name: Agent Test Lanes
+  milestone: M4
+  tasks:
+  - id: ASL-0501
+    priority: P0
+    title: Implement Scripted Agent Adapter
+    depends_on:
+    - ASL-0201
+    - ASL-0404
+    acceptance:
+    - fixed policy reproducible
+    - no external API required
+  - id: ASL-0502
+    priority: P1
+    title: Implement one Real LLM Agent Adapter
+    depends_on:
+    - ASL-0501
+    acceptance:
+    - provider/model/version recorded
+    - budget and timeout configured
+    - API key secret-safe
+  - id: ASL-0503
+    priority: P1
+    title: Add optional Locus target adapter spike
+    depends_on:
+    - ASL-0502
+    acceptance:
+    - tool idempotency scope behavior recorded
+    - no Locus code copied
+- id: EPIC-06
+  name: Timeline and Evidence
+  milestone: M5
+  tasks:
+  - id: ASL-0601
+    priority: P0
+    title: Implement append-only run event API
+    depends_on:
+    - ASL-0404
+    acceptance:
+    - sequence_no monotonic per run
+    - events immutable
+  - id: ASL-0602
+    priority: P0
+    title: Build three-lane Effect Timeline
+    depends_on:
+    - ASL-0601
+    - ASL-0405
+    acceptance:
+    - Agent/MCP/Backend lanes
+    - confidence labels
+    - unknown markers
+  - id: ASL-0603
+    priority: P0
+    title: Generate JSON and HTML evidence report
+    depends_on:
+    - ASL-0601
+    - ASL-0405
+    acceptance:
+    - contract verdict and raw evidence references
+    - redaction pass
+  - id: ASL-0604
+    priority: P1
+    title: Add Replay bundle export/import
+    depends_on:
+    - ASL-0603
+    acceptance:
+    - manifest hashes verify
+    - Replay restricted to approved sandbox
+- id: EPIC-07
+  name: Scenario Lab and Benchmark
+  milestone: M5
+  tasks:
+  - id: ASL-0701
+    priority: P0
+    title: Build Scenario and Contract UI
+    depends_on:
+    - ASL-0401
+    - ASL-0301
+    - ASL-0005
+    acceptance:
+    - edit/load/validate contracts
+    - edit fault schedule
+  - id: ASL-0702
+    priority: P0
+    title: Build Run list and event view
+    depends_on:
+    - ASL-0601
+    acceptance:
+    - queued/running/terminal states visible
+    - filters work
+  - id: ASL-0703
+    priority: P1
+    title: Build Reliability Matrix and comparisons
+    depends_on:
+    - ASL-0502
+    - ASL-0603
+    acceptance:
+    - protocol/client/fault/contract dimensions visible
+  - id: ASL-0704
+    priority: P1
+    title: Export JUnit XML and regression fixtures
+    depends_on:
+    - ASL-0603
+    acceptance:
+    - CI can consume the test result
+- id: EPIC-08
+  name: Packaging, Security and CI
+  milestone: M6
+  tasks:
+  - id: ASL-0801
+    priority: P0
+    title: Build Docker Compose local profile
+    depends_on:
+    - ASL-0005
+    - ASL-0104
+    - ASL-0201
+    - ASL-0103
+    acceptance:
+    - clean environment compose up
+    - services healthcheck
+    - localhost-only ports
+  - id: ASL-0802
+    priority: P0
+    title: Add target allowlist and SSRF tests
+    depends_on:
+    - ASL-0201
+    acceptance:
+    - metadata/link-local blocked
+    - DNS resolved IP rechecked
+  - id: ASL-0803
+    priority: P0
+    title: Add secrets redaction and Oracle credential isolation
+    depends_on:
+    - ASL-0103
+    - ASL-0603
+    acceptance:
+    - secrets absent from UI/log/artifacts
+    - Agent cannot reach Oracle
+  - id: ASL-0804
+    priority: P1
+    title: Add GitHub Actions sample
+    depends_on:
+    - ASL-0704
+    - ASL-0801
+    acceptance:
+    - runs deterministic reference scenarios
+    - exports JUnit and report
+- id: EPIC-09
+  name: Public Release and Competitive Validation
+  milestone: M7
+  tasks:
+  - id: ASL-0901
+    priority: P0
+    title: Run competitor parity matrix
+    depends_on:
+    - ASL-0603
+    - ASL-0804
+    acceptance:
+    - Agent Effects/CATT/MCP Failure Lab comparison saved
+    - differentiation claim evidence-based
+  - id: ASL-0902
+    priority: P1
+    title: Publish static read-only Replay demo
+    depends_on:
+    - ASL-0603
+    acceptance:
+    - no API key
+    - no arbitrary target execution
+    - synthetic data only
+  - id: ASL-0903
+    priority: P0
+    title: Complete docs, architecture and release checklist
+    depends_on:
+    - ASL-0901
+    acceptance:
+    - README, setup, docs, limitations, license notices complete

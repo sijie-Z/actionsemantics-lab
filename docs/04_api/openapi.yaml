@@ -1,0 +1,438 @@
+openapi: 3.1.0
+info:
+  title: ActionSemantics Lab API
+  version: 0.1.0
+  description: Local-first control API for profile-scoped MCP Streamable HTTP stateful-write
+    lifecycle and commit-boundary experiments. This is not a complete MCP protocol
+    certification suite.
+servers:
+- url: http://127.0.0.1:8080/api/v1
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Healthy
+      security: []
+  /projects:
+    get:
+      summary: List projects
+      responses:
+        '200':
+          description: Project list
+    post:
+      summary: Create project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                description:
+                  type: string
+      responses:
+        '201':
+          description: Created
+  /targets:
+    get:
+      summary: List approved test targets
+      parameters:
+      - in: query
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Approved target list
+    post:
+      summary: Register an MCP test target
+      description: Target URL must pass local/staging allowlist validation. Production
+        targets are prohibited by default.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - project_id
+              - name
+              - endpoint
+              - protocol_profile
+              properties:
+                project_id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                endpoint:
+                  type: string
+                  format: uri
+                protocol_profile:
+                  type: string
+                  enum:
+                  - mcp-http-2026-07-28
+                  - mcp-http-2025-11-25
+                auth_ref:
+                  type: string
+                  description: Secret reference name; never raw credential
+                environment_profile:
+                  type: string
+                  enum:
+                  - local
+                  - docker_compose
+                  - approved_staging
+                  default: local
+      responses:
+        '201':
+          description: Registered
+        '400':
+          description: Invalid target or blocked by allowlist
+  /contracts:
+    post:
+      summary: Create a versioned Effect Contract
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - project_id
+              - contract
+              properties:
+                project_id:
+                  type: string
+                  format: uuid
+                contract:
+                  $ref: ./effect-contract.schema.json
+      responses:
+        '201':
+          description: Contract created
+        '422':
+          description: Contract validation failed
+  /contracts/{contract_id}:
+    get:
+      summary: Get an immutable Effect Contract version
+      parameters:
+      - in: path
+        name: contract_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Versioned contract
+        '404':
+          description: Not found
+  /scenarios:
+    post:
+      summary: Create scenario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - project_id
+              - name
+              - target_id
+              - contract_id
+              - protocol_profile
+              - seed
+              - initial_state
+              - fault_plan
+              - observation
+              - agent_profile
+              properties:
+                project_id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                target_id:
+                  type: string
+                  format: uuid
+                contract_id:
+                  type: string
+                  format: uuid
+                protocol_profile:
+                  type: string
+                  enum:
+                  - mcp-http-2026-07-28
+                  - mcp-http-2025-11-25
+                seed:
+                  type: integer
+                  minimum: 0
+                fault_plan:
+                  $ref: ./fault-plan.schema.json
+                initial_state:
+                  $ref: ./scenario.schema.json#/properties/initial_state
+                observation:
+                  $ref: ./scenario.schema.json#/properties/observation
+                agent_profile:
+                  $ref: ./scenario.schema.json#/properties/agent_profile
+                provider_profile:
+                  $ref: ./scenario.schema.json#/properties/provider_profile
+                server_profile:
+                  $ref: ./scenario.schema.json#/properties/server_profile
+                experiment_arm:
+                  $ref: ./scenario.schema.json#/properties/experiment_arm
+                expected_contract:
+                  $ref: ./scenario.schema.json#/properties/expected_contract
+                notes:
+                  $ref: ./scenario.schema.json#/properties/notes
+              description: Create-request envelope. The server generates scenario_id/version
+                and resolves target_id/contract_id to immutable target_ref/contract_ref
+                in the persisted Scenario. The required fields mirror the persisted
+                Scenario fields needed for deterministic execution.
+              additionalProperties: false
+      responses:
+        '201':
+          description: Scenario created
+  /scenarios/{scenario_id}:
+    get:
+      summary: Get an immutable scenario version
+      parameters:
+      - in: path
+        name: scenario_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Scenario
+        '404':
+          description: Not found
+  /runs:
+    post:
+      summary: Start an experiment run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - scenario_id
+              properties:
+                scenario_id:
+                  type: string
+                  format: uuid
+                max_duration_seconds:
+                  type: integer
+                  minimum: 1
+                  maximum: 1800
+                  default: 180
+                cost_budget_usd:
+                  type: number
+                  minimum: 0
+                  maximum: 50
+                  description: >-
+                    Optional hard cap in USD. If omitted, the server resolves a safe local
+                    default and snapshots the effective value. Zero permits scripted/no-paid-LLM
+                    runs only. A paid LLM run must have a positive finite cap; zero or missing
+                    configuration must never mean unlimited spend.
+                agent_profile_override:
+                  type: object
+                  required:
+                  - adapter
+                  properties:
+                    adapter:
+                      type: string
+                      enum:
+                      - scripted
+                      - llm
+                    provider:
+                      type: string
+                    model:
+                      type: string
+                    model_version:
+                      type: string
+                    config_ref:
+                      type: string
+                      description: Secret-safe config reference
+                  description: Optional per-Run override; if omitted, use the immutable
+                    Scenario agent_profile.
+              description: A Scenario stores the default agent_profile. This request
+                may override it for this Run only; the effective profile and its immutable
+                hash are snapshotted into the Run.
+      responses:
+        '202':
+          description: Run queued
+  /runs/{run_id}:
+    get:
+      summary: Get run status and result
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Run
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: Not found
+  /runs/{run_id}/cancel:
+    post:
+      summary: Request cancellation of a queued or running experiment
+      description: Cancellation is a request to stop the test run; it does not roll
+        back a committed business effect. The final outcome can be UNKNOWN.
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: Cancellation requested
+        '409':
+          description: Run is already terminal or cannot be cancelled
+        '404':
+          description: Run not found
+  /runs/{run_id}/events:
+    get:
+      summary: Get append-only run events
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: after_sequence
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RunEvent'
+  /runs/{run_id}/timeline:
+    get:
+      summary: Get Agent/MCP/Backend three-lane timeline
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Timeline
+          content:
+            application/json:
+              schema:
+                type: object
+  /runs/{run_id}/replay:
+    post:
+      summary: Replay a run in a fresh registered sandbox
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                replay_mode:
+                  type: string
+                  enum:
+                  - same_seed
+                  - modified_seed
+                  default: same_seed
+                target_override:
+                  type: string
+                  format: uuid
+                  description: Must be an approved test target
+      responses:
+        '202':
+          description: Replay queued
+        '403':
+          description: Target not approved for replay
+  /runs/{run_id}/report:
+    get:
+      summary: Download report metadata or HTML
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - json
+          - html
+          - junit
+          default: json
+      responses:
+        '200':
+          description: Report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunReport'
+            text/html:
+              schema:
+                type: string
+            application/xml:
+              schema:
+                type: string
+components:
+  schemas:
+    EffectContract:
+      $ref: ./effect-contract.schema.json
+    FaultPlan:
+      $ref: ./fault-plan.schema.json
+    Scenario:
+      $ref: ./scenario.schema.json
+    RunEvent:
+      $ref: ./event.schema.json
+    RunReport:
+      $ref: ./report.schema.json
+  securitySchemes:
+    LocalControlBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque local API token
+      description: Server-side local control token. Browser clients must use the same-origin
+        Next.js BFF; never expose this token to browser JavaScript.
+security:
+- LocalControlBearer: []

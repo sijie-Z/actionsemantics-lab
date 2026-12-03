@@ -1,0 +1,8 @@
+flowchart LR
+  M0[Gate 0<br/>Protocol spike] --> M1[Refund Sandbox<br/>+ Oracle]
+  M1 --> M2[HTTP/SSE Proxy]
+  M2 --> M3[Fault Scheduler]
+  M3 --> M4[Contract + IDs + Agent]
+  M4 --> M5[Timeline + Reports]
+  M5 --> M6[CI + Security]
+  M6 --> M7[Benchmark + Demo]

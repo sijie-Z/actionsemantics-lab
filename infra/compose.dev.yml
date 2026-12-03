@@ -1,0 +1,31 @@
+# Bootstrap-only compose. The implementation agent should extend this file
+# when API, worker, proxy, MCP fixture and web applications exist.
+name: actionsemantics-lab
+services:
+  postgres:
+    image: postgres:17.6
+    container_name: asl-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: actionsemantics
+      POSTGRES_USER: asl_bootstrap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-me}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - asl_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U asl_bootstrap -d actionsemantics"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    networks: [asl-local]
+
+volumes:
+  asl_pgdata:
+
+networks:
+  asl-local:
+    internal: true

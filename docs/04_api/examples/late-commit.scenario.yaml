@@ -1,0 +1,97 @@
+scenario_id: refund-late-commit-read-lag-v1
+name: Refund late commit with stale status read
+version: 1
+protocol_profile: mcp-http-2026-07-28
+contract_ref: refund-write-v1
+target_ref: local-refund-mcp
+seed: 7102026
+agent_profile:
+  adapter: scripted
+  strategy: blind_retry_after_timeout
+  strategy_config:
+    status_query_after_timeout_ms: 1000
+    retry_after_status_not_found_ms: 1000
+    status_tool: get_refund_summary
+    post_retry_status_query_after_ms: 2000
+    retry_key_mode: omit
+    max_attempts: 2
+    expected_attempts: 2
+provider_profile:
+  idempotency_enforcement: enforce_if_key_present
+  commit_mode: detached_durable_job
+  read_model_mode: eventual
+server_profile:
+  local_idempotency_mode: disabled
+experiment_arm:
+  arm_id: A
+  key_delivery_mode: omit
+  reconciliation_policy: blind_retry
+  contract_deviation_acknowledged: true
+initial_state:
+  refund_case_id: CASE-POC-001
+  order_id: ORDER-POC-001
+  provider_payment_id: PAY-POC-001
+  amount_minor: 5000
+  currency: USD
+  order_total_minor: 10000
+  captured_amount_minor: 10000
+fault_plan:
+- id: FC-001
+  layer: reference_server
+  type: detach_and_delay_commit
+  trigger: server.downstream.accepted
+  delay_ms: 4000
+  params:
+    attempt_numbers:
+    - 1
+    - 2
+- id: FC-002
+  layer: proxy
+  type: return_timeout_to_client
+  trigger: server.downstream.accepted
+  at_ms: 1000
+  params:
+    attempt_no: 1
+    upstream_policy: keep_open_and_drain
+    client_observation: timeout_or_incomplete_stream
+- id: FC-003
+  layer: read_model
+  type: delay_visibility
+  trigger: provider.effect.committed
+  delay_ms: 5000
+observation:
+  oracle_checkpoints_ms:
+  - 0
+  - 2000
+  - 4000
+  - 5000
+  - 7000
+  - 9000
+  - 12000
+  - 15000
+  final_deadline_ms: 15000
+  unknown_if_deadline_exceeded: true
+expected_contract:
+  max_effects_per_action: 1
+  same_logical_action_across_retries: true
+  expected_result_for_this_arm: DUPLICATE_EFFECT
+  expected_effect_count_for_this_arm: 2
+  result_is_deterministic_fixture_only: true
+notes:
+- The proxy does not control arbitrary database commit timing; Payment Simulator durable jobs schedule each accepted
+  attempt's delayed commit.
+- get_refund_status reads authoritative durable job status; get_refund_summary reads the eventual projection. Arm
+  A uses the latter and wrongly retries on NOT_FOUND.
+- For this deterministic arm, attempt 1 is accepted at T=0s, receives a client-facing timeout at T=1s, and its eventually-consistent
+  summary is queried at T=2s (NOT_FOUND). Attempt 2 is issued at T=3s. Both accepted provider jobs commit four seconds
+  after their own acceptance (T=4s and T=7s). A second summary query at T=5s occurs after the first authoritative
+  commit but before the read projection becomes visible.
+- The timeout fault terminates the client-facing wait but deliberately keeps the upstream request open and drains
+  its eventual result; this is a gateway-detach test, not a client SSE-close cancellation test. Cancellation is
+  covered by S-005/S-006 separately.
+- The stable business action identity is refund_case_id; attempt_id and JSON-RPC request IDs change per attempt.
+- Group A intentionally omits the required provider idempotency key and records this contract deviation; the proxy
+  never inserts it.
+- The reference MCP server local idempotency gate is disabled in this controlled 2x2 experiment so the downstream
+  provider key is the isolated factor.
+- The scenario is a controlled fixture, not a claim that every frontier LLM will retry.

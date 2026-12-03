@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://actionsemantics.local/schemas/effect-contract-1.0.schema.json",
+  "title": "ActionSemantics Effect Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_id",
+    "version",
+    "operation",
+    "tool_name",
+    "identity_fields",
+    "effect_fields",
+    "max_effects_per_action",
+    "idempotency",
+    "reconciliation",
+    "invariants",
+    "unknown_outcome_policy"
+  ],
+  "properties": {
+    "contract_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "operation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tool_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "identity_fields": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "effect_fields": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "ignored_fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "optional_effect_fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "max_effects_per_action": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "idempotency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required",
+        "key_field",
+        "payload_mismatch_policy",
+        "same_payload_policy"
+      ],
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "key_field": {
+          "type": "string"
+        },
+        "key_scope": {
+          "type": "string",
+          "enum": [
+            "logical_action",
+            "business_entity",
+            "tenant_and_action"
+          ]
+        },
+        "payload_mismatch_policy": {
+          "type": "string",
+          "enum": [
+            "reject",
+            "unknown",
+            "custom"
+          ]
+        },
+        "same_payload_policy": {
+          "type": "string",
+          "enum": [
+            "return_original",
+            "return_in_progress",
+            "wait_then_return"
+          ]
+        },
+        "canonicalization": {
+          "type": "string",
+          "enum": [
+            "jcs",
+            "contract_canonical_v1"
+          ],
+          "default": "contract_canonical_v1"
+        }
+      }
+    },
+    "reconciliation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status_tool",
+        "max_wait_seconds",
+        "unknown_policy"
+      ],
+      "properties": {
+        "status_tool": {
+          "type": "string"
+        },
+        "max_wait_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "poll_interval_ms": {
+          "type": "integer",
+          "minimum": 10
+        },
+        "unknown_policy": {
+          "type": "string",
+          "enum": [
+            "report_unknown",
+            "escalate",
+            "fail_closed"
+          ]
+        },
+        "read_model_eventual": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "max_effect_count",
+              "total_amount_equals",
+              "currency_equals",
+              "authorization_required",
+              "result_status_matches",
+              "no_effect_before_approval",
+              "field_equals"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "value": {},
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "default": "error"
+          }
+        }
+      }
+    },
+    "unknown_outcome_policy": {
+      "type": "string",
+      "enum": [
+        "report_unknown",
+        "escalate",
+        "fail_closed"
+      ]
+    },
+    "contract_notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "idempotency": {
+            "properties": {
+              "required": {
+                "const": true
+              }
+            },
+            "required": [
+              "required"
+            ]
+          }
+        },
+        "required": [
+          "idempotency"
+        ]
+      },
+      "then": {
+        "properties": {
+          "idempotency": {
+            "required": [
+              "key_field"
+            ],
+            "properties": {
+              "key_field": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

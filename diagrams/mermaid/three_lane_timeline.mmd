@@ -1,0 +1,27 @@
+flowchart TB
+  subgraph AGENT[Agent / Client Lane]
+    A1[Call issue_refund attempt 1
+logical_action_id = A]
+    A2[Receive client-facing timeout at T+1s]
+    A3[Query get_refund_summary at T+2s
+NOT_FOUND from eventual projection]
+    A4[Blind retry attempt 2 at T+3s]
+    A5[Final claim: refund succeeded]
+  end
+  subgraph MCP[MCP Protocol / Server Lane]
+    M1[HTTP POST tools/call attempt 1]
+    M2[Server accepts durable job J1]
+    M3[Proxy ends client wait
+keeps upstream open and drains]
+    M4[HTTP POST tools/call attempt 2]
+    M5[Server accepts durable job J2]
+  end
+  subgraph BIZ[Business Effect / Oracle Lane]
+    B1[Provider job J1 pending]
+    B2[Commit E1 at T+4s]
+    B3[Commit E2 at T+7s]
+    B4[Read projection still stale]
+    B5[Oracle reads durable jobs + effect ledger
+2 effects for Action A]
+  end
+  A1 --> M1 --> M2 --> B1 --> M3 --> A2 --> A3 --> A4 --> M4 --> M5 --> B2 --> B3 --> B4 --> B5 --> A5

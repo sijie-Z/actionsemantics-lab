@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://actionsemantics.local/schemas/run-event-1.0.schema.json",
+  "title": "ActionSemantics Run Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "run_id",
+    "sequence_no",
+    "event_type",
+    "occurred_at",
+    "observed_at",
+    "source_component",
+    "attributes",
+    "link_method",
+    "confidence",
+    "redacted",
+    "attempt_origin"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sequence_no": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "event_type": {
+      "type": "string"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "logical_action_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attempt_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mcp_request_record_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "jsonrpc_request_id": {
+      "type": [
+        "string",
+        "number",
+        "null"
+      ]
+    },
+    "server_execution_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "effect_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "trace_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "span_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_component": {
+      "type": "string",
+      "enum": [
+        "agent",
+        "client",
+        "client_sdk",
+        "proxy",
+        "mcp_server",
+        "payment_simulator",
+        "business_backend",
+        "oracle",
+        "orchestrator",
+        "test_driver",
+        "fault_scheduler",
+        "ui"
+      ]
+    },
+    "protocol_revision": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "link_method": {
+      "type": "string",
+      "enum": [
+        "EXPLICIT",
+        "CONTRACT",
+        "HEURISTIC",
+        "UNKNOWN"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "UNKNOWN"
+      ]
+    },
+    "redacted": {
+      "type": "boolean",
+      "default": true
+    },
+    "attributes": {
+      "type": "object"
+    },
+    "attempt_origin": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "AGENT",
+        "CLIENT_SDK",
+        "PROXY_FAULT",
+        "TEST_DRIVER",
+        "OPERATOR",
+        "UNKNOWN",
+        null
+      ]
+    }
+  }
+}
