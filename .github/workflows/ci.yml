@@ -3,10 +3,19 @@ name: ci
 on:
   pull_request:
   push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -20,6 +29,7 @@ jobs:
 
   typecheck:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -28,10 +38,11 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --frozen
-      - run: uv run mypy services tests
+      - run: uv run mypy services tests packages
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -42,8 +53,46 @@ jobs:
       - run: uv sync --frozen
       - run: uv run pytest -m "unit or protocol" -q
 
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_DB: actionsemantics
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-only-change-me
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      ASL_PG_HOST: 127.0.0.1
+      ASL_PG_PORT: 5432
+      POSTGRES_PASSWORD: local-only-change-me
+      MIGRATION_DATABASE_URL: postgresql+psycopg://postgres:local-only-change-me@127.0.0.1:5432/actionsemantics
+      DATABASE_URL: postgresql+psycopg://asl_control_login:local-control-only-change-me@127.0.0.1:5432/actionsemantics
+      BUSINESS_DATABASE_URL: postgresql+psycopg://asl_business_login:local-business-only-change-me@127.0.0.1:5432/actionsemantics
+      PAYMENT_DATABASE_URL: postgresql+psycopg://asl_payment_login:local-payment-only-change-me@127.0.0.1:5432/actionsemantics
+      ORACLE_DATABASE_URL: postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@127.0.0.1:5432/actionsemantics
+      PAYMENT_IDEMPOTENCY_HMAC_SECRET: local-only-replace-with-32-random-bytes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.13"
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run pytest -m integration -q
+
   contract:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -51,9 +100,11 @@ jobs:
           python-version: "3.12"
       - run: pip install -r scripts/requirements-validation.txt
       - run: python scripts/validate_specs.py
+      - run: python scripts/validate_specs.py --check-manifest
 
   node:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

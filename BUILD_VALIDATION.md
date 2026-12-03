@@ -1,29 +1,58 @@
 # Development Pack Build Validation
 
-**QA revision:** 2026-12-03 · Package 1.0.8
+**QA revision:** 2026-12-03 · Package 1.0.8  
+**Latest product commits:** Gate 0–5 on `develop` (see `docs/IMPLEMENTATION_STATUS.md`)
 
-## Automated checks executed for this revision
+## Automated checks executed
 
-The following static checks are executed by `python scripts/validate_specs.py` when its dependencies are installed (`PyYAML`, `jsonschema`, `referencing`, `lxml`, `Pillow`):
+`python scripts/validate_specs.py` (dependencies in `scripts/requirements-validation.txt`) performs:
 
 - Parse all JSON and YAML/YML files; reject duplicate YAML mapping keys.
-- Validate all JSON Schemas against Draft 2020-12 meta-schema and validate canonical Contract, Scenario, Scenario Catalogue, Run Report and Run Event examples.
+- Validate JSON Schemas against Draft 2020-12 and validate canonical Contract, Scenario, Scenario Catalogue, Run Report and Run Event examples.
 - Check JSONL event uniqueness, monotonic/contiguous sequence, Run ID and report-count consistency.
-- Check OpenAPI 3.1 syntax, local references, root Bearer security, `/health` opt-out, required security scheme, API-origin parity, Scenario create/persisted-schema parity, and Run agent-profile override semantics.
+- Check OpenAPI 3.1 syntax, local references, Bearer security, `/health` opt-out, API-origin parity, Scenario create/persisted-schema parity, Run agent-profile override semantics.
 - Check local relative Markdown links.
-- Parse all SVG previews and verify PNG files can be opened.
-- Check database schema/role grant invariants, Oracle column privilege boundaries, append-only table restrictions, absence of blanket sequence grants for the UUID-only baseline, local auth environment variables and protocol header/cancellation wording.
-- Check Oracle baseline/final/delta report semantics and that ambiguous lifetime-only `effect_count` fields are not used as Run deltas.
-- Check unique backlog task IDs and dependency references, risk ID uniqueness, canonical fault trigger names, fingerprint golden vectors and package-version consistency.
-- Parse canonical Graphviz `.dot` files when Graphviz is installed.
+- Parse SVG previews and verify PNG files open.
+- Check database schema/role grant invariants, Oracle column boundaries, append-only restrictions, local auth env vars and protocol header/cancellation wording.
+- Check Oracle baseline/final/delta semantics and reject lifetime-only `effect_count` as a Run delta.
+- Check unique backlog IDs/dependencies, risk IDs, canonical fault triggers, fingerprint vectors and package version.
+- Parse Graphviz `.dot` when installed.
 - Verify `MANIFEST.sha256` with `--check-manifest`.
+
+## Runtime checks now executed
+
+| Area | Status | Evidence |
+|---|---|---|
+| MCP SDK v2.3.0 modern/legacy, SSE cancel, progress | PASS | Gate 0, `_GATE_EVIDENCE/gate0_protocol.md` |
+| Transparent proxy + Header/Body + `Mcp-Param-*` | PASS | Gate 2, `_GATE_EVIDENCE/gate2_faults.md` |
+| PostgreSQL 17.6, Alembic, roles, seed, Oracle grants | PASS | Gate 1, `_GATE_EVIDENCE/gate1_db_oracle.md` |
+| Deterministic faults, late commit/read lag, response loss | PASS | Gate 2 |
+| Contract JSON Schema/Pydantic, RFC 8785 fingerprint, evaluator | PASS | Gate 3, `_GATE_EVIDENCE/gate3_contract.md` |
+| Run/action/attempt/request/execution/effect IDs, append-only events | PASS | Gate 4, `_GATE_EVIDENCE/gate4_causal.md` |
+| Control API CRUD, scripted run, timeline, JSON/HTML/JUnit report | PASS (backend) | Gate 5, `_GATE_EVIDENCE/gate5_e2e.md` |
+| Full local suite | PASS | 44 tests; `uv run pytest -q` |
 
 ## Not executed / not claimed
 
-- PostgreSQL DDL and role grants were not executed against a live PostgreSQL instance in this packaging environment (no `psql`/database service available). The actual LOGIN-role negative permission tests remain Gate 1 / Gate 6 work.
-- Docker Compose was not started in this packaging environment (Docker CLI unavailable). The current `infra/compose.dev.yml` is explicitly a PostgreSQL bootstrap example, not a full app stack.
-- MCP SDK v2.3.0, real SSE cancellation, HTTP proxy, SDK HeaderMismatch retry, and old/new protocol integration tests were not executed during document QA. Gate 0 must run them using pinned dependencies.
-- Browser BFF auth/CSRF integration tests were not executed; the package now specifies the route contract and required tests, but implementation remains to be built.
-- Third-party competitor repositories were not all re-cloned and executed during this packaging pass; the parity gate must record exact commit, license, commands and outputs.
+- Browser UI, Next.js BFF, session cookie/CSRF, Playwright e2e: **not built** (Gate 5 UI/Gate 6).
+- Fresh registered-sandbox reset/lease for Replay: **not implemented**; replay currently creates a new run against the same target.
+- Full Docker Compose app stack: not started; only PostgreSQL compose is exercised.
+- Real LLM adapter, LIMBO/IdempotencyBench executions: not part of Gate 0–5; research only.
+- Cross-container Oracle credential isolation and SSRF/cloud-metadata tests: Gate 6.
+- GitHub remote, branch protection, required checks, CodeQL/secret scanning: no remote configured.
 
-A successful static specification check does not imply runtime correctness. This archive is a product/engineering specification and coding-agent handoff package, not a completed application.
+A successful static check does not imply runtime correctness. This repository is a partial implementation with Gate evidence, not a completed public product.
+
+## Local CI parity
+
+```powershell
+.\scripts\ci.ps1
+.\scripts\ci.ps1 -Integration
+```
+
+```bash
+./scripts/ci.sh
+./scripts/ci.sh --integration
+```
+
+The scripts run Ruff, format check, Mypy, unit/protocol tests, static spec validation and MANIFEST verification; `-Integration` adds the real PostgreSQL integration suite. `.github/workflows/ci.yml` mirrors this with a PostgreSQL 17.6 service.

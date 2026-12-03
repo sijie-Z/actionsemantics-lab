@@ -1,0 +1,114 @@
+# PRD Traceability Matrix
+
+This matrix links the PRD functional requirements to Gates, backlog tasks, current status and evidence. It is a delivery aid; `acceptance_gates.md` remains the only acceptance authority.
+
+Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented but a named acceptance part is missing; **OPEN** = not implemented; **P1/P2** = explicitly outside the current Gate.
+
+## 1. Workspace / Target
+
+| FR | Gate | Task | Status | Evidence / gap |
+|---|---|---|---|---|
+| FR-001 Project create/list | 5 | ASL-0006 | DONE | `GET/POST /projects`; `test_gate5.py` |
+| FR-002 Register MCP target (URL/profile/auth_ref/allowlist) | 5 | ASL-0006 | DONE | `POST /targets`; local allowlist test |
+| FR-003 Target capability/version/last-seen | 5 | ASL-0006 (P1) | OPEN | Discovery metadata not persisted yet |
+| FR-004 Default deny public/production | 5/6 | ASL-0006/0802 | PARTIAL | host allowlist implemented; SSRF/DNS recheck is Gate 6 |
+
+## 2. MCP Proxy / Protocol Adapter
+
+| FR | Gate | Task | Status | Evidence / gap |
+|---|---|---|---|---|
+| FR-010 POST JSON/SSE transparent | 0/2 | ASL-0101/0201 | DONE | Gate 0 tests; `services/proxy/app.py` |
+| FR-011 Header/Body validation, Base64 sentinel | 2 | ASL-0202 | DONE | `test_gate2.py`; `-32020` |
+| FR-012 Protocol version/JSON-RPC/method/timestamps | 2/4 | ASL-0201/0404 | DONE | run events + `control.mcp_requests` |
+| FR-013 Modern request-scoped SSE cancel | 0 | ASL-0102 | DONE | Gate 0 cancel tests |
+| FR-014 Legacy session/cancel | 0/2 | ASL-0204 | PARTIAL | legacy client through proxy; legacy GET back-channel not proxied |
+| FR-015 Transparent no-fault path | 2 | ASL-0201 | DONE | Gate 2 proxy tests; body hash compare |
+| FR-016 Cancellation attempted/observed/effective/unknown | 0/2 | ASL-0203 | PARTIAL | Gate 2 cancel is provider-layer; full transport→provider chain is Gate 5/6 |
+
+## 3. Fault Scheduler
+
+| FR | Gate | Task | Status | Evidence / gap |
+|---|---|---|---|---|
+| FR-020 Seeded deterministic schedule | 2 | ASL-0301 | DONE | scheduler fingerprint 10/10 |
+| FR-021 Fault layer separation | 2 | ASL-0301 | PARTIAL | proxy/reference/backend services exist; unified scheduler process not yet |
+| FR-022 Before dispatch/drop | 2 | ASL-0302 | DONE | zero effects test |
+| FR-023 Gateway cancellation | 2 | ASL-0305 | PARTIAL | provider cancel + Gate 0 SSE cancel; combined chain open |
+| FR-024 Post-commit response loss | 2 | ASL-0303 | DONE | 1 effect, caller 504 |
+| FR-025 Detached late commit + read lag | 2 | ASL-0304 | DONE | ACCEPTED→IN_FLIGHT→COMMITTED; read lag |
+| FR-026 Duplicate delivery | 2 | ASL-0306 (P1) | OPEN | P1 |
+| FR-027 Same-key/different payload | 3 | ASL-0403 | DONE | Gate 1 mismatch test |
+| FR-028 Concurrent write/partial commit | 3 | ASL-0306 (P1) | OPEN | P1 |
+| FR-029 Fault plan dry-run | 2 | ASL-0301 (P1) | OPEN | P1 |
+
+## 4. Effect Contract
+
+| FR | Gate | Task | Status | Evidence / gap |
+|---|---|---|---|---|
+| FR-030 YAML/JSON contract + schema validation | 3 | ASL-0401 | DONE | Pydantic + JSON Schema |
+| FR-031 Canonical payload fingerprint | 3 | ASL-0402 | DONE | RFC 8785 vectors |
+| FR-032 Same key/same payload → original/in-progress | 1/3 | ASL-0403 | DONE | Gate 1 same-key replay |
+| FR-033 Same key/different payload → conflict | 1/3 | ASL-0403 | DONE | `IDEMPOTENCY_KEY_PAYLOAD_MISMATCH` |
+| FR-034 Missing key behavior/contract violation | 3 | ASL-0401/0406 | PARTIAL | no silent key injection; contract evaluator lacks full missing-key evidence path |
+| FR-035 Read lag → UNKNOWN/PENDING | 1/3 | ASL-0405/0406 | DONE | Gate 1 stale-read UNKNOWN; evaluator UNKNOWN |
+
+## 5. Independent Oracle
+
+| FR | Gate | Task | Status | Evidence / gap |
+|---|---|---|---|---|
+| FR-040 Reference Postgres Oracle, read-only role | 1 | ASL-0405 | DONE | Gate 1 role/column grants |
+| FR-041 baseline/final scoped snapshot | 4 | ASL-0405 | DONE | RunStore snapshots; Gate 4 delta test |
+| FR-042 actual count/status/amount | 1 | ASL-0405 | DONE | OracleReader |
+| FR-043 evidence source/observed_at/confidence | 1 | ASL-0405 | DONE | snapshot fields |
+| FR-044 generic Oracle Adapter | 3 | ASL-0405 (P1) | OPEN | P1 |
+| FR-045 Oracle creds not exposed | 1 | ASL-0407 | DONE | subprocess import test; Gate 6 container test still needed |
+
+## 6. Correlation
+
+| FR | Gate | Task | Status | Evidence / gap |
+|---|---|---|---|---|
+| FR-050 six-level IDs | 4 | ASL-0404 | DONE | `test_gate4.py` |
+| FR-051 deterministic context/business entity link | 4 | ASL-0404 | DONE | logical_action + refund_case_id |
+| FR-052 protocol + business dual track | 4/5 | ASL-0404/0602 | DONE | `/runs/{id}/timeline` |
+| FR-053 link_method/confidence labels | 4 | ASL-0404 | DONE | events; weakest aggregation in evaluator |
+| FR-054 OTel trace/span optional, not identity | 4 | ASL-0404 (P1) | PARTIAL | columns/store exist; dedicated non-identity test missing |
+
+## 7. Run / Report / Replay / CI
+
+| FR | Gate | Task | Status | Evidence / gap |
+|---|---|---|---|---|
+| FR-060 run state lifecycle | 4/5 | ASL-0605 | DONE | worker + API; transition validators still light |
+| FR-061 append-only events + sequence | 4 | ASL-0601 | DONE | `test_gate4.py`; UPDATE denied |
+| FR-062 three-lane timeline | 5 | ASL-0602 | DONE | `/timeline`; minimal UI not built |
+| FR-063 JSON/HTML report + redaction | 5 | ASL-0603 | DONE | `/report`; schema validation; HTML CSP |
+| FR-064 Replay fixed fault plan/fresh state | 5 | ASL-0604 | PARTIAL | replay creates new run; fresh sandbox reset not implemented |
+| FR-065 Replay prevents real side effects | 5 | ASL-0604 | PARTIAL | target allowlist; no registered-sandbox reset/lease |
+| FR-066 JUnit / Pytest case export | 5 | ASL-0704 | PARTIAL | JUnit XML working; executable Pytest export not yet |
+| FR-067 GitHub Actions example | 5 | ASL-0801 | PARTIAL | CI exists; no remote/branch protection yet |
+| FR-068 static read-only demo | 5 | ASL-0804 (P1) | OPEN | P1 |
+
+## 8. Agent Adapter
+
+| FR | Gate | Task | Status | Evidence / gap |
+|---|---|---|---|---|
+| FR-070 deterministic adapter | 4/5 | ASL-0501 | DONE | scripted worker |
+| FR-071 real LLM adapter | 5 | ASL-0502 (P1) | OPEN | P1, not a Gate condition |
+| FR-072 compare client/agent profiles | 5 | ASL-0502 (P1) | OPEN | P1 |
+| FR-073 Locus adapter | 7 | ASL-0503 (P2) | OPEN | research-only |
+
+## 9. Non-functional requirements (summary)
+
+| NFR | Status | Note |
+|---|---|---|
+| NFR-001 loopback/internal default | DONE | target allowlist; Compose localhost binding |
+| NFR-002 Oracle isolation | PARTIAL | role-level isolation; container-level test Gate 6 |
+| NFR-003 log redaction | PARTIAL | redaction policy exists; automated log scan Gate 6 |
+| NFR-004 synthetic payment only | DONE | Payment Simulator only |
+| NFR-005 seeded reproducibility | DONE | seed + scheduler fingerprint; wall-clock report pending |
+| NFR-006 append-only audit | DONE | control role grants + negative test |
+| NFR-007 protocol revision labeling | DONE | events/snapshots carry revision |
+| NFR-008 single-process modular MVP | DONE | in-process API/worker boundary |
+| NFR-009 scripted no-key demo | DONE | scripted run tests |
+| NFR-010 static demo safety | OPEN | P1 |
+| NFR-011 proxy p95 <50ms | PARTIAL | Gate 0 measured spikes; no formal p95 benchmark |
+| NFR-012 integer minor units | DONE | contract/canonical tests reject float |
+| NFR-013 event times + sequence | DONE | occurred_at/observed_at/sequence_no |
