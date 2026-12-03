@@ -1,0 +1,74 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import { bootstrapToken } from "@/lib/config";
+import {
+  clientKey,
+  hostAllowed,
+  jsonError,
+  originAllowed,
+  readJsonBody,
+  sameOriginFetch,
+} from "@/lib/http";
+import { checkRateLimit } from "@/lib/rate-limit";
+import {
+  constantTimeEquals,
+  issueSession,
+  sessionCookieName,
+  sessionCookieOptions,
+} from "@/lib/session";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest): Promise<Response> {
+  if (!hostAllowed(request))
+    return jsonError(400, "BAD_HOST", "host is not allowed");
+  if (!originAllowed(request))
+    return jsonError(403, "BAD_ORIGIN", "origin is not allowed");
+  if (!sameOriginFetch(request)) {
+    return jsonError(
+      403,
+      "BAD_FETCH_METADATA",
+      "same-origin Fetch Metadata required",
+    );
+  }
+  if (!checkRateLimit(`login:${clientKey(request)}`)) {
+    return jsonError(429, "RATE_LIMITED", "too many login attempts");
+  }
+
+  let body: unknown;
+  try {
+    body = await readJsonBody(request, 8 * 1024);
+  } catch {
+    return jsonError(400, "BAD_BODY", "invalid request body");
+  }
+  const submitted =
+    typeof body === "object" && body !== null && "bootstrap_token" in body
+      ? (body as { bootstrap_token?: unknown }).bootstrap_token
+      : undefined;
+  if (typeof submitted !== "string" || submitted.length === 0) {
+    return jsonError(401, "UNAUTHORIZED", "invalid bootstrap token");
+  }
+
+  let expected: string;
+  try {
+    expected = bootstrapToken();
+  } catch {
+    return jsonError(
+      500,
+      "MISCONFIGURED",
+      "UI bootstrap token is not configured",
+    );
+  }
+  if (!constantTimeEquals(submitted, expected)) {
+    return jsonError(401, "UNAUTHORIZED", "invalid bootstrap token");
+  }
+
+  const { payload, token } = issueSession();
+  const response = NextResponse.json(
+    { csrf: payload.csrf },
+    { headers: { "cache-control": "no-store" } },
+  );
+  response.cookies.set(sessionCookieName(), token, sessionCookieOptions());
+  return response;
+}

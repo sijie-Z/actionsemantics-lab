@@ -12,6 +12,13 @@ uv run mypy services tests packages
 echo "== unit/protocol =="
 uv run pytest -m "unit or protocol" -q
 
+echo "== web =="
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm --filter @asl/web build
+pnpm --filter @asl/web test
+pnpm --filter @asl/web test:e2e
+
 echo "== spec + manifest =="
 uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py
 uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-manifest
