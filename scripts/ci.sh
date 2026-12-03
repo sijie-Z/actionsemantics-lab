@@ -19,6 +19,9 @@ pnpm --filter @asl/web build
 pnpm --filter @asl/web test
 pnpm --filter @asl/web test:e2e
 
+uv run python scripts/supply_chain.py --check
+uv run python scripts/secret_scan.py
+
 echo "== spec + manifest =="
 uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py
 uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-manifest

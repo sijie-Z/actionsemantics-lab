@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import json
 import re
 import sys
@@ -92,14 +93,14 @@ IGNORED_DIR_PARTS = frozenset(
 
 
 def all_files() -> list[Path]:
-    return sorted(
-        (
-            p
-            for p in ROOT.rglob("*")
-            if p.is_file() and not (IGNORED_DIR_PARTS & set(p.relative_to(ROOT).parts))
-        ),
-        key=lambda p: p.relative_to(ROOT).as_posix(),
-    )
+    files: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [name for name in dirnames if name not in IGNORED_DIR_PARTS]
+        for name in filenames:
+            path = Path(dirpath) / name
+            if path.is_file():
+                files.append(path)
+    return sorted(files, key=lambda p: p.relative_to(ROOT).as_posix())
 
 
 def build_registry(schemas: dict[str, dict]) -> Registry:
@@ -488,9 +489,15 @@ def main() -> int:
             errors.append(".env.example must provide a finite positive MODEL_COST_LIMIT_USD example for paid LLM runs")
     except (TypeError, ValueError):
         errors.append(".env.example MODEL_COST_LIMIT_USD must be numeric")
-    for secret_name in ["ASL_CONTROL_API_TOKEN", "ASL_UI_BOOTSTRAP_TOKEN", "ASL_SESSION_SECRET", "ASL_ALLOWED_ORIGINS", "CONTROL_API_BASE_URL"]:
-        if secret_name not in env_doc:
-            errors.append(f".env.example is missing required local auth/config value {secret_name}")
+    required_config_keys = [
+        "ASL_CONTROL_API_TOKEN",
+        "ASL_UI_BOOTSTRAP_TOKEN",
+        "ASL_SESSION_SECRET",
+        "ASL_ALLOWED_ORIGINS",
+        "CONTROL_API_BASE_URL",
+    ]
+    if any(key not in env_doc for key in required_config_keys):
+        errors.append(".env.example is missing one or more required local auth/config keys")
     for route in ["/api/auth/login", "/api/auth/csrf", "/api/auth/logout", "/api/control/{fixed-path}"]:
         if route not in auth_doc:
             errors.append(f"Local BFF route contract is missing {route}")
