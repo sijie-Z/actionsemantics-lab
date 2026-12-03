@@ -1,0 +1,38 @@
+Gate 7 competitor probe raw notes (2026-12-03)
+============================================================
+
+Agent Effects Testkit 1dcdc3466455d70dee3d878303385ca2588e4a0a (0.1.0a2, Apache-2.0)
+- uv venv .venv --system-site-packages; pip install --no-deps --no-build-isolation -e . -> 0
+- agent-effects demo --agent naive --report -> 1 (intentional failure): expected 1 refund, observed 2 refunds
+- agent-effects demo --agent idempotent -> 0 PASS (1 refund); --agent reconcile -> 0 PASS (1 refund)
+- python -m pytest -q -> 0: 131 passed, 1 skipped (missing hypothesis)
+- bundle verify -> 0; reproduce --dry-run -> 0; reproduce -> 0; bundle report -> 0 (52 KB HTML)
+- No MCP/SSE; operation-level adapter. TIMEOUT_AFTER_COMMIT after mark_committed. Same-World snapshot; no independent Oracle. No read lag. No JUnit.
+
+CATT 1c2abbebefbfbe02029fa7b5077e011732849771 (0.4.0 alpha, MIT)
+- uv sync + fixture + scripted connector quickstart -> exit 2
+- status blocked: setup/infrastructure: Sealed event payload differs from its artifact
+- events show behavior checks/run finished; Windows sealing limitation
+- Private oracle/read tools; fixture cancellation; fixture lost_responses after commit; no read lag; no unified causal truth graph.
+
+MCP Failure Lab e8f525e304004fd0befeafe3c850fa226975b6a7 (0.14.0, MIT)
+- npm install --no-audit --no-fund -> 0; EBADENGINE Node 22.13.1 < 22.23.4
+- npm run dev -- demo -> 0: Deterministic delay demo, success 542.99 ms, assertions passed
+- npm run dev -- run examples/scenarios/duplicate-response.json -> 0; Observer success 21.50 ms
+- --report json / junit -> 0; JUnit tests=2 failures=0 errors=0
+- No commit/state/backend/oracle; hang/response_after_cancellation client-side only.
+
+AgentCheck 2b89d2c5782ff81d20843391e1bd410d3e7ffbe9 (0.1.0, MIT)
+- bare pip install -e . -> 1 (network proxy fetching setuptools)
+- pip install -e . --no-build-isolation --no-deps -> 0
+- uvicorn dashboard.api.main:app -> running; GET / -> 200 (720-byte SPA)
+- GET /api/examples -> 200, 120 examples
+- seeded deterministic replay -> 0: 84 pass / 36 fail; divergence 115/120
+- /api/run not called (needs OPENAI_API_KEY); no live MCP; results precomputed.
+
+LIMBO / IdempotencyBench
+- Public artifacts exist, but no self-contained local harness/credentials in this environment.
+- Not run; not scored. Do not claim a win over them.
+
+Reproduction root:
+D:\Desktop\MyProjects\ActionSemantics_Lab\_orchestrate\scratch\competitors

@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-12-03T12:28:19Z",
+  "commit": "b48037f19e45f41a94f62fcc1c48894a3c1e390b",
+  "steps": [
+    {
+      "step": "a_profile_scoped_write",
+      "label": "Profile-scoped stateful write + idempotency",
+      "nodeid": "tests/integration/test_gate1.py::test_normal_refund_idempotency_and_mismatch",
+      "exit_code": 0,
+      "duration_seconds": 15.34,
+      "status": "PASS",
+      "tail": ".                                                                        [100%]\n1 passed in 2.34s"
+    },
+    {
+      "step": "b_request_stream_close_cancel",
+      "label": "Request-level stream close/cancel observation",
+      "nodeid": "tests/protocol/test_sse_cancel.py::test_modern_sse_stream_close_cancels_handler",
+      "exit_code": 0,
+      "duration_seconds": 5.82,
+      "status": "PASS",
+      "tail": ".                                                                        [100%]\n1 passed in 0.54s"
+    },
+    {
+      "step": "c_post_commit_response_loss",
+      "label": "Post-commit response loss",
+      "nodeid": "tests/integration/test_gate2.py::test_post_commit_response_loss_keeps_effect",
+      "exit_code": 0,
+      "duration_seconds": 10.91,
+      "status": "PASS",
+      "tail": ".                                                                        [100%]\n1 passed in 1.58s"
+    },
+    {
+      "step": "d_late_commit_read_lag",
+      "label": "Detached late commit + read lag",
+      "nodeid": "tests/integration/test_gate2.py::test_detached_late_commit_and_read_lag",
+      "exit_code": 0,
+      "duration_seconds": 14.21,
+      "status": "PASS",
+      "tail": ".                                                                        [100%]\n1 passed in 3.34s"
+    },
+    {
+      "step": "e_independent_oracle",
+      "label": "Independent durable-effect Oracle",
+      "nodeid": "tests/integration/test_gate1.py::test_contract_evaluator_passes_real_normal_refund",
+      "exit_code": 0,
+      "duration_seconds": 9.71,
+      "status": "PASS",
+      "tail": ".                                                                        [100%]\n1 passed in 1.13s"
+    },
+    {
+      "step": "f_unified_timeline",
+      "label": "Unified protocol + backend causal timeline",
+      "nodeid": "tests/integration/test_gate5.py::test_run_events_timeline_report_and_list",
+      "exit_code": 0,
+      "duration_seconds": 17.39,
+      "status": "PASS",
+      "tail": ".                                                                        [100%]\n1 passed in 8.58s"
+    }
+  ],
+  "pass_count": 6,
+  "total": 6
+}

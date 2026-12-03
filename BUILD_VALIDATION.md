@@ -33,6 +33,8 @@
 | Next.js BFF/session/CSRF + workspace/run UI | PASS (mock + real-stack browser check) | Gate 5 UI, `_GATE_EVIDENCE/gate5_ui.md`; `_GATE_EVIDENCE/gate6_security.md` |
 | Fresh-sandbox Replay + evaluator report + executable Pytest export | PASS | Gate 5, `_GATE_EVIDENCE/gate5_e2e.md` |
 | Gate 6 SSRF/auth/DB-role/BFF/Compose security | PASS (local) | `_GATE_EVIDENCE/gate6_security.md` |
+| Gate 7 six-step self-check | PASS 6/6 | `_GATE_EVIDENCE/raw/gate7_self_check.md` |
+| Gate 7 competitor parity | DONE (narrow GO) | `_GATE_EVIDENCE/gate7_parity.md` |
 | Full local suite | PASS | 44 tests; `uv run pytest -q` |
 
 ## Not executed / not claimed

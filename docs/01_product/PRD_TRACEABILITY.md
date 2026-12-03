@@ -132,3 +132,12 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - Non-root, no Docker socket, loopback ports, token/log scans: **DONE**.
 - **GitHub-hosted CI: DONE** — private repo, issue #1, PR #2 merged at `2f12d2d`; all 7 Actions jobs green on PR and develop. Repository is public; branch protection is enabled on `develop` and `main` with the 7 CI checks as required contexts.
 - API/worker holds `ORACLE_DATABASE_URL`; Agent/Proxy/MCP/Payment/browser do not. Separate Oracle service is future hardening.
+
+
+## 12. Gate 7 parity (2026-12-03)
+
+- Primary competitors re-pinned and re-run: Agent Effects Testkit (`1dcdc34`, 1/6), CATT (`1c2abbe`, 1/6), MCP Failure Lab (`e8f525e`, 0/6), AgentCheck (`2b89d2c`, 0/6).
+- ActionSemantics Lab formal six-step self-check: **6/6** (`scripts/gate7_self_check.py`, commit `b48037f`).
+- Material workflow not directly covered at equal fidelity: profile-scoped write → post-commit response loss → detached late commit/read lag → independent Oracle delta → unified protocol/backend timeline.
+- Conclusion: **narrow GO**; no standalone novelty for individual capabilities (Oracle, post-commit loss, protocol faults, reports). Position as an extension/interoperability workbench.
+- Not assessed: LIMBO and IdempotencyBench (no local runnable harness/credentials).
