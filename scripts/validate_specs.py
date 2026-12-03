@@ -489,9 +489,15 @@ def main() -> int:
             errors.append(".env.example must provide a finite positive MODEL_COST_LIMIT_USD example for paid LLM runs")
     except (TypeError, ValueError):
         errors.append(".env.example MODEL_COST_LIMIT_USD must be numeric")
-    for required_key in ["ASL_CONTROL_API_TOKEN", "ASL_UI_BOOTSTRAP_TOKEN", "ASL_SESSION_SECRET", "ASL_ALLOWED_ORIGINS", "CONTROL_API_BASE_URL"]:
-        if required_key not in env_doc:
-            errors.append(f".env.example is missing required local auth/config key {required_key}")
+    required_config_keys = [
+        "ASL_CONTROL_API_TOKEN",
+        "ASL_UI_BOOTSTRAP_TOKEN",
+        "ASL_SESSION_SECRET",
+        "ASL_ALLOWED_ORIGINS",
+        "CONTROL_API_BASE_URL",
+    ]
+    if any(key not in env_doc for key in required_config_keys):
+        errors.append(".env.example is missing one or more required local auth/config keys")
     for route in ["/api/auth/login", "/api/auth/csrf", "/api/auth/logout", "/api/control/{fixed-path}"]:
         if route not in auth_doc:
             errors.append(f"Local BFF route contract is missing {route}")
