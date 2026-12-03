@@ -222,8 +222,8 @@ def test_runtime_login_role_negative_privileges() -> None:
             "SELECT * FROM business.orders LIMIT 1",
         ),
     ]
-    host = "127.0.0.1"
-    port = 55432
+    host = os.environ.get("ASL_PG_HOST", "127.0.0.1")
+    port = os.environ.get("ASL_PG_PORT", "55432")
     for user, password, sql in cases:
         url = f"postgresql://{user}:{password}@{host}:{port}/actionsemantics"
         with (
@@ -237,7 +237,9 @@ def test_runtime_login_role_negative_privileges() -> None:
 
 def test_oracle_authorized_columns_are_readable() -> None:
     url = (
-        "postgresql://asl_oracle_login:local-oracle-only-change-me@127.0.0.1:55432/actionsemantics"
+        "postgresql://asl_oracle_login:local-oracle-only-change-me@"
+        f"{os.environ.get('ASL_PG_HOST', '127.0.0.1')}:{os.environ.get('ASL_PG_PORT', '55432')}"
+        "/actionsemantics"
     )
     with psycopg.connect(url, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute(
@@ -259,13 +261,15 @@ def test_services_do_not_reference_oracle_credentials() -> None:
 
 def test_mcp_and_payment_import_without_oracle_environment() -> None:
     sanitized = {key: value for key, value in os.environ.items() if key != "ORACLE_DATABASE_URL"}
+    host = os.environ.get("ASL_PG_HOST", "127.0.0.1")
+    port = os.environ.get("ASL_PG_PORT", "55432")
     sanitized["BUSINESS_DATABASE_URL"] = (
         "postgresql+psycopg://asl_business_login:local-business-only-change-me@"
-        "127.0.0.1:55432/actionsemantics"
+        f"{host}:{port}/actionsemantics"
     )
     sanitized["PAYMENT_DATABASE_URL"] = (
         "postgresql+psycopg://asl_payment_login:local-payment-only-change-me@"
-        "127.0.0.1:55432/actionsemantics"
+        f"{host}:{port}/actionsemantics"
     )
     for module in ["services.mcp_refund_server.app", "services.payment_simulator.app"]:
         subprocess.run(

@@ -78,7 +78,10 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
     result = run.get("result") or "UNKNOWN"
     if result not in {"PASS", "FAIL", "UNKNOWN", "ERROR", "CANCELLED"}:
         result = "UNKNOWN"
-    contract = validate_contract(contract_record["contract"])
+    raw_contract = {
+        key: value for key, value in contract_record["contract"].items() if value is not None
+    }
+    contract = validate_contract(raw_contract)
     agent_claim = {"PASS": "succeeded", "FAIL": "failed"}.get(result)
     verdict = evaluate_contract(contract, final_json, agent_claim=agent_claim)
     if result not in {"ERROR", "CANCELLED"}:

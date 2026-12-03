@@ -30,17 +30,18 @@
 | Contract JSON Schema/Pydantic, RFC 8785 fingerprint, evaluator | PASS | Gate 3, `_GATE_EVIDENCE/gate3_contract.md` |
 | Run/action/attempt/request/execution/effect IDs, append-only events | PASS | Gate 4, `_GATE_EVIDENCE/gate4_causal.md` |
 | Control API CRUD, scripted run, timeline, JSON/HTML/JUnit report | PASS (backend) | Gate 5, `_GATE_EVIDENCE/gate5_e2e.md` |
-| Next.js BFF/session/CSRF + workspace/run UI | PASS (local mock browser check) | Gate 5 UI, `_GATE_EVIDENCE/gate5_ui.md` |
+| Next.js BFF/session/CSRF + workspace/run UI | PASS (mock + real-stack browser check) | Gate 5 UI, `_GATE_EVIDENCE/gate5_ui.md`; `_GATE_EVIDENCE/gate6_security.md` |
 | Fresh-sandbox Replay + evaluator report + executable Pytest export | PASS | Gate 5, `_GATE_EVIDENCE/gate5_e2e.md` |
+| Gate 6 SSRF/auth/DB-role/BFF/Compose security | PASS (local) | `_GATE_EVIDENCE/gate6_security.md` |
 | Full local suite | PASS | 44 tests; `uv run pytest -q` |
 
 ## Not executed / not claimed
 
-- Full real-stack browser/Playwright e2e: **not built**; the UI BFF browser check uses a mock control API (Gate 5 UI/Gate 6).
+- GitHub-hosted Actions: **not run** (PAT lacks workflow scope); local CI and full Compose are green.
 - Full Docker Compose app stack: not started; only PostgreSQL compose is exercised.
 - Real LLM adapter, LIMBO/IdempotencyBench executions: not part of Gate 0–5; research only.
 - Cross-container Oracle credential isolation and SSRF/cloud-metadata tests: Gate 6.
-- GitHub remote, branch protection, required checks, CodeQL/secret scanning: no remote configured.
+- GitHub branch protection, required checks, CodeQL/secret scanning: not configured; repository exists but workflow push is blocked.
 
 A successful static check does not imply runtime correctness. This repository is a partial implementation with Gate evidence, not a completed public product.
 

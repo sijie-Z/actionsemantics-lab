@@ -82,6 +82,13 @@ test("BFF login, CSRF, allowlist and bearer isolation", async () => {
   try {
     await waitFor("http://127.0.0.1:3100/login", 90000);
     const base = "http://127.0.0.1:3100";
+    const shellResponse = await fetch(`${base}/login`);
+    assert.equal(shellResponse.status, 200);
+    assert.match(
+      shellResponse.headers.get("content-security-policy") ?? "",
+      /frame-ancestors 'none'/,
+    );
+    assert.equal(shellResponse.headers.get("x-frame-options"), "DENY");
     const browserHeaders = {
       origin: base,
       "sec-fetch-site": "same-origin",
@@ -94,6 +101,20 @@ test("BFF login, CSRF, allowlist and bearer isolation", async () => {
       body: JSON.stringify({ bootstrap_token: "wrong" }),
     });
     assert.equal(wrong.status, 401);
+
+    const nullOrigin = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { ...browserHeaders, origin: "null" },
+      body: JSON.stringify({ bootstrap_token: BOOTSTRAP }),
+    });
+    assert.equal(nullOrigin.status, 403);
+
+    const noFetchMetadata = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { ...browserHeaders, "sec-fetch-site": "" },
+      body: JSON.stringify({ bootstrap_token: BOOTSTRAP }),
+    });
+    assert.equal(noFetchMetadata.status, 403);
 
     const login = await fetch(`${base}/api/auth/login`, {
       method: "POST",

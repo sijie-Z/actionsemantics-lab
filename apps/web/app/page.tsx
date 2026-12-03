@@ -106,6 +106,7 @@ export default function WorkspacePage() {
   const [targetEndpoint, setTargetEndpoint] = useState(
     "http://127.0.0.1:8090/mcp",
   );
+  const [targetEnvironment, setTargetEnvironment] = useState("local");
   const [contractText, setContractText] = useState(DEFAULT_CONTRACT);
   const [scenarioName, setScenarioName] = useState("refund-single-attempt");
   const [seed, setSeed] = useState("7102026");
@@ -194,7 +195,7 @@ export default function WorkspacePage() {
           name: targetName,
           endpoint: targetEndpoint,
           protocol_profile: "mcp-http-2026-07-28",
-          environment_profile: "local",
+          environment_profile: targetEnvironment,
         }),
       });
       await loadProjectData(projectId);
@@ -341,13 +342,24 @@ export default function WorkspacePage() {
               onChange={(event) => setTargetName(event.target.value)}
               required
             />
-            <label htmlFor="target-endpoint">Endpoint (loopback only)</label>
+            <label htmlFor="target-endpoint">Endpoint</label>
             <input
               id="target-endpoint"
               value={targetEndpoint}
               onChange={(event) => setTargetEndpoint(event.target.value)}
               required
             />
+            <label htmlFor="target-environment">Environment</label>
+            <select
+              id="target-environment"
+              value={targetEnvironment}
+              onChange={(event) => setTargetEnvironment(event.target.value)}
+            >
+              <option value="local">Local host (loopback only)</option>
+              <option value="docker_compose">
+                Docker Compose (private network)
+              </option>
+            </select>
             <div className="row" style={{ marginTop: 12 }}>
               <button type="submit" disabled={busy || !projectId}>
                 Register target

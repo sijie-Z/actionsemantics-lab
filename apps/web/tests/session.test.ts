@@ -40,6 +40,16 @@ test("cookie is HttpOnly/same-site strict and Secure only under HTTPS", () => {
   assert.equal(options.maxAge, 8 * 60 * 60);
 });
 
+test("HTTPS uses the __Host cookie and Secure", () => {
+  process.env.ASL_HTTPS = "1";
+  try {
+    assert.equal(sessionCookieName(), "__Host-asl_session");
+    assert.equal(sessionCookieOptions().secure, true);
+  } finally {
+    process.env.ASL_HTTPS = "0";
+  }
+});
+
 test("constant-time comparison rejects different lengths and values", () => {
   assert.equal(constantTimeEquals("abc", "abc"), true);
   assert.equal(constantTimeEquals("abc", "abd"), false);

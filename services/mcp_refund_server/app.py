@@ -13,6 +13,9 @@ from typing import Any
 import httpx2
 import psycopg
 from mcp.server import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.responses import JSONResponse
+from starlette.routing import Route
 
 server = MCPServer(name="asl-refund-reference", version="0.1.0")
 
@@ -144,4 +147,32 @@ async def get_refund_summary(refund_case_id: str) -> dict[str, Any]:
     }
 
 
-app = server.streamable_http_app(json_response=False, stateless_http=False)
+def _transport_security() -> TransportSecuritySettings:
+    hosts = [
+        item.strip()
+        for item in os.environ.get("MCP_ALLOWED_HOSTS", "127.0.0.1:*,localhost:*,[::1]:*").split(
+            ","
+        )
+        if item.strip()
+    ]
+    origins = [
+        item.strip()
+        for item in os.environ.get(
+            "MCP_ALLOWED_ORIGINS",
+            "http://127.0.0.1:*,http://localhost:*,http://[::1]:*",
+        ).split(",")
+        if item.strip()
+    ]
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=hosts,
+        allowed_origins=origins,
+    )
+
+
+app = server.streamable_http_app(
+    json_response=False,
+    stateless_http=False,
+    transport_security=_transport_security(),
+)
+app.router.routes.append(Route("/health", lambda _request: JSONResponse({"status": "ok"})))

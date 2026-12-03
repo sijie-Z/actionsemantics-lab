@@ -100,15 +100,15 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | NFR | Status | Note |
 |---|---|---|
 | NFR-001 loopback/internal default | DONE | target allowlist; Compose localhost binding |
-| NFR-002 Oracle isolation | PARTIAL | role-level isolation; container-level test Gate 6 |
-| NFR-003 log redaction | PARTIAL | redaction policy exists; automated log scan Gate 6 |
+| NFR-002 Oracle isolation | PARTIAL | role-level isolation and negative tests; API/worker holds Oracle URL |
+| NFR-003 log redaction | PARTIAL | runtime token/log scans clean; no structured redaction middleware |
 | NFR-004 synthetic payment only | DONE | Payment Simulator only |
 | NFR-005 seeded reproducibility | DONE | seed + scheduler fingerprint; wall-clock report pending |
 | NFR-006 append-only audit | DONE | control role grants + negative test |
 | NFR-007 protocol revision labeling | DONE | events/snapshots carry revision |
 | NFR-008 single-process modular MVP | DONE | in-process API/worker boundary |
 | NFR-009 scripted no-key demo | DONE | scripted run tests |
-| NFR-010 static demo safety | OPEN | P1 |
+| NFR-010 static demo safety | DONE | `ASL_PUBLIC_DEMO=true` blocks run/replay |
 | NFR-011 proxy p95 <50ms | PARTIAL | Gate 0 measured spikes; no formal p95 benchmark |
 | NFR-012 integer minor units | DONE | contract/canonical tests reject float |
 | NFR-013 event times + sequence | DONE | occurred_at/observed_at/sequence_no |
@@ -120,3 +120,15 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - UI/BFF: **DONE for the local single-user slice** — Next.js workspace/run views, session/CSRF, fixed allowlist proxy, browser screenshots.
 - Gate 5 closure: fresh sandbox provisioning, executable Pytest export and evaluator-backed report are DONE. Remaining hardening: full real-stack browser e2e (current browser check uses a mock control API) and worker crash/restart tests.
 - Gate 6 remains PARTIAL: BFF baseline controls exist, but SSRF/DNS recheck, full Compose, CSP, secret scanning, container credential isolation and the browser negative matrix are not done.
+
+
+## 11. Gate 6 status (2026-12-03)
+
+- Target allowlist/SSRF/DNS recheck: **DONE** (unit + API tests).
+- API 401 matrix, docs disabled, health no secrets: **DONE**.
+- DB role negative matrix and Oracle digest isolation: **DONE**.
+- BFF Origin/Fetch-Metadata/CSRF/Host/cookie/CSP: **DONE** (CSP allows inline Next bootstrap; nonce/hash later).
+- Full Compose stack: **DONE** locally, including an isolated clean-volume stack and real-stack browser run.
+- Non-root, no Docker socket, loopback ports, token/log scans: **DONE**.
+- **GitHub-hosted CI: BLOCKED** — private repo created and `main` pushed, but the available PAT lacks `workflow` scope; pushes adding/updating `.github/workflows/ci.yml` are rejected. `develop`/feature branches and PRs cannot be pushed until a workflow-scoped credential is provided.
+- API/worker holds `ORACLE_DATABASE_URL`; Agent/Proxy/MCP/Payment/browser do not. Separate Oracle service is future hardening.

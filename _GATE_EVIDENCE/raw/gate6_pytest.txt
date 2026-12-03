@@ -1,0 +1,26 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 15 items
+
+tests/integration/test_gate6_security.py::test_control_login_cannot_mutate_evidence_or_contracts PASSED [  6%]
+tests/integration/test_gate6_security.py::test_payment_login_cannot_mutate_effect_ledger PASSED [ 13%]
+tests/integration/test_gate6_security.py::test_business_login_cannot_delete_orders_or_cases PASSED [ 20%]
+tests/integration/test_gate6_security.py::test_oracle_cannot_read_digests_or_whole_rows PASSED [ 26%]
+tests/integration/test_gate6_security.py::test_oracle_authorized_columns_and_read_projection PASSED [ 33%]
+tests/integration/test_gate6_security.py::test_login_roles_have_no_escalation_attributes PASSED [ 40%]
+tests/integration/test_gate6_security.py::test_every_non_health_api_endpoint_requires_401 PASSED [ 46%]
+tests/integration/test_gate6_security.py::test_api_rejects_metadata_and_public_targets PASSED [ 53%]
+tests/integration/test_gate6_security.py::test_public_demo_is_read_only PASSED [ 60%]
+tests/unit/test_gate6_target_policy.py::test_local_loopback_allowed PASSED [ 66%]
+tests/unit/test_gate6_target_policy.py::test_local_rejects_private_public_link_local_and_metadata PASSED [ 73%]
+tests/unit/test_gate6_target_policy.py::test_docker_compose_allows_private_but_not_public_or_metadata PASSED [ 80%]
+tests/unit/test_gate6_target_policy.py::test_host_allowlist_credentials_and_mixed_dns PASSED [ 86%]
+tests/unit/test_gate6_target_policy.py::test_approved_staging_is_denied_by_default PASSED [ 93%]
+tests/unit/test_gate6_report.py::test_html_report_escapes_untrusted_values PASSED [100%]
+
+============================= 15 passed in 2.54s ==============================
