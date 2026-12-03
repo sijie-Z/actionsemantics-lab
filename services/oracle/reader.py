@@ -16,6 +16,8 @@ from typing import Any
 
 import psycopg
 
+from services.oracle.base import unknown_snapshot
+
 
 def _oracle_url() -> str:
     url = os.environ.get("ORACLE_DATABASE_URL")
@@ -29,14 +31,44 @@ class OracleReader:
 
     query_version = "oracle-refund-v1"
 
-    def snapshot(self, refund_case_id: str) -> dict[str, Any]:
+    def snapshot(
+        self,
+        refund_case_id: str,
+        *,
+        run_id: str | None = None,
+        order_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Return a read-only snapshot scoped to one case/order (and run context).
+
+        ``run_id`` is recorded as scope metadata, not used as a provider-ledger
+        column: the synthetic provider ledger has no run_id. ``order_id`` is an
+        additional business-entity fence; a mismatch returns UNKNOWN rather than
+        reading another order's effects.
+        """
         with psycopg.connect(_oracle_url()) as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT refund_case_id, order_id FROM business.refund_cases "
+                "WHERE refund_case_id = %s",
+                (refund_case_id,),
+            )
+            case_row = cur.fetchone()
+            if order_id is not None and case_row is not None and case_row[1] != order_id:
+                return unknown_snapshot(
+                    refund_case_id,
+                    run_id=run_id,
+                    order_id=order_id,
+                    evidence_source="oracle.scope",
+                    query_version=self.query_version,
+                    error_code="ORACLE_SCOPE_MISMATCH",
+                )
+
             cur.execute(
                 "SELECT effect_id, refund_case_id, order_id, provider_payment_id, "
                 "amount_minor, currency, provider_scope, provider_operation_id, committed_at "
                 "FROM provider.refund_effects WHERE refund_case_id = %s "
+                "AND (%s::text IS NULL OR order_id = %s) "
                 "ORDER BY committed_at",
-                (refund_case_id,),
+                (refund_case_id, order_id, order_id),
             )
             effect_rows = cur.fetchall()
             cur.execute(
@@ -44,16 +76,11 @@ class OracleReader:
                 "amount_minor, currency, state, accepted_at, scheduled_commit_at, "
                 "completed_at, completed_effect_id "
                 "FROM provider.refund_jobs WHERE refund_case_id = %s "
+                "AND (%s::text IS NULL OR order_id = %s) "
                 "ORDER BY accepted_at",
-                (refund_case_id,),
+                (refund_case_id, order_id, order_id),
             )
             job_rows = cur.fetchall()
-            cur.execute(
-                "SELECT refund_case_id, order_id FROM business.refund_cases "
-                "WHERE refund_case_id = %s",
-                (refund_case_id,),
-            )
-            case_row = cur.fetchone()
             cur.execute(
                 "SELECT visible_effect_count, visible_amount_minor, visible_status "
                 "FROM business.refund_read_model WHERE refund_case_id = %s",
@@ -94,6 +121,13 @@ class OracleReader:
         snapshot = {
             "snapshot_id": str(uuid.uuid4()),
             "refund_case_id": refund_case_id,
+            "run_id": run_id,
+            "order_id": order_id or (case_row[1] if case_row else None),
+            "scope": {
+                "refund_case_id": refund_case_id,
+                "order_id": order_id or (case_row[1] if case_row else None),
+                "run_id": run_id,
+            },
             "outcome": outcome,
             "confidence": confidence,
             "evidence_source": source,
@@ -138,6 +172,12 @@ class OracleReader:
         return snapshot
 
 
+class PostgresOracleAdapter(OracleReader):
+    """Default Oracle adapter backed by the read-only PostgreSQL role."""
+
+    adapter_name = "postgres"
+
+
 def snapshot(refund_case_id: str) -> dict[str, Any]:
     """Convenience function for scripts/tests."""
-    return OracleReader().snapshot(refund_case_id)
+    return PostgresOracleAdapter().snapshot(refund_case_id)

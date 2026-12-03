@@ -67,6 +67,8 @@ to PASS/FAIL**, and no exactly-once guarantee is made.
   protocol, capabilities, last-seen and redacted probe errors.
 - **Static replay demo** — [`/demo`](apps/web/app/demo/page.tsx) renders a
   bundled synthetic FAIL run with no API key or target execution.
+- **Pluggable Oracle adapter** — PostgreSQL reader by default, optional local HTTP
+  Oracle, with run/order scope fencing and UNKNOWN-safe failures.
 
 ## Quick start (Docker Compose)
 

@@ -8,7 +8,7 @@ from typing import Any
 
 from mcp.client import Client
 
-from services.oracle.reader import OracleReader
+from services.oracle.registry import get_oracle_adapter
 from services.worker.store import RunStore
 
 VALID_ATTEMPT_ORIGINS = {
@@ -79,13 +79,18 @@ async def execute_scripted_refund(
     if attempt_origin not in VALID_ATTEMPT_ORIGINS:
         raise ValueError(f"unsupported attempt_origin: {attempt_origin}")
 
+    oracle = get_oracle_adapter()
     store.start_run(run_id)
     case_id = initial_state["refund_case_id"]
     action_id = store.create_logical_action(
         run_id,
         business_identity={"refund_case_id": case_id},
     )
-    baseline = OracleReader().snapshot(case_id)
+    baseline = oracle.snapshot(
+        case_id,
+        run_id=run_id,
+        order_id=initial_state["order_id"],
+    )
     store.record_snapshot(
         run_id,
         logical_action_id=action_id,
@@ -227,7 +232,11 @@ async def execute_scripted_refund(
             "attempts": attempt_records,
         }
 
-    final = OracleReader().snapshot(case_id)
+    final = oracle.snapshot(
+        case_id,
+        run_id=run_id,
+        order_id=initial_state["order_id"],
+    )
     store.record_snapshot(
         run_id,
         logical_action_id=action_id,
