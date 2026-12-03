@@ -208,9 +208,7 @@ def _duplicate_attempt_plan(scenario_doc: dict[str, Any]) -> dict[str, Any]:
         "same_idempotency_key": not duplicate or same_key_duplicate,
         "parent_attempt_links": True,
         "concurrent": bool(fault_types & CONCURRENT_FAULTS),
-        "crash_after_backend_success": bool(
-            fault_types & CRASH_AFTER_BACKEND_SUCCESS_FAULTS
-        ),
+        "crash_after_backend_success": bool(fault_types & CRASH_AFTER_BACKEND_SUCCESS_FAULTS),
     }
 
 
