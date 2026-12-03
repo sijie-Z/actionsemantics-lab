@@ -1,0 +1,10 @@
+alembic: 0001_initial_schema
+tables: [('business', 3), ('control', 13), ('provider', 4)]
+authorizations: 3
+refund_cases: 3
+asl_control_login DENIED 42501 UPDATE control.run_events SET event_type='x'
+asl_control_login DENIED 42501 DELETE FROM control.run_events
+asl_payment_login DENIED 42501 UPDATE provider.refund_effects SET amount_min
+asl_oracle_login DENIED 42501 SELECT provider_idempotency_key_digest FROM p
+asl_oracle_login DENIED 42501 SELECT * FROM provider.refund_effects LIMIT 1
+asl_control_login DENIED 42501 SELECT * FROM business.orders LIMIT 1
