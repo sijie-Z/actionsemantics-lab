@@ -54,8 +54,8 @@ GitHub Actions PR #27: 9/9 required checks green, including `real-stack` and
 
 ## Limitations
 
-- `partial commit` (business/provider partial state crash) is still open; this
-  iteration covers wall-clock concurrent duplicate attempts only.
+- `partial commit` is covered separately in `_GATE_EVIDENCE/partial_commit.md`
+  (worker-level crash-after-backend-success simulation).
 - The test suite assumes exclusive use of the shared local `actionsemantics`
   database; parallel agent/test sessions can reset it mid-run.
 - Wall-clock overlap is verified by a scratch probe, not by a timing assertion

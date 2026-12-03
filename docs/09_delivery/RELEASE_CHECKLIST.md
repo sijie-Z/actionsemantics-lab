@@ -1,6 +1,6 @@
 # Release checklist
 
-**Target:** local-first developer workbench v0.1.0 release readiness (final tag pending owner confirmation)
+**Target:** local-first developer workbench v0.1.0 (final release)
 **Date:** 2026-12-04
 **License:** Apache-2.0 (`LICENSE`, `NOTICE`)
 
@@ -17,7 +17,7 @@
 - [x] CodeQL first analysis run observed (run 47113322986; `actions` + `python` success); one validator logging alert was fixed; after the main scan, open CodeQL alerts = 0
 - [x] `supply-chain` and `real-stack` are the eighth/ninth required checks
 - [x] Tag `v0.1.0-rc.1` as a GitHub pre-release
-- [ ] Final `v0.1.0` tag/release (requires owner confirmation)
+- [x] Final `v0.1.0` tag/release approved and created from `main`
 
 ## Supply chain
 
@@ -43,12 +43,13 @@ uv run python scripts/secret_scan.py
 python scripts/validate_specs.py --check-manifest
 ```
 
-- [x] Full Python suite: 90 unit/protocol + 62 integration tests
+- [x] Full Python suite: 152 passed (90 unit/protocol + 62 integration)
 - [x] Gate 7 self-check: 6/6
 - [x] Full Compose stack healthy
 - [x] Clean-volume Compose stack healthy
 - [x] Real-stack browser run PASS
 - [x] GitHub Actions 9/9 required checks green on PRs and `develop`
+- [x] Final release PR `develop` → `main` with 9/9 checks
 - [x] Web tests: 17 passed; `real-stack` Playwright job green
 
 ## Release steps

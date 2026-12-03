@@ -16,7 +16,7 @@ ActionSemantics Lab 是一个 local-first 的开发者测试工作台，用来�
 它**不是** Agent 框架、通用 MCP Inspector、支付网关，也不承诺 exactly-once。它是一个
 使用合成退款环境的预生产测试工作台。
 
-**状态：** `v0.1.0-rc.1` release candidate。  
+**状态：** `v0.1.0` 已发布（2026-12-04）。  
 **开发包版本：** 1.0.8（2026-12-03）。`develop` 已包含 post-RC 工作
 （worker 崩溃恢复、real-stack Playwright CI、Reliability Matrix）。
 正式的 `v0.1.0` 会在剩余发布条件满足后才打 tag。
