@@ -111,6 +111,29 @@ services:
     cap_drop: [ALL]
     networks: [asl-local]
 
+  oracle_service:
+    image: actionsemantics-lab/python:local
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    command: ["uvicorn", "services.oracle_service.app:app", "--host", "0.0.0.0", "--port", "58004"]
+    environment:
+      # NFR-002: only this container receives the read-only Oracle credential.
+      ORACLE_DATABASE_URL: postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@postgres:5432/actionsemantics
+      ASL_ORACLE_SERVICE_TOKEN: ${ASL_ORACLE_HTTP_TOKEN:-local-only-oracle-http-token}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:58004/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [asl-local]
+
   api:
     image: actionsemantics-lab/python:local
     pull_policy: never
@@ -120,7 +143,12 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://asl_control_login:local-control-only-change-me@postgres:5432/actionsemantics
       SANDBOX_DATABASE_URL: postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@postgres:5432/actionsemantics
-      ORACLE_DATABASE_URL: postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@postgres:5432/actionsemantics
+      # NFR-002: the API/worker has no Oracle database credential; it calls the
+      # standalone oracle_service over the internal network.
+      ASL_ORACLE_ADAPTER: http
+      ASL_ORACLE_HTTP_URL: http://oracle_service:58004
+      ASL_ORACLE_HTTP_TOKEN: ${ASL_ORACLE_HTTP_TOKEN:-local-only-oracle-http-token}
+      ASL_ORACLE_HTTP_ALLOWED_HOSTS: oracle_service,localhost,127.0.0.1
       ASL_CONTROL_API_TOKEN: ${ASL_CONTROL_API_TOKEN:-local-only-generate-a-random-32-byte-secret}
       ASL_ALLOWED_TARGET_HOSTS: mcp,proxy,localhost,127.0.0.1
       ASL_HTTPS: "0"
@@ -128,6 +156,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      oracle_service:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
       interval: 5s
