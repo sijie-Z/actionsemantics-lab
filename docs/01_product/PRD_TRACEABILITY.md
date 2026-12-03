@@ -83,7 +83,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-064 Replay fixed fault plan/fresh state | 5 | ASL-0604 | DONE | provisioning creates `CASE/ORDER/PAY-REPLAY-*` per replay; replay PASS; original effects immutable |
 | FR-065 Replay prevents real side effects | 5 | ASL-0604 | DONE | local/docker target required; INSERT-only sandbox role; no production target |
 | FR-066 JUnit / Pytest case export | 5 | ASL-0704 | DONE | JUnit XML + executable generated Pytest case (subprocess test) |
-| FR-067 GitHub Actions example | 5 | ASL-0801 | PARTIAL | CI exists; no remote/branch protection yet |
+| FR-067 GitHub Actions example | 5 | ASL-0801 | DONE | Public repo, 9 required checks, real-stack job, CodeQL/secret scanning, branch protection |
 | FR-068 static read-only demo | 5 | ASL-0804 / ASL-0902 | DONE | `/demo` renders bundled synthetic run data; no API key, Control API call, or target execution |
 
 ## 8. Agent Adapter
@@ -92,7 +92,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 |---|---|---|---|---|
 | FR-070 deterministic adapter | 4/5 | ASL-0501 | DONE | scripted worker |
 | FR-071 real LLM adapter | 5 | ASL-0502 | DONE (optional observation lane) | Anthropic Messages tool-call adapter, server-side key, finite budget/timeout, model/version/usage recorded; mocked tests only, no paid call in CI |
-| FR-072 compare client/agent profiles | 5 | ASL-0502 (P1) | OPEN | P1 |
+| FR-072 compare client/agent profiles | 5 | ASL-0703 | DONE | Reliability Matrix groups runs by protocol profile, agent adapter, contract and fault signature |
 | FR-073 Locus adapter | 7 | ASL-0503 (P2) | OPEN | research-only |
 
 ## 9. Non-functional requirements (summary)

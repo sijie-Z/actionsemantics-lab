@@ -45,7 +45,8 @@ The test asserts:
 - event sequence contains provider commit + crash event + finalized UNKNOWN;
 - report result is UNKNOWN while Oracle verdict remains COMMITTED.
 
-GitHub CI for this branch is pending; this evidence is local only.
+GitHub Actions PR #28: 9/9 required checks green, including `real-stack` and
+`Analyze (javascript-typescript)`.
 
 ## Limitations
 

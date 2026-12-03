@@ -75,6 +75,9 @@ Observed on GitHub after release polish:
 - PR #19: 9/9 required checks green for duplicate/concurrent attempt semantics.
 - PR #21: 9/9 required checks green for target discovery metadata (migration + probe UI).
 - PR #24: 9/9 required checks green for the generic Oracle adapter and run/order scope.
+- PR #25: 9/9 required checks green for the optional real LLM adapter.
+- PR #26: 9/9 required checks green for OTel non-identity and legacy compatibility tests.
+- PR #27/#28: 9/9 required checks green for wall-clock concurrency and partial-commit crash semantics.
 - Tag `v0.1.0-rc.1`: the same CI workflow ran and passed.
 - CodeQL default setup: `actions` + `python`, 0 open alerts after the validator
   logging fix.

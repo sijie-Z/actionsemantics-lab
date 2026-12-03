@@ -49,7 +49,8 @@ A scratch probe independently observed two concurrent calls starting at
 effect IDs. The committed tests assert the structural concurrency contract and
 the authoritative Oracle ledger; they do not depend on timing.
 
-GitHub CI for this branch is pending; this evidence is local only.
+GitHub Actions PR #27: 9/9 required checks green, including `real-stack` and
+`Analyze (javascript-typescript)`.
 
 ## Limitations
 

@@ -52,7 +52,8 @@ uv run mypy services tests
 Success: no issues found in 63 source files
 ```
 
-GitHub CI for this branch is pending; this evidence is local only.
+GitHub Actions PR #26: 9/9 required checks green, including `real-stack` and
+`Analyze (javascript-typescript)`.
 
 ## Limitations
 

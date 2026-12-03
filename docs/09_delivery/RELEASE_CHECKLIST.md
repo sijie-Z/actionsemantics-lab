@@ -1,7 +1,7 @@
 # Release checklist
 
-**Target:** local-first developer workbench v0.1.0-rc.1 (pre-release)
-**Date:** 2026-12-03
+**Target:** local-first developer workbench v0.1.0 release readiness (final tag pending owner confirmation)
+**Date:** 2026-12-04
 **License:** Apache-2.0 (`LICENSE`, `NOTICE`)
 
 ## Repository state
@@ -13,10 +13,11 @@
 - [x] GitHub Actions green on PRs and `develop`/`main`
 - [x] GitHub secret scanning + push protection enabled (non-provider patterns / validity checks unavailable on this plan)
 - [x] Dependabot alerts + security updates enabled
-- [x] CodeQL default setup configured (`actions`, `python`); JS/TS not detected by GitHub language stats
+- [x] CodeQL default setup covers `actions`, `python` and `javascript-typescript`; open alerts = 0
 - [x] CodeQL first analysis run observed (run 47113322986; `actions` + `python` success); one validator logging alert was fixed; after the main scan, open CodeQL alerts = 0
 - [x] `supply-chain` and `real-stack` are the eighth/ninth required checks
 - [x] Tag `v0.1.0-rc.1` as a GitHub pre-release
+- [ ] Final `v0.1.0` tag/release (requires owner confirmation)
 
 ## Supply chain
 
@@ -42,12 +43,13 @@ uv run python scripts/secret_scan.py
 python scripts/validate_specs.py --check-manifest
 ```
 
-- [x] Local full suite: 59 tests
+- [x] Full Python suite: 90 unit/protocol + 62 integration tests
 - [x] Gate 7 self-check: 6/6
 - [x] Full Compose stack healthy
 - [x] Clean-volume Compose stack healthy
 - [x] Real-stack browser run PASS
-- [x] GitHub Actions 7/7 green on PR and default branches
+- [x] GitHub Actions 9/9 required checks green on PRs and `develop`
+- [x] Web tests: 17 passed; `real-stack` Playwright job green
 
 ## Release steps
 
@@ -60,10 +62,16 @@ python scripts/validate_specs.py --check-manifest
    CSP allows inline Next bootstrap, browser screenshot check is local/mock,
    no full MCP conformance claim, no exactly-once guarantee.
 
-## Not a release blocker for v0.1.0-rc.1
+## Known limitations at v0.1.0 readiness
 
-- Real LLM lane (P1).
-- LIMBO public harness (none available); IdempotencyBench real-model pilot
-  (needs API key/budget).
-- Full real-stack Playwright suite in CI.
-- Codecov/SBOM attestation/signed releases.
+- Optional real LLM lane is implemented and mocked; no real paid provider call
+  was made in CI.
+- LIMBO has no public harness; IdempotencyBench real-model pilot needs an
+  API key/budget.
+- Worker partial-commit crash is simulated after backend success, not an actual
+  process kill; reconciliation/auto-retry is out of scope.
+- Legacy GET back-channel/DELETE session termination are not proxied (405);
+  POST request/response and cancellation are covered.
+- Oracle run_id is recorded as scope metadata because the synthetic provider
+  ledger has no run_id column; DB filtering uses case + order_id.
+- No SBOM attestation/signed release.
