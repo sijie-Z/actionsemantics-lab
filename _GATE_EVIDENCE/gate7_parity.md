@@ -16,7 +16,7 @@
 | MCP Failure Lab | `e8f525e304004fd0befeafe3c850fa226975b6a7` (0.14.0; tag v0.14.0) | 2026-11-23 | MIT |
 | AgentCheck | `2b89d2c5782ff81d20843391e1bd410d3e7ffbe9` (0.1.0) | 2026-07-11 | MIT |
 | LIMBO | arXiv:2609.29095 | 2026-09-24 | research; not run |
-| IdempotencyBench | repo/DOI 10.5281/zenodo.24165778 | 2026 | research; not run |
+| IdempotencyBench | `8d1c19c` (scripted harness; DOI 10.5281/zenodo.24165778) | 2026 | MIT code / CC BY 4.0 data |
 
 No competitor code was copied. All probes ran in the isolated clones under `_orchestrate/scratch/competitors/`.
 
@@ -31,7 +31,7 @@ No competitor code was copied. All probes ran in the isolated clones under `_orc
 | MCP Failure Lab | `npm install --no-audit --no-fund`; `npm run dev -- demo`; `npm run dev -- run examples/scenarios/duplicate-response.json --report json/junit` | Pass with engine warning | demo success 542.99 ms; duplicate run exit 0; JUnit `tests="2" failures="0"`; `EBADENGINE` Node 22.13.1 < 22.23.4 |
 | AgentCheck | `pip install -e . --no-build-isolation --no-deps`; `uvicorn dashboard.api.main:app`; `/api/examples` | Pass (Explore only) | dashboard `/` HTTP 200; 120 examples; seeded replay 84 pass / 36 fail; `/api/run` not called (needs OpenAI key); bare install blocked by network proxy |
 
-**LIMBO / IdempotencyBench:** not run. Public artifacts exist, but there is no self-contained runnable harness for this local environment (LLM tasks/credentials/dataset not configured). Recorded as not assessed; not used to claim a win.
+**LIMBO / IdempotencyBench:** IdempotencyBench's **scripted** harness was run locally: 46 tests passed and the 320-task grid produced 180 IVR rows (no API key). Key cells: timeout-after-commit / tool_retry / no mitigation IVR 1.0, idem_keys 0.0, agent_retry + idem_keys still 1.0, runtime_receipts 0.0. Real-model pilot not run (needs `ANTHROPIC_API_KEY`). LIMBO has no public code/data/harness link on arXiv; not assessed. Full notes: `docs/02_research/limbo_idempotencybench_feasibility.md`.
 
 ---
 
@@ -126,6 +126,6 @@ These do not change the Gate 7 conclusion; they reinforce that individual pieces
 - Agent Effects/CATT quickstarts are Windows-limited: Agent Effects used a system-site venv because PyPI TLS failed; CATT sealing fails on Windows due cp936 vs UTF-8 `events.jsonl` while all 8 behavior checks pass.
 - MCP Failure Lab has a Node engine mismatch warning (22.13.1 < 22.23.4) but demo/scenario exit 0.
 - AgentCheck Explore-only; no live MCP target or API-key run.
-- LIMBO/IdempotencyBench not run; no entry in the formal scoring.
+- LIMBO not run (no public harness); IdempotencyBench scripted harness run, real-model pilot not run. Neither is an MCP lifecycle workbench.
 - Clones are shallow; tag ancestry not fully verifiable. Commits are authoritative.
 - Competitor code can change after 2026-12-03; re-pin for release.

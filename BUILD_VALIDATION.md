@@ -35,6 +35,7 @@
 | Gate 6 SSRF/auth/DB-role/BFF/Compose security | PASS (local) | `_GATE_EVIDENCE/gate6_security.md` |
 | Gate 7 six-step self-check | PASS 6/6 | `_GATE_EVIDENCE/raw/gate7_self_check.md` |
 | Gate 7 competitor parity | DONE (narrow GO) | `_GATE_EVIDENCE/gate7_parity.md` |
+| Supply chain / SBOM / secret scan / license | PASS | `docs/09_delivery/SUPPLY_CHAIN.md`; `DEPENDENCY_REVIEW.md`; `RELEASE_CHECKLIST.md` |
 | Full local suite | PASS | 44 tests; `uv run pytest -q` |
 
 ## Not executed / not claimed
