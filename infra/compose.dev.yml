@@ -1,29 +1,16 @@
 # Local-only full stack. No production targets, credentials or payment systems.
 name: actionsemantics-lab
 
-x-python-image: &python-image
-  image: actionsemantics-lab/python:local
-  restart: unless-stopped
-  init: true
-  security_opt:
-    - no-new-privileges:true
-  cap_drop: [ALL]
-  networks: [asl-local]
-
-x-db-env: &db-env
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-me}
-
 services:
   postgres:
     image: postgres:17.6
-    container_name: asl-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: actionsemantics
       POSTGRES_USER: asl_bootstrap
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-me}
     ports:
-      - "127.0.0.1:55432:5432"
+      - "127.0.0.1:${ASL_PG_PUBLISH_PORT:-55432}:5432"
     volumes:
       - asl_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -36,22 +23,29 @@ services:
     networks: [asl-local, asl-dev]
 
   migrate:
-    <<: *python-image
+    image: actionsemantics-lab/python:local
     build:
       context: ..
       dockerfile: infra/Dockerfile.python
     restart: "no"
+    init: true
     command: ["python", "scripts/bootstrap_db.py"]
     environment:
-      <<: *db-env
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-me}
       MIGRATION_DATABASE_URL: postgresql+psycopg://asl_bootstrap:${POSTGRES_PASSWORD:-local-only-change-me}@postgres:5432/actionsemantics
     depends_on:
       postgres:
         condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [asl-local]
 
   payment_simulator:
-    <<: *python-image
+    image: actionsemantics-lab/python:local
     pull_policy: never
+    restart: unless-stopped
+    init: true
     command: ["uvicorn", "services.payment_simulator.app:app", "--host", "0.0.0.0", "--port", "58002"]
     environment:
       PAYMENT_DATABASE_URL: postgresql+psycopg://asl_payment_login:local-payment-only-change-me@postgres:5432/actionsemantics
@@ -64,10 +58,16 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [asl-local]
 
   mcp:
-    <<: *python-image
+    image: actionsemantics-lab/python:local
     pull_policy: never
+    restart: unless-stopped
+    init: true
     command: ["uvicorn", "services.mcp_refund_server.app:app", "--host", "0.0.0.0", "--port", "58001"]
     environment:
       BUSINESS_DATABASE_URL: postgresql+psycopg://asl_business_login:local-business-only-change-me@postgres:5432/actionsemantics
@@ -84,10 +84,16 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [asl-local]
 
   proxy:
-    <<: *python-image
+    image: actionsemantics-lab/python:local
     pull_policy: never
+    restart: unless-stopped
+    init: true
     command: ["uvicorn", "services.proxy.main:app", "--host", "0.0.0.0", "--port", "58003"]
     environment:
       PROXY_UPSTREAM_URL: http://mcp:58001/mcp
@@ -100,10 +106,16 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [asl-local]
 
   api:
-    <<: *python-image
+    image: actionsemantics-lab/python:local
     pull_policy: never
+    restart: unless-stopped
+    init: true
     command: ["uvicorn", "services.api.app:app", "--host", "0.0.0.0", "--port", "8080"]
     environment:
       DATABASE_URL: postgresql+psycopg://asl_control_login:local-control-only-change-me@postgres:5432/actionsemantics
@@ -121,6 +133,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [asl-local]
 
   web:
     build:
@@ -129,17 +145,14 @@ services:
     image: actionsemantics-lab/web:local
     restart: unless-stopped
     init: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop: [ALL]
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${ASL_WEB_PUBLISH_PORT:-3000}:3000"
     environment:
       ASL_CONTROL_API_TOKEN: ${ASL_CONTROL_API_TOKEN:-local-only-generate-a-random-32-byte-secret}
       ASL_UI_BOOTSTRAP_TOKEN: ${ASL_UI_BOOTSTRAP_TOKEN:-local-only-generate-a-different-random-32-byte-secret}
       ASL_SESSION_SECRET: ${ASL_SESSION_SECRET:-local-only-generate-another-random-32-byte-secret}
       CONTROL_API_BASE_URL: http://api:8080
-      ASL_ALLOWED_ORIGINS: http://127.0.0.1:3000,http://localhost:3000
+      ASL_ALLOWED_ORIGINS: ${ASL_WEB_ORIGINS:-http://127.0.0.1:3000,http://localhost:3000}
       ASL_ALLOWED_HOSTS: 127.0.0.1,localhost
       ASL_HTTPS: "0"
     depends_on:
@@ -150,6 +163,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
     networks: [asl-local, asl-dev]
 
 volumes:

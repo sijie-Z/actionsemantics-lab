@@ -1,0 +1,29 @@
+=== compose ps ===
+NAME                                      STATUS                    PORTS
+actionsemantics-lab-api-1                 Up 56 seconds (healthy)   
+actionsemantics-lab-mcp-1                 Up 50 seconds (healthy)   
+actionsemantics-lab-payment_simulator-1   Up 56 seconds (healthy)   
+actionsemantics-lab-proxy-1               Up 43 seconds (healthy)   
+actionsemantics-lab-web-1                 Up 50 seconds (healthy)   127.0.0.1:3000->3000/tcp
+asl-postgres                              Up 4 hours (healthy)      127.0.0.1:55432->5432/tcp
+=== users ===
+api: uid=10001(app) gid=10001(app) groups=10001(app)
+web: uid=1000(node) gid=1000(node) groups=1000(node)
+mcp: uid=10001(app) gid=10001(app) groups=10001(app)
+payment_simulator: uid=10001(app) gid=10001(app) groups=10001(app)
+proxy: uid=10001(app) gid=10001(app) groups=10001(app)
+=== oracle env (non-control) ===
+web: absent
+mcp: absent
+payment_simulator: absent
+proxy: absent
+=== docker socket ===
+actionsemantics-lab-proxy-1: no-socket
+actionsemantics-lab-mcp-1: no-socket
+actionsemantics-lab-web-1: no-socket
+actionsemantics-lab-payment_simulator-1: no-socket
+actionsemantics-lab-api-1: no-socket
+=== web bundle token scan ===
+bundle_scan_done
+=== log token scan ===
+log_scan_done

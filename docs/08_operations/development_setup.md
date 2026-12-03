@@ -56,8 +56,8 @@ actionsemantics-lab/
    docker compose --env-file .env -f infra/compose.dev.yml up -d --build --wait
    ```
 
-   The `migrate` service runs Alembic, `database/roles.sql` and the deterministic
-   Gate 1 seed. Application containers run as non-root (`app`, uid 10001; web
+   The `migrate` service runs `alembic upgrade head`, then `database/roles.sql` and the
+   deterministic Gate 1 seed. Application containers run as non-root (`app`, uid 10001; web
    `node`, uid 1000), have no Docker socket and only web/Postgres publish
    loopback ports.
 3. Open `http://127.0.0.1:3000/login` and enter `ASL_UI_BOOTSTRAP_TOKEN`.
