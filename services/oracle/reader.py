@@ -138,6 +138,16 @@ class OracleReader:
         return snapshot
 
 
+class PostgresOracleAdapter(OracleReader):
+    """Default Oracle adapter backed by the read-only PostgreSQL role.
+
+    ``OracleReader`` remains the historical name and keeps working unchanged
+    for tests, scripts and callers.
+    """
+
+    adapter_name = "postgres"
+
+
 def snapshot(refund_case_id: str) -> dict[str, Any]:
     """Convenience function for scripts/tests."""
-    return OracleReader().snapshot(refund_case_id)
+    return PostgresOracleAdapter().snapshot(refund_case_id)
