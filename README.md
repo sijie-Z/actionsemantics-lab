@@ -1,94 +1,165 @@
-# ActionSemantics Lab — Development Pack
+# ActionSemantics Lab
 
-**Document set:** PRD, technical background, architecture, protocols, API/data contracts, implementation roadmap, acceptance gates, test plan, security model, UI specification, reusable-project analysis, and diagrams.  
-**Research snapshot:** 2026-12-03  |  **Package:** 1.0.8 (final handoff QA revision)  
-**Language:** Chinese-first documentation; identifiers, schemas and API contracts use English.
+**English** | [简体中文](README.zh-CN.md)
 
-## Product definition
+[![CI](https://github.com/sijie-Z/actionsemantics-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/sijie-Z/actionsemantics-lab/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-**ActionSemantics Lab** is a developer workbench for testing the end-to-end semantics of state-changing MCP tools across transport lifecycle events and business commit boundaries.
+ActionSemantics Lab is a local-first developer workbench for testing the
+end-to-end semantics of **state-changing MCP tools** across transport lifecycle
+events and business commit boundaries.
 
-It answers a narrower question than a generic agent-evaluation product:
+It asks a narrow question:
 
-> When a state-changing MCP request is cancelled, disconnected, retried, delayed, or delivered more than once, does the MCP server and its downstream business system still produce exactly the effects permitted by the tool's declared business contract—and can the result be independently demonstrated?
+> When an MCP write is cancelled, disconnected, retried, delayed, or delivered
+> more than once, does the MCP server and its downstream business system produce
+> exactly the effects allowed by the tool's declared contract — and can an
+> independent Oracle demonstrate it?
 
-The product is **not** an Agent framework, generic Harness, payment gateway, production transaction manager, generic MCP inspector, or promise of universal exactly-once execution. It is a pre-production, profile-scoped lifecycle-behavior and commit-boundary test workbench, initially using a controlled refund reference environment. It is not a complete MCP protocol conformance suite or an official MCP certification tool.
+It is **not** an agent framework, a generic MCP inspector, a payment gateway, or
+a claim of exactly-once execution. It is a pre-production test workbench using a
+synthetic refund environment.
 
-## Read this first
+**Status:** `v0.1.0-rc.1` release candidate.  
+**Development pack:** 1.0.8 (2026-12-03). `develop` contains post-RC work
+(worker crash recovery, real-stack Playwright CI, Reliability Matrix).
+The final `v0.1.0` is tagged only after the remaining release criteria are met.
 
-1. [`START_HERE_FOR_AGENT.md`](START_HERE_FOR_AGENT.md) — execution order and scope guardrails for a coding agent.
-2. [`AGENTS.md`](AGENTS.md) — repository-wide implementation instructions.
-3. [`docs/01_product/PRD.md`](docs/01_product/PRD.md) — product requirements and acceptance criteria.
-4. [`docs/02_research/competitive_landscape.md`](docs/02_research/competitive_landscape.md) — competitors and differentiation risks.
-5. [`docs/02_research/reuse_register.md`](docs/02_research/reuse_register.md) — what to reuse, compare, or implement yourself.
-6. [`docs/03_architecture/system_architecture.md`](docs/03_architecture/system_architecture.md) — architecture and component responsibilities.
-7. [`docs/03_architecture/proxy_design.md`](docs/03_architecture/proxy_design.md), [`effect_oracle_design.md`](docs/03_architecture/effect_oracle_design.md), and [`reference_tool_contracts.md`](docs/03_architecture/reference_tool_contracts.md) — the most important implementation details.
-8. [`docs/05_plan/7_day_poc.md`](docs/05_plan/7_day_poc.md) — first proof-of-concept.
-9. [`docs/05_plan/roadmap.md`](docs/05_plan/roadmap.md), [`GATE_MAP.md`](docs/05_plan/GATE_MAP.md), [`acceptance_gates.md`](docs/05_plan/acceptance_gates.md) and [`task_backlog.yaml`](docs/05_plan/task_backlog.yaml) — complete MVP plan, gate mapping and machine-readable tasks.
-10. [`docs/05_plan/benchmark_plan.md`](docs/05_plan/benchmark_plan.md) — measurement definitions and experiment discipline.
-11. [`docs/08_operations/local_authentication.md`](docs/08_operations/local_authentication.md) — required FastAPI Bearer + same-origin BFF session/CSRF design.
-12. [`prompts/full_project_execution_prompt.md`](prompts/full_project_execution_prompt.md) — complete multi-milestone implementation instructions for a coding agent.
-13. [`docs/05_plan/contract_freeze_2026-12-03.md`](docs/05_plan/contract_freeze_2026-12-03.md) — frozen decisions that resolve spec contradictions.
-14. [`docs/03_architecture/state_model.md`](docs/03_architecture/state_model.md) — frozen state/outcome/ID semantics.
+![Real-stack run](_GATE_EVIDENCE/raw/ui-real-stack-postrc.png)
 
-## Package map
+## What it tests
 
-| Directory | Contents |
+| Lifecycle / commit-boundary case | Expected evidence |
 |---|---|
-| `docs/01_product/` | PRD, positioning, personas, scope and requirements |
-| `docs/02_research/` | Research background, competitor analysis, reuse strategy, source register and role-fit analysis |
-| `docs/03_architecture/` | System design, proxy, Oracle, Agent adapter, MCP protocol matrix, canonical event catalog, event/ID model, data model, security, ADRs |
-| `docs/05_plan/` | 7-day PoC, 8–10 week delivery plan, machine-readable backlog, benchmark method, risks and gates |
-| `docs/06_testing/` | Testing strategy and machine-readable scenario catalogue |
-| `docs/07_ui/` | UI/UX specification for the three primary views |
-| `docs/08_operations/` | Local development, deployment, secrets, authentication and runbooks |
-| `docs/09_delivery/` | Release checklist and demo script |
-| `database/` | Reviewed PostgreSQL schema snapshot, least-privilege column grants, and Alembic migration policy |
-| `docs/04_api/` | OpenAPI draft, canonical JSON Schemas, and validated fixture Contract/Scenario/Report examples (not executable experiments) |
-| `scripts/` | Local schema, YAML, Markdown-link, SVG and manifest validators |
-| `database/migrations/` | Alembic single-source-of-truth policy and initial migration handoff |
-| `diagrams/` | Mermaid sources and SVG diagrams |
-| `prompts/` | Initial Gate 0 prompt, milestone prompt and full-project orchestration prompt |
-| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursor/rules/` | Instructions for common coding-agent environments |
-| `LICENSE_DECISION.md` | OSS license decision is intentionally left pending |
-| `infra/` | Reference local compose file; not a production deployment |
+| Request cancelled before commit | no durable effect, cancellation observed |
+| Client times out after server commit | effect exists; response loss is not rollback |
+| Response dropped after commit | effect exists; client sees failure, Oracle sees commit |
+| Detached late commit + read-model lag | commit and visibility are separate observations |
+| Duplicate delivery / retry with same key | at most one effect under the contract |
+| Retry with changed payload or new key | contract violation is detected |
+| Legacy and modern MCP profiles | protocol revision is recorded explicitly |
 
-See [`docs/08_operations/local_authentication.md`](docs/08_operations/local_authentication.md) for the required local BFF/API authentication boundary. See [`docs/FINAL_QA_AND_CHANGELOG.md`](docs/FINAL_QA_AND_CHANGELOG.md) for final QA findings and changes, [`BUILD_VALIDATION.md`](BUILD_VALIDATION.md) for actual automated checks and environment limitations, and [`scripts/validate_specs.py`](scripts/validate_specs.py) to re-run local specification checks.
+The evaluator returns `PASS`, `FAIL`, or `UNKNOWN`. **UNKNOWN is never promoted
+to PASS/FAIL**, and no exactly-once guarantee is made.
 
-## Important honesty note
+## Core components
 
-The market is not empty. Agent Effects Testkit, CATT, AgentCheck, LIMBO, MCP Failure Lab, MWS/mcp-writecheck, Locus and other projects already cover substantial parts of this problem. The PRD therefore defines a **specific product hypothesis**, not a claim of global novelty. The key differentiator to validate is the joined test surface across:
+- **MCP protocol workbench** — modern `2026-07-28` and legacy `2025-11-25`
+  Streamable HTTP paths, request-scoped SSE cancellation evidence, strict
+  Header/Body and `Mcp-Param-*` validation.
+- **Deterministic fault scheduler** — seeded, event-gated faults across client,
+  proxy, reference server, payment simulator and read model.
+- **Refund sandbox** — PostgreSQL 17, Alembic, separate control/business/payment/
+  Oracle roles, synthetic data, column-scoped read-only Oracle.
+- **Effect Contract engine** — JSON Schema + Pydantic validation, immutable
+  versions, RFC 8785 fingerprints, PASS/FAIL/UNKNOWN evaluation.
+- **Append-only evidence** — six-level IDs, baseline/final Oracle snapshots,
+  three-lane Agent/MCP/Backend timeline, JSON/HTML/JUnit/Pytest exports.
+- **FastAPI Control API + Next.js BFF/UI** — bearer API, same-origin BFF,
+  session/CSRF, allowlisted proxy, run workspace and reports.
+- **Reliability Matrix** — compare protocol profile, agent adapter, contract and
+  fault signature across deterministic runs.
 
-1. MCP Streamable HTTP protocol lifecycle/version behavior (especially cancellation and request-scoped SSE);
-2. controlled server-side commit/late-commit boundary behavior; and
-3. independent observation of durable business effects correlated to a logical action.
+## Quick start (Docker Compose)
 
-The 7-day PoC includes a competitor parity gate. If existing projects can perform the same exact workflow at comparable fidelity, the project must be repositioned before a full build.
+```bash
+git clone https://github.com/sijie-Z/actionsemantics-lab.git
+cd actionsemantics-lab
+cp .env.example .env
+docker compose --env-file .env -f infra/compose.dev.yml up -d --build --wait
+```
 
-## Research and versioning
+Open <http://127.0.0.1:3000/login>, enter the local
+`ASL_UI_BOOTSTRAP_TOKEN` from `.env`, then register the Compose MCP target:
 
-All time-sensitive references were checked on **2026-12-03**. Protocol and SDK versions must be rechecked before the implementation pins dependencies. `mcp==2.3.0` is the exact starting pin selected after checking the official SDK releases on 2026-12-03. It was the latest stable v2 release visible at that check. Recheck the release page immediately before creating the lockfile; if a newer stable release exists, test it and record an ADR rather than silently upgrading. SDK v2.3.0 requires `httpx2>=2.10.0`, defaults to a 1 MiB maximum SSE event, and retries once after `HeaderMismatch` following tool re-listing. The Python SDK's `json_response=True` (modern) and `stateless_http=True` (legacy) settings disable the cancellation behavior we test; see the protocol matrix.
+- endpoint: `http://mcp:58001/mcp`
+- environment: `docker_compose`
 
-## How to use this pack
+Create a contract and scenario, then start a scripted run. A passing run shows
+the Agent/MCP/Backend timeline and an independent Oracle verdict.
 
-Give the archive to your coding agent and ask it to read `START_HERE_FOR_AGENT.md` and `AGENTS.md` first. The agent should implement in the order specified by `docs/05_plan/GATE_MAP.md` / `acceptance_gates.md` (with `task_backlog.yaml` as work breakdown), keep acceptance tests green, and stop at every gate for supervisor verification. Do not ask the agent to implement the entire product in one generation pass.
+The default `.env.example` values are local-only. Change tokens and secrets
+before exposing anything beyond loopback.
 
-## Architecture preview
+## Local development
 
-![System architecture](diagrams/svg/system_architecture.png)
+```bash
+uv sync
+pnpm install
+uv run pytest -m "unit or protocol" -q
+uv run pytest -m integration -q     # needs local PostgreSQL 17
+pnpm --filter @asl/web test
+pnpm lint
+```
 
-![Late commit sequence](diagrams/svg/late_commit_timeline.png)
+Full local CI:
 
-![Three-lane effect timeline](diagrams/svg/three_lane_timeline.png)
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci.ps1 -Integration
+```
 
-![Core data model](diagrams/svg/data_model.png)
+## CI and security
 
-Editable Mermaid sources and the remaining diagrams are indexed in [`diagrams/README.md`](diagrams/README.md).
+GitHub Actions runs **nine required checks** on `develop` and `main`:
+
+`lint`, `typecheck`, `test`, `integration`, `contract`, `compose`, `node`,
+`supply-chain`, `real-stack`
+
+`real-stack` builds the full Compose stack and drives a headless Chromium run to
+a real PASS report. CodeQL default setup covers `actions`, `python` and
+`javascript-typescript`; secret scanning, push protection and Dependabot are
+enabled.
+
+Security invariants:
+
+- never connect to production payment systems;
+- never expose Oracle credentials to the Agent/Proxy/browser;
+- never claim exactly-once;
+- never convert UNKNOWN into PASS/FAIL;
+- money is integer minor units;
+- evidence is append-only;
+- localhost-only defaults.
+
+## Repository map
+
+| Path | Contents |
+|---|---|
+| `services/` | MCP server, proxy, API, worker, Oracle, fault scheduler, sandbox |
+| `packages/` | Python packages (contracts, evaluation, IDs) |
+| `apps/web/` | Next.js UI and same-origin BFF |
+| `database/` | schema, roles, grants, Alembic migrations |
+| `tests/` | unit, protocol, integration and security tests |
+| `infra/` | Docker Compose and container definitions |
+| `scripts/` | CI, validation, SBOM, secret scan, gate evidence |
+| `docs/` | PRD, architecture, API contracts, operations, delivery |
+| `_GATE_EVIDENCE/` | gate and release evidence |
+
+## Documentation
+
+- [PRD](docs/01_product/PRD.md)
+- [Gate map](docs/05_plan/GATE_MAP.md)
+- [Architecture](docs/03_architecture/system_architecture.md)
+- [Local authentication](docs/08_operations/local_authentication.md)
+- [Implementation status](docs/IMPLEMENTATION_STATUS.md)
+- [Release checklist](docs/09_delivery/RELEASE_CHECKLIST.md)
+- [Supply chain](docs/09_delivery/SUPPLY_CHAIN.md)
+- [v0.1.0-rc.1 release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md)
+- [Post-RC iteration evidence](_GATE_EVIDENCE/post_rc_iteration.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-## Version
+## Known limitations
 
-Current pre-release: **v0.1.0-rc.1** (2026-12-03). See [CHANGELOG.md](CHANGELOG.md) and [release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md).
+- Local single-user workbench; no multi-tenant identity/RLS.
+- API/worker holds the Oracle URL; a separate Oracle service is future work.
+- CSP uses inline Next bootstrap; nonce/hash CSP is deferred.
+- LIMBO has no public harness; IdempotencyBench real-model pilot has not run.
+- The final `v0.1.0` tag is intentionally deferred until the RC has been
+  dogfooded and the remaining release criteria are met.
+
+---
+
+**Language:** [English](README.md) | [简体中文](README.zh-CN.md)

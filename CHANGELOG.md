@@ -8,6 +8,11 @@
   resolution and a full Compose stack.
 - Confirmed GitHub CodeQL default setup covers JavaScript/TypeScript;
   avoided a conflicting advanced workflow.
+- Reliability Matrix API and UI: compare protocol profile, agent adapter,
+  contract version and fault signature across deterministic runs without
+  folding UNKNOWN/ERROR into PASS/FAIL.
+- Bilingual README: English (`README.md`) and Simplified Chinese
+  (`README.zh-CN.md`) with a top-of-page language switch.
 
 ## v0.1.0-rc.1 — 2026-12-03
 
