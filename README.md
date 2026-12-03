@@ -61,6 +61,8 @@ to PASS/FAIL**, and no exactly-once guarantee is made.
   fault signature across deterministic runs.
 - **Fault-plan dry-run** — validate a plan and preview which event-gated faults
   would fire without executing a target or creating a run.
+- **Duplicate/concurrent attempts** — one logical action, linked attempt/request
+  IDs; same-key retry stays at one effect, new-key retry exposes a duplicate.
 
 ## Quick start (Docker Compose)
 

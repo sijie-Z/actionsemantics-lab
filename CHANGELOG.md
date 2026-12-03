@@ -13,6 +13,9 @@
   folding UNKNOWN/ERROR into PASS/FAIL.
 - Fault-plan dry-run API and `/faults` UI: validate and simulate event-gated
   firing with no target execution, run creation, or database write.
+- Duplicate/concurrent attempt scenarios: same logical action with linked
+  attempts and request IDs; same-key retry produces one effect/PASS, new-key
+  retry produces two effects/FAIL and `duplicate_effect_count`.
 - Bilingual README: English (`README.md`) and Simplified Chinese
   (`README.zh-CN.md`) with a top-of-page language switch.
 

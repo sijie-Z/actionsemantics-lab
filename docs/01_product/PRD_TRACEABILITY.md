@@ -35,9 +35,9 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-023 Gateway cancellation | 2 | ASL-0305 | PARTIAL | provider cancel + Gate 0 SSE cancel; combined chain open |
 | FR-024 Post-commit response loss | 2 | ASL-0303 | DONE | 1 effect, caller 504 |
 | FR-025 Detached late commit + read lag | 2 | ASL-0304 | DONE | ACCEPTED→IN_FLIGHT→COMMITTED; read lag |
-| FR-026 Duplicate delivery | 2 | ASL-0306 (P1) | OPEN | P1 |
+| FR-026 Duplicate delivery | 2 | ASL-0306 | DONE | Same-key duplicate delivery / logical retry: one effect and PASS; distinct attempt/request IDs recorded |
 | FR-027 Same-key/different payload | 3 | ASL-0403 | DONE | Gate 1 mismatch test |
-| FR-028 Concurrent write/partial commit | 3 | ASL-0306 (P1) | OPEN | P1 |
+| FR-028 Concurrent write/partial commit | 3 | ASL-0306 | PARTIAL | Deterministic multi-attempt new-key retry yields two effects/FAIL; wall-clock concurrent network injection and partial-commit crash scenario remain P1 |
 | FR-029 Fault plan dry-run | 2 | ASL-0301 | DONE | `POST /fault-plans/dry-run` validates and simulates firing without a target or DB write; `/faults` UI |
 
 ## 4. Effect Contract

@@ -56,6 +56,8 @@ Evaluator 只返回 `PASS`、`FAIL`、`UNKNOWN`。**UNKNOWN 永远不会被提�
   fault signature 对比确定性 run。
 - **Fault-plan dry-run** — 校验 fault plan 并预览哪些事件门控故障会触发，
   不执行 target、不创建 run。
+- **Duplicate/concurrent attempts** — 同一 logical action 下记录多个关联
+  attempt/request；same-key 重试保持一个效果，new-key 重试暴露重复效果。
 
 ## 快速开始（Docker Compose）
 
