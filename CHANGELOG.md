@@ -30,6 +30,10 @@
 - OTel trace/span non-identity coverage and legacy 2025-11-25 proxy
   call/cancellation compatibility tests; legacy GET back-channel 405 is
   documented as a proxy limitation.
+- Wall-clock concurrent duplicate attempts (`concurrent_attempt`,
+  `concurrent_duplicate_requests`): one MCP client per attempt, deterministic
+  attempt/request IDs, response events retained in attempt order; partial-commit
+  crash remains open.
 - Bilingual README: English (`README.md`) and Simplified Chinese
   (`README.zh-CN.md`) with a top-of-page language switch.
 
