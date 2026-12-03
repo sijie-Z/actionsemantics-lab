@@ -10,6 +10,7 @@ Outputs:
 
 from __future__ import annotations
 
+import difflib
 import importlib.metadata
 import json
 import re
@@ -127,11 +128,16 @@ PLATFORM_PACKAGE_PREFIXES = (
     "@next/swc-",
     "lightningcss-",
     "@rollup/",
+    "@parcel/",
+)
+PLATFORM_SUFFIX = re.compile(
+    r"[-_](linux|darwin|win32|windows|android|freebsd|openbsd|sunos|aix)[-_]",
+    re.IGNORECASE,
 )
 
 
 def _is_platform_package(name: str) -> bool:
-    return name.startswith(PLATFORM_PACKAGE_PREFIXES)
+    return name.startswith(PLATFORM_PACKAGE_PREFIXES) or bool(PLATFORM_SUFFIX.search(name))
 
 
 def _node_licenses() -> dict[str, list[str]]:
@@ -268,6 +274,18 @@ def main() -> int:
         ]
         if stale:
             print("Supply-chain snapshot is stale:", ", ".join(stale))
+            for path, text in expected.items():
+                if str(path.relative_to(ROOT)) in stale and path.exists():
+                    diff = list(
+                        difflib.unified_diff(
+                            path.read_text(encoding="utf-8").splitlines(),
+                            text.splitlines(),
+                            fromfile=f"committed/{path.name}",
+                            tofile=f"generated/{path.name}",
+                            n=1,
+                        )
+                    )
+                    print("\n".join(diff[:30]))
             print("Run: uv run python scripts/supply_chain.py --write")
             return 1
         print("Supply-chain snapshot is current")
