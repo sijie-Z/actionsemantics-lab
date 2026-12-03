@@ -88,6 +88,7 @@ class OracleReader:
             outcome = "UNKNOWN"
             confidence = "UNKNOWN"
             source = "provider.refund_jobs"
+        link_method = "CONTRACT" if effect_count > 0 or job_states else "UNKNOWN"
 
         observed_at = datetime.now(UTC)
         snapshot = {
@@ -98,6 +99,7 @@ class OracleReader:
             "evidence_source": source,
             "query_version": self.query_version,
             "observed_at": observed_at.isoformat(),
+            "link_method": link_method,
             "effect_count": effect_count,
             "total_amount_minor": total_amount,
             "currency": next(iter(currencies)) if len(currencies) == 1 else None,

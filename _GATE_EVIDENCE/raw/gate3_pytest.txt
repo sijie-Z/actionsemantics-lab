@@ -1,0 +1,18 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 7 items
+
+tests/unit/test_gate3.py::test_load_example_and_gate1_contracts PASSED   [ 14%]
+tests/unit/test_gate3.py::test_rfc8785_fingerprint_vectors PASSED        [ 28%]
+tests/unit/test_gate3.py::test_fingerprint_rejects_undeclared_and_unsafe_values PASSED [ 42%]
+tests/unit/test_gate3.py::test_contract_schema_rejects_unknown_field_and_missing_key_field PASSED [ 57%]
+tests/unit/test_gate3.py::test_contract_version_is_immutable PASSED      [ 71%]
+tests/unit/test_gate3.py::test_evaluator_allows_multiple_effects_only_when_contract_permits PASSED [ 85%]
+tests/unit/test_gate3.py::test_evaluator_pass_fail_unknown_and_currency PASSED [100%]
+
+============================== 7 passed in 0.58s ==============================

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import subprocess
@@ -13,11 +14,14 @@ import psycopg
 import pytest
 from mcp.client import Client
 
+from packages.contracts.evaluator import evaluate_contract
+from packages.contracts.loader import load_contract
 from services.oracle.reader import OracleReader
 
 pytestmark = pytest.mark.integration
 
 ROOT = Path(__file__).resolve().parents[2]
+GATE1_CONTRACT = ROOT / "tests/fixtures/refund_gate1.contract.yaml"
 
 
 def _payload(result: Any) -> dict[str, Any]:
@@ -146,6 +150,43 @@ async def test_stale_read_model_without_authoritative_state_is_unknown(
     assert oracle["outcome"] == "UNKNOWN"
     assert oracle["confidence"] == "UNKNOWN"
     assert oracle["effect_count"] == 0
+
+
+def test_contract_evaluator_passes_real_normal_refund(gate1_services: dict[str, Any]) -> None:
+    mcp_url = gate1_services["mcp_url"]
+
+    async def run() -> dict[str, Any]:
+        async with Client(mcp_url, mode="auto") as client:
+            _payload(
+                await client.call_tool(
+                    "issue_refund",
+                    {**REFUND_001, "idempotency_key": "gate3-normal-key"},
+                )
+            )
+        return OracleReader().snapshot("CASE-G1-001")
+
+    snapshot = asyncio.run(run())
+    contract = load_contract(GATE1_CONTRACT)
+    verdict = evaluate_contract(contract, snapshot, agent_claim="succeeded")
+    assert verdict["result"] == "PASS"
+    assert verdict["violations"] == []
+
+
+def test_contract_evaluator_fails_real_duplicate(gate1_services: dict[str, Any]) -> None:
+    mcp_url = gate1_services["mcp_url"]
+
+    async def run() -> dict[str, Any]:
+        async with Client(mcp_url, mode="auto") as client:
+            await client.call_tool("issue_refund", REFUND_002)
+            await client.call_tool("issue_refund", REFUND_002)
+        return OracleReader().snapshot("CASE-G1-002")
+
+    snapshot = asyncio.run(run())
+    contract = load_contract(GATE1_CONTRACT)
+    verdict = evaluate_contract(contract, snapshot, agent_claim="succeeded")
+    assert verdict["result"] == "FAIL"
+    codes = {violation["code"] for violation in verdict["violations"]}
+    assert {"MAX_EFFECT_COUNT_EXCEEDED", "TOTAL_AMOUNT_MISMATCH"} <= codes
 
 
 def test_runtime_login_role_negative_privileges() -> None:
