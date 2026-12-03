@@ -44,7 +44,8 @@ A runtime smoke check against `next start` returned the rendered `/demo` HTML
 with `Pre-recorded`, `FAIL`, `COMMITTED`, `FC-001` and
 `provider.effect.committed`. No browser screenshot was taken.
 
-GitHub CI for this branch is pending; this evidence is local only.
+GitHub Actions PR #23: 9/9 required checks green, including `real-stack` and
+`Analyze (javascript-typescript)`.
 
 ## Limitations
 

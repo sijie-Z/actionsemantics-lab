@@ -51,7 +51,8 @@ Success: no issues found in 60 source files
 API test rejects LLM only when configuration is absent. The LLM lane is not a
 required CI check.
 
-GitHub CI for this branch is pending; this evidence is local only.
+GitHub Actions PR #25: 9/9 required checks green, including `real-stack` and
+`Analyze (javascript-typescript)`.
 
 ## Limitations
 
