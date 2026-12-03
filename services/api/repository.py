@@ -25,6 +25,14 @@ def _control_url() -> str:
     return url.replace("postgresql+psycopg://", "postgresql://")
 
 
+_TARGET_COLUMNS = (
+    "id::text AS id, project_id::text AS project_id, name, "
+    "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at, "
+    "server_name, server_version, protocol_version, capabilities, instructions, "
+    "last_seen_at, last_probe_error, probe_count"
+)
+
+
 class Repository:
     def __init__(self, url: str | None = None) -> None:
         self.url = (url or _control_url()).replace("postgresql+psycopg://", "postgresql://")
@@ -79,8 +87,7 @@ class Repository:
                 "INSERT INTO control.targets "
                 "(project_id, name, endpoint_url, protocol_profile, auth_ref, environment_profile, approved_at) "
                 "VALUES (%s, %s, %s, %s, %s, %s, now()) "
-                "RETURNING id::text AS id, project_id::text AS project_id, name, "
-                "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at",
+                f"RETURNING {_TARGET_COLUMNS}",
                 (project_id, name, endpoint, protocol_profile, auth_ref, environment_profile),
             )
             row = cur.fetchone()
@@ -88,11 +95,7 @@ class Repository:
             return row
 
     def list_targets(self, project_id: str | None = None) -> list[dict[str, Any]]:
-        query = (
-            "SELECT id::text AS id, project_id::text AS project_id, name, "
-            "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at "
-            "FROM control.targets"
-        )
+        query = f"SELECT {_TARGET_COLUMNS} FROM control.targets"
         params: tuple[Any, ...] = ()
         if project_id is not None:
             query += " WHERE project_id = %s"
@@ -105,10 +108,50 @@ class Repository:
     def get_target(self, target_id: str) -> dict[str, Any] | None:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT id::text AS id, project_id::text AS project_id, name, "
-                "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at "
-                "FROM control.targets WHERE id = %s",
+                f"SELECT {_TARGET_COLUMNS} FROM control.targets WHERE id = %s",
                 (target_id,),
+            )
+            return cur.fetchone()
+
+    def record_target_probe(
+        self,
+        target_id: str,
+        *,
+        server_name: str | None,
+        server_version: str | None,
+        protocol_version: str | None,
+        capabilities: dict[str, Any] | None,
+        instructions: str | None,
+        error: str | None,
+    ) -> dict[str, Any] | None:
+        """Persist one discovery probe outcome and return the updated target.
+
+        A successful probe stamps ``last_seen_at`` and clears ``last_probe_error``;
+        a failed probe records only the redacted error class name.
+        """
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "UPDATE control.targets SET "
+                "server_name = COALESCE(%s, server_name), "
+                "server_version = COALESCE(%s, server_version), "
+                "protocol_version = COALESCE(%s, protocol_version), "
+                "capabilities = COALESCE(%s, capabilities), "
+                "instructions = COALESCE(%s, instructions), "
+                "last_seen_at = CASE WHEN %s THEN now() ELSE last_seen_at END, "
+                "last_probe_error = %s, "
+                "probe_count = probe_count + 1 "
+                "WHERE id = %s "
+                f"RETURNING {_TARGET_COLUMNS}",
+                (
+                    server_name,
+                    server_version,
+                    protocol_version,
+                    None if capabilities is None else Jsonb(capabilities),
+                    instructions,
+                    error is None,
+                    error,
+                    target_id,
+                ),
             )
             return cur.fetchone()
 

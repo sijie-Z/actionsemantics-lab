@@ -58,6 +58,8 @@ Evaluator 只返回 `PASS`、`FAIL`、`UNKNOWN`。**UNKNOWN 永远不会被提�
   不执行 target、不创建 run。
 - **Duplicate/concurrent attempts** — 同一 logical action 下记录多个关联
   attempt/request；same-key 重试保持一个效果，new-key 重试暴露重复效果。
+- **Target discovery probe** — 持久化 MCP server name/version、协商 protocol、
+  capabilities、last-seen 和脱敏 probe 错误。
 
 ## 快速开始（Docker Compose）
 

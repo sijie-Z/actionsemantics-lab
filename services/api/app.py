@@ -17,6 +17,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from jsonschema import Draft202012Validator
+from mcp.client import Client
 from pydantic import BaseModel, ConfigDict, Field
 from referencing import Registry, Resource
 
@@ -190,6 +191,16 @@ def _duplicate_attempt_plan(scenario_doc: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _model_json(value: Any) -> Any:
+    """Serialize an SDK Pydantic model into JSON-compatible data; None stays None."""
+    if value is None:
+        return None
+    dump = getattr(value, "model_dump", None)
+    if callable(dump):
+        return dump(mode="json", exclude_none=True)
+    return value
+
+
 def build_app(
     *,
     token: str | None = None,
@@ -295,6 +306,44 @@ def build_app(
             status_code=201,
             headers={"Location": f"/api/v1/targets/{target['id']}"},
         )
+
+    @app.post("/api/v1/targets/{target_id}/probe")
+    async def probe_target(target_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
+        target = repo.get_target(target_id)
+        if target is None:
+            raise HTTPException(404, "target not found")
+        _validate_target(target["endpoint"], target["environment_profile"])
+        try:
+            async with Client(target["endpoint"], mode="auto", read_timeout_seconds=10.0) as client:
+                server_info = _model_json(client.server_info)
+                capabilities = _model_json(client.server_capabilities)
+                protocol_version = client.protocol_version
+                instructions = client.instructions
+        except Exception as exc:  # any connect/protocol failure is a probe result
+            repo.record_target_probe(
+                target_id,
+                server_name=None,
+                server_version=None,
+                protocol_version=None,
+                capabilities=None,
+                instructions=None,
+                error=type(exc).__name__,
+            )
+            raise HTTPException(502, "target probe failed") from exc
+        updated = repo.record_target_probe(
+            target_id,
+            server_name=server_info.get("name") if isinstance(server_info, dict) else None,
+            server_version=(server_info.get("version") if isinstance(server_info, dict) else None),
+            protocol_version=protocol_version,
+            capabilities=capabilities if isinstance(capabilities, dict) else {},
+            instructions=instructions,
+            error=None,
+        )
+        if updated is None:
+            raise HTTPException(404, "target not found")
+        return updated
 
     @app.post("/api/v1/contracts", status_code=201)
     async def create_contract(
