@@ -73,6 +73,7 @@ async def execute_scripted_refund(
     same_idempotency_key: bool = True,
     parent_attempt_links: bool = True,
     concurrent: bool = False,
+    crash_after_backend_success: bool = False,
     tool_arguments: dict[str, Any] | None = None,
     agent_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -412,6 +413,68 @@ async def execute_scripted_refund(
         snapshot=final,
     )
     effect_id = final["effects"][0]["effect_id"] if final["effects"] else None
+    if crash_after_backend_success and final["effect_count"] > 0:
+        store.append_event(
+            run_id,
+            event_type="provider.effect.committed",
+            source_component="payment_simulator",
+            attempt_origin="AGENT",
+            link_method="CONTRACT",
+            confidence=final["confidence"],
+            logical_action_id=action_id,
+            attempt_id=attempt_records[0]["attempt_id"],
+            mcp_request_record_id=attempt_records[0]["request_id"],
+            jsonrpc_request_id=attempt_records[0]["jsonrpc_id"],
+            effect_id=effect_id,
+            protocol_revision="2026-07-28",
+            attributes={
+                "effect_count": final["effect_count"],
+                "total_amount_minor": final["total_amount_minor"],
+            },
+        )
+        store.append_event(
+            run_id,
+            event_type="custom.worker.crash_after_backend_success",
+            source_component="mcp_server",
+            attempt_origin="UNKNOWN",
+            link_method="UNKNOWN",
+            confidence="UNKNOWN",
+            logical_action_id=action_id,
+            protocol_revision="2026-07-28",
+            attributes={
+                "reason": "crash_after_backend_success_before_response_record",
+                "effect_count": final["effect_count"],
+                "local_response_recorded": False,
+            },
+        )
+        store.append_event(
+            run_id,
+            event_type="run.finalized",
+            source_component="orchestrator",
+            attempt_origin="UNKNOWN",
+            link_method="UNKNOWN",
+            confidence="UNKNOWN",
+            logical_action_id=action_id,
+            protocol_revision="2026-07-28",
+            attributes={
+                "run_result": "UNKNOWN",
+                "reason": "crash_after_backend_success_before_response_record",
+                "effect_count": final["effect_count"],
+            },
+        )
+        store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
+        return {
+            "run_id": run_id,
+            "logical_action_id": action_id,
+            "attempt_id": attempt_records[0]["attempt_id"],
+            "request_id": attempt_records[0]["request_id"],
+            "effect_id": effect_id,
+            "result": "UNKNOWN",
+            "error": "crash_after_backend_success_before_response_record",
+            "baseline": baseline,
+            "final": final,
+            "attempts": attempt_records,
+        }
     provider_attributes: dict[str, Any] = {
         "effect_count": final["effect_count"],
         "total_amount_minor": final["total_amount_minor"],

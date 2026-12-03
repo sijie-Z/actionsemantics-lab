@@ -176,6 +176,9 @@ CONCURRENT_FAULTS = {
     "concurrent_attempt",
     "concurrent_duplicate_requests",
 }
+CRASH_AFTER_BACKEND_SUCCESS_FAULTS = {
+    "crash_after_backend_success_before_response_record",
+}
 
 
 def _duplicate_attempt_plan(scenario_doc: dict[str, Any]) -> dict[str, Any]:
@@ -205,6 +208,9 @@ def _duplicate_attempt_plan(scenario_doc: dict[str, Any]) -> dict[str, Any]:
         "same_idempotency_key": not duplicate or same_key_duplicate,
         "parent_attempt_links": True,
         "concurrent": bool(fault_types & CONCURRENT_FAULTS),
+        "crash_after_backend_success": bool(
+            fault_types & CRASH_AFTER_BACKEND_SUCCESS_FAULTS
+        ),
     }
 
 
@@ -597,6 +603,7 @@ def build_app(
             same_idempotency_key=attempt_plan["same_idempotency_key"],
             parent_attempt_links=attempt_plan["parent_attempt_links"],
             concurrent=attempt_plan["concurrent"],
+            crash_after_backend_success=attempt_plan["crash_after_backend_success"],
         )
         return JSONResponse(
             run,
@@ -617,6 +624,7 @@ def build_app(
         same_idempotency_key: bool = True,
         parent_attempt_links: bool = True,
         concurrent: bool = False,
+        crash_after_backend_success: bool = False,
     ) -> None:
         store = RunStore()
         try:
@@ -632,6 +640,7 @@ def build_app(
                 same_idempotency_key=same_idempotency_key,
                 parent_attempt_links=parent_attempt_links,
                 concurrent=concurrent,
+                crash_after_backend_success=crash_after_backend_success,
             )
         except Exception:  # noqa: BLE001 - a crashed worker must leave ERROR, never success
             store.finalize_run(run_id, state="ERROR", result="ERROR")
@@ -818,6 +827,7 @@ def build_app(
             same_idempotency_key=attempt_plan["same_idempotency_key"],
             parent_attempt_links=attempt_plan["parent_attempt_links"],
             concurrent=attempt_plan["concurrent"],
+            crash_after_backend_success=attempt_plan["crash_after_backend_success"],
         )
         return JSONResponse(
             replay,

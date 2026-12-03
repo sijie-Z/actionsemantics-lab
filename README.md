@@ -63,7 +63,8 @@ to PASS/FAIL**, and no exactly-once guarantee is made.
   would fire without executing a target or creating a run.
 - **Duplicate/concurrent attempts** — one logical action, linked attempt/request
   IDs; same-key retry stays at one effect, new-key retry exposes a duplicate;
-  `concurrent_*` faults use wall-clock parallel MCP calls.
+  `concurrent_*` faults use wall-clock parallel MCP calls; a simulated
+  crash-after-backend-success leaves Oracle effect=1 but local UNKNOWN.
 - **Target discovery probe** — persist MCP server name/version, negotiated
   protocol, capabilities, last-seen and redacted probe errors.
 - **Static replay demo** — [`/demo`](apps/web/app/demo/page.tsx) renders a
