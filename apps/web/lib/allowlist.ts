@@ -16,6 +16,7 @@ const RULES: Rule[] = [
   { method: "POST", pattern: /^\/scenarios$/ },
   { method: "GET", pattern: /^\/scenarios\/[0-9a-f-]+$/i },
   { method: "GET", pattern: /^\/matrix$/ },
+  { method: "POST", pattern: /^\/fault-plans\/dry-run$/ },
   { method: "GET", pattern: /^\/runs$/ },
   { method: "POST", pattern: /^\/runs$/ },
   { method: "GET", pattern: /^\/runs\/[0-9a-f-]+$/i },
