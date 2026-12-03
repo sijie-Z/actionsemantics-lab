@@ -3,7 +3,8 @@
 **Branch:** `feature/ASL-G0-001-gate0-protocol`
 **Base commit:** `910c093` (`docs: apply 2026-12-03 contract freeze`)
 **Scaffold commit:** `de55773` (`chore(g0): scaffold python/node workspaces and ci skeleton`)
-**Implementation commit:** this evidence file is part of `test(g0): prove sdk, sse cancellation and transparent proxy spike`; the exact SHA is recorded in `_orchestrate/_reports/ASL-G0-001_executor.md`.
+**Implementation/evidence commit:** `5414a3a` (`test(g0): prove sdk, sse cancellation and transparent proxy spike`). The follow-up review-fix commit is recorded in `_orchestrate/_reports/ASL-G0-001_executor.md`.
+**Independent review:** `_orchestrate/_reports/ASL-G0-001_review.md`.
 **Status:** Executor evidence complete. Gate 0 is **not** claimed as verified here; supervisor re-run is required by `GATE_MAP.md` §7.
 
 All outputs below were produced by real commands on this machine on 2026-12-03 (UTC). Raw command output is stored under `_GATE_EVIDENCE/raw/`.
@@ -86,7 +87,7 @@ All tests are marked `@pytest.mark.protocol` and use the fixture tool `slow_refu
 |---|---|---|---|---|---|
 | `test_modern_sse_stream_close_cancels_handler` | `json_response=False`, `stateless_http=False` | auto (2026-07-28) | yes `(1.0, 10.0, "accepted")` | yes | **yes** |
 | `test_modern_json_response_does_not_cancel_handler` | `json_response=True`, `stateless_http=False` | auto | **no** | yes | **no** (negative control) |
-| `test_legacy_stateful_stream_close_cancels_handler` | `json_response=False`, `stateless_http=False` | legacy (2025-11-25) | yes `(1.0, 10.0, "accepted")` | yes | **yes** |
+| `test_legacy_stateful_client_cancel_observes_handler_cancellation` | `json_response=False`, `stateless_http=False` | legacy (2025-11-25) | yes `(1.0, 10.0, "accepted")` | yes | **yes** |
 | `test_legacy_stateless_http_does_not_cancel_handler` | `json_response=False`, `stateless_http=True` | legacy | yes (observation) | yes | **no** (negative control) |
 
 Raw ASGI captures from `tests/protocol/test_raw_capture.py`:
@@ -110,7 +111,9 @@ event: message
 data: {"jsonrpc":"2.0","id":2,"error":{"code":-32800,"message":"Request cancelled"}}
 ```
 
-Observation: the legacy `stateless_http=True` negative control **did** deliver a progress notification on the request stream, but still did **not** cancel the handler. The frozen requirement only specifies the no-cancellation negative control; progress delivery is recorded as an observation, not used as a pass criterion.
+Observation: the legacy `stateless_http=True` negative control **did** deliver a progress notification on the request stream, but still did **not** cancel the handler. The frozen requirement only specifies the no-cancellation negative control; progress delivery is recorded as an observation, not used as a pass criterion. Raw observed events are printed to `_GATE_EVIDENCE/raw/pytest_sse_cancel.txt` (`LEGACY STATELESS PROGRESS EVENTS`).
+
+Legacy naming note: frozen `state_model.md` §4.2 says legacy disconnect is not itself cancellation; `notifications/cancelled` is the best-effort signal. The legacy positive test therefore cancels the client call and asserts the observed handler cancellation without claiming that a bare TCP close is the cancel primitive. The raw legacy capture shows the server emitting `-32800 Request cancelled`.
 
 The shutdown traceback visible in `_GATE_EVIDENCE/raw/pytest_sse_cancel.txt` is expected: in the negative controls the handler is intentionally still sleeping, so uvicorn cancels it at teardown after `timeout_graceful_shutdown=2`. Test assertions run before teardown.
 
@@ -142,9 +145,9 @@ Observed metrics from the full `slow_refund` call through the proxy (30 s tool; 
 
 ```text
 PROXY METRICS {
-  'request_started': 157253.234,
-  'first_byte': 157253.25,
-  'completed': 157283.25,
+  'request_started': 158291.656,
+  'first_byte': 158291.671,
+  'completed': 158321.718,
   'request_body_sha256': 'ff4b90007066337ede523981572c0906e515bd5564eb652a4d836dd8c35a3bc4',
   'upstream_body_sha256': 'ff4b90007066337ede523981572c0906e515bd5564eb652a4d836dd8c35a3bc4',
   'response_status': 200,
@@ -159,7 +162,7 @@ Asserted in tests:
 
 - echo call through the proxy returns the same result;
 - `first_byte` exists and is earlier than `completed` (monotonic clocks, 30 s apart);
-- `request_body_sha256 == upstream_body_sha256` — the inbound body received by the proxy equals the body sent upstream, proving no JSON-RPC ID / business-parameter rewrite;
+- `request_body_sha256 == upstream_body_sha256` — the inbound body received by the proxy equals the body sent upstream, proving the proxy did not rewrite JSON-RPC IDs or business parameters. This is an ingress/egress transparency check; it does not independently capture client intent beyond the proxy boundary.
 - proxy response status is 200 and content type is `text/event-stream` for the request-scoped SSE call;
 - progress notification `(1, 10, "accepted")` arrives through the proxy;
 - upstream state `finished=True` after normal completion.
@@ -197,4 +200,5 @@ Limitations:
 5. **Client cancellation method.** Tests cancel the client call task (Python `asyncio.Task.cancel()`), which closes the HTTP response stream; this is the request-scoped SSE close signal under test. A separate OS-level network cut was not simulated at Gate 0.
 6. **Proxy POST-only.** See §6. No fault injection, no strict Header/Body validation, no business-rule enforcement.
 7. **CI not run.** There is no remote; the workflow file is an unexecuted skeleton. Not claimed as ran.
-8. **No Gate 1+ code.** No UI, database, Oracle, payment simulator, fault scheduler, or authentication was built. No push occurred.
+8. **Prettier CI scope.** Prettier 3.10 would reformat the frozen pack documents (50 files). `.prettierignore` excludes pack-owned docs/artifacts and generated evidence so the exact `lint` script (`prettier --check .`) passes on product-owned files; `pnpm lint` was run locally and passed.
+9. **No Gate 1+ code.** No UI, database, Oracle, payment simulator, fault scheduler, or authentication was built. No push occurred.

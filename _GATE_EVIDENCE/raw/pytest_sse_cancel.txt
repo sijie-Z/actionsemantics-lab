@@ -1,4 +1,6 @@
-..ERROR:    Cancel 1 running task(s), timeout graceful shutdown exceeded
+MODERN SSE PROGRESS EVENTS [(1.0, 10.0, 'accepted')]
+.MODERN JSON PROGRESS EVENTS []
+.ERROR:    Cancel 1 running task(s), timeout graceful shutdown exceeded
 ERROR:    Exception in ASGI application
 Traceback (most recent call last):
   File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\uvicorn\protocols\http\h11_impl.py", line 407, in run_asgi
@@ -69,5 +71,7 @@ Traceback (most recent call last):
     return await future
            ^^^^^^^^^^^^
 asyncio.exceptions.CancelledError: Task cancelled, timeout graceful shutdown exceeded
-..
-4 passed in 7.83s
+LEGACY STATEFUL PROGRESS EVENTS [(1.0, 10.0, 'accepted')]
+.LEGACY STATELESS PROGRESS EVENTS [(1.0, 10.0, 'accepted')]
+.
+4 passed in 8.13s

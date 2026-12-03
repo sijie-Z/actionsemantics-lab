@@ -1,8 +1,10 @@
 """Transparent proxy spike tests.
 
 Gate 0 only claims no-fault forwarding: JSON and SSE arrive incrementally, the
-request body is not rewritten, and first-byte precedes completion. Upstream
-cancellation propagation is recorded as an observation, never asserted.
+request body is not rewritten, and first-byte precedes completion. Byte-hash
+equality compares the body received by the proxy with the body sent upstream;
+it proves transparency at the proxy, not intent beyond the client boundary.
+Upstream cancellation propagation is recorded as an observation, never asserted.
 """
 
 from __future__ import annotations

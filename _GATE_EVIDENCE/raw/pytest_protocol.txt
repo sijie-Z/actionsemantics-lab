@@ -18,7 +18,7 @@ tests/protocol/test_sdk_smoke.py::test_modern_auto_negotiates_2026_07_28 PASSED 
 tests/protocol/test_sdk_smoke.py::test_legacy_negotiates_2025_11_25 PASSED [ 66%]
 tests/protocol/test_sse_cancel.py::test_modern_sse_stream_close_cancels_handler PASSED [ 75%]
 tests/protocol/test_sse_cancel.py::test_modern_json_response_does_not_cancel_handler PASSED [ 83%]
-tests/protocol/test_sse_cancel.py::test_legacy_stateful_stream_close_cancels_handler PASSED [ 91%]
+tests/protocol/test_sse_cancel.py::test_legacy_stateful_client_cancel_observes_handler_cancellation PASSED [ 91%]
 tests/protocol/test_sse_cancel.py::test_legacy_stateless_http_does_not_cancel_handler PASSED [100%]
 
-============================= 12 passed in 42.54s =============================
+============================= 12 passed in 42.45s =============================

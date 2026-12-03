@@ -62,6 +62,7 @@ async def test_modern_sse_stream_close_cancels_handler(
             "client received no progress notification over request-scoped SSE"
         )
         _assert_accepted_progress(events)
+        print(f"MODERN SSE PROGRESS EVENTS {events}")
 
         await _cancel(task)
         assert await wait_until(lambda: bool(state["cancelled"]), 2.0), (
@@ -86,6 +87,7 @@ async def test_modern_json_response_does_not_cancel_handler(
         assert await wait_until(lambda: bool(events), 0.5) is False, (
             "unexpected progress notification on a JSON response"
         )
+        print(f"MODERN JSON PROGRESS EVENTS {events}")
 
         await _cancel(task)
         assert await wait_until(lambda: bool(state["cancelled"]), 2.0) is False, (
@@ -94,7 +96,7 @@ async def test_modern_json_response_does_not_cancel_handler(
     assert state["finished"] is False
 
 
-async def test_legacy_stateful_stream_close_cancels_handler(
+async def test_legacy_stateful_client_cancel_observes_handler_cancellation(
     fixture_server_factory: Any,
 ) -> None:
     url, state = fixture_server_factory(json_response=False, stateless_http=False)
@@ -110,6 +112,7 @@ async def test_legacy_stateful_stream_close_cancels_handler(
             "client received no legacy progress notification"
         )
         _assert_accepted_progress(events)
+        print(f"LEGACY STATEFUL PROGRESS EVENTS {events}")
 
         await _cancel(task)
         assert await wait_until(lambda: bool(state["cancelled"]), 2.0), (
@@ -132,6 +135,8 @@ async def test_legacy_stateless_http_does_not_cancel_handler(
         )
         # Observation only: the legacy stateless wire may still deliver progress on
         # the request-scoped stream. Gate 0 only requires that it does not cancel.
+        await wait_until(lambda: bool(events), 0.5)
+        print(f"LEGACY STATELESS PROGRESS EVENTS {events}")
 
         await _cancel(task)
         assert await wait_until(lambda: bool(state["cancelled"]), 2.0) is False, (
