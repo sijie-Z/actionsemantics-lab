@@ -14,6 +14,10 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Jsonb
 
+DEFAULT_RUN_STALE_SECONDS = 300
+RECOVERABLE_RUN_STATES = ("QUEUED", "PREPARING", "RUNNING", "FINALIZING")
+RECOVERY_CONNECT_TIMEOUT_SECONDS = 5
+
 
 def _control_url() -> str:
     url = os.environ.get("DATABASE_URL")
@@ -22,14 +26,28 @@ def _control_url() -> str:
     return url.replace("postgresql+psycopg://", "postgresql://")
 
 
+def _resolve_stale_seconds(stale_after_seconds: int | None) -> int:
+    if stale_after_seconds is not None:
+        return max(0, int(stale_after_seconds))
+    raw = os.environ.get("ASL_RUN_STALE_SECONDS")
+    if not raw:
+        return DEFAULT_RUN_STALE_SECONDS
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return DEFAULT_RUN_STALE_SECONDS
+
+
 class RunStore:
     """Small explicit-SQL wrapper for control-plane evidence."""
 
     def __init__(self, url: str | None = None) -> None:
         self.url = (url or _control_url()).replace("postgresql+psycopg://", "postgresql://")
 
-    def _connect(self) -> psycopg.Connection[Any]:
-        return psycopg.connect(self.url)
+    def _connect(self, *, connect_timeout: int | None = None) -> psycopg.Connection[Any]:
+        if connect_timeout is None:
+            return psycopg.connect(self.url)
+        return psycopg.connect(self.url, connect_timeout=connect_timeout)
 
     def create_fixture_run(
         self,
@@ -284,6 +302,74 @@ class RunStore:
                 "UPDATE control.runs SET state = %s, result = %s, finished_at = now() WHERE id = %s",
                 (state, result, run_id),
             )
+
+    def recover_orphaned_runs(self, stale_after_seconds: int | None = None) -> list[dict[str, Any]]:
+        """Mark runs abandoned by a dead worker as ERROR/UNKNOWN.
+
+        A run is orphaned when it is still in a non-terminal active state but its
+        last activity (``started_at``, falling back to ``created_at``) is older
+        than ``stale_after_seconds`` (default ``ASL_RUN_STALE_SECONDS`` or 300).
+
+        Evidence stays append-only: one ``run.recovered`` event is inserted for
+        each run before the terminal state is written. Row locks make concurrent
+        or repeated calls idempotent; terminal runs are never touched and a
+        second call returns an empty list.
+        """
+        threshold = _resolve_stale_seconds(stale_after_seconds)
+        recovered: list[dict[str, Any]] = []
+        with (
+            self._connect(connect_timeout=RECOVERY_CONNECT_TIMEOUT_SECONDS) as conn,
+            conn.transaction(),
+            conn.cursor() as cur,
+        ):
+            cur.execute(
+                "SELECT id, state, last_sequence, COALESCE(started_at, created_at) "
+                "FROM control.runs "
+                "WHERE state = ANY(%s::text[]) "
+                "AND COALESCE(started_at, created_at) < now() - (%s * interval '1 second') "
+                "ORDER BY created_at, id "
+                "FOR UPDATE SKIP LOCKED",
+                (list(RECOVERABLE_RUN_STATES), threshold),
+            )
+            for run_id, previous_state, last_sequence, last_activity_at in cur.fetchall():
+                sequence_no = int(last_sequence) + 1
+                cur.execute(
+                    "UPDATE control.runs SET last_sequence = %s WHERE id = %s",
+                    (sequence_no, run_id),
+                )
+                cur.execute(
+                    "INSERT INTO control.run_events "
+                    "(run_id, sequence_no, event_type, occurred_at, observed_at, "
+                    " source_component, attempt_origin, link_method, confidence, redacted, "
+                    " attributes) "
+                    "VALUES (%s, %s, 'run.recovered', now(), now(), 'orchestrator', "
+                    " 'UNKNOWN', 'UNKNOWN', 'UNKNOWN', TRUE, %s)",
+                    (
+                        run_id,
+                        sequence_no,
+                        Jsonb(
+                            {
+                                "reason": "worker_restart",
+                                "previous_state": previous_state,
+                                "stale_after_seconds": threshold,
+                                "last_activity_at": last_activity_at.isoformat(),
+                            }
+                        ),
+                    ),
+                )
+                cur.execute(
+                    "UPDATE control.runs SET state = 'ERROR', result = 'UNKNOWN', "
+                    "finished_at = now() WHERE id = %s",
+                    (run_id,),
+                )
+                recovered.append(
+                    {
+                        "run_id": str(run_id),
+                        "previous_state": previous_state,
+                        "sequence_no": sequence_no,
+                    }
+                )
+        return recovered
 
     def delta_effect_count(self, baseline: dict[str, Any], final: dict[str, Any]) -> int | None:
         """Final-minus-baseline only for authoritative, same-scope snapshots."""
