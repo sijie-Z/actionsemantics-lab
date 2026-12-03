@@ -1,0 +1,47 @@
+# Changelog
+
+## v0.1.0-rc.1 — 2026-12-03
+
+First tagged local-first proof-of-concept **release candidate**. The final v0.1.0 will be tagged only after remaining release criteria are met.
+
+### Added
+
+- MCP Streamable HTTP protocol workbench: modern 2026-07-28 and legacy
+  2025-11-25 client paths, request-scoped SSE cancellation evidence, transparent
+  proxy with Header/Body and `Mcp-Param-*` validation.
+- Deterministic fault scheduler: before-forward drop, post-commit response loss,
+  client timeout after upstream commit, detached late commit, read-model lag,
+  pre-commit cancellation.
+- PostgreSQL refund sandbox with separate control/business/payment/Oracle roles,
+  Alembic migrations, synthetic seed data and an independent column-scoped Oracle.
+- Effect Contract engine: JSON Schema + Pydantic validation, immutable versions,
+  RFC 8785 fingerprints and a PASS/FAIL/UNKNOWN evaluator.
+- Causal evidence: six-level IDs, append-only events, baseline/final Oracle
+  snapshots, three-lane Agent/MCP/Backend timeline.
+- FastAPI Control API and Next.js BFF/UI: project/target/contract/scenario/run
+  CRUD, local bearer + session/CSRF, allowlisted BFF proxy, report/JSON/JUnit/
+  Pytest exports, fresh-sandbox replay provisioning.
+- Gate 6 security/packaging: SSRF/DNS target policy, 401 matrix, DB-role negative
+  tests, CSP/secure cookies, full Compose stack, non-root services, no Docker
+  socket, loopback-only published ports.
+- Supply chain: CycloneDX SBOM, Node license inventory, dependency review,
+  tracked-file secret scan, supply-chain CI job, CodeQL, secret scanning and
+  Dependabot.
+- Gate 7 parity: four pinned competitor re-runs and a 6/6 self-check; narrow GO.
+
+### Security
+
+- Apache-2.0 LICENSE + NOTICE.
+- GitHub secret scanning + push protection; Dependabot alerts/security updates.
+- Branch protection on `develop`/`main` with 8 required checks.
+- No Oracle credentials in Agent/Proxy/MCP/Payment/browser; Oracle URL remains in
+  the control API/worker (documented).
+
+### Known limitations
+
+- Local single-user only; no multi-tenant identity/RLS.
+- API/worker holds `ORACLE_DATABASE_URL`; separate Oracle service is future work.
+- CSP uses inline Next bootstrap; nonce/hash CSP deferred.
+- CodeQL currently covers `actions` and `python`, not JS/TS.
+- LIMBO has no public harness; IdempotencyBench real-model pilot not run.
+- No exactly-once guarantee; reports NEVER promote UNKNOWN to PASS/FAIL.
