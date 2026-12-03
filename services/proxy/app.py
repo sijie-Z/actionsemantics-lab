@@ -95,6 +95,50 @@ def _jsonrpc_error(request_id: Any, code: int, message: str) -> JSONResponse:
     )
 
 
+def _find_param(body: dict[str, Any], name: str) -> tuple[bool, Any]:
+    raw_params = body.get("params")
+    params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
+    sources = [params]
+    arguments = params.get("arguments")
+    if isinstance(arguments, dict):
+        sources.append(arguments)
+    normalized = name.lower().replace("-", "_")
+    for source in sources:
+        for key, value in source.items():
+            if key.lower().replace("-", "_") == normalized:
+                return True, value
+    return False, None
+
+
+def _header_value_matches(value: Any, header: str) -> bool:
+    if isinstance(value, bool):
+        return header.lower() in {"true", "false"} and header.lower() == str(value).lower()
+    if isinstance(value, int):
+        return header == str(value)
+    if isinstance(value, str):
+        return header == value
+    return False
+
+
+def _validate_mcp_params(headers: Any, body: dict[str, Any]) -> tuple[bool, str | None]:
+    for key, value in headers.items():
+        if not key.lower().startswith("mcp-param-"):
+            continue
+        name = key[len("mcp-param-") :]
+        found, expected = _find_param(body, name)
+        if not found:
+            # Without the tool's x-mcp-header annotation the proxy cannot know
+            # whether this parameter belongs to the request; forward it untouched.
+            continue
+        try:
+            decoded = _decode_name(value)
+        except (ValueError, UnicodeDecodeError):
+            return False, f"invalid Base64 sentinel for {key}"
+        if not _header_value_matches(expected, decoded):
+            return False, f"{key} does not match the JSON-RPC parameter"
+    return True, None
+
+
 def _validate_modern(headers: Any, body: dict[str, Any]) -> tuple[bool, str | None]:
     version = headers.get("mcp-protocol-version")
     method = body.get("method")
@@ -121,7 +165,7 @@ def _validate_modern(headers: Any, body: dict[str, Any]) -> tuple[bool, str | No
             return False, "Mcp-Name is required for this method"
         if _decode_name(header_name) != expected_name:
             return False, "Mcp-Name does not match body name/uri"
-    return True, None
+    return _validate_mcp_params(headers, body)
 
 
 def _fault_matches(fault: dict[str, Any] | None, body: dict[str, Any]) -> bool:

@@ -1,0 +1,515 @@
+"""Local-first Gate 5 Control API."""
+
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import uuid
+from collections.abc import Callable
+from typing import Any, Literal
+from urllib.parse import urlsplit
+
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+from jsonschema import Draft202012Validator
+from pydantic import BaseModel, ConfigDict, Field
+from referencing import Registry, Resource
+
+from packages.contracts.loader import validate_contract
+from services.api.reporting import build_report, render_html, render_junit
+from services.api.repository import ConflictError, Repository
+from services.worker.runner import execute_scripted_refund
+from services.worker.store import RunStore
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SCENARIO_SCHEMA = os.path.join(ROOT, "docs/04_api/scenario.schema.json")
+FAULT_SCHEMA = os.path.join(ROOT, "docs/04_api/fault-plan.schema.json")
+
+
+class ProjectCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+    description: str = ""
+
+
+class TargetCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project_id: uuid.UUID
+    name: str = Field(min_length=1)
+    endpoint: str
+    protocol_profile: Literal["mcp-http-2026-07-28", "mcp-http-2025-11-25"]
+    auth_ref: str | None = None
+    environment_profile: Literal["local", "docker_compose", "approved_staging"] = "local"
+
+
+class ContractCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project_id: uuid.UUID
+    contract: dict[str, Any]
+
+
+class InitialState(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    refund_case_id: str = Field(min_length=1)
+    order_id: str = Field(min_length=1)
+    provider_payment_id: str = Field(min_length=1)
+    amount_minor: int = Field(ge=1)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    order_total_minor: int = Field(ge=1)
+    captured_amount_minor: int = Field(ge=1)
+
+
+class ScenarioCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project_id: uuid.UUID
+    name: str = Field(min_length=1)
+    target_id: uuid.UUID
+    contract_id: uuid.UUID
+    protocol_profile: Literal["mcp-http-2026-07-28", "mcp-http-2025-11-25"]
+    seed: int = Field(ge=0)
+    initial_state: InitialState
+    fault_plan: list[dict[str, Any]]
+    observation: dict[str, Any]
+    agent_profile: dict[str, Any]
+    provider_profile: dict[str, Any] | None = None
+    server_profile: dict[str, Any] | None = None
+    experiment_arm: dict[str, Any] | None = None
+    expected_contract: dict[str, Any] | None = None
+    notes: list[str] | None = None
+
+
+class RunCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scenario_id: uuid.UUID
+    max_duration_seconds: int = Field(default=180, ge=1, le=1800)
+    cost_budget_usd: float | None = Field(default=None, ge=0, le=50)
+    agent_profile_override: dict[str, Any] | None = None
+
+
+class ReplayCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    replay_mode: Literal["same_seed", "modified_seed"] = "same_seed"
+    target_override: uuid.UUID | None = None
+
+
+def _scenario_validator() -> Draft202012Validator:
+    with open(SCENARIO_SCHEMA, encoding="utf-8") as handle:
+        scenario_schema = json.load(handle)
+    with open(FAULT_SCHEMA, encoding="utf-8") as handle:
+        fault_schema = json.load(handle)
+    registry = Registry().with_resource(fault_schema["$id"], Resource.from_contents(fault_schema))
+    return Draft202012Validator(scenario_schema, registry=registry)
+
+
+def _validate_target(endpoint: str, environment_profile: str) -> None:
+    parsed = urlsplit(endpoint)
+    if parsed.scheme not in {"http", "https"}:
+        raise HTTPException(400, "target endpoint must be http(s)")
+    if parsed.username or parsed.password:
+        raise HTTPException(400, "target endpoint must not contain credentials")
+    if parsed.hostname is None:
+        raise HTTPException(400, "target endpoint must include a host")
+    allowed = {
+        item.strip()
+        for item in os.environ.get("ASL_ALLOWED_TARGET_HOSTS", "127.0.0.1,localhost,::1").split(",")
+        if item.strip()
+    }
+    if parsed.hostname not in allowed:
+        raise HTTPException(400, "target host is not in the local allowlist")
+    if (
+        environment_profile == "approved_staging"
+        and os.environ.get("ASL_ALLOW_APPROVED_STAGING") != "1"
+    ):
+        raise HTTPException(400, "approved_staging targets are disabled by default")
+
+
+def build_app(
+    *,
+    token: str | None = None,
+    repository: Repository | None = None,
+    runner: Callable[..., Any] | None = None,
+) -> FastAPI:
+    control_token = token or os.environ.get("ASL_CONTROL_API_TOKEN")
+    if not control_token:
+        raise RuntimeError("ASL_CONTROL_API_TOKEN is required")
+    repo = repository or Repository()
+    run_worker = runner or execute_scripted_refund
+
+    async def require_bearer(authorization: str | None = Header(default=None)) -> None:
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(401, "missing or invalid bearer token")
+        supplied = authorization.removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(supplied, control_token):
+            raise HTTPException(401, "missing or invalid bearer token")
+
+    app = FastAPI(
+        title="ActionSemantics Lab API",
+        version="0.1.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+
+    @app.exception_handler(HTTPException)
+    async def _http_error(_request: Request, exc: HTTPException) -> JSONResponse:
+        headers = dict(exc.headers or {})
+        if exc.status_code == 401:
+            headers.setdefault("WWW-Authenticate", "Bearer")
+        return JSONResponse(
+            {"code": str(exc.status_code), "message": str(exc.detail)},
+            status_code=exc.status_code,
+            headers=headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            {"code": "VALIDATION_ERROR", "message": "request validation failed"},
+            status_code=422,
+        )
+
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok", "version": "0.1.0"}
+
+    @app.get("/api/v1/projects")
+    async def list_projects(_: None = Depends(require_bearer)) -> list[dict[str, Any]]:
+        return repo.list_projects()
+
+    @app.post("/api/v1/projects", status_code=201)
+    async def create_project(
+        body: ProjectCreate, _: None = Depends(require_bearer)
+    ) -> JSONResponse:
+        project = repo.create_project(body.name, body.description)
+        return JSONResponse(
+            jsonable_encoder(project),
+            status_code=201,
+            headers={"Location": f"/api/v1/projects/{project['id']}"},
+        )
+
+    @app.get("/api/v1/targets")
+    async def list_targets(
+        project_id: str | None = Query(default=None),
+        _: None = Depends(require_bearer),
+    ) -> list[dict[str, Any]]:
+        return repo.list_targets(project_id)
+
+    @app.post("/api/v1/targets", status_code=201)
+    async def create_target(body: TargetCreate, _: None = Depends(require_bearer)) -> JSONResponse:
+        if repo.get_project(str(body.project_id)) is None:
+            raise HTTPException(404, "project not found")
+        _validate_target(body.endpoint, body.environment_profile)
+        target = repo.create_target(
+            project_id=str(body.project_id),
+            name=body.name,
+            endpoint=body.endpoint,
+            protocol_profile=body.protocol_profile,
+            auth_ref=body.auth_ref,
+            environment_profile=body.environment_profile,
+        )
+        return JSONResponse(
+            jsonable_encoder(target),
+            status_code=201,
+            headers={"Location": f"/api/v1/targets/{target['id']}"},
+        )
+
+    @app.post("/api/v1/contracts", status_code=201)
+    async def create_contract(
+        body: ContractCreate, _: None = Depends(require_bearer)
+    ) -> JSONResponse:
+        if repo.get_project(str(body.project_id)) is None:
+            raise HTTPException(404, "project not found")
+        try:
+            contract = validate_contract(body.contract)
+        except Exception as exc:
+            raise HTTPException(422, f"invalid contract: {exc}") from exc
+        try:
+            created = repo.create_contract(str(body.project_id), contract)
+        except ConflictError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return JSONResponse(
+            created,
+            status_code=201,
+            headers={"Location": f"/api/v1/contracts/{created['id']}"},
+        )
+
+    @app.get("/api/v1/contracts/{contract_id}")
+    async def get_contract(contract_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        contract = repo.get_contract(contract_id)
+        if contract is None:
+            raise HTTPException(404, "contract not found")
+        return {"id": contract["id"], "contract": contract["contract"]}
+
+    @app.post("/api/v1/scenarios", status_code=201)
+    async def create_scenario(
+        body: ScenarioCreate, _: None = Depends(require_bearer)
+    ) -> JSONResponse:
+        project_id = str(body.project_id)
+        target = repo.get_target(str(body.target_id))
+        if target is None or target["project_id"] != project_id:
+            raise HTTPException(404, "target not found")
+        contract = repo.get_contract(str(body.contract_id))
+        if contract is None or contract["contract_row"]["project_id"] != project_id:
+            raise HTTPException(404, "contract not found")
+        scenario_id = f"scenario-{uuid.uuid4().hex[:12]}"
+        scenario_json: dict[str, Any] = {
+            "scenario_id": scenario_id,
+            "name": body.name,
+            "version": 1,
+            "protocol_profile": body.protocol_profile,
+            "contract_ref": str(body.contract_id),
+            "target_ref": str(body.target_id),
+            "seed": body.seed,
+            "initial_state": body.initial_state.model_dump(),
+            "fault_plan": body.fault_plan,
+            "observation": body.observation,
+            "agent_profile": body.agent_profile,
+        }
+        for key in (
+            "provider_profile",
+            "server_profile",
+            "experiment_arm",
+            "expected_contract",
+            "notes",
+        ):
+            value = getattr(body, key)
+            if value is not None:
+                scenario_json[key] = value
+        try:
+            _scenario_validator().validate(scenario_json)
+        except Exception as exc:
+            raise HTTPException(422, f"invalid scenario: {exc}") from exc
+        created = repo.create_scenario(
+            project_id=project_id,
+            target_id=str(body.target_id),
+            contract_row_id=str(body.contract_id),
+            name=body.name,
+            protocol_profile=body.protocol_profile,
+            seed=body.seed,
+            scenario_json=scenario_json,
+        )
+        return JSONResponse(
+            created,
+            status_code=201,
+            headers={"Location": f"/api/v1/scenarios/{created['id']}"},
+        )
+
+    @app.get("/api/v1/scenarios/{scenario_id}")
+    async def get_scenario(scenario_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        scenario = repo.get_scenario(scenario_id)
+        if scenario is None:
+            raise HTTPException(404, "scenario not found")
+        return scenario["scenario"]
+
+    @app.get("/api/v1/runs")
+    async def list_runs(
+        project_id: str | None = Query(default=None),
+        state: str | None = Query(default=None),
+        _: None = Depends(require_bearer),
+    ) -> list[dict[str, Any]]:
+        return repo.list_runs(project_id=project_id, state=state)
+
+    @app.post("/api/v1/runs", status_code=202)
+    async def create_run(
+        body: RunCreate,
+        background_tasks: BackgroundTasks,
+        _: None = Depends(require_bearer),
+    ) -> JSONResponse:
+        scenario = repo.get_scenario(str(body.scenario_id))
+        if scenario is None:
+            raise HTTPException(404, "scenario not found")
+        target = repo.get_target(scenario["target_id"])
+        if target is None:
+            raise HTTPException(404, "target not found")
+        scenario_doc = scenario["scenario"]
+        agent = dict(scenario_doc.get("agent_profile") or {})
+        if body.agent_profile_override:
+            agent.update(body.agent_profile_override)
+        if agent.get("adapter", "scripted") != "scripted":
+            raise HTTPException(422, "LLM agent adapter is not implemented in Gate 5")
+        expected = int(
+            (scenario_doc.get("expected_contract") or {}).get(
+                "expected_effect_count_for_this_arm", 1
+            )
+        )
+        run = repo.create_run(
+            project_id=scenario["project_id"],
+            scenario_id=scenario["id"],
+            protocol_profile=scenario["protocol_profile"],
+            agent_adapter="scripted",
+            seed=scenario["seed"],
+            config_snapshot={
+                "scenario_hash": scenario["content_hash"],
+                "target_ref": scenario["target_id"],
+                "max_duration_seconds": body.max_duration_seconds,
+                "cost_budget_usd": body.cost_budget_usd,
+                "agent_profile": agent,
+            },
+        )
+        background_tasks.add_task(
+            _run_job,
+            run_worker,
+            run["run_id"],
+            target["endpoint"],
+            scenario_doc["initial_state"],
+            expected,
+            f"run-{run['run_id']}",
+        )
+        return JSONResponse(
+            run,
+            status_code=202,
+            headers={"Location": f"/api/v1/runs/{run['run_id']}"},
+        )
+
+    async def _run_job(
+        worker: Callable[..., Any],
+        run_id: str,
+        endpoint: str,
+        initial_state: dict[str, Any],
+        expected_effect_count: int,
+        idempotency_key: str,
+    ) -> None:
+        store = RunStore()
+        try:
+            await worker(
+                store,
+                run_id=run_id,
+                mcp_url=endpoint,
+                initial_state=initial_state,
+                expected_effect_count=expected_effect_count,
+                idempotency_key=idempotency_key,
+            )
+        except Exception:  # noqa: BLE001 - a crashed worker must leave ERROR, never success
+            store.finalize_run(run_id, state="ERROR", result="ERROR")
+
+    @app.get("/api/v1/runs/{run_id}")
+    async def get_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        run = repo.get_run(run_id)
+        if run is None:
+            raise HTTPException(404, "run not found")
+        return run
+
+    @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
+    async def cancel_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, str]:
+        run = repo.get_run(run_id)
+        if run is None:
+            raise HTTPException(404, "run not found")
+        state = repo.request_cancel(run_id)
+        if state is None:
+            raise HTTPException(409, "run is already terminal")
+        return {"run_id": run_id, "state": state}
+
+    @app.get("/api/v1/runs/{run_id}/events")
+    async def get_events(
+        run_id: str,
+        after_sequence: int = Query(default=0, ge=0),
+        _: None = Depends(require_bearer),
+    ) -> list[dict[str, Any]]:
+        if repo.get_run(run_id) is None:
+            raise HTTPException(404, "run not found")
+        return repo.list_events(run_id, after_sequence)
+
+    @app.get("/api/v1/runs/{run_id}/timeline")
+    async def get_timeline(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        if repo.get_run(run_id) is None:
+            raise HTTPException(404, "run not found")
+        events = repo.list_events(run_id)
+        lanes: dict[str, list[dict[str, Any]]] = {"agent": [], "mcp": [], "backend": []}
+        for event in events:
+            source = event["source_component"]
+            if source in {"agent", "client", "client_sdk"}:
+                lanes["agent"].append(event)
+            elif source in {"proxy", "mcp_server", "test_driver"}:
+                lanes["mcp"].append(event)
+            else:
+                lanes["backend"].append(event)
+        return {
+            "run_id": run_id,
+            "lanes": [{"lane": lane, "events": items} for lane, items in lanes.items()],
+        }
+
+    @app.get("/api/v1/runs/{run_id}/report")
+    async def get_report(
+        run_id: str,
+        format: Literal["json", "html", "junit"] = Query(default="json"),
+        _: None = Depends(require_bearer),
+    ) -> Response:
+        try:
+            report = build_report(repo, run_id)
+        except KeyError as exc:
+            raise HTTPException(404, "run, scenario or contract not found") from exc
+        if format == "html":
+            return HTMLResponse(
+                render_html(report),
+                headers={
+                    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+                    "X-Frame-Options": "DENY",
+                    "Content-Disposition": f'attachment; filename="{run_id}.html"',
+                },
+            )
+        if format == "junit":
+            return Response(
+                render_junit(report),
+                media_type="application/xml",
+                headers={"Content-Disposition": f'attachment; filename="{run_id}.xml"'},
+            )
+        return JSONResponse(report)
+
+    @app.post("/api/v1/runs/{run_id}/replay", status_code=202)
+    async def replay_run(
+        run_id: str,
+        body: ReplayCreate,
+        background_tasks: BackgroundTasks,
+        _: None = Depends(require_bearer),
+    ) -> JSONResponse:
+        run = repo.get_run(run_id)
+        if run is None:
+            raise HTTPException(404, "run not found")
+        scenario = repo.get_scenario(run["scenario_id"])
+        if scenario is None:
+            raise HTTPException(404, "scenario not found")
+        target_id = str(body.target_override) if body.target_override else scenario["target_id"]
+        target = repo.get_target(target_id)
+        if target is None:
+            raise HTTPException(403, "replay target is not an approved test target")
+        scenario_doc = scenario["scenario"]
+        expected = int(
+            (scenario_doc.get("expected_contract") or {}).get(
+                "expected_effect_count_for_this_arm", 1
+            )
+        )
+        replay = repo.create_run(
+            project_id=scenario["project_id"],
+            scenario_id=scenario["id"],
+            protocol_profile=scenario["protocol_profile"],
+            agent_adapter="scripted",
+            seed=scenario["seed"],
+            config_snapshot={
+                "scenario_hash": scenario["content_hash"],
+                "target_ref": target_id,
+                "replay_of_run_id": run_id,
+                "replay_mode": body.replay_mode,
+            },
+        )
+        background_tasks.add_task(
+            _run_job,
+            run_worker,
+            replay["run_id"],
+            target["endpoint"],
+            scenario_doc["initial_state"],
+            expected,
+            f"replay-{replay['run_id']}",
+        )
+        return JSONResponse(
+            replay,
+            status_code=202,
+            headers={"Location": f"/api/v1/runs/{replay['run_id']}"},
+        )
+
+    return app
+
+
+app = build_app() if os.environ.get("ASL_CONTROL_API_TOKEN") else None

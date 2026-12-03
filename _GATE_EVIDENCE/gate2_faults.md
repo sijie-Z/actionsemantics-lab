@@ -14,7 +14,7 @@ export MIGRATION_DATABASE_URL='postgresql+psycopg://asl_bootstrap:local-only-cha
 uv run pytest -m integration -v
 ```
 
-Raw output: `_GATE_EVIDENCE/raw/gate2_pytest.txt` (8 Gate 2 tests) and the full suite result **27 passed** (12 protocol + 15 integration).
+Raw output: `_GATE_EVIDENCE/raw/gate2_pytest.txt` (8 Gate 2 tests at the original run; a ninth `Mcp-Param` test was added later and passes in the current 44-test suite).
 
 ---
 
@@ -23,6 +23,7 @@ Raw output: `_GATE_EVIDENCE/raw/gate2_pytest.txt` (8 Gate 2 tests) and the full 
 | Gate 2 item | Result | Evidence |
 |---|---|---|
 | Modern Header/Body strict validation; missing/mismatch rejected with 400/-32020 before forwarding | PASS | `test_header_body_mismatch_rejected_before_upstream`; body `tools/call` + header `Mcp-Method: tools/list` → 400/-32020; Oracle effect_count 0 |
+| `Mcp-Param-*` decoded and compared with JSON-RPC parameters | PASS | `test_mcp_param_mismatch_rejected_before_upstream`; `Mcp-Param-Amount-Minor: 4000` vs amount_minor 5000 → 400/-32020; zero effects |
 | Before-forward drop results in zero effects | PASS | `test_before_forward_drop_has_zero_effects`; proxy 503; Oracle effect_count 0 |
 | Post-commit response loss shows effect committed, caller response absent | PASS | `test_post_commit_response_loss_keeps_effect`; proxy returns 504 after upstream finished; Oracle effect_count 1, outcome COMMITTED |
 | Detached late commit completes after client-facing timeout | PASS | `test_detached_late_commit_and_read_lag`; Payment Simulator returns ACCEPTED; Oracle immediately IN_FLIGHT/0 effects, later COMMITTED/1 effect |
@@ -44,7 +45,7 @@ Additional covered behavior:
 
 - `services/proxy/app.py`:
   - `POST /mcp` forwarding and SSE streaming without buffering;
-  - modern `Accept`, `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` validation, Base64 sentinel decoding, 400/-32020 rejection before upstream;
+  - modern `Accept`, `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`, `Mcp-Param-*` validation, Base64 sentinel decoding, 400/-32020 rejection before upstream;
   - proxy-layer faults: `drop_before_forward`, `return_timeout_to_client`, `drop_response_after_commit`;
   - method-scoped faults (`params.method`) so MCP discovery/initialization is not accidentally dropped;
   - event/metric observations for first byte, completion, client disconnect, upstream abort attempt, response drop.
