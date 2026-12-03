@@ -32,6 +32,25 @@ CI checks completed.
 
 The first version of the script silently returned 0 after validator import failures; it now uses a checked-step helper and exits nonzero on any failed command. This failure/fix is intentionally recorded rather than hidden.
 
+## Full local CI with integration
+
+Command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci.ps1 -Integration
+```
+
+Observed:
+
+```text
+== integration ==
+23 passed, 21 deselected in 24.19s
+CI checks completed.
+CI_INTEGRATION_EXIT=0
+```
+
+The integration job starts the local PostgreSQL 17.6 Compose service, applies Alembic + roles + seed, and runs Gate 1–5 integration tests. The GitHub service-container path uses the same command and environment values but has not been executed on GitHub yet.
+
 ## GitHub Actions
 
 `.github/workflows/ci.yml` now has six jobs:
