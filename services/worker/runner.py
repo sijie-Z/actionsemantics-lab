@@ -104,18 +104,6 @@ async def execute_scripted_refund(
             "currency": initial_state["currency"],
         }
     )
-    if agent_metadata is not None:
-        store.append_event(
-            run_id,
-            event_type="agent.model.decision",
-            source_component="agent",
-            attempt_origin="AGENT",
-            link_method="EXPLICIT",
-            confidence="HIGH",
-            logical_action_id=action_id,
-            protocol_revision="2026-07-28",
-            attributes=dict(agent_metadata),
-        )
     baseline = oracle.snapshot(
         case_id,
         run_id=run_id,
@@ -194,6 +182,19 @@ async def execute_scripted_refund(
                             "parent_attempt_id": parent_attempt_id,
                             "same_idempotency_key": same_idempotency_key,
                         },
+                    )
+                if agent_metadata is not None and attempt_no == 1:
+                    store.append_event(
+                        run_id,
+                        event_type="agent.model.decision",
+                        source_component="agent",
+                        attempt_origin="AGENT",
+                        link_method="EXPLICIT",
+                        confidence="HIGH",
+                        logical_action_id=action_id,
+                        attempt_id=attempt_id,
+                        protocol_revision="2026-07-28",
+                        attributes=dict(agent_metadata),
                     )
 
                 attempt_key = _attempt_key(

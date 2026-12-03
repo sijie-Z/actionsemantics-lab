@@ -157,7 +157,13 @@ async def test_successful_decision_delegates_and_records_model_metadata(
         def __init__(self) -> None:
             self.index = 0
 
-        def snapshot(self, case_id: str) -> dict[str, Any]:
+        def snapshot(
+            self,
+            case_id: str,
+            *,
+            run_id: str | None = None,
+            order_id: str | None = None,
+        ) -> dict[str, Any]:
             self.index += 1
             if self.index == 1:
                 return {
@@ -178,7 +184,7 @@ async def test_successful_decision_delegates_and_records_model_metadata(
     _install_fake_adapter(monkeypatch, _decision())
     oracle = FakeOracle()
     monkeypatch.setattr(runner_module, "Client", FakeClient)
-    monkeypatch.setattr(runner_module, "OracleReader", lambda: oracle)
+    monkeypatch.setattr(runner_module, "get_oracle_adapter", lambda: oracle)
 
     result = await llm_runner.execute_llm_refund(
         cast(RunStore, store),

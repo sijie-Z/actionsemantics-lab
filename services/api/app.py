@@ -220,7 +220,6 @@ def build_app(
     if not control_token:
         raise RuntimeError("ASL_CONTROL_API_TOKEN is required")
     repo = repository or Repository()
-    run_worker = runner or execute_scripted_refund
     public_demo = os.environ.get("ASL_PUBLIC_DEMO", "false").lower() == "true"
 
     @asynccontextmanager
@@ -746,24 +745,58 @@ def build_app(
             )
         )
         attempt_plan = _duplicate_attempt_plan(scenario_doc)
+        replay_agent = dict(scenario_doc.get("agent_profile") or {})
+        replay_adapter = str(replay_agent.get("adapter", "scripted"))
+        replay_llm: LLMConfig | None = None
+        if replay_adapter == "llm":
+            try:
+                replay_llm = LLMConfig.from_env()
+            except LLMConfigError as exc:
+                raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
+        elif replay_adapter != "scripted":
+            raise HTTPException(422, f"unsupported agent adapter: {replay_adapter}")
+        replay_model_parameters = replay_llm.parameters() if replay_llm is not None else None
+        replay_snapshot: dict[str, Any] = {
+            "scenario_hash": scenario["content_hash"],
+            "target_ref": target_id,
+            "replay_of_run_id": run_id,
+            "replay_mode": body.replay_mode,
+            "sandbox": fresh_state,
+            "adapter": replay_adapter,
+            "agent_profile": replay_agent,
+            "attempt_plan": attempt_plan,
+        }
+        if replay_llm is not None:
+            replay_snapshot["llm"] = {
+                "provider": MODEL_PROVIDER,
+                "model": replay_llm.model,
+                "prompt_version": PROMPT_VERSION,
+                "tool_schema_sha256": TOOL_SCHEMA_SHA256,
+                "cost_budget_usd": str(replay_llm.cost_budget_usd),
+                "parameters": replay_model_parameters,
+            }
         replay = repo.create_run(
             project_id=scenario["project_id"],
             scenario_id=scenario["id"],
             protocol_profile=scenario["protocol_profile"],
-            agent_adapter="scripted",
+            agent_adapter=replay_adapter,
             seed=scenario["seed"],
-            config_snapshot={
-                "scenario_hash": scenario["content_hash"],
-                "target_ref": target_id,
-                "replay_of_run_id": run_id,
-                "replay_mode": body.replay_mode,
-                "sandbox": fresh_state,
-                "attempt_plan": attempt_plan,
-            },
+            config_snapshot=replay_snapshot,
+            model_provider=MODEL_PROVIDER if replay_llm is not None else None,
+            model_name=replay_llm.model if replay_llm is not None else None,
+            model_version=(
+                str(replay_agent["model_version"])
+                if replay_llm is not None and replay_agent.get("model_version")
+                else None
+            ),
+            model_parameters=replay_model_parameters,
+        )
+        replay_worker = runner or (
+            execute_llm_refund if replay_adapter == "llm" else execute_scripted_refund
         )
         background_tasks.add_task(
             _run_job,
-            run_worker,
+            replay_worker,
             replay["run_id"],
             target["endpoint"],
             fresh_state,

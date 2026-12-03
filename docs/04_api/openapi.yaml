@@ -925,6 +925,26 @@ components:
         scenario_id:
           type: string
           format: uuid
+        agent_adapter:
+          type: string
+          enum:
+          - scripted
+          - llm
+        model_provider:
+          type:
+          - string
+          - 'null'
+        model_name:
+          type:
+          - string
+          - 'null'
+        model_version:
+          type:
+          - string
+          - 'null'
+        model_parameters:
+          type: object
+          additionalProperties: true
         started_at:
           type:
           - string
