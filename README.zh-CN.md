@@ -54,6 +54,8 @@ Evaluator 只返回 `PASS`、`FAIL`、`UNKNOWN`。**UNKNOWN 永远不会被提�
   session/CSRF、allowlist proxy、run workspace 与报告。
 - **Reliability Matrix** — 按 protocol profile、agent adapter、contract 和
   fault signature 对比确定性 run。
+- **Fault-plan dry-run** — 校验 fault plan 并预览哪些事件门控故障会触发，
+  不执行 target、不创建 run。
 
 ## 快速开始（Docker Compose）
 
