@@ -14,7 +14,7 @@
 - [x] GitHub secret scanning + push protection enabled (non-provider patterns / validity checks unavailable on this plan)
 - [x] Dependabot alerts + security updates enabled
 - [x] CodeQL default setup configured (`actions`, `python`); JS/TS not detected by GitHub language stats
-- [x] CodeQL first analysis run observed (run 47113322986; `actions` + `python` success)
+- [x] CodeQL first analysis run observed (run 47113322986; `actions` + `python` success); one validator logging alert was fixed in `82bbe96` and awaits the next CodeQL scan
 - [ ] Add `supply-chain` as an eighth required check after this PR is green
 - [ ] Optional: tag `v0.1.0` and publish release notes
 
