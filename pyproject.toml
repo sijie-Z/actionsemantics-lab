@@ -1,6 +1,6 @@
 [project]
 name = "actionsemantics-lab"
-version = "0.0.0"
+version = "0.1.0rc1"
 description = "ActionSemantics Lab — MCP stateful-write lifecycle and commit-boundary testing workbench"
 readme = "README.md"
 license = "Apache-2.0"
