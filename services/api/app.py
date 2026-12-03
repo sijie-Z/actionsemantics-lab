@@ -172,15 +172,22 @@ PROXY_FAULT_ORIGIN_FAULTS = {
     "duplicate_delivery",
     "concurrent_duplicate_requests",
 }
+CONCURRENT_FAULTS = {
+    "concurrent_attempt",
+    "concurrent_duplicate_requests",
+}
 
 
 def _duplicate_attempt_plan(scenario_doc: dict[str, Any]) -> dict[str, Any]:
     """Derive worker attempt semantics from the scenario fault plan.
 
-    These faults are executed by the scripted worker as a sequential,
-    deterministic replay. The proxy never rewrites request bodies or adds
-    idempotency keys; the intervention is explicit here and in the run's
-    ``config_snapshot``.
+    Duplicate faults are executed by the scripted worker. Sequential faults
+    replay one call after another through a single MCP connection. The
+    ``concurrent_*`` faults instead prepare the same deterministic attempts and
+    issue the MCP calls together over one connection per attempt; ``concurrent``
+    is persisted in the run's ``config_snapshot.attempt_plan`` so the replay
+    path and the evidence state how the calls were executed. The proxy never
+    rewrites request bodies or injects idempotency keys for these scenarios.
     """
     fault_types = {
         str(fault.get("type"))
@@ -197,6 +204,7 @@ def _duplicate_attempt_plan(scenario_doc: dict[str, Any]) -> dict[str, Any]:
         ),
         "same_idempotency_key": not duplicate or same_key_duplicate,
         "parent_attempt_links": True,
+        "concurrent": bool(fault_types & CONCURRENT_FAULTS),
     }
 
 
@@ -588,6 +596,7 @@ def build_app(
             attempt_origin=attempt_plan["attempt_origin"],
             same_idempotency_key=attempt_plan["same_idempotency_key"],
             parent_attempt_links=attempt_plan["parent_attempt_links"],
+            concurrent=attempt_plan["concurrent"],
         )
         return JSONResponse(
             run,
@@ -607,6 +616,7 @@ def build_app(
         attempt_origin: str = "TEST_DRIVER",
         same_idempotency_key: bool = True,
         parent_attempt_links: bool = True,
+        concurrent: bool = False,
     ) -> None:
         store = RunStore()
         try:
@@ -621,6 +631,7 @@ def build_app(
                 attempt_origin=attempt_origin,
                 same_idempotency_key=same_idempotency_key,
                 parent_attempt_links=parent_attempt_links,
+                concurrent=concurrent,
             )
         except Exception:  # noqa: BLE001 - a crashed worker must leave ERROR, never success
             store.finalize_run(run_id, state="ERROR", result="ERROR")
@@ -806,6 +817,7 @@ def build_app(
             attempt_origin=attempt_plan["attempt_origin"],
             same_idempotency_key=attempt_plan["same_idempotency_key"],
             parent_attempt_links=attempt_plan["parent_attempt_links"],
+            concurrent=attempt_plan["concurrent"],
         )
         return JSONResponse(
             replay,
