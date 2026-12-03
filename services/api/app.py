@@ -24,6 +24,7 @@ from packages.contracts.loader import validate_contract
 from services.api.export import render_pytest
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
+from services.faults.scheduler import DeterministicScheduler
 from services.sandbox.reset import provision_sandbox
 from services.security.target_policy import validate_target_endpoint
 from services.worker.runner import execute_scripted_refund
@@ -34,6 +35,23 @@ SCENARIO_SCHEMA = os.path.join(ROOT, "docs/04_api/scenario.schema.json")
 FAULT_SCHEMA = os.path.join(ROOT, "docs/04_api/fault-plan.schema.json")
 
 logger = logging.getLogger(__name__)
+
+# Event-gated dry-run default. These are canonical names from
+# docs/03_architecture/event_catalog.md, ordered as a successful refund
+# lifecycle. Faults whose trigger is absent from this sequence are reported as
+# unmatched unless the caller supplies an explicit `events` list.
+DEFAULT_FAULT_DRY_RUN_EVENTS: tuple[str, ...] = (
+    "agent.action.created",
+    "agent.tool_call.proposed",
+    "proxy.request.received",
+    "proxy.upstream.request.started",
+    "server.execution.accepted",
+    "server.downstream.accepted",
+    "provider.effect.committed",
+    "server.response.started",
+    "proxy.response.completed",
+    "run.finalized",
+)
 
 
 class ProjectCreate(BaseModel):
@@ -88,6 +106,13 @@ class ScenarioCreate(BaseModel):
     notes: list[str] | None = None
 
 
+class FaultDryRunCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fault_plan: list[dict[str, Any]]
+    seed: int = 0
+    events: list[str] | None = None
+
+
 class RunCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     scenario_id: uuid.UUID
@@ -109,6 +134,12 @@ def _scenario_validator() -> Draft202012Validator:
         fault_schema = json.load(handle)
     registry = Registry().with_resource(fault_schema["$id"], Resource.from_contents(fault_schema))
     return Draft202012Validator(scenario_schema, registry=registry)
+
+
+def _fault_plan_validator() -> Draft202012Validator:
+    with open(FAULT_SCHEMA, encoding="utf-8") as handle:
+        fault_schema = json.load(handle)
+    return Draft202012Validator(fault_schema)
 
 
 def _validate_target(endpoint: str, environment_profile: str) -> None:
@@ -311,6 +342,49 @@ def build_app(
         if scenario is None:
             raise HTTPException(404, "scenario not found")
         return scenario["scenario"]
+
+    @app.post("/api/v1/fault-plans/dry-run")
+    async def dry_run_fault_plan(
+        body: FaultDryRunCreate, _: None = Depends(require_bearer)
+    ) -> dict[str, Any]:
+        """Simulate event-gated fault firing without a target, run, or DB write."""
+        try:
+            _fault_plan_validator().validate(body.fault_plan)
+        except Exception as exc:
+            raise HTTPException(422, f"invalid fault plan: {exc}") from exc
+        try:
+            scheduler = DeterministicScheduler(body.fault_plan, seed=body.seed)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(422, f"invalid fault plan: {exc}") from exc
+
+        events = body.events if body.events is not None else list(DEFAULT_FAULT_DRY_RUN_EVENTS)
+        fired: list[str] = []
+        fired_ids: set[str] = set()
+        timeline: list[dict[str, Any]] = []
+        for event in events:
+            matched = scheduler.on_event(event)
+            entry: list[dict[str, Any]] = []
+            for fault in matched:
+                if fault.id not in fired_ids:
+                    fired_ids.add(fault.id)
+                    fired.append(fault.id)
+                entry.append(
+                    {
+                        "id": fault.id,
+                        "type": fault.type,
+                        "at_ms": fault.at_ms,
+                        "delay_ms": fault.delay_ms,
+                    }
+                )
+            timeline.append({"event": event, "faults": entry})
+        unmatched = [fault.id for fault in scheduler.faults if fault.id not in fired_ids]
+        return {
+            "seed": scheduler.seed,
+            "fingerprint": scheduler.fingerprint(),
+            "events": timeline,
+            "fired": fired,
+            "unmatched": unmatched,
+        }
 
     @app.get("/api/v1/runs")
     async def list_runs(

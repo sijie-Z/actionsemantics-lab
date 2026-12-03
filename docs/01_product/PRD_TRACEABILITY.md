@@ -38,7 +38,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-026 Duplicate delivery | 2 | ASL-0306 (P1) | OPEN | P1 |
 | FR-027 Same-key/different payload | 3 | ASL-0403 | DONE | Gate 1 mismatch test |
 | FR-028 Concurrent write/partial commit | 3 | ASL-0306 (P1) | OPEN | P1 |
-| FR-029 Fault plan dry-run | 2 | ASL-0301 (P1) | OPEN | P1 |
+| FR-029 Fault plan dry-run | 2 | ASL-0301 | DONE | `POST /fault-plans/dry-run` validates and simulates firing without a target or DB write; `/faults` UI |
 
 ## 4. Effect Contract
 

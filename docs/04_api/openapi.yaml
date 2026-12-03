@@ -290,6 +290,46 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /matrix:
+    get:
+      operationId: getReliabilityMatrix
+      summary: Deterministic run matrix by profile, contract and fault signature
+      parameters:
+      - in: query
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Reliability matrix
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatrixResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /fault-plans/dry-run:
+    post:
+      operationId: dryRunFaultPlan
+      summary: Validate and simulate event-gated fault firing without a target
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaultDryRunRequest'
+      responses:
+        '200':
+          description: Deterministic dry-run result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaultDryRunResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /runs:
     get:
       operationId: listRuns
@@ -558,6 +598,128 @@ components:
       $ref: ./event.schema.json
     RunReport:
       $ref: ./report.schema.json
+    MatrixRow:
+      type: object
+      required:
+      - protocol_profile
+      - agent_adapter
+      - contract_id
+      - contract_version
+      - faults
+      - total
+      - pass
+      - fail
+      - unknown
+      - error
+      - other
+      properties:
+        protocol_profile:
+          type: string
+        agent_adapter:
+          type: string
+        contract_id:
+          type: string
+        contract_version:
+          type: integer
+        faults:
+          type: string
+          description: Sorted, de-duplicated fault types joined with '+' or "none".
+        total:
+          type: integer
+        pass:
+          type: integer
+        fail:
+          type: integer
+        unknown:
+          type: integer
+        error:
+          type: integer
+        other:
+          type: integer
+    MatrixResponse:
+      type: object
+      required:
+      - rows
+      - total_runs
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatrixRow'
+        total_runs:
+          type: integer
+    FaultDryRunRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - fault_plan
+      properties:
+        fault_plan:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        seed:
+          type: integer
+          default: 0
+        events:
+          type: array
+          items:
+            type: string
+          description: Optional event names; omit for the canonical lifecycle sequence.
+    FaultDryRunFault:
+      type: object
+      required:
+      - id
+      - type
+      - at_ms
+      - delay_ms
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        at_ms:
+          type: integer
+        delay_ms:
+          type: integer
+    FaultDryRunEvent:
+      type: object
+      required:
+      - event
+      - faults
+      properties:
+        event:
+          type: string
+        faults:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaultDryRunFault'
+    FaultDryRunResult:
+      type: object
+      required:
+      - seed
+      - fingerprint
+      - events
+      - fired
+      - unmatched
+      properties:
+        seed:
+          type: integer
+        fingerprint:
+          type: string
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaultDryRunEvent'
+        fired:
+          type: array
+          items:
+            type: string
+        unmatched:
+          type: array
+          items:
+            type: string
     Project:
       type: object
       required:

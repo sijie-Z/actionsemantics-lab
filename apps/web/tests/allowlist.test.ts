@@ -28,6 +28,13 @@ test("allowlisted method/path pairs pass", () => {
   );
 });
 
+test("fault-plan dry-run is allowlisted for POST only", () => {
+  assert.equal(isAllowed("POST", "/fault-plans/dry-run"), true);
+  assert.equal(isAllowed("GET", "/fault-plans/dry-run"), false);
+  assert.equal(isAllowed("POST", "/fault-plans"), false);
+  assert.equal(isAllowed("POST", "/fault-plans/dry-run/extra"), false);
+});
+
 test("unlisted methods and arbitrary paths are rejected", () => {
   assert.equal(isAllowed("DELETE", "/projects"), false);
   assert.equal(isAllowed("PUT", "/runs"), false);

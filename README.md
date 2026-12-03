@@ -59,6 +59,8 @@ to PASS/FAIL**, and no exactly-once guarantee is made.
   session/CSRF, allowlisted proxy, run workspace and reports.
 - **Reliability Matrix** — compare protocol profile, agent adapter, contract and
   fault signature across deterministic runs.
+- **Fault-plan dry-run** — validate a plan and preview which event-gated faults
+  would fire without executing a target or creating a run.
 
 ## Quick start (Docker Compose)
 

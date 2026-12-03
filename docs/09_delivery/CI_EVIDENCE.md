@@ -70,6 +70,7 @@ The integration job starts the local PostgreSQL 17.6 Compose service, applies Al
 Observed on GitHub after release polish:
 
 - PR #16: 9/9 required checks green, including `real-stack` (1m54s); CodeQL default setup covers `javascript-typescript`.
+- PR #17: 9/9 required checks green for the Reliability Matrix and bilingual README; `real-stack` 1m58s.
 - Tag `v0.1.0-rc.1`: the same CI workflow ran and passed.
 - CodeQL default setup: `actions` + `python`, 0 open alerts after the validator
   logging fix.

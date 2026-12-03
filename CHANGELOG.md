@@ -11,6 +11,8 @@
 - Reliability Matrix API and UI: compare protocol profile, agent adapter,
   contract version and fault signature across deterministic runs without
   folding UNKNOWN/ERROR into PASS/FAIL.
+- Fault-plan dry-run API and `/faults` UI: validate and simulate event-gated
+  firing with no target execution, run creation, or database write.
 - Bilingual README: English (`README.md`) and Simplified Chinese
   (`README.zh-CN.md`) with a top-of-page language switch.
 
