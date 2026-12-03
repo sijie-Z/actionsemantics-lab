@@ -31,6 +31,9 @@ artifacts/
 *.db
 *.log
 
+# Agent worktrees (local only)
+.claude/worktrees/
+
 # Editors / OS
 .DS_Store
 .idea/

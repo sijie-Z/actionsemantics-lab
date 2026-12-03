@@ -38,7 +38,11 @@ function chromiumPath() {
   const candidates = [];
   if (process.platform === "win32") {
     const root = path.join(process.env.LOCALAPPDATA ?? "", "ms-playwright");
-    for (const revision of ["chromium-1248", "chromium-1243", "chromium-1208"]) {
+    for (const revision of [
+      "chromium-1248",
+      "chromium-1243",
+      "chromium-1208",
+    ]) {
       for (const folder of ["chrome-win64", "chrome-win"]) {
         candidates.push(path.join(root, revision, folder, "chrome.exe"));
       }
