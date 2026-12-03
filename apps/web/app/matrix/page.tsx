@@ -1,0 +1,104 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import { apiJson } from "@/lib/client";
+
+type MatrixRow = {
+  protocol_profile: string;
+  agent_adapter: string;
+  contract_id: string;
+  contract_version: number;
+  faults: string;
+  total: number;
+  pass: number;
+  fail: number;
+  unknown: number;
+  error: number;
+  other: number;
+};
+
+type MatrixResponse = {
+  rows: MatrixRow[];
+  total_runs: number;
+};
+
+export default function MatrixPage() {
+  const [matrix, setMatrix] = useState<MatrixResponse>({
+    rows: [],
+    total_runs: 0,
+  });
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setMatrix(await apiJson<MatrixResponse>("/matrix"));
+    } catch {
+      setError("Could not load the reliability matrix.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <>
+      <h1>Reliability Matrix</h1>
+      <p className="subtitle">
+        Deterministic run matrix grouped by protocol profile, agent adapter,
+        effect contract and fault signature. These are observed counts, not a
+        statistical benchmark: PASS and FAIL are kept separate from UNKNOWN,
+        ERROR and other non-verdict states.
+      </p>
+      {error ? <p className="error">{error}</p> : null}
+      <div className="panel">
+        <p className="muted">
+          {matrix.total_runs} run(s) across {matrix.rows.length} matrix row(s).
+        </p>
+        {matrix.rows.length === 0 ? (
+          <p className="muted">
+            No runs yet. Start a run from the workspace to populate the matrix.
+          </p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Protocol</th>
+                <th>Agent</th>
+                <th>Contract</th>
+                <th>Faults</th>
+                <th>PASS</th>
+                <th>FAIL</th>
+                <th>UNKNOWN</th>
+                <th>ERROR</th>
+                <th>Other</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {matrix.rows.map((row) => (
+                <tr
+                  key={`${row.protocol_profile}|${row.agent_adapter}|${row.contract_id}|${row.contract_version}|${row.faults}`}
+                >
+                  <td className="mono">{row.protocol_profile}</td>
+                  <td className="mono">{row.agent_adapter}</td>
+                  <td className="mono">
+                    {row.contract_id}@{row.contract_version}
+                  </td>
+                  <td className="mono">{row.faults}</td>
+                  <td className="mono">{row.pass}</td>
+                  <td className="mono">{row.fail}</td>
+                  <td className="mono">{row.unknown}</td>
+                  <td className="mono">{row.error}</td>
+                  <td className="mono">{row.other}</td>
+                  <td className="mono">{row.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </>
+  );
+}

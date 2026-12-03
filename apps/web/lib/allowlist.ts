@@ -15,6 +15,7 @@ const RULES: Rule[] = [
   { method: "GET", pattern: /^\/contracts\/[0-9a-f-]+$/i },
   { method: "POST", pattern: /^\/scenarios$/ },
   { method: "GET", pattern: /^\/scenarios\/[0-9a-f-]+$/i },
+  { method: "GET", pattern: /^\/matrix$/ },
   { method: "GET", pattern: /^\/runs$/ },
   { method: "POST", pattern: /^\/runs$/ },
   { method: "GET", pattern: /^\/runs\/[0-9a-f-]+$/i },

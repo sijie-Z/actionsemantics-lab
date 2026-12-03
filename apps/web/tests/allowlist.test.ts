@@ -12,6 +12,7 @@ test("allowlisted method/path pairs pass", () => {
   assert.equal(isAllowed("GET", "/projects"), true);
   assert.equal(isAllowed("POST", "/projects"), true);
   assert.equal(isAllowed("GET", "/runs"), true);
+  assert.equal(isAllowed("GET", "/matrix"), true);
   assert.equal(isAllowed("POST", "/runs"), true);
   assert.equal(
     isAllowed("GET", "/runs/11111111-1111-4111-8111-111111111111"),

@@ -304,6 +304,50 @@ class Repository:
             cur.execute(query, tuple(params))
             return list(cur.fetchall())
 
+    def reliability_matrix(self, project_id: str | None = None) -> list[dict[str, Any]]:
+        """Aggregate run outcomes by profile, contract and fault signature.
+
+        The fault signature is the sorted, de-duplicated set of fault ``type``
+        values from ``scenario_json->'fault_plan'`` joined with ``+`` (or
+        ``none``). Runs whose result is absent or outside PASS/FAIL/UNKNOWN/
+        ERROR are counted in ``other`` and never folded into a verdict.
+        """
+        query = (
+            "SELECT r.protocol_profile, r.agent_adapter, "
+            "c.contract_id, c.version AS contract_version, f.faults, "
+            "count(*) AS total, "
+            "count(*) FILTER (WHERE r.result = 'PASS') AS pass, "
+            "count(*) FILTER (WHERE r.result = 'FAIL') AS fail, "
+            "count(*) FILTER (WHERE r.result = 'UNKNOWN') AS unknown, "
+            "count(*) FILTER (WHERE r.result = 'ERROR') AS error, "
+            "count(*) FILTER (WHERE r.result IS NULL "
+            "OR r.result NOT IN ('PASS','FAIL','UNKNOWN','ERROR')) AS other "
+            "FROM control.runs r "
+            "JOIN control.scenarios s ON s.id = r.scenario_id "
+            "JOIN control.effect_contracts c ON c.id = s.contract_id "
+            "CROSS JOIN LATERAL ("
+            "SELECT COALESCE(string_agg(fault_type, '+' ORDER BY fault_type), 'none') AS faults "
+            "FROM ("
+            "SELECT DISTINCT elem->>'type' AS fault_type "
+            "FROM jsonb_array_elements("
+            "CASE WHEN jsonb_typeof(s.scenario_json->'fault_plan') = 'array' "
+            "THEN s.scenario_json->'fault_plan' ELSE '[]'::jsonb END) AS elem "
+            "WHERE jsonb_typeof(elem) = 'object' AND elem ? 'type'"
+            ") fault_types"
+            ") f "
+        )
+        params: tuple[Any, ...] = ()
+        if project_id is not None:
+            query += "WHERE r.project_id = %s "
+            params = (project_id,)
+        query += (
+            "GROUP BY r.protocol_profile, r.agent_adapter, c.contract_id, c.version, f.faults "
+            "ORDER BY r.protocol_profile, r.agent_adapter, c.contract_id, c.version, f.faults"
+        )
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(query, params)
+            return list(cur.fetchall())
+
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(

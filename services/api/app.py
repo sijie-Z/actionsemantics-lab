@@ -320,6 +320,14 @@ def build_app(
     ) -> list[dict[str, Any]]:
         return repo.list_runs(project_id=project_id, state=state)
 
+    @app.get("/api/v1/matrix")
+    async def reliability_matrix(
+        project_id: str | None = Query(default=None),
+        _: None = Depends(require_bearer),
+    ) -> dict[str, Any]:
+        rows = repo.reliability_matrix(project_id)
+        return {"rows": rows, "total_runs": sum(int(row["total"]) for row in rows)}
+
     @app.post("/api/v1/runs", status_code=202)
     async def create_run(
         body: RunCreate,
