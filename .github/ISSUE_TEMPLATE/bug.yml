@@ -1,0 +1,38 @@
+name: Bug
+description: Reproducible defect (not a feature request)
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction
+      description: Exact commands, commit, environment, seed, protocol profile.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs / evidence
+      description: Remove secrets and Oracle credentials before pasting.
+    validations:
+      required: true
+  - type: dropdown
+    id: gate
+    attributes:
+      label: Affected Gate
+      options: ["Gate 0", "Gate 1", "Gate 2", "Gate 3", "Gate 4", "Gate 5", "Gate 6", "Gate 7", "unknown"]
+    validations:
+      required: true
