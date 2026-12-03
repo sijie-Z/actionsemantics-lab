@@ -35,6 +35,14 @@ test("fault-plan dry-run is allowlisted for POST only", () => {
   assert.equal(isAllowed("POST", "/fault-plans/dry-run/extra"), false);
 });
 
+test("target probe route is POST-only and requires a UUID", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  assert.equal(isAllowed("POST", `/targets/${id}/probe`), true);
+  assert.equal(isAllowed("GET", `/targets/${id}/probe`), false);
+  assert.equal(isAllowed("POST", "/targets/not-a-uuid/probe"), false);
+  assert.equal(isAllowed("POST", `/targets/${id}/probe/extra`), false);
+});
+
 test("unlisted methods and arbitrary paths are rejected", () => {
   assert.equal(isAllowed("DELETE", "/projects"), false);
   assert.equal(isAllowed("PUT", "/runs"), false);

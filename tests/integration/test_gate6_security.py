@@ -112,6 +112,7 @@ async def test_every_non_health_api_endpoint_requires_401(api_factory: Any) -> N
         ("POST", "/api/v1/projects"),
         ("GET", "/api/v1/targets"),
         ("POST", "/api/v1/targets"),
+        ("POST", f"/api/v1/targets/{DUMMY_ID}/probe"),
         ("POST", "/api/v1/contracts"),
         ("GET", f"/api/v1/contracts/{DUMMY_ID}"),
         ("POST", "/api/v1/scenarios"),
