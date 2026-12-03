@@ -91,7 +91,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR | Gate | Task | Status | Evidence / gap |
 |---|---|---|---|---|
 | FR-070 deterministic adapter | 4/5 | ASL-0501 | DONE | scripted worker |
-| FR-071 real LLM adapter | 5 | ASL-0502 (P1) | OPEN | P1, not a Gate condition |
+| FR-071 real LLM adapter | 5 | ASL-0502 | DONE (optional observation lane) | Anthropic Messages tool-call adapter, server-side key, finite budget/timeout, model/version/usage recorded; mocked tests only, no paid call in CI |
 | FR-072 compare client/agent profiles | 5 | ASL-0502 (P1) | OPEN | P1 |
 | FR-073 Locus adapter | 7 | ASL-0503 (P2) | OPEN | research-only |
 

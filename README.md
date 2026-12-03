@@ -69,6 +69,9 @@ to PASS/FAIL**, and no exactly-once guarantee is made.
   bundled synthetic FAIL run with no API key or target execution.
 - **Pluggable Oracle adapter** — PostgreSQL reader by default, optional local HTTP
   Oracle, with run/order scope fencing and UNKNOWN-safe failures.
+- **Optional real LLM adapter** — Anthropic tool calling with a server-side key,
+  finite budget/timeout, model/version/usage recording and scope validation
+  before any MCP call; mocked tests only, not a required CI lane.
 
 ## Quick start (Docker Compose)
 

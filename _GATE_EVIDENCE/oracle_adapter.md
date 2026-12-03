@@ -54,7 +54,8 @@ status/invalid JSON/transport failures, scope mismatches, token redaction and
 UNKNOWN safety. Integration tests cover DB order-scope mismatch and run/order
 scope persisted in baseline/final snapshots.
 
-GitHub CI for this branch is pending; this evidence is local only.
+GitHub Actions PR #24: 9/9 required checks green, including `real-stack` and
+`Analyze (javascript-typescript)`.
 
 ## Limitations
 

@@ -64,6 +64,9 @@ Evaluator 只返回 `PASS`、`FAIL`、`UNKNOWN`。**UNKNOWN 永远不会被提�
   synthetic FAIL run，无需 API key，也不执行 target。
 - **Pluggable Oracle adapter** — 默认 PostgreSQL reader，可选本地 HTTP Oracle，
   支持 run/order scope 和 UNKNOWN 安全失败。
+- **Optional real LLM adapter** — Anthropic 工具调用、服务端 key、有限预算/超时、
+  记录 model/version/usage，并在任何 MCP 调用前做 scope 校验；仅 mock 测试，
+  不作为 required CI lane。
 
 ## 快速开始（Docker Compose）
 

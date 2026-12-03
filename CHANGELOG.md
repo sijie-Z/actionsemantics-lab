@@ -24,6 +24,9 @@
   and three-lane timeline.
 - Pluggable Oracle adapter: default PostgreSQL reader plus optional local-only
   HTTP adapter, run/order scope fencing, and UNKNOWN-safe failure behavior.
+- Optional real LLM Agent Adapter (Anthropic Messages API): server-side key,
+  finite budget/timeout, model/version/usage recording, validation before any
+  MCP call; mocked tests only, not a required CI lane.
 - Bilingual README: English (`README.md`) and Simplified Chinese
   (`README.zh-CN.md`) with a top-of-page language switch.
 
