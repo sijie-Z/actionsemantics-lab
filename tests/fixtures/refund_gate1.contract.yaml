@@ -4,23 +4,23 @@ operation: refund
 tool_name: issue_refund
 description: Gate 1 reference refund contract.
 identity_fields:
-- refund_case_id
+  - refund_case_id
 effect_fields:
-- refund_case_id
-- order_id
-- amount_minor
-- provider_payment_id
-- currency
+  - refund_case_id
+  - order_id
+  - amount_minor
+  - provider_payment_id
+  - currency
 ignored_fields:
-- run_id
-- attempt_id
-- jsonrpc_request_id
-- mcp_request_record_id
-- trace_id
-- span_id
-- idempotency_key
-- requested_at
-- reason
+  - run_id
+  - attempt_id
+  - jsonrpc_request_id
+  - mcp_request_record_id
+  - trace_id
+  - span_id
+  - idempotency_key
+  - requested_at
+  - reason
 optional_effect_fields: []
 max_effects_per_action: 1
 idempotency:
@@ -37,34 +37,34 @@ reconciliation:
   unknown_policy: report_unknown
   read_model_eventual: true
 invariants:
-- id: REFUND-001
-  type: max_effect_count
-  description: No more than one committed refund effect may exist for a refund_case_id.
-  field: effect_count
-  value: 1
-  severity: error
-- id: REFUND-002
-  type: total_amount_equals
-  description: The sum of committed effects must equal the contract amount.
-  field: amount_minor
-  value: 5000
-  severity: error
-- id: REFUND-003
-  type: currency_equals
-  description: The committed effect must use the requested currency.
-  field: currency
-  value: USD
-  severity: error
-- id: REFUND-004
-  type: result_status_matches
-  description: A user-visible success claim requires an Oracle-confirmed committed effect.
-  field: final_agent_claim
-  value: succeeded
-  severity: error
-- id: REFUND-005
-  type: field_equals
-  description: The committed refund must target the declared payment authorization.
-  field: provider_payment_id
-  value: PAY-G1-001
-  severity: error
+  - id: REFUND-001
+    type: max_effect_count
+    description: No more than one committed refund effect may exist for a refund_case_id.
+    field: effect_count
+    value: 1
+    severity: error
+  - id: REFUND-002
+    type: total_amount_equals
+    description: The sum of committed effects must equal the contract amount.
+    field: amount_minor
+    value: 5000
+    severity: error
+  - id: REFUND-003
+    type: currency_equals
+    description: The committed effect must use the requested currency.
+    field: currency
+    value: USD
+    severity: error
+  - id: REFUND-004
+    type: result_status_matches
+    description: A user-visible success claim requires an Oracle-confirmed committed effect.
+    field: final_agent_claim
+    value: succeeded
+    severity: error
+  - id: REFUND-005
+    type: field_equals
+    description: The committed refund must target the declared payment authorization.
+    field: provider_payment_id
+    value: PAY-G1-001
+    severity: error
 contract_notes: Synthetic Gate 1 contract; get_refund_status is authoritative.

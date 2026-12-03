@@ -1,0 +1,57 @@
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+type Rule = {
+  method: "GET" | "POST";
+  pattern: RegExp;
+};
+
+const RULES: Rule[] = [
+  { method: "GET", pattern: /^\/projects$/ },
+  { method: "POST", pattern: /^\/projects$/ },
+  { method: "GET", pattern: /^\/targets$/ },
+  { method: "POST", pattern: /^\/targets$/ },
+  { method: "POST", pattern: /^\/contracts$/ },
+  { method: "GET", pattern: /^\/contracts\/[0-9a-f-]+$/i },
+  { method: "POST", pattern: /^\/scenarios$/ },
+  { method: "GET", pattern: /^\/scenarios\/[0-9a-f-]+$/i },
+  { method: "GET", pattern: /^\/runs$/ },
+  { method: "POST", pattern: /^\/runs$/ },
+  { method: "GET", pattern: /^\/runs\/[0-9a-f-]+$/i },
+  { method: "POST", pattern: /^\/runs\/[0-9a-f-]+\/cancel$/i },
+  { method: "GET", pattern: /^\/runs\/[0-9a-f-]+\/events$/i },
+  { method: "GET", pattern: /^\/runs\/[0-9a-f-]+\/timeline$/i },
+  { method: "GET", pattern: /^\/runs\/[0-9a-f-]+\/report$/i },
+  { method: "POST", pattern: /^\/runs\/[0-9a-f-]+\/replay$/i },
+];
+
+const QUERY_KEYS = new Set(["project_id", "state", "after_sequence", "format"]);
+
+export function normalizePath(segments: string[]): string {
+  if (
+    segments.some(
+      (segment) => segment === ".." || segment === "." || segment.includes("/"),
+    )
+  ) {
+    throw new Error("invalid path segment");
+  }
+  return `/${segments.join("/")}`;
+}
+
+export function isAllowed(method: string, path: string): boolean {
+  return RULES.some(
+    (rule) => rule.method === method && rule.pattern.test(path),
+  );
+}
+
+export function allowedQuery(url: URL): URLSearchParams {
+  const query = new URLSearchParams();
+  for (const [key, value] of url.searchParams) {
+    if (QUERY_KEYS.has(key)) query.append(key, value);
+  }
+  return query;
+}
+
+export function isUuid(value: string): boolean {
+  return UUID.test(value);
+}

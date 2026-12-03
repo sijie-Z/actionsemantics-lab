@@ -1,0 +1,26 @@
+{
+  "name": "@asl/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "node --test tests/bff-e2e.mjs",
+    "browser-check": "node tests/browser-check.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "playwright-core": "^1.65.2",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}

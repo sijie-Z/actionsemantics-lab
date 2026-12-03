@@ -21,6 +21,11 @@ Invoke-Checked "ruff check" { uv run ruff check . }
 Invoke-Checked "ruff format" { uv run ruff format --check . }
 Invoke-Checked "mypy" { uv run mypy services tests packages }
 Invoke-Checked "unit/protocol" { uv run pytest -m "unit or protocol" -q }
+Invoke-Checked "web install" { pnpm install --frozen-lockfile }
+Invoke-Checked "web lint" { pnpm lint }
+Invoke-Checked "web build" { pnpm --filter @asl/web build }
+Invoke-Checked "web unit" { pnpm --filter @asl/web test }
+Invoke-Checked "web bff e2e" { pnpm --filter @asl/web test:e2e }
 Invoke-Checked "spec validation" { uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py }
 Invoke-Checked "manifest" { uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-manifest }
 

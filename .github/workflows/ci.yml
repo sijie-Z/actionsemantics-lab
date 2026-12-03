@@ -116,3 +116,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm --filter @asl/web build
+      - run: pnpm --filter @asl/web test
+      - run: pnpm --filter @asl/web test:e2e
