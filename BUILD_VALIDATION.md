@@ -37,12 +37,12 @@
 
 ## Not executed / not claimed
 
-- GitHub Actions: **7/7 jobs green** on PR #2 and `develop`; branch protection unavailable on private free plan.
+- GitHub Actions: **7/7 jobs green** on PR #2/#3 and `develop`; branch protection enabled on `develop`/`main` with the 7 checks required.
 
 - Full Docker Compose app stack: not started; only PostgreSQL compose is exercised.
 - Real LLM adapter, LIMBO/IdempotencyBench executions: not part of Gate 0–5; research only.
 - Cross-container Oracle credential isolation and SSRF/cloud-metadata tests: Gate 6.
-- GitHub branch protection/required checks: not configured (private free plan 403); CodeQL/secret scanning not configured.
+- GitHub branch protection/required checks: enabled after making the repository public; CodeQL/secret scanning not configured.
 
 A successful static check does not imply runtime correctness. This repository is a partial implementation with Gate evidence, not a completed public product.
 

@@ -66,7 +66,7 @@ Raw output: `_GATE_EVIDENCE/raw/gate6_pytest.txt`, `_GATE_EVIDENCE/raw/gate6_com
 - Clean-volume verification left the `asl-cleantest` containers/volume stopped (no deletion was requested). It does not remove data.
 - No secret manager; local placeholder secrets only.
 - GitHub: private `sijie-Z/actionsemantics-lab` created; `main`, `develop` and the feature branch pushed over SSH; issue #1, PR #2 merged at `2f12d2d`; all **7 GitHub Actions jobs green** on the PR and on `develop` (raw: `_GATE_EVIDENCE/raw/github_ci.txt`).
-- Branch protection/required checks are **not enforced**: GitHub returns 403 “Upgrade to GitHub Pro or make this repository public” for branch protection on this private repository. The workflow is documented but the server-side merge gate is unavailable on the current plan.
+- Branch protection/required checks are **enabled** on `develop` and `main`: strict status checks `lint,typecheck,test,integration,contract,compose,node`; PR required; force-push/deletion disabled. Repository is now public to enable this on the free plan.
 - One full-suite run under heavy Docker build load produced a transient legacy-stateless cancellation flake; the test passed alone and the full 59-test suite passed with application containers stopped.
 
 ## 5. Final local verification
