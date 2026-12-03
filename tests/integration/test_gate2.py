@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,9 @@ pytestmark = pytest.mark.integration
 
 ROOT = Path(__file__).resolve().parents[2]
 BUSINESS_URL = (
-    "postgresql://asl_business_login:local-business-only-change-me@127.0.0.1:55432/actionsemantics"
+    "postgresql://asl_business_login:local-business-only-change-me@"
+    f"{os.environ.get('ASL_PG_HOST', '127.0.0.1')}:{os.environ.get('ASL_PG_PORT', '55432')}"
+    "/actionsemantics"
 )
 
 REFUND_001 = {

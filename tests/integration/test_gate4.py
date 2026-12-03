@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from typing import Any
 
 import psycopg
@@ -16,7 +17,9 @@ from services.worker.store import RunStore
 pytestmark = pytest.mark.integration
 
 CONTROL_URL = (
-    "postgresql://asl_control_login:local-control-only-change-me@127.0.0.1:55432/actionsemantics"
+    "postgresql://asl_control_login:local-control-only-change-me@"
+    f"{os.environ.get('ASL_PG_HOST', '127.0.0.1')}:{os.environ.get('ASL_PG_PORT', '55432')}"
+    "/actionsemantics"
 )
 
 

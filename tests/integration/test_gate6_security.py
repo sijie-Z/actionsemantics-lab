@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from typing import Any
 
@@ -12,11 +13,13 @@ import pytest
 
 pytestmark = [pytest.mark.integration, pytest.mark.security]
 
+PG_HOST = os.environ.get("ASL_PG_HOST", "127.0.0.1")
+PG_PORT = os.environ.get("ASL_PG_PORT", "55432")
 ROLE_URLS = {
-    "control": "postgresql://asl_control_login:local-control-only-change-me@127.0.0.1:55432/actionsemantics",
-    "business": "postgresql://asl_business_login:local-business-only-change-me@127.0.0.1:55432/actionsemantics",
-    "payment": "postgresql://asl_payment_login:local-payment-only-change-me@127.0.0.1:55432/actionsemantics",
-    "oracle": "postgresql://asl_oracle_login:local-oracle-only-change-me@127.0.0.1:55432/actionsemantics",
+    "control": f"postgresql://asl_control_login:local-control-only-change-me@{PG_HOST}:{PG_PORT}/actionsemantics",
+    "business": f"postgresql://asl_business_login:local-business-only-change-me@{PG_HOST}:{PG_PORT}/actionsemantics",
+    "payment": f"postgresql://asl_payment_login:local-payment-only-change-me@{PG_HOST}:{PG_PORT}/actionsemantics",
+    "oracle": f"postgresql://asl_oracle_login:local-oracle-only-change-me@{PG_HOST}:{PG_PORT}/actionsemantics",
 }
 TOKEN = "test-control-token"
 DUMMY_ID = str(uuid.uuid4())
