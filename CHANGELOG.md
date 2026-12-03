@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 — 2026-12-04
+
+First stable local-first proof-of-concept release; promotes the RC plus all post-RC P1 work.
 
 - Worker crash/restart recovery: startup reconciliation marks orphaned runs
   `ERROR`/`UNKNOWN` with an append-only `run.recovered` event; no auto-retry.

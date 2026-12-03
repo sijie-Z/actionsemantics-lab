@@ -20,7 +20,7 @@ It is **not** an agent framework, a generic MCP inspector, a payment gateway, or
 a claim of exactly-once execution. It is a pre-production test workbench using a
 synthetic refund environment.
 
-**Status:** `v0.1.0-rc.1` release candidate.  
+**Status:** `v0.1.0` released (2026-12-04).  
 **Development pack:** 1.0.8 (2026-12-03). `develop` contains post-RC work
 (worker crash recovery, real-stack Playwright CI, Reliability Matrix).
 The final `v0.1.0` is tagged only after the remaining release criteria are met.

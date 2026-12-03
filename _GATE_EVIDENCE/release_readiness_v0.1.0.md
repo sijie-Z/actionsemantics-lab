@@ -1,8 +1,7 @@
 # v0.1.0 release readiness — 2026-12-04
 
-**Status:** P1 implementation complete; final `v0.1.0` tag/release is **pending owner
-confirmation**. `main` remains at the RC release; `develop` contains the post-RC
-work.
+**Status:** P1 implementation complete; owner approved the final `v0.1.0`
+tag/release. The tag is created from `main` after the release PR merges.
 
 ## Current branch state
 
