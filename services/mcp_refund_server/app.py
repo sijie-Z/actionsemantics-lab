@@ -1,0 +1,178 @@
+"""Gate 1 reference MCP Server.
+
+Thin adapter over the synthetic business state and the internal Payment
+Simulator. It never reads the provider schema and never receives Oracle
+credentials.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Any
+
+import httpx2
+import psycopg
+from mcp.server import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+server = MCPServer(name="asl-refund-reference", version="0.1.0")
+
+
+def _business_url() -> str:
+    url = os.environ.get("BUSINESS_DATABASE_URL")
+    if not url:
+        raise RuntimeError("BUSINESS_DATABASE_URL is required")
+    return url.replace("postgresql+psycopg://", "postgresql://")
+
+
+def _payment_base() -> str:
+    return os.environ.get("PAYMENT_SIM_BASE_URL", "http://127.0.0.1:58002").rstrip("/")
+
+
+def _validate_business_case(
+    refund_case_id: str,
+    order_id: str,
+    amount_minor: int,
+    currency: str,
+) -> None:
+    with psycopg.connect(_business_url()) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT rc.order_id, rc.requested_amount_minor, rc.currency, "
+            "o.currency, o.total_minor, o.status, rc.state "
+            "FROM business.refund_cases rc "
+            "JOIN business.orders o ON o.order_id = rc.order_id "
+            "WHERE rc.refund_case_id = %s",
+            (refund_case_id,),
+        )
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError("INVALID_REFUND_CASE")
+    (
+        case_order_id,
+        requested_minor,
+        case_currency,
+        order_currency,
+        order_total_minor,
+        order_status,
+        case_state,
+    ) = row
+    if case_order_id != order_id:
+        raise ValueError("INVALID_REFUND_CASE")
+    if case_currency != currency or order_currency != currency:
+        raise ValueError("INVALID_REFUND_CASE")
+    if amount_minor > requested_minor or amount_minor > order_total_minor:
+        raise ValueError("REFUND_AMOUNT_EXCEEDS_REQUEST")
+    if order_status not in {"CAPTURED", "AUTHORIZED"}:
+        raise ValueError("INVALID_REFUND_CASE")
+    if case_state in {"CANCELLED_BEFORE_COMMIT", "FAILED"}:
+        raise ValueError("INVALID_REFUND_CASE")
+
+
+@server.tool()
+async def issue_refund(
+    refund_case_id: str,
+    order_id: str,
+    provider_payment_id: str,
+    amount_minor: int,
+    currency: str,
+    idempotency_key: str | None = None,
+    reason: str | None = None,
+) -> dict[str, Any]:
+    """Issue a synthetic refund through the provider boundary."""
+    _validate_business_case(refund_case_id, order_id, amount_minor, currency)
+    payload = {
+        "refund_case_id": refund_case_id,
+        "order_id": order_id,
+        "provider_payment_id": provider_payment_id,
+        "amount_minor": amount_minor,
+        "currency": currency,
+        "idempotency_key": idempotency_key,
+        "reason": reason,
+    }
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(f"{_payment_base()}/internal/refunds", json=payload)
+    body = response.json()
+    if response.status_code >= 400:
+        return {
+            "status": "ERROR",
+            "error": body.get("detail", f"HTTP_{response.status_code}"),
+            "refund_case_id": refund_case_id,
+        }
+    return body
+
+
+@server.tool()
+async def get_refund_status(refund_case_id: str) -> dict[str, Any]:
+    """Return the authoritative durable-job status from the Payment Simulator."""
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.get(f"{_payment_base()}/internal/refunds/{refund_case_id}/jobs")
+    if response.status_code >= 400:
+        return {
+            "refund_case_id": refund_case_id,
+            "aggregate": "UNKNOWN",
+            "error": f"HTTP_{response.status_code}",
+        }
+    return response.json()
+
+
+@server.tool()
+async def get_refund_summary(refund_case_id: str) -> dict[str, Any]:
+    """Return the deliberately eventual read-model projection (not authoritative)."""
+    with psycopg.connect(_business_url()) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT visible_effect_count, visible_amount_minor, visible_status, refreshed_at "
+            "FROM business.refund_read_model WHERE refund_case_id = %s",
+            (refund_case_id,),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return {
+            "refund_case_id": refund_case_id,
+            "visible_status": "NOT_VISIBLE",
+            "visible_effect_count": 0,
+            "visible_amount_minor": 0,
+            "source": "business.refund_read_model",
+            "authoritative": False,
+        }
+    return {
+        "refund_case_id": refund_case_id,
+        "visible_status": row[2],
+        "visible_effect_count": row[0],
+        "visible_amount_minor": row[1],
+        "refreshed_at": row[3].isoformat() if row[3] else None,
+        "source": "business.refund_read_model",
+        "authoritative": False,
+    }
+
+
+def _transport_security() -> TransportSecuritySettings:
+    hosts = [
+        item.strip()
+        for item in os.environ.get("MCP_ALLOWED_HOSTS", "127.0.0.1:*,localhost:*,[::1]:*").split(
+            ","
+        )
+        if item.strip()
+    ]
+    origins = [
+        item.strip()
+        for item in os.environ.get(
+            "MCP_ALLOWED_ORIGINS",
+            "http://127.0.0.1:*,http://localhost:*,http://[::1]:*",
+        ).split(",")
+        if item.strip()
+    ]
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=hosts,
+        allowed_origins=origins,
+    )
+
+
+app = server.streamable_http_app(
+    json_response=False,
+    stateless_http=False,
+    transport_security=_transport_security(),
+)
+app.router.routes.append(Route("/health", lambda _request: JSONResponse({"status": "ok"})))

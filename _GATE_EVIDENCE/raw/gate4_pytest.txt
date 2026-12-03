@@ -1,0 +1,14 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 3 items
+
+tests/integration/test_gate4.py::test_id_lineage_request_id_change_and_append_only PASSED [ 33%]
+tests/integration/test_gate4.py::test_worker_scripted_refund PASSED      [ 66%]
+tests/integration/test_gate4.py::test_oracle_snapshots_and_delta PASSED  [100%]
+
+============================== 3 passed in 1.94s ==============================

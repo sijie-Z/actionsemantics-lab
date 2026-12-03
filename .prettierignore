@@ -1,0 +1,24 @@
+# Frozen development-pack documents and generated artifacts.
+# These are not product-owned files; CI must not reformat them.
+docs/
+database/
+diagrams/
+infra/
+prompts/
+schemas/
+.cursor/
+AGENTS.md
+BUILD_VALIDATION.md
+CLAUDE.md
+GEMINI.md
+LICENSE_DECISION.md
+PACKAGE_VERSION.txt
+README.md
+START_HERE_FOR_AGENT.md
+MANIFEST.sha256
+_GATE_EVIDENCE/
+
+# Generated dependency lockfiles and tool config owned by other toolchains.
+uv.lock
+pnpm-lock.yaml
+pyproject.toml

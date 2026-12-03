@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+import { chromium } from "playwright-core";
+
+const base = process.env.UI_BASE_URL ?? "http://127.0.0.1:3103";
+const bootstrap = process.env.UI_BOOTSTRAP_TOKEN ?? "test-bootstrap-token";
+const outputDir = path.resolve(process.cwd(), "../../_GATE_EVIDENCE/raw");
+
+function chromiumPath() {
+  if (process.env.PLAYWRIGHT_CHROMIUM) return process.env.PLAYWRIGHT_CHROMIUM;
+  const root = path.join(process.env.LOCALAPPDATA ?? "", "ms-playwright");
+  for (const revision of ["chromium-1248", "chromium-1243", "chromium-1208"]) {
+    for (const folder of ["chrome-win64", "chrome-win"]) {
+      const candidate = path.join(root, revision, folder, "chrome.exe");
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+  throw new Error("No cached Chromium found; set PLAYWRIGHT_CHROMIUM");
+}
+
+const browser = await chromium.launch({
+  executablePath: chromiumPath(),
+  headless: true,
+});
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+try {
+  await page.goto(`${base}/login`, { waitUntil: "networkidle" });
+  await page.screenshot({
+    path: path.join(outputDir, "ui-login.png"),
+    fullPage: true,
+  });
+  await page.fill("#bootstrap", bootstrap);
+  await Promise.all([
+    page.waitForURL(`${base}/`, { timeout: 15000 }),
+    page.click('button[type="submit"]'),
+  ]);
+  await page.waitForSelector("h1:has-text('Workspace')", { timeout: 15000 });
+  await page.waitForSelector(
+    "#project-select option:has-text('Demo local refund lab')",
+    { state: "attached", timeout: 15000 },
+  );
+  const selectedProject = await page
+    .locator("#project-select option:checked")
+    .innerText();
+  assert.equal(selectedProject, "Demo local refund lab");
+  await page.screenshot({
+    path: path.join(outputDir, "ui-dashboard.png"),
+    fullPage: true,
+  });
+
+  const body = await page.locator("body").innerText();
+  assert.match(body, /Workspace/);
+  await page.goto(`${base}/runs/22222222-2222-4222-8222-222222222222`, {
+    waitUntil: "networkidle",
+  });
+  await page.waitForSelector("h2:has-text('Three-lane effect timeline')", {
+    timeout: 15000,
+  });
+  await page.screenshot({
+    path: path.join(outputDir, "ui-run.png"),
+    fullPage: true,
+  });
+  const runBody = await page.locator("body").innerText();
+  assert.match(runBody, /COMMITTED/);
+  assert.match(runBody, /provider.effect.committed/);
+
+  const storage = await page.evaluate(() => ({
+    local: Object.keys(localStorage),
+    session: Object.keys(sessionStorage),
+    html: document.documentElement.innerHTML,
+  }));
+  assert.deepEqual(storage.local, []);
+  assert.deepEqual(storage.session, []);
+  assert.equal(storage.html.includes("test-control-token"), false);
+  console.log(
+    JSON.stringify(
+      {
+        login_screenshot: path.join(outputDir, "ui-login.png"),
+        dashboard_screenshot: path.join(outputDir, "ui-dashboard.png"),
+        run_screenshot: path.join(outputDir, "ui-run.png"),
+        localStorage_keys: storage.local,
+        sessionStorage_keys: storage.session,
+        control_token_in_html: false,
+      },
+      null,
+      2,
+    ),
+  );
+} finally {
+  await browser.close();
+}

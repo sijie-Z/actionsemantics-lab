@@ -1,0 +1,80 @@
+# ASL-0801 — CI / workflow delivery evidence
+
+**Branch commit:** `c36edc8` (this branch)
+**Date:** 2026-12-03
+**Scope:** delivery infrastructure, not product behavior.
+
+## Local CI run
+
+Command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci.ps1
+```
+
+Observed (last run):
+
+```text
+== ruff check ==
+All checks passed!
+== ruff format ==
+72 files already formatted
+== mypy ==
+Success: no issues found in 41 source files
+== unit/protocol ==
+21 passed, 23 deselected in 44.30s
+== spec validation ==
+ALL STATIC SPECIFICATION CHECKS PASSED
+== manifest ==
+PASS manifest: 204 files
+CI checks completed.
+```
+
+The first version of the script silently returned 0 after validator import failures; it now uses a checked-step helper and exits nonzero on any failed command. This failure/fix is intentionally recorded rather than hidden.
+
+## Full local CI with integration
+
+Command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci.ps1 -Integration
+```
+
+Observed:
+
+```text
+== integration ==
+23 passed, 21 deselected in 24.19s
+CI checks completed.
+CI_INTEGRATION_EXIT=0
+```
+
+The integration job starts the local PostgreSQL 17.6 Compose service, applies Alembic + roles + seed, and runs Gate 1–5 integration tests. The GitHub service-container path uses the same command and environment values but has not been executed on GitHub yet.
+
+## GitHub Actions
+
+`.github/workflows/ci.yml` now has seven jobs:
+
+| Job | Content |
+|---|---|
+| lint | Ruff check + format check |
+| typecheck | Mypy over `services tests packages` |
+| test | unit + protocol |
+| integration | PostgreSQL 17.6 service, Alembic/roles/seed, `pytest -m integration` |
+| contract | spec validation + MANIFEST check |
+| compose | Compose config validation |
+| node | pnpm/prettier lock consistency |
+
+## Templates
+
+- `.github/ISSUE_TEMPLATE/gate-task.yml`: task ID, Gate, scope, acceptance, tests, risks, evidence.
+- `.github/ISSUE_TEMPLATE/bug.yml`: reproduction and Gate.
+- `.github/pull_request_template.md`: exact commands/output, security invariants, limitations, rollback.
+- `.github/ISSUE_TEMPLATE/config.yml`: blank issues disabled.
+
+## Limitations
+
+- No GitHub remote is configured, so the workflow has not run on GitHub and branch protection/required checks/CodeQL/secret scanning are not enabled.
+- The integration job has not been executed in GitHub's runner; its commands are validated locally. The first remote run is the real check.
+- Node job only checks the existing Prettier/lock setup; there is no Next.js UI yet.
+- CI uses test-only local passwords and a synthetic Payment Simulator; no production secrets.

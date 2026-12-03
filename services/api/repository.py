@@ -1,0 +1,352 @@
+"""Control-plane repository for Gate 5 CRUD and read APIs."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+from typing import Any
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from packages.contracts.canonical import canonical_bytes
+from packages.contracts.models import EffectContract
+
+
+class ConflictError(Exception):
+    """A resource conflicts with an immutable existing version."""
+
+
+def _control_url() -> str:
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        raise RuntimeError("DATABASE_URL is required")
+    return url.replace("postgresql+psycopg://", "postgresql://")
+
+
+class Repository:
+    def __init__(self, url: str | None = None) -> None:
+        self.url = (url or _control_url()).replace("postgresql+psycopg://", "postgresql://")
+
+    def _connect(self) -> psycopg.Connection[Any]:
+        return psycopg.connect(self.url, row_factory=dict_row)
+
+    @staticmethod
+    def content_hash(value: Any) -> str:
+        return "sha256:" + hashlib.sha256(canonical_bytes(value)).hexdigest()
+
+    def create_project(self, name: str, description: str = "") -> dict[str, Any]:
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO control.projects (name, description) VALUES (%s, %s) "
+                "RETURNING id::text AS id, name, description, created_at",
+                (name, description),
+            )
+            row = cur.fetchone()
+            assert row is not None
+            return row
+
+    def list_projects(self) -> list[dict[str, Any]]:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id::text AS id, name, description, created_at "
+                "FROM control.projects ORDER BY created_at DESC, id"
+            )
+            return list(cur.fetchall())
+
+    def get_project(self, project_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id::text AS id, name, description, created_at "
+                "FROM control.projects WHERE id = %s",
+                (project_id,),
+            )
+            return cur.fetchone()
+
+    def create_target(
+        self,
+        *,
+        project_id: str,
+        name: str,
+        endpoint: str,
+        protocol_profile: str,
+        auth_ref: str | None,
+        environment_profile: str,
+    ) -> dict[str, Any]:
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO control.targets "
+                "(project_id, name, endpoint_url, protocol_profile, auth_ref, environment_profile, approved_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, now()) "
+                "RETURNING id::text AS id, project_id::text AS project_id, name, "
+                "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at",
+                (project_id, name, endpoint, protocol_profile, auth_ref, environment_profile),
+            )
+            row = cur.fetchone()
+            assert row is not None
+            return row
+
+    def list_targets(self, project_id: str | None = None) -> list[dict[str, Any]]:
+        query = (
+            "SELECT id::text AS id, project_id::text AS project_id, name, "
+            "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at "
+            "FROM control.targets"
+        )
+        params: tuple[Any, ...] = ()
+        if project_id is not None:
+            query += " WHERE project_id = %s"
+            params = (project_id,)
+        query += " ORDER BY created_at DESC, id"
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(query, params)
+            return list(cur.fetchall())
+
+    def get_target(self, target_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id::text AS id, project_id::text AS project_id, name, "
+                "endpoint_url AS endpoint, protocol_profile, environment_profile, approved_at "
+                "FROM control.targets WHERE id = %s",
+                (target_id,),
+            )
+            return cur.fetchone()
+
+    def create_contract(self, project_id: str, contract: EffectContract) -> dict[str, Any]:
+        payload = contract.model_dump(mode="json", exclude_none=True)
+        digest = self.content_hash(payload)
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "SELECT id::text AS id, content_hash FROM control.effect_contracts "
+                "WHERE project_id = %s AND contract_id = %s AND version = %s",
+                (project_id, contract.contract_id, contract.version),
+            )
+            existing = cur.fetchone()
+            if existing is not None:
+                if existing["content_hash"] != digest:
+                    raise ConflictError("contract version is immutable")
+                return {
+                    "id": existing["id"],
+                    "contract_id": contract.contract_id,
+                    "version": contract.version,
+                }
+            cur.execute(
+                "INSERT INTO control.effect_contracts "
+                "(project_id, contract_id, version, operation, tool_name, contract_json, content_hash) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id::text AS id",
+                (
+                    project_id,
+                    contract.contract_id,
+                    contract.version,
+                    contract.operation,
+                    contract.tool_name,
+                    Jsonb(payload),
+                    digest,
+                ),
+            )
+            row = cur.fetchone()
+            assert row is not None
+            return {
+                "id": row["id"],
+                "contract_id": contract.contract_id,
+                "version": contract.version,
+            }
+
+    def get_contract(self, contract_row_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id::text AS id, project_id::text AS project_id, "
+                "contract_id, version, operation, tool_name, contract_json, content_hash, created_at "
+                "FROM control.effect_contracts WHERE id = %s",
+                (contract_row_id,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                return None
+            return {
+                "id": row["id"],
+                "contract": row["contract_json"],
+                "contract_row": {
+                    "project_id": row["project_id"],
+                    "contract_id": row["contract_id"],
+                    "version": row["version"],
+                    "operation": row["operation"],
+                    "tool_name": row["tool_name"],
+                    "content_hash": row["content_hash"],
+                },
+            }
+
+    def create_scenario(
+        self,
+        *,
+        project_id: str,
+        target_id: str,
+        contract_row_id: str,
+        name: str,
+        protocol_profile: str,
+        seed: int,
+        scenario_json: dict[str, Any],
+    ) -> dict[str, Any]:
+        digest = self.content_hash(scenario_json)
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "SELECT coalesce(max(version), 0) AS version FROM control.scenarios "
+                "WHERE project_id = %s AND name = %s",
+                (project_id, name),
+            )
+            row = cur.fetchone()
+            assert row is not None
+            version = int(row["version"]) + 1
+            cur.execute(
+                "INSERT INTO control.scenarios "
+                "(project_id, target_id, contract_id, name, version, protocol_profile, seed, "
+                " scenario_json, content_hash) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "RETURNING id::text AS id, version",
+                (
+                    project_id,
+                    target_id,
+                    contract_row_id,
+                    name,
+                    version,
+                    protocol_profile,
+                    seed,
+                    Jsonb(scenario_json),
+                    digest,
+                ),
+            )
+            created = cur.fetchone()
+            assert created is not None
+            return {
+                "id": created["id"],
+                "scenario_id": scenario_json["scenario_id"],
+                "version": created["version"],
+            }
+
+    def get_scenario(self, scenario_row_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id::text AS id, project_id::text AS project_id, target_id::text AS target_id, "
+                "contract_id::text AS contract_id, name, version, protocol_profile, seed, "
+                "scenario_json, content_hash, created_at "
+                "FROM control.scenarios WHERE id = %s",
+                (scenario_row_id,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                return None
+            return {
+                "id": row["id"],
+                "project_id": row["project_id"],
+                "target_id": row["target_id"],
+                "contract_id": row["contract_id"],
+                "name": row["name"],
+                "version": row["version"],
+                "protocol_profile": row["protocol_profile"],
+                "seed": int(row["seed"]),
+                "scenario": row["scenario_json"],
+                "content_hash": row["content_hash"],
+                "created_at": row["created_at"],
+            }
+
+    def create_run(
+        self,
+        *,
+        project_id: str,
+        scenario_id: str,
+        protocol_profile: str,
+        agent_adapter: str,
+        seed: int,
+        config_snapshot: dict[str, Any],
+    ) -> dict[str, Any]:
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO control.runs "
+                "(project_id, scenario_id, state, protocol_profile, agent_adapter, seed, config_snapshot) "
+                "VALUES (%s, %s, 'QUEUED', %s, %s, %s, %s) "
+                "RETURNING id::text AS run_id, state",
+                (
+                    project_id,
+                    scenario_id,
+                    protocol_profile,
+                    agent_adapter,
+                    seed,
+                    Jsonb(config_snapshot),
+                ),
+            )
+            row = cur.fetchone()
+            assert row is not None
+            return row
+
+    def list_runs(
+        self,
+        *,
+        project_id: str | None = None,
+        state: str | None = None,
+    ) -> list[dict[str, Any]]:
+        query = (
+            "SELECT id::text AS run_id, state, result, protocol_profile, seed, "
+            "project_id::text AS project_id, scenario_id::text AS scenario_id, "
+            "started_at, finished_at FROM control.runs"
+        )
+        clauses: list[str] = []
+        params: list[Any] = []
+        if project_id is not None:
+            clauses.append("project_id = %s")
+            params.append(project_id)
+        if state is not None:
+            clauses.append("state = %s")
+            params.append(state)
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
+        query += " ORDER BY created_at DESC, id"
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(query, tuple(params))
+            return list(cur.fetchall())
+
+    def get_run(self, run_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id::text AS run_id, state, result, protocol_profile, seed, "
+                "project_id::text AS project_id, scenario_id::text AS scenario_id, "
+                "started_at, finished_at, config_snapshot, error_code, error_message_redacted "
+                "FROM control.runs WHERE id = %s",
+                (run_id,),
+            )
+            return cur.fetchone()
+
+    def request_cancel(self, run_id: str) -> str | None:
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "UPDATE control.runs SET state = 'CANCEL_REQUESTED' "
+                "WHERE id = %s AND state IN ('QUEUED','PREPARING','RUNNING') "
+                "RETURNING state",
+                (run_id,),
+            )
+            row = cur.fetchone()
+            return None if row is None else str(row["state"])
+
+    def list_events(self, run_id: str, after_sequence: int = 0) -> list[dict[str, Any]]:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT event_id::text AS event_id, run_id::text AS run_id, sequence_no, "
+                "event_type, occurred_at, observed_at, source_component, attempt_origin, "
+                "logical_action_id, attempt_id::text AS attempt_id, "
+                "mcp_request_record_id::text AS mcp_request_record_id, jsonrpc_request_id, "
+                "server_execution_id::text AS server_execution_id, effect_id::text AS effect_id, "
+                "trace_id, span_id, protocol_revision, link_method, confidence, redacted, attributes "
+                "FROM control.run_events WHERE run_id = %s AND sequence_no > %s "
+                "ORDER BY sequence_no",
+                (run_id, after_sequence),
+            )
+            return list(cur.fetchall())
+
+    def list_snapshots(self, run_id: str) -> list[dict[str, Any]]:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id::text AS id, checkpoint, source, confidence, snapshot_hash, "
+                "snapshot_json, outcome, observed_at "
+                "FROM control.oracle_snapshots WHERE run_id = %s ORDER BY observed_at, checkpoint",
+                (run_id,),
+            )
+            return list(cur.fetchall())

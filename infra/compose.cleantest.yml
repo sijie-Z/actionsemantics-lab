@@ -1,0 +1,6 @@
+# Clean-volume verification is run with environment overrides instead:
+#   ASL_PG_PUBLISH_PORT=65432 ASL_WEB_PUBLISH_PORT=13000 \
+#   ASL_WEB_ORIGINS=http://127.0.0.1:13000,http://localhost:13000 \
+#   docker compose -p asl-cleantest -f infra/compose.dev.yml up -d --build --wait
+# This file is intentionally empty; it remains as a pointer for the test recipe.
+services: {}

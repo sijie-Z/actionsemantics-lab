@@ -24,6 +24,7 @@ build/
 coverage/
 
 # Local data and artifacts
+.scratch/
 local-data/
 artifacts/
 *.sqlite

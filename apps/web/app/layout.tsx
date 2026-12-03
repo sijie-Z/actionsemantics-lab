@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "ActionSemantics Lab",
+  description:
+    "MCP stateful-write lifecycle and commit-boundary testing workbench",
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en">
+      <body>
+        <header className="topbar">
+          <a className="brand" href="/">
+            <span className="brand-mark">AS</span>
+            <span>ActionSemantics Lab</span>
+          </a>
+          <nav>
+            <a href="/">Workspace</a>
+            <a href="/runs">Runs</a>
+            <a href="/login">Login</a>
+          </nav>
+        </header>
+        <main>{children}</main>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,19 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 19 items / 12 deselected / 7 selected
+
+tests/integration/test_gate1.py::test_normal_refund_idempotency_and_mismatch PASSED [ 14%]
+tests/integration/test_gate1.py::test_duplicate_attempts_produce_two_authoritative_effects PASSED [ 28%]
+tests/integration/test_gate1.py::test_stale_read_model_without_authoritative_state_is_unknown PASSED [ 42%]
+tests/integration/test_gate1.py::test_runtime_login_role_negative_privileges PASSED [ 57%]
+tests/integration/test_gate1.py::test_oracle_authorized_columns_are_readable PASSED [ 71%]
+tests/integration/test_gate1.py::test_services_do_not_reference_oracle_credentials PASSED [ 85%]
+tests/integration/test_gate1.py::test_mcp_and_payment_import_without_oracle_environment PASSED [100%]
+
+====================== 7 passed, 12 deselected in 9.21s =======================

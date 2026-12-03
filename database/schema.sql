@@ -254,6 +254,7 @@ CREATE TABLE IF NOT EXISTS provider.idempotency_records (
     provider_scope TEXT NOT NULL,
     idempotency_key_digest TEXT NOT NULL,
     idempotency_key_version INTEGER NOT NULL DEFAULT 1 CHECK (idempotency_key_version >= 1),
+    refund_case_id TEXT,
     payload_hash TEXT NOT NULL,
     state TEXT NOT NULL CHECK (state IN ('IN_PROGRESS','COMMITTED','REJECTED')),
     effect_id UUID,
