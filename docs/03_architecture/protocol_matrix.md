@@ -87,18 +87,20 @@ Do not impose modern `Mcp-Method` / `Mcp-Name` requirements on the legacy profil
 
 ## 5. Fault matrix
 
+Fault IDs are namespaced: `PM-F-*` in this protocol matrix, `SC-F-*` in `scenario_catalog.yaml`, and `FC-*` for concrete scenario instances. Do not reuse a bare `F-###` across documents.
+
 | Fault ID | Injection owner | Modern expected observation | Legacy expected observation |
 |---|---|---|---|
-| `F-001` | Proxy | Request not forwarded; zero effect | Same |
-| `F-002` | Proxy + server phase signal | Commit occurred, response absent; caller result unknown | Same business distinction |
-| `F-003` | Test driver / proxy | Close request-scoped SSE; server cancellation should be observed if propagated | Disconnect alone must not be treated as cancellation; explicit cancellation notification is tested separately |
-| `F-004` | Reference server / payment simulator | Durable detached job may commit after caller timeout | Same backend behavior; transport lifecycle differs |
-| `F-005` | Read model | Temporary not-visible result is `PENDING_VISIBILITY`, not failed | Same |
-| `F-006` | Proxy test schedule | Duplicate delivery mode and Request ID mode explicitly labelled | Same |
-| `F-007` | Client SDK / test fixture | `HeaderMismatch` retry behavior is captured as SDK-origin attempt | Not applicable to modern metadata headers |
-| `F-008` | Reference server / provider simulator | Same key + changed effect payload is rejected | Same |
-| `F-009` | Reference server / backend | Process dies after provider effect; caller outcome is unknown until Oracle reconciliation | Same |
-| `F-010` | Business backend | Concurrent write checked against domain invariant | Same |
+| `PM-F-001` | Proxy | Request not forwarded; zero effect | Same |
+| `PM-F-002` | Proxy + server phase signal | Commit occurred, response absent; caller result unknown | Same business distinction |
+| `PM-F-003` | Test driver / proxy | Close request-scoped SSE; server cancellation should be observed if propagated | Disconnect alone must not be treated as cancellation; explicit cancellation notification is tested separately |
+| `PM-F-004` | Payment simulator (durable job); reference server only relays phase | Durable detached job may commit after caller timeout | Same backend behavior; transport lifecycle differs |
+| `PM-F-005` | Read model | Temporary not-visible result is `PENDING_VISIBILITY`, not failed | Same |
+| `PM-F-006` | Proxy test schedule | Duplicate delivery mode and Request ID mode explicitly labelled | Same |
+| `PM-F-007` | Client SDK / test fixture | `HeaderMismatch` retry behavior is captured as SDK-origin attempt | Not applicable to modern metadata headers |
+| `PM-F-008` | Reference server / provider simulator | Same key + changed effect payload is rejected | Same |
+| `PM-F-009` | Reference server / backend | Process dies after provider effect; caller outcome is unknown until Oracle reconciliation | Same |
+| `PM-F-010` | Business backend | Concurrent write checked against domain invariant | Same |
 
 ## 6. Fault timing and ownership
 

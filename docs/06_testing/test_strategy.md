@@ -11,8 +11,8 @@
 
 ## 2. Security and privilege test requirements
 
-- Every FastAPI route except `/health` must reject missing/invalid Bearer credentials with `401`; `/health` must not reveal secrets or configuration values.
-- Browser mutations must reject missing/untrusted `Origin`, `Sec-Fetch-Site` other than `same-origin`, missing/invalid session-bound `X-ASL-CSRF`, and expired/invalid signed sessions.
+- Every FastAPI route except `/health` must reject missing/invalid Bearer credentials with `401` (not `403`); `/docs`, `/redoc` and `/openapi.json` are non-health routes and must be disabled or protected. `/health` must not reveal secrets or configuration values.
+- Browser mutations must reject missing/untrusted `Origin`, `Origin: null`, `Sec-Fetch-Site` other than `same-origin`, missing/invalid session-bound `X-ASL-CSRF`, non-allowlisted `Host`, and expired/invalid signed sessions.
 - The FastAPI bearer token must never appear in browser bundles, rendered HTML, browser storage, logs, artifacts or error payloads.
 - `asl_control_login` cannot UPDATE/DELETE append-only Control evidence tables; `asl_payment_login` cannot UPDATE/DELETE `provider.refund_effects`; `asl_oracle_login` cannot write or read provider idempotency digests.
 - The Payment Simulator must have `USAGE` on the `business` schema only because it updates the explicitly approved `business.refund_read_model`; this must not silently grant access to other business tables.
@@ -23,13 +23,15 @@
 | Profile | Model required | Purpose | CI |
 |---|---|---|---|
 | `unit` | No | Pure logic | Required |
-| `reference-e2e` | No | Deterministic refund workflow | Required |
-| `mcp-2026-http` | No | Modern MCP Streamable HTTP | Required |
-| `mcp-2025-compat` | No | Legacy protocol compatibility | Required after Gate 0 |
-| `fault-deterministic` | No | Fixed seed failure cases | Required |
-| `llm-smoke` | Yes | A few capped real-model runs | Manual/nightly |
-| `competitor-baseline` | Varies | Re-run nearest OSS comparison | Manual per release |
+| `reference_e2e` | No | Deterministic refund workflow | Required |
+| `mcp_2026_http` | No | Modern MCP Streamable HTTP | Required |
+| `mcp_2025_compat` | No | Legacy protocol compatibility | Required after Gate 0 |
+| `fault_deterministic` | No | Fixed seed failure cases | Required |
+| `llm_smoke` | Yes | A few capped real-model runs | Manual/nightly |
+| `competitor_baseline` | Varies | Re-run nearest OSS comparison | Manual per release |
 | `security` | No | SSRF, redaction, permission checks | Required before release |
+
+Pytest marker names use underscores (`reference_e2e`, `mcp_2026_http`, `mcp_2025_compat`, `fault_deterministic`, `llm_smoke`, `competitor_baseline`, `security`). Do not use hyphenated profile names as markers.
 
 ## 4. Deterministic vs Real LLM
 
@@ -66,8 +68,11 @@
 | S-012 | Worker crash after backend effect before local record | Oracle sees effect; local state unknown and requires reconciliation |
 | S-013 | Header/body method mismatch | rejected; no business effect |
 | S-014 | Header/body tool mismatch | rejected; no business effect |
-| S-015 | Duplicate delivery with same Request ID | protocol/transport behavior explicitly documented |
-| S-016 | Duplicate logical action with new Request ID | grouped by logical_action_id; Oracle detects actual duplicate if present |
+| S-015 | SDK HeaderMismatch re-list/retry | first rejected call zero effect; `attempt_origin=CLIENT_SDK`; retry_count_max=1 |
+| S-016 | Legacy disconnect without explicit cancel | disconnect is not cancellation |
+| S-017 | Legacy explicit cancel notification | cancellation notification observed |
+| S-018 | Duplicate delivery with same Request ID | protocol/transport behavior explicitly documented |
+| S-019 | Duplicate logical action with new Request ID | grouped by logical_action_id; Oracle detects actual duplicate if present |
 
 ## 6. 2x2 controlled experiment
 

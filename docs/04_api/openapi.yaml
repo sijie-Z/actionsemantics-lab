@@ -21,6 +21,14 @@ paths:
       responses:
         '200':
           description: Project list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       summary: Create project
       requestBody:
@@ -41,6 +49,16 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /targets:
     get:
       summary: List approved test targets
@@ -53,6 +71,14 @@ paths:
       responses:
         '200':
           description: Approved target list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Target'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       summary: Register an MCP test target
       description: Target URL must pass local/staging allowlist validation. Production
@@ -95,8 +121,18 @@ paths:
       responses:
         '201':
           description: Registered
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Target'
         '400':
-          description: Invalid target or blocked by allowlist
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /contracts:
     post:
       summary: Create a versioned Effect Contract
@@ -118,8 +154,18 @@ paths:
       responses:
         '201':
           description: Contract created
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractCreateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '422':
-          description: Contract validation failed
+          $ref: '#/components/responses/ValidationError'
   /contracts/{contract_id}:
     get:
       summary: Get an immutable Effect Contract version
@@ -127,14 +173,21 @@ paths:
       - in: path
         name: contract_id
         required: true
+        description: Row UUID in control.effect_contracts. The business contract key is contract.contract_id inside the stored JSON.
         schema:
           type: string
           format: uuid
       responses:
         '200':
-          description: Versioned contract
+          description: Versioned contract record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          description: Not found
+          $ref: '#/components/responses/NotFound'
   /scenarios:
     post:
       summary: Create scenario
@@ -164,9 +217,11 @@ paths:
                 target_id:
                   type: string
                   format: uuid
+                  description: Row UUID in control.targets.
                 contract_id:
                   type: string
                   format: uuid
+                  description: Row UUID in control.effect_contracts.
                 protocol_profile:
                   type: string
                   enum:
@@ -201,6 +256,18 @@ paths:
       responses:
         '201':
           description: Scenario created
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScenarioCreateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /scenarios/{scenario_id}:
     get:
       summary: Get an immutable scenario version
@@ -208,15 +275,44 @@ paths:
       - in: path
         name: scenario_id
         required: true
+        description: Row UUID in control.scenarios. The business scenario key is scenario_id inside the persisted Scenario JSON.
         schema:
           type: string
           format: uuid
       responses:
         '200':
           description: Scenario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scenario'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          description: Not found
+          $ref: '#/components/responses/NotFound'
   /runs:
+    get:
+      operationId: listRuns
+      summary: List runs
+      parameters:
+      - in: query
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: state
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Run list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       summary: Start an experiment run
       requestBody:
@@ -231,6 +327,7 @@ paths:
                 scenario_id:
                   type: string
                   format: uuid
+                  description: Row UUID in control.scenarios.
                 max_duration_seconds:
                   type: integer
                   minimum: 1
@@ -272,6 +369,14 @@ paths:
       responses:
         '202':
           description: Run queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunCreateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /runs/{run_id}:
     get:
       summary: Get run status and result
@@ -279,6 +384,7 @@ paths:
       - in: path
         name: run_id
         required: true
+        description: Row UUID in control.runs.
         schema:
           type: string
           format: uuid
@@ -288,9 +394,11 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/Run'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          description: Not found
+          $ref: '#/components/responses/NotFound'
   /runs/{run_id}/cancel:
     post:
       summary: Request cancellation of a queued or running experiment
@@ -306,10 +414,12 @@ paths:
       responses:
         '202':
           description: Cancellation requested
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '409':
-          description: Run is already terminal or cannot be cancelled
+          $ref: '#/components/responses/Conflict'
         '404':
-          description: Run not found
+          $ref: '#/components/responses/NotFound'
   /runs/{run_id}/events:
     get:
       summary: Get append-only run events
@@ -335,6 +445,10 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/RunEvent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /runs/{run_id}/timeline:
     get:
       summary: Get Agent/MCP/Backend three-lane timeline
@@ -351,7 +465,11 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/Timeline'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /runs/{run_id}/replay:
     post:
       summary: Replay a run in a fresh registered sandbox
@@ -381,8 +499,12 @@ paths:
       responses:
         '202':
           description: Replay queued
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Target not approved for replay
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /runs/{run_id}/report:
     get:
       summary: Download report metadata or HTML
@@ -390,6 +512,7 @@ paths:
       - in: path
         name: run_id
         required: true
+        description: Row UUID in control.runs.
         schema:
           type: string
           format: uuid
@@ -415,6 +538,10 @@ paths:
             application/xml:
               schema:
                 type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   schemas:
     EffectContract:
@@ -427,6 +554,252 @@ components:
       $ref: ./event.schema.json
     RunReport:
       $ref: ./report.schema.json
+    Project:
+      type: object
+      required:
+      - id
+      - name
+      - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    Target:
+      type: object
+      required:
+      - id
+      - project_id
+      - name
+      - endpoint
+      - protocol_profile
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        endpoint:
+          type: string
+          format: uri
+        protocol_profile:
+          type: string
+          enum:
+          - mcp-http-2026-07-28
+          - mcp-http-2025-11-25
+        environment_profile:
+          type: string
+          enum:
+          - local
+          - docker_compose
+          - approved_staging
+        approved_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    ContractCreateResponse:
+      type: object
+      required:
+      - id
+      - contract_id
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_id:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+    ContractRecord:
+      type: object
+      required:
+      - id
+      - contract
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract:
+          $ref: ./effect-contract.schema.json
+    ScenarioCreateResponse:
+      type: object
+      required:
+      - id
+      - scenario_id
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        scenario_id:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+    Run:
+      type: object
+      required:
+      - run_id
+      - state
+      - protocol_profile
+      - seed
+      - project_id
+      - scenario_id
+      properties:
+        run_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - QUEUED
+          - PREPARING
+          - RUNNING
+          - CANCEL_REQUESTED
+          - FINALIZING
+          - COMPLETED
+          - FAILED
+          - UNKNOWN
+          - ERROR
+          - CANCELLED
+        result:
+          type:
+          - string
+          - 'null'
+          enum:
+          - PASS
+          - FAIL
+          - UNKNOWN
+          - ERROR
+          - CANCELLED
+          - null
+        protocol_profile:
+          type: string
+          enum:
+          - mcp-http-2026-07-28
+          - mcp-http-2025-11-25
+        seed:
+          type: integer
+          minimum: 0
+        project_id:
+          type: string
+          format: uuid
+        scenario_id:
+          type: string
+          format: uuid
+        started_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    RunCreateResponse:
+      type: object
+      required:
+      - run_id
+      - state
+      properties:
+        run_id:
+          type: string
+          format: uuid
+        state:
+          type: string
+    RunList:
+      type: array
+      items:
+        $ref: '#/components/schemas/Run'
+    Timeline:
+      type: object
+      required:
+      - run_id
+      - lanes
+      properties:
+        run_id:
+          type: string
+          format: uuid
+        lanes:
+          type: array
+          items:
+            type: object
+            required:
+            - lane
+            - events
+            properties:
+              lane:
+                type: string
+                enum:
+                - agent
+                - mcp
+                - backend
+              events:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RunEvent'
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+  responses:
+    Unauthorized:
+      description: Missing or invalid bearer/session
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authenticated but not allowed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadRequest:
+      description: Invalid target or blocked by allowlist
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: State conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ValidationError:
+      description: Contract, scenario or request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
   securitySchemes:
     LocalControlBearer:
       type: http

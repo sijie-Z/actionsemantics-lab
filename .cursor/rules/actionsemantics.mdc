@@ -9,8 +9,8 @@ Read `AGENTS.md` and `START_HERE_FOR_AGENT.md` before implementation.
 - Reference environment uses synthetic refunds only; no real payments or production targets.
 - Independent Effect Oracle is authoritative; Agent response and MCP response are not truth.
 - Separate run_id, logical_action_id, attempt_id, mcp_request_record_id, jsonrpc_request_id, server_execution_id, effect_id; trace_id is diagnostic only.
-- Proxy cannot control arbitrary database commits; commit-delay hooks belong to reference server/backend.
-- A missing/stale read is PENDING/UNKNOWN, never automatically “not committed”.
-- Deterministic lane is required; Real LLM lane is opt-in and cost-capped.
-- Run Gate 0 first and follow `docs/05_plan/task_backlog.yaml` and `docs/05_plan/acceptance_gates.md`.
+- Proxy cannot control arbitrary database commits; commit-delay hooks belong to the payment simulator/reference backend.
+- A missing/stale read is PENDING_VISIBILITY/UNKNOWN, never automatically “not committed”.
+- Deterministic lane is required; Real LLM lane is opt-in, cost-capped, and not a gate.
+- Run Gate 0 first and follow `docs/05_plan/GATE_MAP.md`, `docs/05_plan/acceptance_gates.md` and `docs/05_plan/task_backlog.yaml`.
 - Update `docs/IMPLEMENTATION_STATUS.md` with exact test commands and evidence.

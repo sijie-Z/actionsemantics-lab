@@ -7,14 +7,14 @@ You are the implementation Agent for ActionSemantics Lab. Read `START_HERE_FOR_A
 - Milestone: `<M0/M1/...>`
 - Task IDs: `<ASL-xxxx...>`
 - Current Git commit: `<sha>`
-- Relevant acceptance gate: `<Gate N>`
+- Relevant acceptance gate: `<Gate N from docs/05_plan/acceptance_gates.md>` (do not use START_HERE phase numbers as gates)
 
 ## Instructions
 
 1. Implement only the selected milestone and its dependencies. Do not implement future phases opportunistically.
 2. Before coding, inspect the existing repository, tests, lockfiles, and current dependency versions. Never overwrite working code without explaining why.
 3. Compare actual MCP SDK behavior with the official specification. If a documented assumption is false, stop and propose an ADR; do not silently invent a workaround.
-4. Write acceptance tests before or alongside implementation.
+4. Write acceptance tests before implementation for the core semantics listed in `docs/05_plan/engineering_workflow.md` §2. UI-only work may be test-alongside, but core protocol/contract/Oracle behavior must be test-first.
 5. Keep all business effects inside the synthetic local sandbox. Never connect to real payments, customer accounts, production MCP servers, or unrestricted public URLs.
 6. Keep Oracle credentials isolated and read-only. The Agent and Proxy must not receive them.
 7. Preserve the ID semantics: run_id, logical_action_id, attempt_id, mcp_request_record_id, jsonrpc_request_id, server_execution_id, effect_id. Trace ID is diagnostic only.
@@ -24,7 +24,7 @@ You are the implementation Agent for ActionSemantics Lab. Read `START_HERE_FOR_A
 11. Add timeouts, cancellation handling, bounded queues/concurrency and cleanup. No orphaned task/container.
 12. Update schemas, API docs, diagrams and `docs/IMPLEMENTATION_STATUS.md` with the code.
 13. Run relevant tests, lint and type checks. Report exact commands and outputs.
-14. Stop at the milestone gate. Do not report completion unless the acceptance checklist has evidence.
+14. Stop at the selected acceptance gate. Do not proceed to the next gate until the supervisor verifies the evidence. Do not report completion unless the acceptance checklist has evidence.
 
 ## Required response after execution
 

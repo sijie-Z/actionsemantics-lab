@@ -1,5 +1,7 @@
 # 数据模型与状态机
 
+> 状态、outcome、ID 层与聚合规则以 `docs/03_architecture/state_model.md` 为准；本文件的实体字段是概念模型，物理列以 `database/schema.sql` 为准。
+
 ## 1. 核心实体
 
 | Entity | 关键字段 | 职责 |
@@ -10,9 +12,9 @@
 | `EffectContract` | id, version, operation, identity_fields, effect_fields, invariants | 有状态写操作契约 |
 | `Scenario` | id, contract_version, protocol_profile, fault_plan, seed | 可重放测试用例 |
 | `Run` | id, scenario_version, state, result, started_at, finished_at | 一次实验 |
-| `RunEvent` | id, run_id, sequence_no, event_type, attempt_origin, event_payload | Append-only 事件；`attempt_origin` 区分 Agent、SDK 自动重试、故障注入和测试驱动器 |
+| `RunEvent` | id, run_id, sequence_no, event_type, attempt_origin, attributes | Append-only 事件；`attempt_origin` 区分 Agent、SDK 自动重试、故障注入和测试驱动器 |
 | `LogicalAction` | id, run_id, business_identity, status | 一次业务意图 |
-| `Attempt` | id, logical_action_id, index, status | 一次尝试 |
+| `Attempt` | id, logical_action_id, attempt_no, status, parent_attempt_id | 一次尝试；SDK 内部重试用 parent_attempt_id 关联 |
 | `McpRequest` | internal `id`, attempt_id, JSON-RPC wire ID, method, tool_name, protocol_revision | MCP 请求记录；wire ID 原样保留且不作为业务身份 |
 | `ServerExecution` | id, mcp_request_record_id, phase, cancellation_observed | Server handler 执行 |
 | `BusinessEffect` | id, logical_action_id, effect_type, amount_minor, currency, committed_at | 后端真实效果（fixture/Oracle 结果） |
@@ -46,7 +48,7 @@ stateDiagram-v2
   CANCELLED --> [*]
 ```
 
-`COMPLETED/FAILED/UNKNOWN` 是 Run 终态；`result` 字段再标记 PASS/FAIL/UNKNOWN/ERROR。UI 不要把 `completed` 自动渲染为业务 PASS。
+`COMPLETED/FAILED/UNKNOWN/CANCELLED` 是 Run 终态；`result` 字段再标记 PASS/FAIL/UNKNOWN/ERROR/CANCELLED。UI 不要把 `completed` 自动渲染为业务 PASS。状态与 outcome 的映射见 `state_model.md`。
 
 ## 3. Logical Action 状态
 
@@ -68,9 +70,9 @@ stateDiagram-v2
 - `orders`: order_id, customer_ref, currency, total_minor, status。
 - `refund_cases`: refund_case_id, order_id, requested_amount_minor, currency, state。
 - `provider.payment_authorizations`: provider_payment_id, order_id, currency, captured_amount_minor。
-- `provider.refund_jobs`: provider_operation_id, refund_case_id, provider_payment_id, amount_minor, idempotency_key_digest, payload_hash, state, accepted_at, scheduled_commit_at, completed_at, completed_effect_id。
-- `provider.idempotency_records`: provider_scope, idempotency_key_digest, payload_hash, state, effect_id, response_json。
-- `provider.refund_effects`: effect_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, committed_at, provider_operation_id。
+- `provider.refund_jobs`: provider_operation_id, refund_case_id, provider_payment_id, amount_minor, idempotency_key_digest, idempotency_key_version, payload_hash, state, accepted_at, scheduled_commit_at, completed_at, completed_effect_id。
+- `provider.idempotency_records`: provider_scope, idempotency_key_digest, idempotency_key_version, payload_hash, state, effect_id, response_json。
+- `provider.refund_effects`: effect_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, provider_idempotency_key_digest, provider_idempotency_key_version, committed_at, provider_operation_id。
 - `business.refund_read_model`: refund_case_id, visible_effect_count, visible_amount_minor, visible_status, refreshed_at；这是可能滞后的 eventual projection，不是 authoritative source。
 
 MCP Server 与 Payment Simulator 使用不同服务身份、进程和事务边界。MVP 2x2 baseline 故意关闭 MCP Server 本地去重，由 Agent adapter 决定是否向 Payment Simulator 传递稳定 key；Provider Simulator 在收到 key 时使用 `provider.idempotency_records` 去重。Oracle 读取 `provider.refund_jobs` 的允许状态列和 `provider.refund_effects` 的允许效果列，不读取 Agent、Proxy 或 `provider.idempotency_records`；列级授权也排除 HMAC digest 和 payload hash。

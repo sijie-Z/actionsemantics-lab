@@ -20,7 +20,8 @@
   "properties": {
     "scenario_id": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "description": "Human-stable scenario key inside the persisted Scenario JSON. It is not the API row UUID."
     },
     "name": {
       "type": "string",

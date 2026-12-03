@@ -24,10 +24,12 @@ The product is **not** an Agent framework, generic Harness, payment gateway, pro
 6. [`docs/03_architecture/system_architecture.md`](docs/03_architecture/system_architecture.md) — architecture and component responsibilities.
 7. [`docs/03_architecture/proxy_design.md`](docs/03_architecture/proxy_design.md), [`effect_oracle_design.md`](docs/03_architecture/effect_oracle_design.md), and [`reference_tool_contracts.md`](docs/03_architecture/reference_tool_contracts.md) — the most important implementation details.
 8. [`docs/05_plan/7_day_poc.md`](docs/05_plan/7_day_poc.md) — first proof-of-concept.
-9. [`docs/05_plan/roadmap.md`](docs/05_plan/roadmap.md) and [`task_backlog.yaml`](docs/05_plan/task_backlog.yaml) — complete MVP plan and machine-readable tasks.
+9. [`docs/05_plan/roadmap.md`](docs/05_plan/roadmap.md), [`GATE_MAP.md`](docs/05_plan/GATE_MAP.md), [`acceptance_gates.md`](docs/05_plan/acceptance_gates.md) and [`task_backlog.yaml`](docs/05_plan/task_backlog.yaml) — complete MVP plan, gate mapping and machine-readable tasks.
 10. [`docs/05_plan/benchmark_plan.md`](docs/05_plan/benchmark_plan.md) — measurement definitions and experiment discipline.
 11. [`docs/08_operations/local_authentication.md`](docs/08_operations/local_authentication.md) — required FastAPI Bearer + same-origin BFF session/CSRF design.
 12. [`prompts/full_project_execution_prompt.md`](prompts/full_project_execution_prompt.md) — complete multi-milestone implementation instructions for a coding agent.
+13. [`docs/05_plan/contract_freeze_2026-12-03.md`](docs/05_plan/contract_freeze_2026-12-03.md) — frozen decisions that resolve spec contradictions.
+14. [`docs/03_architecture/state_model.md`](docs/03_architecture/state_model.md) — frozen state/outcome/ID semantics.
 
 ## Package map
 
@@ -42,7 +44,7 @@ The product is **not** an Agent framework, generic Harness, payment gateway, pro
 | `docs/08_operations/` | Local development, deployment, secrets, authentication and runbooks |
 | `docs/09_delivery/` | Release checklist and demo script |
 | `database/` | Reviewed PostgreSQL schema snapshot, least-privilege column grants, and Alembic migration policy |
-| `docs/04_api/` | OpenAPI draft, canonical JSON Schemas, and runnable Contract/Scenario/Report examples |
+| `docs/04_api/` | OpenAPI draft, canonical JSON Schemas, and validated fixture Contract/Scenario/Report examples (not executable experiments) |
 | `scripts/` | Local schema, YAML, Markdown-link, SVG and manifest validators |
 | `database/migrations/` | Alembic single-source-of-truth policy and initial migration handoff |
 | `diagrams/` | Mermaid sources and SVG diagrams |
@@ -69,7 +71,7 @@ All time-sensitive references were checked on **2026-12-03**. Protocol and SDK v
 
 ## How to use this pack
 
-Give the archive to your coding agent and ask it to read `START_HERE_FOR_AGENT.md` and `AGENTS.md` first. The agent should implement in the order specified by `docs/05_plan/task_backlog.yaml`, keep acceptance tests green, and stop at every gate. Do not ask the agent to implement the entire product in one generation pass.
+Give the archive to your coding agent and ask it to read `START_HERE_FOR_AGENT.md` and `AGENTS.md` first. The agent should implement in the order specified by `docs/05_plan/GATE_MAP.md` / `acceptance_gates.md` (with `task_backlog.yaml` as work breakdown), keep acceptance tests green, and stop at every gate for supervisor verification. Do not ask the agent to implement the entire product in one generation pass.
 
 ## Architecture preview
 

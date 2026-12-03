@@ -2,6 +2,8 @@
 
 `mermaid/` contains editable Mermaid sources. `svg/` contains rendered SVG and PNG previews.
 
+> **Source-of-truth status (2026-12-03 freeze):** Mermaid is normative for architecture intent. The checked-in SVG/PNG previews were rendered with Graphviz 2.42.4 from the `graphviz/*.dot` files and are **illustrative**, not byte-identical to the Mermaid sources. `id_correlation.svg` and `roadmap.svg` have no checked-in DOT source. Do not treat a preview as a specification. A full re-render/parity pass is a Gate 5 docs task.
+
 | Diagram | Mermaid source | SVG preview | PNG preview |
 |---|---|---|---|
 | System architecture | `mermaid/system_architecture.mmd` | `svg/system_architecture.svg` | `svg/system_architecture.png` |
@@ -11,9 +13,8 @@
 | Development roadmap | `mermaid/dev_roadmap.mmd` | `svg/roadmap.svg` | `svg/roadmap.png` |
 | Core data model | `mermaid/data_model.mmd` | `svg/data_model.svg` | `svg/data_model.png` |
 
-The SVG/PNG files are rendered snapshots. The Mermaid files are the editable source of truth. After editing a Mermaid file, regenerate its preview before release; do not ship a source/preview mismatch. The late-commit diagrams specifically distinguish the `get_refund_summary` eventual projection from the authoritative `get_refund_status` durable-job API, and model two delayed commits at T+4s and T+7s. Use Mermaid CLI (`mmdc`) in the implementation repository or an equivalent pinned renderer.
-
+The late-commit diagram shows the **eventual `get_refund_summary` projection** and two delayed commits at T+4s and T+7s. `get_refund_status` (the authoritative durable-job API) is described in the text/spec, not drawn in the sequence diagram; do not infer that the diagram omits the authoritative API by mistake.
 
 ## Render sources
 
-`graphviz/` contains DOT render sources for the four key preview diagrams (architecture, late-commit sequence, three-lane timeline, and data model). They are used to generate the checked-in SVG/PNG previews in this handoff package. Render with `dot -Tsvg diagrams/graphviz/<name>.dot -o diagrams/svg/<preview>.svg`; convert the SVG to PNG with CairoSVG or an equivalent pinned renderer. Keep the Mermaid source and DOT preview semantically aligned when updating these diagrams.
+`graphviz/` contains DOT render sources for four preview diagrams (architecture, late-commit sequence, three-lane timeline, data model). Render with `dot -Tsvg diagrams/graphviz/<name>.dot -o diagrams/svg/<preview>.svg`; convert to PNG with CairoSVG or an equivalent pinned renderer. Keep Mermaid and DOT semantically aligned when updating. Known gaps: `id_correlation` and `roadmap` previews lack checked-in DOT sources; fix them during the Gate 5 docs task.

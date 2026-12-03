@@ -1,11 +1,12 @@
 backlog_version: 1
 product: ActionSemantics Lab
-ordering_rule: Complete one epic and its acceptance gate before moving to the next.
-  Keep P0 scope only until M4 is green.
+ordering_rule: Complete one epic's P0 tasks and its acceptance gate before moving to the next.
+  P1 tasks may be deferred to post-M4 but cannot count as gate evidence until complete.
 epics:
 - id: EPIC-00
   name: Repository Bootstrap and Gate 0
   milestone: M0
+  acceptance_gates: [0]
   tasks:
   - id: ASL-0001
     priority: P0
@@ -54,9 +55,30 @@ epics:
     - mutations require exact Origin, same-origin Fetch Metadata and session-bound
       CSRF
     - FastAPI token never enters browser bundle or logs
+  - id: ASL-0007
+    priority: P0
+    title: Run early competitor parity probe after Gate 0
+    depends_on:
+    - ASL-0001
+    acceptance:
+    - Agent Effects Testkit, CATT and MCP Failure Lab quickstarts attempted with exact commit/release recorded
+    - exact workflow 1-6 coverage recorded in competitor_parity_template.csv
+    - go/no-go recommendation written before starting Gate 1
+    - failures and missing prerequisites recorded, not inferred from README
+  - id: ASL-0008
+    priority: P0
+    title: Spike no-fault transparent HTTP/SSE forwarder
+    depends_on:
+    - ASL-0002
+    acceptance:
+    - forwards JSON and SSE incrementally
+    - does not rewrite JSON-RPC ID or business params
+    - records first-byte before completion
+    - strict Header/Body validation is not part of this spike
 - id: EPIC-01
   name: Refund Business Sandbox and Oracle
   milestone: M1
+  acceptance_gates: [1]
   tasks:
   - id: ASL-0101
     priority: P0
@@ -64,6 +86,8 @@ epics:
     depends_on:
     - ASL-0001
     acceptance:
+    - Oracle queries use explicit column lists, never SELECT * or ORM full-row reads
+    - provider idempotency digest columns are not granted to Oracle
     - control/business/provider schemas separated
     - provider.refund_jobs durable operation table created
     - Oracle role can read approved job/effect/read-model columns but not idempotency
@@ -89,7 +113,7 @@ epics:
     - ASL-0102
     acceptance:
     - scoped query by refund_case_id
-    - returns effect count/amount/status
+    - returns effect count/amount/status plus evidence source, observed_at, query_version and snapshot_hash
     - unknown supported
   - id: ASL-0104
     priority: P0
@@ -101,14 +125,36 @@ epics:
     - issue_refund, authoritative get_refund_status and eventual get_refund_summary
       callable
     - server execution phases emitted
+  - id: ASL-0106
+    priority: P0
+    title: Prove Gate 1 Oracle credential isolation at M1
+    depends_on:
+    - ASL-0103
+    - ASL-0104
+    acceptance:
+    - Agent and Proxy process environments do not contain ORACLE_DATABASE_URL
+    - Oracle runs with asl_oracle_login only and cannot write
+    - isolation test runs at M1, before the M6 hardening task
+  - id: ASL-0107
+    priority: P0
+    title: Create deterministic duplicate-effect fixture for Gate 1
+    depends_on:
+    - ASL-0102
+    - ASL-0103
+    acceptance:
+    - two distinct provider_operation_id jobs produce two authoritative effects
+    - Oracle reads two effects for the same refund_case_id
+    - fixture resets cleanly for each run
 - id: EPIC-02
   name: Protocol-aware Proxy
   milestone: M2
+  acceptance_gates: [2]
   tasks:
   - id: ASL-0201
     priority: P0
     title: Implement no-fault Streamable HTTP forwarder
     depends_on:
+    - ASL-0008
     - ASL-0004
     - ASL-0104
     acceptance:
@@ -144,6 +190,7 @@ epics:
 - id: EPIC-03
   name: Deterministic Fault Scheduler
   milestone: M3
+  acceptance_gates: [2]
   tasks:
   - id: ASL-0301
     priority: P0
@@ -198,6 +245,7 @@ epics:
 - id: EPIC-04
   name: Effect Contract and Correlation
   milestone: M4
+  acceptance_gates: [3, 4]
   tasks:
   - id: ASL-0401
     priority: P0
@@ -246,9 +294,21 @@ epics:
     acceptance:
     - scoped baseline/final snapshot
     - unknown is not treated as not committed
+  - id: ASL-0406
+    priority: P0
+    title: Implement Contract Evaluator
+    depends_on:
+    - ASL-0401
+    - ASL-0405
+    acceptance:
+    - applies contract invariants to an Oracle snapshot and returns PASS/FAIL/UNKNOWN
+    - emits violations with invariant_id, code, expected, observed and evidence event IDs
+    - never upgrades UNKNOWN or HEURISTIC evidence to PASS/FAIL
+    - report layer uses the weakest link_method/confidence rule from state_model.md
 - id: EPIC-05
   name: Agent Test Lanes
   milestone: M4
+  acceptance_gates: [4, 5]
   tasks:
   - id: ASL-0501
     priority: P0
@@ -269,8 +329,8 @@ epics:
     - budget and timeout configured
     - API key secret-safe
   - id: ASL-0503
-    priority: P1
-    title: Add optional Locus target adapter spike
+    priority: P2
+    title: Research-only Locus target adapter spike (not v1 scope)
     depends_on:
     - ASL-0502
     acceptance:
@@ -279,6 +339,7 @@ epics:
 - id: EPIC-06
   name: Timeline and Evidence
   milestone: M5
+  acceptance_gates: [4, 5]
   tasks:
   - id: ASL-0601
     priority: P0
@@ -308,17 +369,44 @@ epics:
     - contract verdict and raw evidence references
     - redaction pass
   - id: ASL-0604
-    priority: P1
+    priority: P0
     title: Add Replay bundle export/import
     depends_on:
     - ASL-0603
     acceptance:
     - manifest hashes verify
     - Replay restricted to approved sandbox
+    - replay resets to fresh test state before execution
+    - historical target/commit/hash recorded
+  - id: ASL-0605
+    priority: P0
+    title: Implement Worker/Orchestrator run lifecycle
+    depends_on:
+    - ASL-0103
+    - ASL-0301
+    - ASL-0404
+    - ASL-0601
+    acceptance:
+    - creates run_id/logical_action_id/attempt_id and resets fixture state deterministically
+    - schedules faults, runs Oracle checkpoints and finalizes the Run
+    - crash/restart leaves an identifiable state, never silently marks success
+    - MVP may run in-process with the API but keeps the logical boundary and tests
 - id: EPIC-07
   name: Scenario Lab and Benchmark
   milestone: M5
+  acceptance_gates: [5]
   tasks:
+  - id: ASL-0006
+    priority: P0
+    title: Implement Project/Target CRUD and run listing API
+    depends_on:
+    - ASL-0005
+    - ASL-0101
+    acceptance:
+    - POST/GET /projects and POST/GET /targets implemented with allowlist validation
+    - GET /runs returns runs for a project with state/result
+    - create responses return row id and Location
+    - OpenAPI response schemas match implementation
   - id: ASL-0701
     priority: P0
     title: Build Scenario and Contract UI
@@ -334,6 +422,7 @@ epics:
     title: Build Run list and event view
     depends_on:
     - ASL-0601
+    - ASL-0006
     acceptance:
     - queued/running/terminal states visible
     - filters work
@@ -346,15 +435,17 @@ epics:
     acceptance:
     - protocol/client/fault/contract dimensions visible
   - id: ASL-0704
-    priority: P1
+    priority: P0
     title: Export JUnit XML and regression fixtures
     depends_on:
     - ASL-0603
     acceptance:
     - CI can consume the test result
+    - Pytest regression case export is executable
 - id: EPIC-08
   name: Packaging, Security and CI
   milestone: M6
+  acceptance_gates: [6]
   tasks:
   - id: ASL-0801
     priority: P0
@@ -364,6 +455,7 @@ epics:
     - ASL-0104
     - ASL-0201
     - ASL-0103
+    - ASL-0605
     acceptance:
     - clean environment compose up
     - services healthcheck
@@ -386,7 +478,7 @@ epics:
     - secrets absent from UI/log/artifacts
     - Agent cannot reach Oracle
   - id: ASL-0804
-    priority: P1
+    priority: P0
     title: Add GitHub Actions sample
     depends_on:
     - ASL-0704
@@ -397,6 +489,7 @@ epics:
 - id: EPIC-09
   name: Public Release and Competitive Validation
   milestone: M7
+  acceptance_gates: [7]
   tasks:
   - id: ASL-0901
     priority: P0
@@ -405,13 +498,17 @@ epics:
     - ASL-0603
     - ASL-0804
     acceptance:
-    - Agent Effects/CATT/MCP Failure Lab comparison saved
+    - Agent Effects/CATT/MCP Failure Lab/AgentCheck comparison saved
+    - tested commit/release, license and command output recorded for each tool
+    - exact workflow 1-6 coverage recorded, including not-covered reasons
     - differentiation claim evidence-based
+    - if no unique workflow, reposition decision recorded
   - id: ASL-0902
     priority: P1
     title: Publish static read-only Replay demo
     depends_on:
     - ASL-0603
+    - ASL-0702
     acceptance:
     - no API key
     - no arbitrary target execution

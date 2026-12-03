@@ -17,6 +17,8 @@ ignored_fields:
 - jsonrpc_request_id
 - mcp_request_record_id
 - trace_id
+- span_id
+- idempotency_key
 - requested_at
 - reason
 optional_effect_fields: []
@@ -65,8 +67,7 @@ invariants:
   field: provider_payment_id
   value: PAY-POC-001
   severity: error
-unknown_outcome_policy: report_unknown
 contract_notes: The example is synthetic. get_refund_status is backed by durable provider job state; get_refund_summary
   is eventually consistent and is never authoritative for retry safety. A real service must define which
   fields influence the business effect. Do not derive a new idempotency key on each retry. Same key with
-  a changed effect payload is a conflict.
+  a changed effect payload is a conflict. Unknown-outcome behavior is defined only by reconciliation.unknown_policy.

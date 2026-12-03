@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS control.targets (
     auth_ref TEXT,
     environment_profile TEXT NOT NULL DEFAULT 'local' CHECK (environment_profile IN ('local','docker_compose','approved_staging')),
     approved_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (environment_profile <> 'approved_staging' OR approved_at IS NOT NULL)
 );
 
 CREATE TABLE IF NOT EXISTS control.effect_contracts (
@@ -61,16 +62,16 @@ CREATE TABLE IF NOT EXISTS control.runs (
     project_id UUID NOT NULL REFERENCES control.projects(id),
     scenario_id UUID NOT NULL REFERENCES control.scenarios(id),
     state TEXT NOT NULL CHECK (state IN ('QUEUED','PREPARING','RUNNING','CANCEL_REQUESTED','FINALIZING','COMPLETED','FAILED','UNKNOWN','ERROR','CANCELLED')),
-    result TEXT CHECK (result IN ('PASS','FAIL','UNKNOWN','ERROR')),
-    protocol_profile TEXT NOT NULL,
-    agent_adapter TEXT NOT NULL,
+    result TEXT CHECK (result IN ('PASS','FAIL','UNKNOWN','ERROR','CANCELLED')),
+    protocol_profile TEXT NOT NULL CHECK (protocol_profile IN ('mcp-http-2026-07-28','mcp-http-2025-11-25')),
+    agent_adapter TEXT NOT NULL CHECK (agent_adapter IN ('scripted','llm')),
     model_provider TEXT,
     model_name TEXT,
     model_version TEXT,
     model_parameters JSONB NOT NULL DEFAULT '{}'::jsonb,
-    seed BIGINT NOT NULL,
+    seed BIGINT NOT NULL CHECK (seed >= 0),
     config_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
-    last_sequence BIGINT NOT NULL DEFAULT 0,
+    last_sequence BIGINT NOT NULL DEFAULT 0 CHECK (last_sequence >= 0),
     started_at TIMESTAMPTZ,
     finished_at TIMESTAMPTZ,
     error_code TEXT,
@@ -135,11 +136,11 @@ CREATE TABLE IF NOT EXISTS control.server_executions (
 CREATE TABLE IF NOT EXISTS control.run_events (
     event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
-    sequence_no BIGINT NOT NULL,
+    sequence_no BIGINT NOT NULL CHECK (sequence_no > 0),
     event_type TEXT NOT NULL,
     occurred_at TIMESTAMPTZ NOT NULL,
     observed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    source_component TEXT NOT NULL,
+    source_component TEXT NOT NULL CHECK (source_component IN ('agent','client','client_sdk','proxy','mcp_server','payment_simulator','business_backend','oracle','orchestrator','test_driver','fault_scheduler','ui')),
     attempt_origin TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (attempt_origin IN ('AGENT','CLIENT_SDK','PROXY_FAULT','TEST_DRIVER','OPERATOR','UNKNOWN')),
     logical_action_id TEXT,
     attempt_id UUID,
@@ -156,7 +157,6 @@ CREATE TABLE IF NOT EXISTS control.run_events (
     attributes JSONB NOT NULL DEFAULT '{}'::jsonb,
     UNIQUE (run_id, sequence_no)
 );
-CREATE INDEX IF NOT EXISTS ix_run_events_run_sequence ON control.run_events(run_id, sequence_no);
 CREATE INDEX IF NOT EXISTS ix_run_events_action ON control.run_events(logical_action_id);
 
 CREATE TABLE IF NOT EXISTS control.oracle_snapshots (
@@ -176,7 +176,7 @@ CREATE TABLE IF NOT EXISTS control.fault_executions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
     fault_id TEXT NOT NULL,
-    injection_layer TEXT NOT NULL CHECK (injection_layer IN ('CLIENT','CLIENT_SDK','PROXY','REFERENCE_SERVER','BUSINESS_BACKEND','READ_MODEL','AGENT','TEST_DRIVER')),
+    injection_layer TEXT NOT NULL CHECK (injection_layer IN ('CLIENT','CLIENT_SDK','PROXY','REFERENCE_SERVER','PAYMENT_SIMULATOR','BUSINESS_BACKEND','READ_MODEL','AGENT','TEST_DRIVER')),
     fault_type TEXT NOT NULL,
     scheduled_at TIMESTAMPTZ,
     fired_at TIMESTAMPTZ,
@@ -239,6 +239,7 @@ CREATE TABLE IF NOT EXISTS provider.refund_jobs (
     amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
     currency CHAR(3) NOT NULL,
     idempotency_key_digest TEXT,
+    idempotency_key_version INTEGER CHECK (idempotency_key_version IS NULL OR idempotency_key_version >= 1),
     payload_hash TEXT NOT NULL,
     state TEXT NOT NULL CHECK (state IN ('ACCEPTED','IN_PROGRESS','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT','UNKNOWN')),
     accepted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -252,6 +253,7 @@ CREATE TABLE IF NOT EXISTS provider.idempotency_records (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     provider_scope TEXT NOT NULL,
     idempotency_key_digest TEXT NOT NULL,
+    idempotency_key_version INTEGER NOT NULL DEFAULT 1 CHECK (idempotency_key_version >= 1),
     payload_hash TEXT NOT NULL,
     state TEXT NOT NULL CHECK (state IN ('IN_PROGRESS','COMMITTED','REJECTED')),
     effect_id UUID,
@@ -270,6 +272,7 @@ CREATE TABLE IF NOT EXISTS provider.refund_effects (
     currency CHAR(3) NOT NULL,
     provider_scope TEXT NOT NULL,
     provider_idempotency_key_digest TEXT,
+    provider_idempotency_key_version INTEGER CHECK (provider_idempotency_key_version IS NULL OR provider_idempotency_key_version >= 1),
     provider_payload_hash TEXT NOT NULL,
     provider_operation_id TEXT NOT NULL UNIQUE REFERENCES provider.refund_jobs(provider_operation_id),
     committed_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -291,9 +294,9 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 CREATE TABLE IF NOT EXISTS business.refund_read_model (
     refund_case_id TEXT PRIMARY KEY REFERENCES business.refund_cases(refund_case_id),
-    visible_effect_count INTEGER NOT NULL DEFAULT 0,
-    visible_amount_minor BIGINT NOT NULL DEFAULT 0,
-    visible_status TEXT NOT NULL DEFAULT 'NOT_VISIBLE',
+    visible_effect_count INTEGER NOT NULL DEFAULT 0 CHECK (visible_effect_count >= 0),
+    visible_amount_minor BIGINT NOT NULL DEFAULT 0 CHECK (visible_amount_minor >= 0),
+    visible_status TEXT NOT NULL DEFAULT 'NOT_VISIBLE' CHECK (visible_status IN ('NOT_VISIBLE','VISIBLE','STALE')),
     refreshed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

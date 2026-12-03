@@ -9,6 +9,7 @@
 | `run_id` | 一次测试运行 | Control Plane | 整个 Run | 聚合所有事件/产物 |
 | `logical_action_id` | 一次用户业务意图，如某个退款 Case | Scenario/Agent Adapter/业务测试夹具 | 该逻辑意图及其重试 | 识别“这是同一笔业务意图” |
 | `attempt_id` | 一次执行尝试 | Agent Adapter / Proxy correlation layer | 单次尝试 | 区分重试次数 |
+| `parent_attempt_id` | SDK 内部重试的父 attempt | Proxy correlation layer | 单次 SDK 重试 | 关联 `attempt_origin=CLIENT_SDK` 的父子关系 |
 | `mcp_request_record_id` | 本产品数据库中一条 MCP Request 记录的 UUID | Proxy/Control Plane | 单次记录 | 内部外键与事件关联 |
 | `jsonrpc_request_id` | JSON-RPC request ID（保留字符串/数字原始类型） | MCP Client | 单次协议 request | 协议级匹配；不作为业务幂等身份 |
 | `server_execution_id` | MCP Server handler execution | Reference Server / target adapter | 一次 handler 执行 | 关联服务端执行与协议 request |
@@ -34,7 +35,7 @@ flowchart LR
 
 ## 3. ID 分配规则
 
-- `run_id`：UUIDv7/UUID4 均可，MVP 选 UUIDv7（时间排序）或 UUID4；保持全系统一致。
+- `run_id`：MVP 统一使用 UUIDv7（时间有序）；若所选库不支持 UUIDv7，则全系统统一使用 UUID4，并在 ADR 中记录。不得混用两种版本。
 - `logical_action_id`：在运行前确定，可由 Scenario 创建（例如 `refund_case_id`），不能靠模型每次重试时自由生成。
 - `attempt_id`：每次 `tools/call` 逻辑尝试前创建；同一逻辑动作多次调用时变化。
 - `jsonrpc_request_id`：由 MCP Client 按协议要求生成；保存原始类型和值，不把它转换成 idempotency key。
@@ -64,15 +65,16 @@ flowchart LR
   "event_id": "uuid",
   "run_id": "uuid",
   "sequence_no": 42,
-  "event_type": "mcp.response_stream.closed",
+  "event_type": "proxy.response.completed",
   "occurred_at": "2026-12-03T10:00:00.000Z",
   "observed_at": "2026-12-03T10:00:00.010Z",
   "logical_action_id": "refund-case-001",
-  "attempt_id": "uuid",
+  "attempt_id": "33333333-3333-4333-8333-333333333331",
+  "parent_attempt_id": null,
   "attempt_origin": "CLIENT_SDK",
-  "mcp_request_record_id": "uuid-of-local-request-row",
+  "mcp_request_record_id": "44444444-4444-4444-8444-444444444441",
   "jsonrpc_request_id": 17,
-  "server_execution_id": "uuid-or-null",
+  "server_execution_id": null,
   "effect_id": null,
   "trace_id": "optional",
   "span_id": "optional",
@@ -98,8 +100,8 @@ Correlation Engine 将两轨对齐。若 Agent 每次重试都产生新 Request 
 合同定义 `effect_fields`，计算写效果相关 payload fingerprint：
 
 - 包含：`refund_case_id`、`order_id`、`provider_payment_id`、金额 minor units、币种等会改变业务效果的字段。
-- 排除：`trace_id`、`attempt_id`、时间戳、request ID 等诊断/调用字段。
-- `reason` 等描述字段由业务合同决定是否有业务效果。
+- 排除：`trace_id`、`span_id`、`idempotency_key`、`attempt_id`、时间戳、request ID 等诊断/调用字段。
+- `reason` 等描述字段由业务合同决定是否有业务效果；示例合同将其放入 `ignored_fields`。
 - 金额不得用 float；规范化 JSON 应有明确实现和测试。
 
 Idempotency Key 的业务身份与 payload fingerprint 是两回事：Key 确定“是哪项业务意图”，Fingerprint 确定“该 Key 对应的效果参数是否一致”。

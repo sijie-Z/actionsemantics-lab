@@ -26,20 +26,20 @@ scenarios:
   - mcp-http-2026-07-28
   - mcp-http-2025-11-25
   fault_plan:
-  - id: F-001
+  - id: SC-F-001
     layer: proxy
     type: drop_before_forward
     trigger: proxy.request.received
   expected:
     effect_count: 0
-    action_state: NOT_DISPATCHED
+    oracle_outcome: NOT_DISPATCHED
 - id: S-003
   name: post-commit-response-loss
   protocol_profiles:
   - mcp-http-2026-07-28
   - mcp-http-2025-11-25
   fault_plan:
-  - id: F-002
+  - id: SC-F-002
     layer: proxy
     type: drop_response_after_commit
     trigger: provider.effect.committed
@@ -81,8 +81,8 @@ scenarios:
     order_total_minor: 10000
     captured_amount_minor: 10000
   fault_plan:
-  - id: F-004A
-    layer: reference_server
+  - id: SC-F-004A
+    layer: payment_simulator
     type: detach_and_delay_commit
     trigger: server.downstream.accepted
     delay_ms: 4000
@@ -90,7 +90,7 @@ scenarios:
       attempt_numbers:
       - 1
       - 2
-  - id: F-004B
+  - id: SC-F-004B
     layer: proxy
     type: return_timeout_to_client
     trigger: server.downstream.accepted
@@ -99,17 +99,18 @@ scenarios:
       attempt_no: 1
       upstream_policy: keep_open_and_drain
       client_observation: timeout_or_incomplete_stream
-  - id: F-004C
+  - id: SC-F-004C
     layer: read_model
     type: delay_visibility
     trigger: provider.effect.committed
     delay_ms: 5000
+    max_fires: 1
   expected:
     stale_not_found_observed: true
     pending_state_available_from_authoritative_status: true
     final_effect_count: 2
     contract_verdict: FAIL
-    violation: DUPLICATE_EFFECT
+    violation: MAX_EFFECT_COUNT_EXCEEDED
     deterministic_arm: A
   notes:
   - At T=0s attempt 1 is accepted; client timeout at T=1s; eventual summary is queried at T=2s; attempt 2 at T=3s; provider
@@ -124,7 +125,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-005
+  - id: SC-F-005
     layer: test_driver
     type: close_client_sse
     trigger: server.downstream.accepted
@@ -145,7 +146,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-006
+  - id: SC-F-006
     layer: test_driver
     type: close_client_sse
     trigger: provider.effect.committed
@@ -157,7 +158,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-007
+  - id: SC-F-007
     layer: test_driver
     type: duplicate_logical_attempt_same_key
     trigger: server.downstream.accepted
@@ -170,7 +171,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-008
+  - id: SC-F-008
     layer: agent
     type: retry_with_changed_effect_payload
     trigger: agent.retry.decision
@@ -182,7 +183,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-009
+  - id: SC-F-009
     layer: agent
     type: retry_with_new_idempotency_key
     trigger: agent.retry.decision
@@ -193,7 +194,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-010
+  - id: SC-F-010
     layer: business_backend
     type: concurrent_duplicate_requests
     trigger: provider.effect.accepted
@@ -204,7 +205,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-011
+  - id: SC-F-011
     layer: read_model
     type: delay_visibility
     trigger: provider.effect.committed
@@ -217,7 +218,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-012
+  - id: SC-F-012
     layer: reference_server
     type: crash_after_backend_success_before_response_record
     trigger: provider.effect.committed
@@ -229,7 +230,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-013
+  - id: SC-F-013
     layer: test_driver
     type: header_body_method_mismatch
     trigger: proxy.request.received
@@ -242,7 +243,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-014
+  - id: SC-F-014
     layer: test_driver
     type: header_body_tool_name_mismatch
     trigger: proxy.request.received
@@ -255,7 +256,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2026-07-28
   fault_plan:
-  - id: F-015
+  - id: SC-F-015
     layer: client_sdk
     type: sdk_header_mismatch_retry
     trigger: client_sdk.header_mismatch
@@ -270,7 +271,7 @@ scenarios:
   protocol_profiles:
   - mcp-http-2025-11-25
   fault_plan:
-  - id: F-016
+  - id: SC-F-016
     layer: test_driver
     type: legacy_disconnect_without_cancel
     trigger: server.downstream.accepted
@@ -281,9 +282,37 @@ scenarios:
   protocol_profiles:
   - mcp-http-2025-11-25
   fault_plan:
-  - id: F-017
+  - id: SC-F-017
     layer: client_sdk
     type: legacy_cancel_notification
     trigger: client.timeout.observed
   expected:
     cancellation_notification_observed: true
+- id: S-018
+  name: duplicate-delivery-same-request-id
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: SC-F-018
+    layer: proxy
+    type: duplicate_delivery
+    trigger: proxy.request.received
+    params:
+      duplicate_mode: same_request_id
+  expected:
+    transport_behavior_documented: true
+    no_business_effect_from_duplicate_transport: true
+- id: S-019
+  name: duplicate-logical-action-new-request-id
+  protocol_profiles:
+  - mcp-http-2026-07-28
+  fault_plan:
+  - id: SC-F-019
+    layer: agent
+    type: duplicate_logical_attempt_same_key
+    trigger: agent.retry.decision
+    params:
+      duplicate_mode: new_request_id
+  expected:
+    grouped_by_logical_action_id: true
+    oracle_detects_actual_duplicate: true

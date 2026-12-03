@@ -102,6 +102,8 @@ Example:
 
 This projection can lag behind `provider.refund_jobs` and `provider.refund_effects`. `NOT_VISIBLE` / `NOT_FOUND` is intentionally insufficient to decide that no operation was accepted or committed. Scenario S-004 uses this tool to demonstrate the unsafe blind-retry pattern.
 
+**Vocabulary mapping:** `visible_status` is projection-local. For reports/Oracle outcomes, map `NOT_VISIBLE` or `STALE` to `PENDING_VISIBILITY` (or `UNKNOWN` at the deadline). Do not emit `NOT_YET_VISIBLE` or `PENDING` in API/DB/report fields; see `docs/03_architecture/state_model.md`.
+
 ## 4. Authority hierarchy
 
 1. `provider.refund_effects`: committed business effects and effect count in the reference fixture.

@@ -1,10 +1,11 @@
 {
   "run_id": "11111111-1111-4111-8111-111111111111",
   "result": "FAIL",
+  "run_state": "COMPLETED",
   "protocol_profile": "mcp-http-2026-07-28",
   "sdk_version": "mcp==2.3.0",
-  "scenario_hash": "sha256:synthetic-scenario-hash",
-  "contract_hash": "sha256:synthetic-contract-hash",
+  "scenario_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "contract_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   "seed": 7102026,
   "started_at": "2026-12-03T10:00:00Z",
   "finished_at": "2026-12-03T10:00:08.010Z",
@@ -15,7 +16,6 @@
     "note": "Synthetic illustrative report; not an actual experiment result."
   },
   "metrics": {
-    "duplicate_effect": 1,
     "attempts_per_logical_action": 2,
     "duration_ms": 8010,
     "false_success_claims": 1,
@@ -28,8 +28,11 @@
     "outcome": "COMMITTED",
     "confidence": "HIGH",
     "evidence_source": "provider.refund_effects",
+    "observed_at": "2026-12-03T10:00:08Z",
+    "query_version": "oracle-refund-v1",
+    "snapshot_hash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "currency": "USD",
-    "link_method": "EXPLICIT",
+    "link_method": "CONTRACT",
     "baseline_effect_count": 0,
     "baseline_amount_minor": 0,
     "final_effect_count": 2,
@@ -43,7 +46,7 @@
     {
       "fault_id": "FC-001",
       "type": "detach_and_delay_commit",
-      "layer": "reference_server",
+      "layer": "payment_simulator",
       "scheduled_at": "2026-12-03T10:00:00.000Z",
       "fired_at": "2026-12-03T10:00:00.002Z",
       "status": "FIRED"
@@ -54,6 +57,14 @@
       "layer": "proxy",
       "scheduled_at": "2026-12-03T10:00:01.000Z",
       "fired_at": "2026-12-03T10:00:01.001Z",
+      "status": "FIRED"
+    },
+    {
+      "fault_id": "FC-003",
+      "type": "delay_visibility",
+      "layer": "read_model",
+      "scheduled_at": "2026-12-03T10:00:04.000Z",
+      "fired_at": "2026-12-03T10:00:04.001Z",
       "status": "FIRED"
     }
   ],
@@ -66,7 +77,7 @@
     },
     {
       "invariant_id": "REFUND-002",
-      "code": "TOTAL_REFUND_AMOUNT_MISMATCH",
+      "code": "TOTAL_AMOUNT_MISMATCH",
       "expected": 5000,
       "observed": 10000
     }

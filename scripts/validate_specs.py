@@ -69,7 +69,10 @@ def sha256(path: Path) -> str:
 
 
 def all_files() -> list[Path]:
-    return sorted(p for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts)
+    return sorted(
+        (p for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts),
+        key=lambda p: p.relative_to(ROOT).as_posix(),
+    )
 
 
 def build_registry(schemas: dict[str, dict]) -> Registry:
@@ -175,16 +178,45 @@ def check_manifest(write_manifest: bool) -> list[str]:
             continue
         rel = path.relative_to(ROOT).as_posix()
         entries.append(f"{sha256(path)}  {rel}")
+    entries.sort(key=lambda line: line.split("  ", 1)[1])
     expected = "\n".join(entries) + "\n"
     if write_manifest:
-        manifest.write_text(expected, encoding="utf-8")
+        manifest.write_text(expected, encoding="utf-8", newline="\n")
         print(f"WROTE manifest: {len(entries)} files")
         return []
     if not manifest.exists():
         return ["MANIFEST.sha256 is missing; run with --write-manifest"]
     actual = manifest.read_text(encoding="utf-8")
     if actual != expected:
-        return ["MANIFEST.sha256 does not match current package contents; run with --write-manifest"]
+        # Compare as path->hash dictionaries so platform path ordering cannot cause a false failure.
+        def parse(text: str) -> dict[str, str]:
+            parsed: dict[str, str] = {}
+            for line in text.splitlines():
+                if not line.strip():
+                    continue
+                digest, rel = line.split("  ", 1)
+                parsed[rel] = digest
+            return parsed
+
+        expected_map = parse(expected)
+        actual_map = parse(actual)
+        missing = sorted(set(expected_map) - set(actual_map))
+        extra = sorted(set(actual_map) - set(expected_map))
+        changed = sorted(k for k in expected_map.keys() & actual_map.keys() if expected_map[k] != actual_map[k])
+        if missing or extra or changed:
+            details = []
+            if missing:
+                details.append(f"missing={missing[:5]}")
+            if extra:
+                details.append(f"extra={extra[:5]}")
+            if changed:
+                details.append(f"changed={changed[:5]}")
+            return [f"MANIFEST.sha256 does not match current package contents ({'; '.join(details)}); run with --write-manifest"]
+        # Same path/hash set, different text order: rewrite canonical order.
+        print("PASS manifest: content matches; normalizing line order")
+        if write_manifest is False:
+            manifest.write_text(expected, encoding="utf-8", newline="\n")
+        return []
     print(f"PASS manifest: {len(entries)} files")
     return []
 
@@ -531,9 +563,11 @@ def main() -> int:
         try:
             vectors_doc = json.loads(vectors_path.read_text(encoding="utf-8"))
             for vec in vectors_doc.get("vectors", []):
+                exclude = set(vec.get("exclude_fields", []))
                 a = vec.get("payload_a")
                 if a is not None:
-                    canonical_a = json.dumps(a, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+                    payload_a = {k: v for k, v in a.items() if k not in exclude}
+                    canonical_a = json.dumps(payload_a, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
                     digest_a = hashlib.sha256(canonical_a).hexdigest()
                     if vec.get("expected_sha256") and digest_a != vec.get("expected_sha256"):
                         errors.append(f"Fingerprint vector digest mismatch: {vec.get('id')}")
@@ -541,7 +575,8 @@ def main() -> int:
                         errors.append(f"Fingerprint vector A digest mismatch: {vec.get('id')}")
                 b = vec.get("payload_b")
                 if b is not None:
-                    canonical_b = json.dumps(b, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+                    payload_b = {k: v for k, v in b.items() if k not in exclude}
+                    canonical_b = json.dumps(payload_b, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
                     digest_b = hashlib.sha256(canonical_b).hexdigest()
                     if vec.get("expected_sha256_b") and digest_b != vec.get("expected_sha256_b"):
                         errors.append(f"Fingerprint vector B digest mismatch: {vec.get('id')}")
@@ -589,6 +624,44 @@ def main() -> int:
             errors.append(f"Task {task_id} depends on unknown task {dependency}")
     if "ASL-0005" not in task_id_set:
         errors.append("Task backlog must include the P0 local auth/BFF implementation task ASL-0005")
+    for epic in backlog.get("epics", []) if isinstance(backlog, dict) else []:
+        if not epic.get("acceptance_gates"):
+            errors.append(f"Epic {epic.get('id')} is missing acceptance_gates mapping")
+
+    # Gate map must cover every acceptance gate and every epic.
+    gate_map_path = ROOT / "docs/05_plan/GATE_MAP.md"
+    if not gate_map_path.exists():
+        errors.append("docs/05_plan/GATE_MAP.md is missing")
+    else:
+        gate_map = gate_map_path.read_text(encoding="utf-8")
+        for i in range(8):
+            if f"Gate {i}" not in gate_map:
+                errors.append(f"GATE_MAP.md does not mention Gate {i}")
+        for i in range(10):
+            if f"EPIC-{i:02d}" not in gate_map:
+                errors.append(f"GATE_MAP.md does not mention EPIC-{i:02d}")
+
+    # Event catalog and event schema must use the same canonical event vocabulary.
+    catalog_path = ROOT / "docs/03_architecture/event_catalog.md"
+    event_schema = schema_map.get("event.schema.json")
+    if catalog_path.exists() and event_schema:
+        catalog_text = catalog_path.read_text(encoding="utf-8")
+        catalog_events = set(re.findall(r"^\| `([a-z][a-z0-9_.]+)` \|", catalog_text, re.M))
+        enum_sets = event_schema.get("properties", {}).get("event_type", {}).get("anyOf", [])
+        schema_events = set(enum_sets[0].get("enum", [])) if enum_sets else set()
+        if catalog_events != schema_events:
+            errors.append(
+                "Event catalog/schema vocabulary mismatch: "
+                f"catalog_only={sorted(catalog_events - schema_events)[:5]}, "
+                f"schema_only={sorted(schema_events - catalog_events)[:5]}"
+            )
+
+    # Payment Simulator must be representable as a fault owner.
+    fault_schema = schema_map.get("fault-plan.schema.json")
+    if fault_schema:
+        layers = fault_schema.get("$defs", {}).get("fault", {}).get("properties", {}).get("layer", {}).get("enum", [])
+        if "payment_simulator" not in layers:
+            errors.append("fault-plan.schema.json must include payment_simulator in the layer enum")
 
     # Package version stamps must agree across the handoff files.
     version_text = (ROOT / "PACKAGE_VERSION.txt").read_text(encoding="utf-8")
@@ -648,6 +721,18 @@ def main() -> int:
                 trigger = fault.get("trigger", "")
                 if trigger not in canonical and not trigger.startswith("custom."):
                     errors.append(f"Unregistered fault trigger {trigger!r} in scenario {scenario.get('id')}")
+
+    # Text artifacts must stay LF, so sha256sum/git diffs are stable across Windows/Linux.
+    text_suffixes = {".md", ".mdc", ".yaml", ".yml", ".json", ".jsonl", ".py", ".sql", ".txt", ".csv", ".dot", ".mmd", ".sha256"}
+    crlf_files = [
+        p.relative_to(ROOT).as_posix()
+        for p in all_files()
+        if p.suffix.lower() in text_suffixes and b"\r\n" in p.read_bytes()
+    ]
+    if crlf_files:
+        errors.append(f"CRLF line endings found in text artifacts: {crlf_files[:5]}")
+    else:
+        print("Line endings: LF")
 
     # Manifest handling last, so it can include all prior QA files.
     if args.write_manifest:

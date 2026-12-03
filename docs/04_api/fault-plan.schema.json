@@ -20,7 +20,9 @@
       "properties": {
         "id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^(PM-F|SC-F|FC)-[A-Za-z0-9-]+$",
+          "description": "Namespaced fault id: PM-F-* protocol matrix, SC-F-* scenario catalog, FC-* scenario instance."
         },
         "layer": {
           "type": "string",
@@ -29,6 +31,7 @@
             "client_sdk",
             "proxy",
             "reference_server",
+            "payment_simulator",
             "business_backend",
             "read_model",
             "agent",
@@ -62,7 +65,13 @@
         "trigger": {
           "type": "string",
           "minLength": 1,
-          "description": "Named event/barrier, such as server.downstream.accepted or provider.effect.committed."
+          "pattern": "^[a-z][a-z0-9_.-]*$",
+          "description": "Named event/barrier from event_catalog.md, or custom.<owner>.<event>, such as server.downstream.accepted or provider.effect.committed."
+        },
+        "max_fires": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Required when more than one matching trigger event can occur; caps the number of injections."
         },
         "at_ms": {
           "type": "integer",

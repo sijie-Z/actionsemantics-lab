@@ -28,7 +28,23 @@
         "PASS",
         "FAIL",
         "UNKNOWN",
-        "ERROR"
+        "ERROR",
+        "CANCELLED"
+      ]
+    },
+    "run_state": {
+      "type": "string",
+      "enum": [
+        "QUEUED",
+        "PREPARING",
+        "RUNNING",
+        "CANCEL_REQUESTED",
+        "FINALIZING",
+        "COMPLETED",
+        "FAILED",
+        "UNKNOWN",
+        "ERROR",
+        "CANCELLED"
       ]
     },
     "protocol_profile": {
@@ -41,10 +57,12 @@
       ]
     },
     "scenario_hash": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
     },
     "contract_hash": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
     },
     "seed": {
       "type": "integer",
@@ -114,6 +132,20 @@
         },
         "evidence_source": {
           "type": "string"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Time of the final authoritative observation."
+        },
+        "query_version": {
+          "type": "string",
+          "description": "Oracle query/adapter version used for the verdict."
+        },
+        "snapshot_hash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "Hash of the final authoritative snapshot."
         },
         "currency": {
           "type": [
@@ -251,11 +283,32 @@
       "properties": {
         "fault_id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^(PM-F|SC-F|FC)-[A-Za-z0-9-]+$"
         },
         "type": {
           "type": "string",
-          "minLength": 1
+          "enum": [
+            "drop_before_forward",
+            "return_timeout_to_client",
+            "drop_response_after_commit",
+            "close_client_sse",
+            "detach_and_delay_commit",
+            "delay_visibility",
+            "duplicate_delivery",
+            "concurrent_attempt",
+            "crash_after_commit",
+            "duplicate_logical_attempt_same_key",
+            "retry_with_changed_effect_payload",
+            "retry_with_new_idempotency_key",
+            "concurrent_duplicate_requests",
+            "crash_after_backend_success_before_response_record",
+            "header_body_method_mismatch",
+            "header_body_tool_name_mismatch",
+            "sdk_header_mismatch_retry",
+            "legacy_disconnect_without_cancel",
+            "legacy_cancel_notification"
+          ]
         },
         "layer": {
           "type": "string",
@@ -264,6 +317,7 @@
             "client_sdk",
             "proxy",
             "reference_server",
+            "payment_simulator",
             "business_backend",
             "read_model",
             "agent",
@@ -325,7 +379,8 @@
         },
         "code": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^(MAX_EFFECT_COUNT_EXCEEDED|TOTAL_AMOUNT_MISMATCH|CURRENCY_MISMATCH|FIELD_MISMATCH|MISSING_IDEMPOTENCY_KEY|IDEMPOTENCY_KEY_PAYLOAD_MISMATCH|EVIDENCE_INSUFFICIENT|CORRELATION_UNKNOWN|custom\\.[a-z0-9][a-z0-9_.-]*)$"
         },
         "expected": {},
         "observed": {},

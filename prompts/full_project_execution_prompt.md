@@ -10,7 +10,7 @@ ActionSemantics Lab 是 **MCP Stateful-Write Lifecycle & Commit-Boundary Testing
 
 ## 总体执行方式
 
-按 `docs/05_plan/task_backlog.yaml` 的 EPIC 和 `docs/05_plan/acceptance_gates.md` 的 Gate 顺序完成。一个 Gate 通过前不要开始依赖它的后续大型模块。你可以继续处理下一个 Gate，但每个 Gate 完成后必须先提交 Git commit 并更新 `docs/IMPLEMENTATION_STATUS.md`。
+按 `docs/05_plan/GATE_MAP.md` 和 `docs/05_plan/acceptance_gates.md` 的 Gate 顺序完成；`task_backlog.yaml` 的 EPIC 只是工作分解。一个 Gate 通过前不要开始依赖它的后续大型模块。**每个 Gate 完成后必须停下，等监督方读回验收并确认证据；不要自行进入下一个 Gate。** 每次完成后提交 Git commit 并更新 `docs/IMPLEMENTATION_STATUS.md`。
 
 ### Phase 0 — Verify assumptions
 
@@ -18,7 +18,7 @@ ActionSemantics Lab 是 **MCP Stateful-Write Lifecycle & Commit-Boundary Testing
 2. 验证 2026-07-28 Streamable HTTP。
 3. 验证 2025-11-25 legacy path；若官方 SDK 有限制，准确记录，不自行手搓整个协议栈。
 4. 实测 SSE close、client disconnect、upstream abort、server cancellation 之间的行为。
-5. 建立竞争产品 parity sheet，至少对照 Agent Effects Testkit、CATT、MCP Failure Lab 和 AgentCheck。
+5. 建立竞争产品 parity sheet，至少对照 Agent Effects Testkit、CATT、MCP Failure Lab 和 AgentCheck；这是 Gate 0 后的 early probe（ASL-0007），不是等到 M7 才做。
 6. 若最新竞品已完成本项目定义的全部关键链路，暂停产品差异化主张并提出重新定位报告。
 
 ### Phase 1 — Reference business environment

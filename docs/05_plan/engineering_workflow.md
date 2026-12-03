@@ -13,11 +13,21 @@
 7. 更新 `docs/IMPLEMENTATION_STATUS.md`，附命令、结果、commit 或测试日志路径。
 8. 输出剩余风险和未完成项。
 
-若当前 Agent 工具支持 Git branch/worktree，按 Epic 建分支；否则每个里程碑至少创建 Git commit。
+## 1.1 Git Flow and issue→PR rule
+
+- 分支模型：`main`（可发布，保护）、`develop`（集成，保护）、`feature/ASL-XXXX-slug`（一个 issue 一个分支）、`release/vX.Y.Z`（develop→main，打 tag，再回 develop）、`hotfix/ASL-XXXX-slug`（main→main+develop）。
+- 一个 issue 对应一个 PR；PR 标题带 issue 编号，正文必须 `Closes #<issue>`。
+- feature→develop 用 squash merge；release/hotfix→main 用 merge commit + annotated tag。
+- 禁止直接 push `main`/`develop`；禁止 force-push 共享分支。
+- PR 必须全绿：lint、typecheck、unit、integration、protocol、fault-deterministic、e2e smoke、security、contract validation，以及 CodeQL、dependency review、secret scanning、AI review；所有 conversation resolved。
+- 每个 PR 必须附验收命令、输出摘要、证据路径；没有证据不算完成。
+- 详细门禁与 Supervisor×Executor 流程见仓库根 `_orchestrate/02_开发执行方案_GitFlow_Supervisor.md`（编排目录，不属于产品运行时）。
+
+若当前 Agent 工具支持 Git branch/worktree，按 issue 建分支；否则每个 issue 至少创建一个独立 commit，并仍走 PR 流程。
 
 ## 2. 先写测试再实现核心语义
 
-这些模块必须先写失败测试：
+这些模块必须先写失败测试（UI-only 工作可以测试与实现并行，但核心语义不行）：
 
 - header/body consistency；
 - cancellation vs commit phase distinction；
@@ -69,6 +79,8 @@ Next dependency:
 - 先记录冲突和来源链接，创建 ADR 或 issue。
 - 不自行“猜一个兼容行为”。
 - 更新协议矩阵、测试与文档后再继续。
+- 包内文档冲突时，优先级为：`docs/05_plan/acceptance_gates.md` + `GATE_MAP.md` > `docs/05_plan/contract_freeze_2026-12-03.md` > `state_model.md` > PRD > 其他文档。
+- 每个 Gate 完成后停下，等监督方读回验收；不得自行跨 Gate。
 
 
 ## Local auth and DB grants are implementation gates

@@ -8,14 +8,16 @@
 
 | Milestone | 周期参考 | 主要交付 | Exit Gate |
 |---|---|---|---|
-| M0 Technical Spike | 2–3 天 | MCP SDK、双协议、SSE Proxy/cancel 行为验证 | 正常调用与 cancel 观察可复现 |
-| M1 Reference Sandbox | 第 1 周 | Refund/Payment simulator、Oracle、MCP Server | 一次退款能由独立 Oracle 读出 |
-| M2 Protocol Proxy | 第 2 周 | HTTP/SSE Proxy、protocol profiles、header/body validation | 无故障透传和断流测试通过 |
-| M3 Fault & Contract Engine | 第 3–4 周 | Fault Scheduler、Effect Contract、idempotency rules、Late Commit | 关键故障可固定 Seed 重放 |
-| M4 Correlation & Agent | 第 5 周 | IDs、Trace、Scripted + Real LLM lane | Agent/MCP/Backend 三轨关联 |
-| M5 UI & Reports | 第 6–7 周 | 三核心视图、JSON/HTML/JUnit、Replay | 新用户能完成端到端旅程 |
-| M6 CI & Hardening | 第 8 周 | Docker Compose、GitHub Actions、Security gates | 全新环境一键启动、回归通过 |
-| M7 Benchmark & Launch | 第 9–10 周 | 结果报告、只读 Demo、文档、release | 公共展示不需要 API Key |
+| M0 Technical Spike | 2–3 天 | MCP SDK、双协议、SSE/cancel、最小透明 Proxy | Gate 0 |
+| M1 Reference Sandbox | 第 1 周 | Refund/Payment simulator、Oracle、MCP Server | Gate 1 |
+| M2 Protocol Proxy | 第 2 周 | HTTP/SSE Proxy、protocol profiles、header/body validation | Gate 2 |
+| M3 Fault Engine | 第 3 周 | Fault Scheduler、四类 P0 故障、Late Commit | Gate 2 |
+| M4 Contract + Correlation | 第 4–5 周 | Effect Contract、Contract Evaluator、IDs、事件 | Gate 3 + Gate 4 |
+| M5 UI & Reports | 第 6–7 周 | 三核心视图、JSON/HTML/JUnit、Replay、Worker | Gate 5 |
+| M6 CI & Hardening | 第 8 周 | Docker Compose、GitHub Actions、Security gates | Gate 6 |
+| M7 Benchmark & Launch | 第 9–10 周 | 结果报告、只读 Demo、文档、release | Gate 7 |
+
+> Gate 的权威定义在 `acceptance_gates.md` + `GATE_MAP.md`。本表只给周期参考；Real LLM lane 是 P1 观察项，不是 Exit Gate。
 
 ## 每周详细工作
 
@@ -67,8 +69,8 @@
 ### Week 5 — Agent Adapter + Correlation
 
 **Epic:** EPIC-05
-- Scripted Agent adapter。
-- One Real LLM Agent adapter。
+- Scripted Agent adapter（必须）。
+- One Real LLM Agent adapter（P1 可选观察项，不是 Gate 条件）。
 - logical action / attempt / MCP request / server execution / effect IDs。
 - trace_id/span_id optional bridge。
 - record agent final claim without using it as Oracle.
@@ -119,7 +121,8 @@
 
 ## 范围锁定规则
 
-- 每个 Epic 先完成 P0，再考虑 P1。
+- 每个 Epic 先完成 P0，再考虑 P1；P1 不得被当作 Gate 证据直到完成。
+- 一个 issue 一个 PR；PR 必须全绿（lint/unit/integration/protocol/e2e/security/contract + 机器人检查）才能 merge。
 - 新功能必须回答：是否帮助测试协议生命周期与业务提交语义一致性？
 - 新依赖必须有 ADR，并说明为什么不能复用现有组件。
 - 新的 Agent Framework 不能在 M5 之前加入。

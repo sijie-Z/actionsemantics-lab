@@ -1,5 +1,7 @@
 # 7-Day PoC Plan — Prove the Core, Not the UI
 
+> **Scope freeze (2026-12-03):** This is a **pre-Gate compression track** covering Gate 0–2 facts. Real LLM (Day 6 Lane B), the three-view UI, full reports and formal competitor Gate 7 are **not** PoC exit criteria. If time is constrained, run Day 0–4 plus the Day 7 parity probe, then map back to `GATE_MAP.md`. The formal acceptance language is `acceptance_gates.md`.
+
 ## Objective
 
 验证 ActionSemantics 的关键产品假设：**可以把 MCP Streamable HTTP 请求生命周期中的断连/取消，与 MCP Server/Business Backend 的 commit phase 对齐，并由独立 Oracle 判断真实效果。**
@@ -98,8 +100,8 @@ Acceptance:
 
 ## Day 6 — Two Lanes + 2×2 deterministic experiment
 
-Lane A: Scripted Agent（固定 retry/query policy）。
-Lane B: One real LLM Agent（明确模型名/版本/温度/预算/工具 Schema；API Key 由开发者自行配置）。
+Lane A: Scripted Agent（固定 retry/query policy，必须完成）。
+Lane B: One real LLM Agent（P1 可选观察项；明确模型名/版本/温度/预算/工具 Schema；API Key 由开发者自行配置；不作为 PoC 通过条件）。
 
 2×2 controlled service strategy:
 - A: no downstream stable key + blind retry.

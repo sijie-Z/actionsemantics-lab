@@ -44,6 +44,20 @@ GRANT asl_business_writer TO asl_business_login;
 GRANT asl_payment_writer TO asl_payment_login;
 GRANT asl_oracle_ro TO asl_oracle_login;
 
+-- Reset role attributes and remove cross-role memberships left by earlier local runs.
+ALTER ROLE asl_control_rw NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE asl_business_writer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE asl_payment_writer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE asl_oracle_ro NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE asl_control_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE asl_business_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE asl_payment_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE asl_oracle_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+REVOKE asl_payment_writer FROM asl_control_login, asl_business_login, asl_oracle_login;
+REVOKE asl_control_rw FROM asl_business_login, asl_payment_login, asl_oracle_login;
+REVOKE asl_business_writer FROM asl_control_login, asl_payment_login, asl_oracle_login;
+REVOKE asl_oracle_ro FROM asl_control_login, asl_business_login, asl_payment_login;
+
 -- Remove any broader direct grants left on LOGIN roles by a previous local run. Effective
 -- application permissions are inherited only from the four narrow NOLOGIN group roles above.
 REVOKE ALL PRIVILEGES ON SCHEMA control, business, provider FROM
@@ -95,13 +109,17 @@ GRANT SELECT, INSERT ON
 TO asl_control_rw;
 -- Current schema uses UUID defaults and defines no sequences. Do not grant blanket
 -- sequence access; if a migration introduces a sequence, grant that exact sequence only.
--- New tables default to read-only until an explicit grant is reviewed and added here.
+-- Default privileges are fail-closed. Revoke any stale default ACL before granting SELECT.
+ALTER DEFAULT PRIVILEGES IN SCHEMA control REVOKE ALL ON TABLES FROM asl_control_rw;
+ALTER DEFAULT PRIVILEGES IN SCHEMA control REVOKE ALL ON SEQUENCES FROM asl_control_rw;
 ALTER DEFAULT PRIVILEGES IN SCHEMA control GRANT SELECT ON TABLES TO asl_control_rw;
 
 -- Reference MCP Server's local business records. It cannot write the provider ledger.
 GRANT USAGE ON SCHEMA business TO asl_business_writer;
 GRANT SELECT, INSERT, UPDATE ON business.orders, business.refund_cases TO asl_business_writer;
 GRANT SELECT ON business.refund_read_model TO asl_business_writer;
+ALTER DEFAULT PRIVILEGES IN SCHEMA business REVOKE ALL ON TABLES FROM asl_business_writer;
+ALTER DEFAULT PRIVILEGES IN SCHEMA business REVOKE ALL ON SEQUENCES FROM asl_business_writer;
 ALTER DEFAULT PRIVILEGES IN SCHEMA business GRANT SELECT ON TABLES TO asl_business_writer;
 
 -- Payment Simulator owns provider-side effects and provider-side idempotency.
@@ -115,6 +133,8 @@ GRANT SELECT, INSERT ON provider.refund_effects TO asl_payment_writer;
 -- Current reference schemas use UUID defaults and define no sequences. Payment Simulator
 -- receives no sequence privileges; future sequence access must be granted per exact object.
 GRANT SELECT, INSERT, UPDATE ON business.refund_read_model TO asl_payment_writer;
+ALTER DEFAULT PRIVILEGES IN SCHEMA provider REVOKE ALL ON TABLES FROM asl_payment_writer;
+ALTER DEFAULT PRIVILEGES IN SCHEMA provider REVOKE ALL ON SEQUENCES FROM asl_payment_writer;
 ALTER DEFAULT PRIVILEGES IN SCHEMA provider GRANT SELECT ON TABLES TO asl_payment_writer;
 
 -- Oracle is deliberately read-only. It can inspect durable provider job state, authoritative
@@ -128,3 +148,10 @@ GRANT SELECT ON business.refund_cases, business.refund_read_model TO asl_oracle_
 
 -- Default privileges are scoped to the role that runs migrations. Production bootstrap must
 -- configure default privileges for its dedicated migration owner and explicitly review grants.
+--
+-- Known local single-user limitations (documented, not hidden):
+--   * no RLS: control roles can read all projects; project_id is not a security boundary.
+--   * asl_control_rw can INSERT evidence rows and UPDATE control.runs.result; append-only
+--     prevents UPDATE/DELETE of evidence but does not make evidence tamper-proof.
+--   * retention/purge is owner-operated; no application DELETE role exists.
+-- These are accepted for the local single-user MVP and must be revisited before shared use.

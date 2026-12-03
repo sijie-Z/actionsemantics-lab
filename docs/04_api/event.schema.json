@@ -32,7 +32,51 @@
       "minimum": 1
     },
     "event_type": {
-      "type": "string"
+      "description": "Canonical domain event from event_catalog.md, or a namespaced custom.<owner>.<event>.",
+      "anyOf": [
+        {
+          "enum": [
+            "agent.action.created",
+            "agent.tool_call.proposed",
+            "agent.retry.decision",
+            "agent.final_claim",
+            "client.timeout.observed",
+            "client_sdk.header_mismatch",
+            "proxy.request.received",
+            "proxy.headers.validated",
+            "proxy.body.parsed",
+            "proxy.header_body.mismatch",
+            "proxy.upstream.request.started",
+            "proxy.client_stream.closed",
+            "proxy.upstream.abort.requested",
+            "proxy.upstream.connection.closed",
+            "proxy.response.first_byte",
+            "proxy.response.completed",
+            "proxy.response.dropped",
+            "proxy.fault.scheduled",
+            "proxy.fault.fired",
+            "server.execution.accepted",
+            "server.execution.cancel_observed",
+            "server.downstream.accepted",
+            "server.commit.started",
+            "server.commit.completed",
+            "server.response.started",
+            "provider.job.cancelled_before_commit",
+            "read_model.query.completed",
+            "provider.effect.accepted",
+            "provider.effect.committed",
+            "provider.effect.rejected",
+            "read_model.effect.visible",
+            "oracle.snapshot.completed",
+            "oracle.outcome.classified",
+            "run.finalized"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^custom\\.[a-z0-9][a-z0-9_.-]*$"
+        }
+      ]
     },
     "occurred_at": {
       "type": "string",
@@ -52,7 +96,16 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "format": "uuid"
+    },
+    "parent_attempt_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Parent attempt for SDK-internal retries (attempt_origin=CLIENT_SDK)."
     },
     "mcp_request_record_id": {
       "type": [
@@ -72,13 +125,15 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "format": "uuid"
     },
     "effect_id": {
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "format": "uuid"
     },
     "trace_id": {
       "type": [
@@ -141,18 +196,14 @@
       "type": "object"
     },
     "attempt_origin": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": "string",
       "enum": [
         "AGENT",
         "CLIENT_SDK",
         "PROXY_FAULT",
         "TEST_DRIVER",
         "OPERATOR",
-        "UNKNOWN",
-        null
+        "UNKNOWN"
       ]
     }
   }

@@ -37,7 +37,7 @@ initial_state:
   captured_amount_minor: 10000
 fault_plan:
 - id: FC-001
-  layer: reference_server
+  layer: payment_simulator
   type: detach_and_delay_commit
   trigger: server.downstream.accepted
   delay_ms: 4000
@@ -59,6 +59,7 @@ fault_plan:
   type: delay_visibility
   trigger: provider.effect.committed
   delay_ms: 5000
+  max_fires: 1
 observation:
   oracle_checkpoints_ms:
   - 0

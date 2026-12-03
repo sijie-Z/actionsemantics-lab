@@ -201,7 +201,7 @@ ActionSemantics Lab 是一款面向 MCP Server 开发者、AI 平台工程师和
 | FR-011 | 捕获并校验 `MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name`，以及适用的 `Mcp-Param-*`（现代协议） | P0 | Header/Body 不一致按 -32020 / HTTP 400 处理；Base64 sentinel 正确解码 |
 | FR-012 | 捕获协议版本、JSON-RPC ID、method/tool 和时间戳 | P0 | 事件完整且脱敏，记录实际协议版本 |
 | FR-013 | 支持 2026-07-28 请求级 SSE 关闭/取消测试 | P0 | 确认下游断开对上游请求与 Server handler 的实际影响 |
-| FR-014 | 支持 2025-11-25 的旧版 Session/cancellation 行为测试 | P1 | 至少覆盖一个旧版客户端流程；不将其语义套用到新协议 |
+| FR-014 | 支持 2025-11-25 的旧版 Session/cancellation 行为测试 | P0 | 至少覆盖一个旧版客户端流程；不将其语义套用到新协议；SDK 不支持时记录可复现 limitation |
 | FR-015 | 保持无故障路径透明性 | P0 | 不改变请求 Body、业务参数和响应语义 |
 | FR-016 | 记录代理是否传播取消、上游是否仍完成执行 | P0 | 区分 attempted / observed / effective / unknown；modern/legacy 分开 |
 | FR-017 | stdio 代理 | P2 | MVP 不要求；后续 ADR 决定 |
@@ -263,7 +263,7 @@ ActionSemantics Lab 是一款面向 MCP Server 开发者、AI 平台工程师和
 | FR-063 | HTML/JSON 报告 | P0 | 可下载与脱敏 |
 | FR-064 | Replay 固定故障计划 | P0 | 在全新测试状态上回放 |
 | FR-065 | Replay 防止真实副作用外溢 | P0 | 只允许 registered sandbox |
-| FR-066 | JUnit XML / Pytest case export | P1 | 可运行回归用例 |
+| FR-066 | JUnit XML / Pytest case export | P0 | 可运行回归用例（Gate 5 要求） |
 | FR-067 | GitHub Actions 示例 | P1 | 仅运行本地 Reference Fixture 或明确授权的 staging |
 | FR-068 | Static read-only Online Demo | P1 | 预录数据、无用户 API Key、无真实工具调用 |
 
@@ -272,9 +272,9 @@ ActionSemantics Lab 是一款面向 MCP Server 开发者、AI 平台工程师和
 | ID | 需求 | 优先级 | 验收 |
 |---|---|---:|---|
 | FR-070 | Deterministic Agent Adapter | P0 | 不需要模型 Key，执行固定策略 |
-| FR-071 | 一个 Real LLM Agent Adapter | P1 | 用户自行配置 Key，预算和超时可控 |
+| FR-071 | 一个 Real LLM Agent Adapter | P1 | 用户自行配置 Key，预算和超时可控；P1 观察项，不作为 Gate 通过条件 |
 | FR-072 | 允许比较不同 Client / Agent Profile | P1 | profile/版本显式记录 |
-| FR-073 | Locus Adapter | P2 | 作为外部被测对象，不复制其 Runtime |
+| FR-073 | Locus Adapter | P2 | 仅研究对照；v1 不实现，不复制其 Runtime |
 
 ---
 
@@ -306,11 +306,11 @@ ActionSemantics Lab 是一款面向 MCP Server 开发者、AI 平台工程师和
 ### 8.1 MVP 必须完成
 
 - 一套本地 Commerce/Refund Reference Sandbox。
-- 一个 MCP Server，提供 `issue_refund` 和 `get_refund_status`。
+- 一个 MCP Server，提供 `issue_refund`、`get_refund_status` 和最终一致读模型 `get_refund_summary`。
 - Python MCP SDK v2 client/server，先锁定一个已验证版本。
 - Streamable HTTP 代理，覆盖 2026-07-28 主路径和 2025-11-25 兼容测试路径。
-- 三类核心故障：Gateway Cancellation、Post-Commit Response Loss、Detached Late Commit + Read Lag。
-- Effect Contract、独立 Postgres Oracle、5–6 级事件关联 ID。
+- 四类核心故障：Before Dispatch、Gateway Cancellation、Post-Commit Response Loss、Detached Late Commit + Read Lag。
+- Effect Contract、独立 Postgres Oracle、6 级事件关联 ID。
 - Deterministic Agent + 一个可选真实 LLM Agent。
 - 三个核心 UI 视图：Scenario & Contract Lab、Three-Lane Timeline、Reliability Matrix & Report。
 - Replay、HTML/JSON Report、Docker Compose、一键本地启动、公开只读 Demo。
@@ -356,7 +356,7 @@ ActionSemantics Lab 是一款面向 MCP Server 开发者、AI 平台工程师和
 - Agent 可能重试。
 - 后台任务延迟提交。
 - Oracle 对指定 `refund_case_id` 查询最终效果。
-- 报告区分 `NOT_YET_VISIBLE`、`PENDING` 和 `UNKNOWN`，不能误判成 `FAILED`。
+- 报告区分 `PENDING_VISIBILITY` 和 `UNKNOWN`，不能误判成 `FAILED`。
 
 ### Scenario 4：Gateway Cancellation
 

@@ -14,13 +14,13 @@
     "max_effects_per_action",
     "idempotency",
     "reconciliation",
-    "invariants",
-    "unknown_outcome_policy"
+    "invariants"
   ],
   "properties": {
     "contract_id": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "description": "Human-stable business contract key stored inside the contract JSON. It is not the API row UUID."
     },
     "version": {
       "type": "integer",
@@ -76,7 +76,6 @@
       "additionalProperties": false,
       "required": [
         "required",
-        "key_field",
         "payload_mismatch_policy",
         "same_payload_policy"
       ],
@@ -85,7 +84,8 @@
           "type": "boolean"
         },
         "key_field": {
-          "type": "string"
+          "type": "string",
+          "description": "Required with a non-empty name only when idempotency.required is true."
         },
         "key_scope": {
           "type": "string",
@@ -198,14 +198,6 @@
           }
         }
       }
-    },
-    "unknown_outcome_policy": {
-      "type": "string",
-      "enum": [
-        "report_unknown",
-        "escalate",
-        "fail_closed"
-      ]
     },
     "contract_notes": {
       "type": "string"

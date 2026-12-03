@@ -3,6 +3,10 @@
 **Date:** 2026-12-03  
 **Scope:** Final consistency, least-privilege, schema/API, Oracle evidence semantics, and handoff QA pass.
 
+## 2026-12-03 contract freeze (same package version)
+
+A docs/schema/SQL-reference-only freeze resolved the blockers found by a 10-agent reading pass. Authoritative decision log: `docs/05_plan/contract_freeze_2026-12-03.md`; Gate mapping: `docs/05_plan/GATE_MAP.md`; state/outcome/ID semantics: `docs/03_architecture/state_model.md`. Key changes: acceptance_gates Gate 0–7 is the only acceptance language; Gate 0 contains only a transparent proxy spike; Legacy/Replay/JUnit promoted to P0; Real LLM is not a gate; Worker/Contract Evaluator/Project-Target CRUD tasks added; ID/state/event/fault vocabularies unified; OpenAPI create responses and Run/Timeline/Error schemas added; security and documentation hygiene patched. **No product source code was added and no runtime verification is claimed.**
+
 ## v1.0.8 final QA corrections
 
 1. **Removed unnecessary sequence privileges.** The current PostgreSQL reference schema uses UUID defaults and defines no sequences. Control, Business, Payment and Oracle application roles no longer receive blanket `ALL SEQUENCES` or broad default sequence grants. If a future migration introduces a sequence, the exact sequence must receive an explicitly reviewed grant. This supersedes the v1.0.7 future-sequence-grant change.

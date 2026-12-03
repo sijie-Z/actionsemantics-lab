@@ -43,6 +43,7 @@
 
 ## Fault trigger rules
 
+- Fault IDs are namespaced: `PM-F-*` (protocol matrix), `SC-F-*` (scenario catalog), `FC-*` (concrete scenario instance). A bare `F-###` is not a valid fault ID.
 - `fault_plan.trigger` must reference a canonical event above or a namespaced custom event `custom.<owner>.<event>` registered by a fixture.
 - `at_ms` is a delay after the matching trigger event; `delay_ms` is the induced delay applied by the fault. They are not interchangeable.
 - A fault must define its event match cardinality when more than one matching event can occur. Use `params.attempt_numbers`, `params.attempt_no`, or an explicit `max_fires`; do not let an event-gated fault fire an undocumented number of times.
@@ -51,4 +52,4 @@
 
 ## Required event envelope
 
-Every serialized event contains: `event_id`, `run_id`, `sequence_no`, `event_type`, `occurred_at`, `observed_at`, `source_component`, `link_method`, `confidence`, `redacted`, `attempt_origin`, and `attributes`. Nullable values are explicit `null`; secrets and full raw request bodies are not stored.
+Every serialized event contains: `event_id`, `run_id`, `sequence_no`, `event_type`, `occurred_at`, `observed_at`, `source_component`, `link_method`, `confidence`, `redacted`, `attempt_origin`, and `attributes`. Optional linkage fields include `parent_attempt_id` for SDK-internal retries. Nullable values are explicit `null`; secrets and full raw request bodies are not stored.

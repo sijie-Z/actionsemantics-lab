@@ -55,10 +55,13 @@
 
 故障层必须明确：
 
-- `PROXY_TRANSPORT`：断开客户端流、延迟/丢弃响应、模拟网络超时、重复转发（必须标注是代理制造的重复）。
-- `REFERENCE_SERVER`：持久化接收任务、detach、延迟 commit、handler phase hook。
-- `BUSINESS_BACKEND`：事务提交、幂等约束、并发写、故障后 ledger 状态。
-- `READ_MODEL`：人为延迟可见性；Oracle 对 authoritative ledger 与 read model 的查询需要分开。
+- `proxy`：断开客户端流、延迟/丢弃响应、模拟网络超时、重复转发（必须标注是代理制造的重复）。
+- `reference_server`：持久化接收任务、detach、handler phase hook。
+- `payment_simulator`：durable job 的延迟提交、幂等 reservation、commit 后 effect 写入。
+- `business_backend`：事务提交、幂等约束、并发写、故障后 ledger 状态。
+- `read_model`：人为延迟可见性；Oracle 对 authoritative ledger 与 read model 的查询需要分开。
+
+Fault IDs use namespaces: `PM-F-*` protocol matrix, `SC-F-*` scenario catalog, `FC-*` scenario instance.
 
 Proxy 不得声称可以任意控制第三方数据库 commit。对外部 Target 的 commit phase 只有在目标提供测试 Hook、可观测事件或独立 Oracle 时才能声称已知。
 

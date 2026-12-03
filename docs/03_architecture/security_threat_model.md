@@ -82,3 +82,13 @@ ActionSemantics 是测试工具，天然会对请求断连、重复投递、延�
 - Replay 无法访问公网目标。
 - Header smuggling / size limit / malformed JSON 测试通过。
 - 默认服务监听地址和 Docker 权限经过检查。
+- FastAPI 的 `/docs`、`/redoc`、`/openapi.json` 必须禁用或 Bearer 保护；缺失/错误 token 返回 401，不是 403。
+- HTML 报告对不可信 tool output/agent trace 做转义，并设置 CSP / anti-clickjacking，或在 limitations 中明确记录缺口。
+
+## 10. Known local single-user limitations (accepted, not hidden)
+
+- **No RLS.** `control` roles can read all projects; `project_id` is a grouping key, not a security boundary. Multi-tenant isolation is out of MVP scope.
+- **Evidence is not tamper-proof.** `asl_control_rw` can `UPDATE control.runs.result` and INSERT `run_events`/`oracle_snapshots` rows. Append-only grants prevent UPDATE/DELETE of evidence, but do not prove authorship. Local single-user trust is assumed; do not describe the local database as an independent tamper-evident store.
+- **No server-side session revocation.** The signed session cookie is stateless; a copied cookie is valid until expiry (≤8h). This is R-29.
+- **Single PostgreSQL instance is not a physical failure domain.** `business`/`provider` are separate schemas/roles/transactions, not separate databases. Do not claim cross-database failure isolation.
+- **Retention/purge is owner-operated.** No application DELETE role exists; a dedicated retention tool/role is future work.

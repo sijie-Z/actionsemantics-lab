@@ -1,4 +1,6 @@
-# License Decision — Pending
+# License Decision — Pending (target: Apache-2.0 on publication)
+
+**Freeze decision (2026-12-03):** develop privately first; when the repository is published, use **Apache-2.0** unless the owner's employer/education constraints require a different license. This is a target, not a current license: no `LICENSE` file exists yet.
 
 No software license is selected in this development pack. The package is a private implementation handoff and contains specifications, schemas, sample SQL, and diagrams; do not assume all third-party references or project names can be redistributed as source code.
 
