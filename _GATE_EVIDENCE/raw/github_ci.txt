@@ -1,0 +1,5 @@
+repo: https://github.com/sijie-Z/actionsemantics-lab
+pr: https://github.com/sijie-Z/actionsemantics-lab/pull/2
+{"conclusion":"success","jobs":[{"conclusion":"success","name":"typecheck"},{"conclusion":"success","name":"compose"},{"conclusion":"success","name":"integration"},{"conclusion":"success","name":"lint"},{"conclusion":"success","name":"node"},{"conclusion":"success","name":"contract"},{"conclusion":"success","name":"test"}]}
+
+{"mergeCommit":{"oid":"2f12d2d200f90230add63dd64e7db7cb66e71c0e"},"mergedAt":"2026-12-03T11:57:01Z","state":"MERGED","url":"https://github.com/sijie-Z/actionsemantics-lab/pull/2"}

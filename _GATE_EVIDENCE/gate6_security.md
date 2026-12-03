@@ -65,12 +65,13 @@ Raw output: `_GATE_EVIDENCE/raw/gate6_pytest.txt`, `_GATE_EVIDENCE/raw/gate6_com
 - CSP uses `script-src 'unsafe-inline'` for Next.js inline bootstrap; a nonce/hash CSP is future work.
 - Clean-volume verification left the `asl-cleantest` containers/volume stopped (no deletion was requested). It does not remove data.
 - No secret manager; local placeholder secrets only.
-- **GitHub-hosted CI has not run.** A private repository was created and `main` was pushed, but the available PAT has only `repo` scope; GitHub rejects pushes that add/update `.github/workflows/ci.yml` without `workflow` scope. `develop` and the feature branch remain local until a workflow-scoped credential is available.
+- GitHub: private `sijie-Z/actionsemantics-lab` created; `main`, `develop` and the feature branch pushed over SSH; issue #1, PR #2 merged at `2f12d2d`; all **7 GitHub Actions jobs green** on the PR and on `develop` (raw: `_GATE_EVIDENCE/raw/github_ci.txt`).
+- Branch protection/required checks are **not enforced**: GitHub returns 403 “Upgrade to GitHub Pro or make this repository public” for branch protection on this private repository. The workflow is documented but the server-side merge gate is unavailable on the current plan.
 - One full-suite run under heavy Docker build load produced a transient legacy-stateless cancellation flake; the test passed alone and the full 59-test suite passed with application containers stopped.
 
 ## 5. Final local verification
 
-- Full Python suite: **59 passed** (with app containers stopped to avoid load flake).
+- Full Python suite: **59 passed** locally; GitHub integration/security jobs green.
 - Gate 6 tests: **15 passed**.
 - BFF unit: **12 passed**; BFF e2e: **1 passed**.
 - Ruff, format, mypy clean; compose config valid.
