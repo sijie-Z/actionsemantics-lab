@@ -72,6 +72,9 @@ def sha256(path: Path) -> str:
 # Generated or dependency directories that are not part of the package contents.
 # The pack is docs-only, but an implementation checkout installs Python/Node
 # dependencies and caches inside the repo; static validation must ignore them.
+IGNORED_FILE_SUFFIXES = (".tsbuildinfo",)
+
+
 IGNORED_DIR_PARTS = frozenset(
     {
         ".git",
@@ -98,6 +101,8 @@ def all_files() -> list[Path]:
     for dirpath, dirnames, filenames in os.walk(ROOT):
         dirnames[:] = [name for name in dirnames if name not in IGNORED_DIR_PARTS]
         for name in filenames:
+            if name.endswith(IGNORED_FILE_SUFFIXES):
+                continue
             path = Path(dirpath) / name
             if path.is_file():
                 files.append(path)
