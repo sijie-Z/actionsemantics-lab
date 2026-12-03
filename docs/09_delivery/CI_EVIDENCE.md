@@ -53,7 +53,7 @@ The integration job starts the local PostgreSQL 17.6 Compose service, applies Al
 
 ## GitHub Actions
 
-`.github/workflows/ci.yml` now has six jobs:
+`.github/workflows/ci.yml` now has seven jobs:
 
 | Job | Content |
 |---|---|
@@ -62,6 +62,7 @@ The integration job starts the local PostgreSQL 17.6 Compose service, applies Al
 | test | unit + protocol |
 | integration | PostgreSQL 17.6 service, Alembic/roles/seed, `pytest -m integration` |
 | contract | spec validation + MANIFEST check |
+| compose | Compose config validation |
 | node | pnpm/prettier lock consistency |
 
 ## Templates

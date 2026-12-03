@@ -130,5 +130,5 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - BFF Origin/Fetch-Metadata/CSRF/Host/cookie/CSP: **DONE** (CSP allows inline Next bootstrap; nonce/hash later).
 - Full Compose stack: **DONE** locally, including an isolated clean-volume stack and real-stack browser run.
 - Non-root, no Docker socket, loopback ports, token/log scans: **DONE**.
-- **GitHub-hosted CI: DONE** — private repo, issue #1, PR #2 merged at `2f12d2d`; all 7 Actions jobs green on PR and develop. Branch protection is unavailable on the private free plan (403 upgrade), so required checks are documented but not server-enforced.
+- **GitHub-hosted CI: DONE** — private repo, issue #1, PR #2 merged at `2f12d2d`; all 7 Actions jobs green on PR and develop. Repository is public; branch protection is enabled on `develop` and `main` with the 7 CI checks as required contexts.
 - API/worker holds `ORACLE_DATABASE_URL`; Agent/Proxy/MCP/Payment/browser do not. Separate Oracle service is future hardening.
