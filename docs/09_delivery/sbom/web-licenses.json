@@ -19,7 +19,6 @@
   ],
   "MIT": [
     "@next/env@16.5.0",
-    "@next/safe-image-optimization-win32-x64-msvc@0.0.5",
     "@next/safe-image-optimization@0.0.5",
     "@types/node@22.20.7",
     "@types/react-dom@19.3.0",

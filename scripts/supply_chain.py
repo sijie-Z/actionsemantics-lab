@@ -46,6 +46,9 @@ DISALLOWED_KEYWORDS = ("AGPL", "GPL-3", "GPL-2", "SSPL", "BUSL", "Commons-Clause
 LICENSE_OVERRIDES = {
     # Optional wheel not installed by uv sync; PyPI metadata says BSD-3-Clause.
     "httpx2-jsfetch": "BSD-3-Clause",
+    # Windows-only lock components; not installed on Linux CI.
+    "pywin32": "PSF-2.0",
+    "tzdata": "Apache-2.0",
 }
 
 CLASSIFIER_MAP = {
