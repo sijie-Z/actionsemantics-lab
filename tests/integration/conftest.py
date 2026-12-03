@@ -33,6 +33,10 @@ BUSINESS_URL = os.environ.get(
     "BUSINESS_DATABASE_URL",
     f"postgresql+psycopg://asl_business_login:local-business-only-change-me@{PG_HOST}:{PG_PORT}/{PG_DB}",
 )
+CONTROL_URL = os.environ.get(
+    "DATABASE_URL",
+    f"postgresql+psycopg://asl_control_login:local-control-only-change-me@{PG_HOST}:{PG_PORT}/{PG_DB}",
+)
 PAYMENT_URL = os.environ.get(
     "PAYMENT_DATABASE_URL",
     f"postgresql+psycopg://asl_payment_login:local-payment-only-change-me@{PG_HOST}:{PG_PORT}/{PG_DB}",
@@ -88,6 +92,7 @@ def reset_gate1_data(gate1_database: None) -> Iterator[None]:
 @pytest.fixture(scope="session")
 def gate1_services(gate1_database: None) -> Iterator[dict[str, Any]]:
     os.environ["BUSINESS_DATABASE_URL"] = BUSINESS_URL
+    os.environ["DATABASE_URL"] = CONTROL_URL
     os.environ["PAYMENT_DATABASE_URL"] = PAYMENT_URL
     os.environ["ORACLE_DATABASE_URL"] = ORACLE_URL
     os.environ.setdefault(
