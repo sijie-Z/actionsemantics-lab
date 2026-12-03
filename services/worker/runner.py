@@ -57,6 +57,8 @@ async def execute_scripted_refund(
     attempt_origin: str = "TEST_DRIVER",
     same_idempotency_key: bool = True,
     parent_attempt_links: bool = True,
+    tool_arguments: dict[str, Any] | None = None,
+    agent_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute one scripted refund logical action with one or more attempts.
 
@@ -73,6 +75,11 @@ async def execute_scripted_refund(
     Oracle snapshot is evaluated against ``expected_effect_count`` for the whole
     logical action, not ``attempts * expected_effect_count``. A same-key retry
     therefore passes with one effect; a new-key retry fails with two effects.
+
+    ``tool_arguments`` replaces the scenario-built arguments for every attempt;
+    the runner still injects the per-attempt idempotency key. ``agent_metadata``
+    adds one ``agent.model.decision`` event after the action is created and must
+    not contain credentials or raw model responses.
     """
     if attempts < 1:
         raise ValueError("attempts must be at least 1")
@@ -86,6 +93,29 @@ async def execute_scripted_refund(
         run_id,
         business_identity={"refund_case_id": case_id},
     )
+    tool_call_arguments = (
+        dict(tool_arguments)
+        if tool_arguments is not None
+        else {
+            "refund_case_id": case_id,
+            "order_id": initial_state["order_id"],
+            "provider_payment_id": initial_state["provider_payment_id"],
+            "amount_minor": initial_state["amount_minor"],
+            "currency": initial_state["currency"],
+        }
+    )
+    if agent_metadata is not None:
+        store.append_event(
+            run_id,
+            event_type="agent.model.decision",
+            source_component="agent",
+            attempt_origin="AGENT",
+            link_method="EXPLICIT",
+            confidence="HIGH",
+            logical_action_id=action_id,
+            protocol_revision="2026-07-28",
+            attributes=dict(agent_metadata),
+        )
     baseline = oracle.snapshot(
         case_id,
         run_id=run_id,
@@ -173,11 +203,7 @@ async def execute_scripted_refund(
                     await client.call_tool(
                         "issue_refund",
                         {
-                            "refund_case_id": case_id,
-                            "order_id": initial_state["order_id"],
-                            "provider_payment_id": initial_state["provider_payment_id"],
-                            "amount_minor": initial_state["amount_minor"],
-                            "currency": initial_state["currency"],
+                            **tool_call_arguments,
                             "idempotency_key": attempt_key,
                         },
                     )

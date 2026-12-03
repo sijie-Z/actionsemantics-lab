@@ -301,12 +301,17 @@ class Repository:
         agent_adapter: str,
         seed: int,
         config_snapshot: dict[str, Any],
+        model_provider: str | None = None,
+        model_name: str | None = None,
+        model_version: str | None = None,
+        model_parameters: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO control.runs "
-                "(project_id, scenario_id, state, protocol_profile, agent_adapter, seed, config_snapshot) "
-                "VALUES (%s, %s, 'QUEUED', %s, %s, %s, %s) "
+                "(project_id, scenario_id, state, protocol_profile, agent_adapter, seed, "
+                " config_snapshot, model_provider, model_name, model_version, model_parameters) "
+                "VALUES (%s, %s, 'QUEUED', %s, %s, %s, %s, %s, %s, %s, %s) "
                 "RETURNING id::text AS run_id, state",
                 (
                     project_id,
@@ -315,6 +320,10 @@ class Repository:
                     agent_adapter,
                     seed,
                     Jsonb(config_snapshot),
+                    model_provider,
+                    model_name,
+                    model_version,
+                    Jsonb(model_parameters or {}),
                 ),
             )
             row = cur.fetchone()
@@ -396,6 +405,7 @@ class Repository:
             cur.execute(
                 "SELECT id::text AS run_id, state, result, protocol_profile, seed, "
                 "project_id::text AS project_id, scenario_id::text AS scenario_id, "
+                "agent_adapter, model_provider, model_name, model_version, model_parameters, "
                 "started_at, finished_at, config_snapshot, error_code, error_message_redacted "
                 "FROM control.runs WHERE id = %s",
                 (run_id,),

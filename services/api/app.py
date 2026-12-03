@@ -22,18 +22,27 @@ from pydantic import BaseModel, ConfigDict, Field
 from referencing import Registry, Resource
 
 from packages.contracts.loader import validate_contract
+from services.agent.llm import (
+    MODEL_PROVIDER,
+    PROMPT_VERSION,
+    TOOL_SCHEMA_SHA256,
+    LLMConfig,
+    LLMConfigError,
+)
 from services.api.export import render_pytest
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
 from services.faults.scheduler import DeterministicScheduler
 from services.sandbox.reset import provision_sandbox
 from services.security.target_policy import validate_target_endpoint
+from services.worker.llm_runner import execute_llm_refund
 from services.worker.runner import execute_scripted_refund
 from services.worker.store import RunStore
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCENARIO_SCHEMA = os.path.join(ROOT, "docs/04_api/scenario.schema.json")
 FAULT_SCHEMA = os.path.join(ROOT, "docs/04_api/fault-plan.schema.json")
+LLM_NOT_CONFIGURED_MESSAGE = "LLM agent adapter is not configured"
 
 logger = logging.getLogger(__name__)
 
@@ -511,32 +520,66 @@ def build_app(
         agent = dict(scenario_doc.get("agent_profile") or {})
         if body.agent_profile_override:
             agent.update(body.agent_profile_override)
-        if agent.get("adapter", "scripted") != "scripted":
-            raise HTTPException(422, "LLM agent adapter is not implemented in Gate 5")
+        adapter = str(agent.get("adapter", "scripted"))
+        llm_config: LLMConfig | None = None
+        if adapter == "llm":
+            try:
+                llm_config = LLMConfig.from_env()
+            except LLMConfigError as exc:
+                raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
+        elif adapter != "scripted":
+            raise HTTPException(422, f"unsupported agent adapter: {adapter}")
         expected = int(
             (scenario_doc.get("expected_contract") or {}).get(
                 "expected_effect_count_for_this_arm", 1
             )
         )
         attempt_plan = _duplicate_attempt_plan(scenario_doc)
+        config_snapshot: dict[str, Any] = {
+            "scenario_hash": scenario["content_hash"],
+            "target_ref": scenario["target_id"],
+            "max_duration_seconds": body.max_duration_seconds,
+            "cost_budget_usd": body.cost_budget_usd,
+            "adapter": adapter,
+            "agent_profile": agent,
+            "attempt_plan": attempt_plan,
+        }
+        model_provider: str | None = None
+        model_name: str | None = None
+        model_version: str | None = None
+        model_parameters: dict[str, Any] | None = None
+        if llm_config is not None:
+            model_provider = MODEL_PROVIDER
+            model_name = llm_config.model
+            declared_version = agent.get("model_version")
+            model_version = str(declared_version) if declared_version else None
+            model_parameters = llm_config.parameters()
+            config_snapshot["llm"] = {
+                "provider": MODEL_PROVIDER,
+                "model": llm_config.model,
+                "prompt_version": PROMPT_VERSION,
+                "tool_schema_sha256": TOOL_SCHEMA_SHA256,
+                "cost_budget_usd": str(llm_config.cost_budget_usd),
+                "parameters": model_parameters,
+            }
         run = repo.create_run(
             project_id=scenario["project_id"],
             scenario_id=scenario["id"],
             protocol_profile=scenario["protocol_profile"],
-            agent_adapter="scripted",
+            agent_adapter=adapter,
             seed=scenario["seed"],
-            config_snapshot={
-                "scenario_hash": scenario["content_hash"],
-                "target_ref": scenario["target_id"],
-                "max_duration_seconds": body.max_duration_seconds,
-                "cost_budget_usd": body.cost_budget_usd,
-                "agent_profile": agent,
-                "attempt_plan": attempt_plan,
-            },
+            config_snapshot=config_snapshot,
+            model_provider=model_provider,
+            model_name=model_name,
+            model_version=model_version,
+            model_parameters=model_parameters,
+        )
+        selected_worker = runner or (
+            execute_llm_refund if adapter == "llm" else execute_scripted_refund
         )
         background_tasks.add_task(
             _run_job,
-            run_worker,
+            selected_worker,
             run["run_id"],
             target["endpoint"],
             scenario_doc["initial_state"],

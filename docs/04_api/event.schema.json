@@ -37,6 +37,8 @@
         {
           "enum": [
             "agent.action.created",
+            "agent.model.decision",
+            "agent.model.error",
             "agent.tool_call.proposed",
             "agent.retry.decision",
             "agent.final_claim",
