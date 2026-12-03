@@ -63,6 +63,8 @@ to PASS/FAIL**, and no exactly-once guarantee is made.
   would fire without executing a target or creating a run.
 - **Duplicate/concurrent attempts** — one logical action, linked attempt/request
   IDs; same-key retry stays at one effect, new-key retry exposes a duplicate.
+- **Target discovery probe** — persist MCP server name/version, negotiated
+  protocol, capabilities, last-seen and redacted probe errors.
 
 ## Quick start (Docker Compose)
 

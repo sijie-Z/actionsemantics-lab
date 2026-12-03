@@ -16,6 +16,9 @@
 - Duplicate/concurrent attempt scenarios: same logical action with linked
   attempts and request IDs; same-key retry produces one effect/PASS, new-key
   retry produces two effects/FAIL and `duplicate_effect_count`.
+- Target discovery metadata: explicit probe persists MCP server name/version,
+  negotiated protocol, capabilities, instructions, last-seen and redacted probe
+  errors.
 - Bilingual README: English (`README.md`) and Simplified Chinese
   (`README.zh-CN.md`) with a top-of-page language switch.
 

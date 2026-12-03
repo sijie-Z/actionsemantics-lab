@@ -133,6 +133,36 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /targets/{target_id}/probe:
+    post:
+      operationId: probeTarget
+      summary: Probe an approved target and persist MCP discovery metadata
+      parameters:
+      - in: path
+        name: target_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Updated target with server metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Target'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          description: Target probe failed; only the error class is persisted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /contracts:
     post:
       summary: Create a versioned Effect Contract
@@ -773,6 +803,36 @@ components:
           - string
           - 'null'
           format: date-time
+        server_name:
+          type:
+          - string
+          - 'null'
+        server_version:
+          type:
+          - string
+          - 'null'
+        protocol_version:
+          type:
+          - string
+          - 'null'
+        capabilities:
+          type: object
+          additionalProperties: true
+        instructions:
+          type:
+          - string
+          - 'null'
+        last_seen_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_probe_error:
+          type:
+          - string
+          - 'null'
+        probe_count:
+          type: integer
     ContractCreateResponse:
       type: object
       required:

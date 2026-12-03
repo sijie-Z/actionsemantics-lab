@@ -10,7 +10,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 |---|---|---|---|---|
 | FR-001 Project create/list | 5 | ASL-0006 | DONE | `GET/POST /projects`; `test_gate5.py` |
 | FR-002 Register MCP target (URL/profile/auth_ref/allowlist) | 5 | ASL-0006 | DONE | `POST /targets`; local allowlist test |
-| FR-003 Target capability/version/last-seen | 5 | ASL-0006 (P1) | OPEN | Discovery metadata not persisted yet |
+| FR-003 Target capability/version/last-seen | 5 | ASL-0006 | DONE | Explicit probe persists server name/version, negotiated protocol, capabilities, instructions, last_seen_at, probe_count and redacted error |
 | FR-004 Default deny public/production | 5/6 | ASL-0006/0802 | PARTIAL | host allowlist implemented; SSRF/DNS recheck is Gate 6 |
 
 ## 2. MCP Proxy / Protocol Adapter
