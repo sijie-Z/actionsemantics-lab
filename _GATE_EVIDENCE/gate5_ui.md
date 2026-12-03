@@ -66,7 +66,7 @@ Screenshots are committed under `_GATE_EVIDENCE/raw/`.
 - `apps/web/lib/session.ts`: HMAC-SHA256 session, 8h TTL, CSRF binding.
 - `apps/web/lib/http.ts`: Host/Origin/Fetch-Metadata/CSRF guards.
 - `apps/web/app/page.tsx`: workspace (project/target/contract/scenario and run start).
-- `apps/web/app/runs/page.tsx`, `apps/web/app/runs/[id]/page.tsx`: run list/detail; three-lane timeline; report links.
+- `apps/web/app/runs/page.tsx`, `apps/web/app/runs/[id]/page.tsx`: run list/detail; three-lane timeline; JSON/HTML/JUnit/Pytest links.
 - `apps/web/tests/*`: 11 unit tests, BFF e2e with mock upstream, optional Chromium browser check.
 
 ---
@@ -76,7 +76,7 @@ Screenshots are committed under `_GATE_EVIDENCE/raw/`.
 - Browser check uses a **mock control API**, not the full real stack; Gate 5 API integration tests separately cover the real API.
 - Browser check is local-only (uses cached Chromium); CI runs build + BFF e2e but not the screenshot check.
 - The browser test logs in and views the workspace/run detail; it does not click through a real run creation (mock only).
-- Replay still lacks a fresh registered sandbox reset/lease.
+- Replay fresh-sandbox provisioning is implemented in the API (Gate 5 closure); UI Replay button uses it.
 - No UI CSP header yet; Next config sets frame/nosniff/referrer only. Gate 6 must add CSP and browser negative tests.
 - Stateless session cookie cannot be server-revoked before expiry; documented local limitation.
 - No live SSE event push; run detail polls.

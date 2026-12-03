@@ -79,10 +79,10 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-060 run state lifecycle | 4/5 | ASL-0605 | DONE | worker + API; transition validators still light |
 | FR-061 append-only events + sequence | 4 | ASL-0601 | DONE | `test_gate4.py`; UPDATE denied |
 | FR-062 three-lane timeline | 5 | ASL-0602 | DONE | `/timeline`; minimal UI not built |
-| FR-063 JSON/HTML report + redaction | 5 | ASL-0603 | DONE | `/report`; schema validation; HTML CSP |
-| FR-064 Replay fixed fault plan/fresh state | 5 | ASL-0604 | PARTIAL | replay creates new run; fresh sandbox reset not implemented |
-| FR-065 Replay prevents real side effects | 5 | ASL-0604 | PARTIAL | target allowlist; no registered-sandbox reset/lease |
-| FR-066 JUnit / Pytest case export | 5 | ASL-0704 | PARTIAL | JUnit XML working; executable Pytest export not yet |
+| FR-063 JSON/HTML report + redaction | 5 | ASL-0603 | DONE | evaluator-backed verdict/violations; schema validation; HTML CSP |
+| FR-064 Replay fixed fault plan/fresh state | 5 | ASL-0604 | DONE | provisioning creates `CASE/ORDER/PAY-REPLAY-*` per replay; replay PASS; original effects immutable |
+| FR-065 Replay prevents real side effects | 5 | ASL-0604 | DONE | local/docker target required; INSERT-only sandbox role; no production target |
+| FR-066 JUnit / Pytest case export | 5 | ASL-0704 | DONE | JUnit XML + executable generated Pytest case (subprocess test) |
 | FR-067 GitHub Actions example | 5 | ASL-0801 | PARTIAL | CI exists; no remote/branch protection yet |
 | FR-068 static read-only demo | 5 | ASL-0804 (P1) | OPEN | P1 |
 
@@ -118,5 +118,5 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 
 - Backend product slice: **DONE** — CRUD, scripted Worker run, events/timeline, JSON/HTML/JUnit, GET /runs, replay endpoint.
 - UI/BFF: **DONE for the local single-user slice** — Next.js workspace/run views, session/CSRF, fixed allowlist proxy, browser screenshots.
-- Remaining Gate 5 gaps: fresh registered-sandbox reset/lease for Replay; executable Pytest regression export; Contract Evaluator wired into report result; full real-stack browser e2e (current browser check uses a mock control API).
+- Gate 5 closure: fresh sandbox provisioning, executable Pytest export and evaluator-backed report are DONE. Remaining hardening: full real-stack browser e2e (current browser check uses a mock control API) and worker crash/restart tests.
 - Gate 6 remains PARTIAL: BFF baseline controls exist, but SSRF/DNS recheck, full Compose, CSP, secret scanning, container credential isolation and the browser negative matrix are not done.
