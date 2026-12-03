@@ -8,6 +8,8 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from typing import Any
 
+from packages.contracts.evaluator import evaluate_contract
+from packages.contracts.loader import validate_contract
 from services.api.repository import Repository
 
 REPORT_LIMITATIONS = [
@@ -76,6 +78,16 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
     result = run.get("result") or "UNKNOWN"
     if result not in {"PASS", "FAIL", "UNKNOWN", "ERROR", "CANCELLED"}:
         result = "UNKNOWN"
+    contract = validate_contract(contract_record["contract"])
+    agent_claim = {"PASS": "succeeded", "FAIL": "failed"}.get(result)
+    verdict = evaluate_contract(contract, final_json, agent_claim=agent_claim)
+    if result not in {"ERROR", "CANCELLED"}:
+        if verdict["result"] == "FAIL" or result == "FAIL":
+            result = "FAIL"
+        elif verdict["result"] == "UNKNOWN" or result == "UNKNOWN":
+            result = "UNKNOWN"
+        else:
+            result = "PASS"
     started_at = _iso(run.get("started_at"))
     finished_at = _iso(run.get("finished_at"))
     duration_ms = None
@@ -98,6 +110,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
             "duration_ms": duration_ms,
             "baseline_effect_count": baseline_effects,
             "final_effect_count": final_effects,
+            "contract_result": verdict["result"],
         },
         "oracle_verdict": {
             "outcome": final_snapshot_json.get("outcome", "UNKNOWN"),
@@ -117,6 +130,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
             "baseline_snapshot_id": baseline["id"] if baseline else None,
             "final_snapshot_id": final["id"] if final else None,
         },
+        "violations": verdict["violations"],
         "correlation_summary": {
             "linked_events": sum(1 for event in events if event["link_method"] != "UNKNOWN"),
             "heuristic_links": sum(1 for event in events if event["link_method"] == "HEURISTIC"),

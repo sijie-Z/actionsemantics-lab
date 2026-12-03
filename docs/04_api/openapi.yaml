@@ -524,6 +524,7 @@ paths:
           - json
           - html
           - junit
+          - pytest
           default: json
       responses:
         '200':
@@ -536,6 +537,9 @@ paths:
               schema:
                 type: string
             application/xml:
+              schema:
+                type: string
+            text/x-python:
               schema:
                 type: string
         '401':

@@ -46,6 +46,10 @@ ORACLE_URL = os.environ.get(
     "ORACLE_DATABASE_URL",
     f"postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@{PG_HOST}:{PG_PORT}/{PG_DB}",
 )
+SANDBOX_URL = os.environ.get(
+    "SANDBOX_DATABASE_URL",
+    f"postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@{PG_HOST}:{PG_PORT}/{PG_DB}",
+)
 
 
 def _run_sql(sql: str) -> None:
@@ -96,6 +100,7 @@ def gate1_services(gate1_database: None) -> Iterator[dict[str, Any]]:
     os.environ["DATABASE_URL"] = CONTROL_URL
     os.environ["PAYMENT_DATABASE_URL"] = PAYMENT_URL
     os.environ["ORACLE_DATABASE_URL"] = ORACLE_URL
+    os.environ["SANDBOX_DATABASE_URL"] = SANDBOX_URL
     os.environ.setdefault(
         "PAYMENT_IDEMPOTENCY_HMAC_SECRET",
         "local-only-replace-with-32-random-bytes",

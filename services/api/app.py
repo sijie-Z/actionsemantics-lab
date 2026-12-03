@@ -19,8 +19,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from referencing import Registry, Resource
 
 from packages.contracts.loader import validate_contract
+from services.api.export import render_pytest
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
+from services.sandbox.reset import provision_sandbox
 from services.worker.runner import execute_scripted_refund
 from services.worker.store import RunStore
 
@@ -434,7 +436,7 @@ def build_app(
     @app.get("/api/v1/runs/{run_id}/report")
     async def get_report(
         run_id: str,
-        format: Literal["json", "html", "junit"] = Query(default="json"),
+        format: Literal["json", "html", "junit", "pytest"] = Query(default="json"),
         _: None = Depends(require_bearer),
     ) -> Response:
         try:
@@ -456,6 +458,16 @@ def build_app(
                 media_type="application/xml",
                 headers={"Content-Disposition": f'attachment; filename="{run_id}.xml"'},
             )
+        if format == "pytest":
+            try:
+                source = render_pytest(repo, run_id)
+            except KeyError as exc:
+                raise HTTPException(404, "run, scenario or contract not found") from exc
+            return Response(
+                source,
+                media_type="text/x-python",
+                headers={"Content-Disposition": f'attachment; filename="test_{run_id}.py"'},
+            )
         return JSONResponse(report)
 
     @app.post("/api/v1/runs/{run_id}/replay", status_code=202)
@@ -471,11 +483,21 @@ def build_app(
         scenario = repo.get_scenario(run["scenario_id"])
         if scenario is None:
             raise HTTPException(404, "scenario not found")
+        if run["state"] not in {"COMPLETED", "FAILED", "ERROR", "CANCELLED", "UNKNOWN"}:
+            raise HTTPException(409, "only a terminal run can be replayed")
         target_id = str(body.target_override) if body.target_override else scenario["target_id"]
         target = repo.get_target(target_id)
-        if target is None:
-            raise HTTPException(403, "replay target is not an approved test target")
+        if target is None or target["environment_profile"] not in {"local", "docker_compose"}:
+            raise HTTPException(403, "replay target is not a registered local sandbox")
         scenario_doc = scenario["scenario"]
+        initial_state = scenario_doc["initial_state"]
+        try:
+            fresh_state = provision_sandbox(
+                initial_state,
+                uuid.uuid4().hex[:12],
+            )
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(409, f"sandbox provisioning unavailable: {exc}") from exc
         expected = int(
             (scenario_doc.get("expected_contract") or {}).get(
                 "expected_effect_count_for_this_arm", 1
@@ -492,6 +514,7 @@ def build_app(
                 "target_ref": target_id,
                 "replay_of_run_id": run_id,
                 "replay_mode": body.replay_mode,
+                "sandbox": fresh_state,
             },
         )
         background_tasks.add_task(
@@ -499,7 +522,7 @@ def build_app(
             run_worker,
             replay["run_id"],
             target["endpoint"],
-            scenario_doc["initial_state"],
+            fresh_state,
             expected,
             f"replay-{replay['run_id']}",
         )

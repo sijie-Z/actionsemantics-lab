@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import os
+import subprocess
+import sys
 import time
 import uuid
 import xml.etree.ElementTree as ET
@@ -229,6 +232,8 @@ async def test_run_events_timeline_report_and_list(
         Draft202012Validator(REPORT_SCHEMA).validate(report)
         assert report["result"] == "PASS"
         assert report["oracle_verdict"]["final_effect_count"] == 1
+        assert report["metrics"]["contract_result"] == "PASS"
+        assert report["violations"] == []
 
         html = await client.get(f"/api/v1/runs/{run_id}/report?format=html", headers=_headers())
         assert html.status_code == 200
@@ -257,4 +262,41 @@ async def test_run_events_timeline_report_and_list(
         replay_run_id = replay.json()["run_id"]
         replay_run = await _wait_run(client, replay_run_id)
         assert replay_run["config_snapshot"]["replay_of_run_id"] == run_id
-        assert replay_run["result"] == "FAIL"
+        assert replay_run["config_snapshot"]["sandbox"]["refund_case_id"].startswith("CASE-REPLAY-")
+        assert replay_run["result"] == "PASS"
+
+        exported = await client.get(
+            f"/api/v1/runs/{run_id}/report?format=pytest", headers=_headers()
+        )
+        assert exported.status_code == 200
+        assert exported.headers["content-type"].startswith("text/x-python")
+        assert "def test_regression_" in exported.text
+        export_dir = ROOT / ".scratch" / "exports"
+        export_dir.mkdir(parents=True, exist_ok=True)
+        export_path = export_dir / f"test_{run_id.replace('-', '_')}.py"
+        export_path.write_text(exported.text, encoding="utf-8", newline="\n")
+        env = os.environ.copy()
+        env["ASL_REGRESSION_TARGET_URL"] = gate1_services["mcp_url"]
+        env["ORACLE_DATABASE_URL"] = os.environ["ORACLE_DATABASE_URL"]
+        env["SANDBOX_DATABASE_URL"] = os.environ["SANDBOX_DATABASE_URL"]
+
+        def run_export() -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    str(export_path),
+                    "-q",
+                    f"--basetemp=.scratch/pytest-export-{run_id}",
+                ],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+
+        result = await asyncio.to_thread(run_export)
+        assert result.returncode == 0, result.stdout + result.stderr

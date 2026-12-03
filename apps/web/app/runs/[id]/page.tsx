@@ -260,6 +260,14 @@ export default function RunDetailPage() {
                 >
                   JUnit XML
                 </a>
+                <a
+                  className="button secondary"
+                  href={`/api/control/runs/${runId}/report?format=pytest`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Pytest case
+                </a>
               </div>
             </>
           ) : (
