@@ -239,6 +239,10 @@ def _report(sbom: dict[str, Any], web: dict[str, list[str]]) -> str:
         "must be recorded before distribution. The generated SBOM is a snapshot of the",
         "lockfiles; regenerate after dependency changes.",
         "",
+        "Platform-specific optional binaries (for example `@img/sharp-*`, `@esbuild/*`",
+        "and `@next/swc-*`) are excluded so this snapshot is OS-independent; the",
+        "reviewed LGPL/Apache entries are recorded in `DEPENDENCY_REVIEW.md`.",
+        "",
     ]
     return "\n".join(lines)
 
