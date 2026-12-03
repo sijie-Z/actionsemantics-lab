@@ -1,0 +1,77 @@
+MODERN SSE PROGRESS EVENTS [(1.0, 10.0, 'accepted')]
+.MODERN JSON PROGRESS EVENTS []
+.ERROR:    Cancel 1 running task(s), timeout graceful shutdown exceeded
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\uvicorn\protocols\http\h11_impl.py", line 407, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\uvicorn\middleware\proxy_headers.py", line 63, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\starlette\applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\starlette\middleware\errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\starlette\routing.py", line 704, in app
+    await route.handle(scope, receive, send)
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\starlette\routing.py", line 289, in handle
+    await self.app(scope, receive, send)
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py", line 427, in __call__
+    await self.session_manager.asgi_app(scope, receive, send)
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\transport_security.py", line 183, in __call__
+    await self.app(scope, replay, send)
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\streamable_http_manager.py", line 195, in _handle_request
+    await handle_modern_request(
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\_streamable_http_modern.py", line 469, in handle_modern_request
+    msg = await _to_jsonrpc_response(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\_streamable_http_modern.py", line 140, in _to_jsonrpc_response
+    result = await coro
+             ^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\runner.py", line 836, in serve_one
+    return await runner.on_request(dctx, method, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\runner.py", line 230, in _on_request
+    result = _dump_result(await call(ctx))
+                          ^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\_otel.py", line 44, in __call__
+    result = await call_next(ctx)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\request_state.py", line 361, in __call__
+    result = await call_next(ctx)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\runner.py", line 217, in _inner
+    result = await entry.handler(ctx, typed_params)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\mcpserver\server.py", line 442, in _handle_call_tool
+    return await self.call_tool(params.name, params.arguments or {}, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\mcpserver\server.py", line 548, in call_tool
+    return await self._tool_manager.call_tool(name, arguments, context, convert_result=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\mcpserver\tools\tool_manager.py", line 87, in call_tool
+    return await tool.run(arguments, context, convert_result=convert_result)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\mcpserver\tools\base.py", line 179, in run
+    result = await self.fn_metadata.call_fn(self.fn, self.is_async, validated, pass_directly)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\mcp\server\mcpserver\utilities\func_metadata.py", line 163, in call_fn
+    return await fn(**kwargs)
+           ^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\services\mcp_fixture\server.py", line 48, in slow_refund
+    await asyncio.sleep(30)
+  File "D:\Programming\Python 3.12.8\Lib\asyncio\tasks.py", line 665, in sleep
+    return await future
+           ^^^^^^^^^^^^
+asyncio.exceptions.CancelledError: Task cancelled, timeout graceful shutdown exceeded
+LEGACY STATEFUL PROGRESS EVENTS [(1.0, 10.0, 'accepted')]
+.LEGACY STATELESS PROGRESS EVENTS [(1.0, 10.0, 'accepted')]
+.
+4 passed in 8.13s

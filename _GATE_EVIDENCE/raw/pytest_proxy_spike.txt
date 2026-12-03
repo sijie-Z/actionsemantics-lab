@@ -1,0 +1,5 @@
+.PROXY CLIENT TIMING first_progress=158732.375 completed=158762.421 delta_s=30.046
+PROXY METRICS {'request_started': 158732.359, 'first_byte': 158732.375, 'completed': 158762.406, 'request_body_sha256': 'ff4b90007066337ede523981572c0906e515bd5564eb652a4d836dd8c35a3bc4', 'upstream_body_sha256': 'ff4b90007066337ede523981572c0906e515bd5564eb652a4d836dd8c35a3bc4', 'response_status': 200, 'response_content_type': 'text/event-stream', 'client_disconnected': False, 'upstream_abort_attempted': False, 'upstream_cancellation_observed': None}
+.PROXY OBSERVATION client_disconnected=True upstream_abort_attempted=True upstream_cancelled=True
+.
+3 passed in 32.28s

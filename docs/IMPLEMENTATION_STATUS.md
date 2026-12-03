@@ -7,7 +7,7 @@ Contract freeze (2026-12-03): docs/schemas/SQL-reference contradictions resolved
 | Gate / Epic | Status | Evidence | Owner | Notes |
 |---|---|---|---|---|
 | Contract freeze (docs-only) | DONE (docs) | `docs/05_plan/contract_freeze_2026-12-03.md`; `GATE_MAP.md`; `state_model.md` | Coding Agent + Supervisor | No runtime verification; validator must pass |
-| Gate 0 / EPIC-00 | NOT STARTED | — | Coding Agent | Verify MCP SDK and cancellation behavior first; transparent proxy spike only |
+| Gate 0 / EPIC-00 | PARTIAL (Gate 0 protocol/SDK/proxy DONE; ASL-0005/ASL-0007 open) | `_GATE_EVIDENCE/gate0_protocol.md`; `_GATE_EVIDENCE/raw/` (12 protocol tests, raw HTTP/SSE captures) | Coding Agent | Gate 0 protocol/SDK checklist evidenced: `mcp==2.3.0` pinned; modern `2026-07-28` + legacy `2025-11-25` observed; `json_response=True` and `stateless_http=True` negative controls; transparent proxy spike. Supervisor independent re-run passed at `e5f68fd`. ASL-0005 (Control API/BFF auth) and ASL-0007 (early parity probe) remain open. |
 | Gate 1 / EPIC-01 Refund Sandbox | NOT STARTED | — | Coding Agent | Synthetic data only; Oracle explicit columns |
 | Gate 2 / EPIC-02 Protocol Proxy | NOT STARTED | — | Coding Agent | Strict Header/Body validation lives here |
 | Gate 2 / EPIC-03 Fault Scheduler | NOT STARTED | — | Coding Agent | Keep proxy vs service-side faults separate; four P0 families |

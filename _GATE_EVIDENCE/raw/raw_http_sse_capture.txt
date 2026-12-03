@@ -1,0 +1,39 @@
+=== RAW CAPTURE modern SSE ===
+POST /mcp status=200
+content-type: text/event-stream
+body:
+event: message
+data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":2,"progress":1,"total":10,"message":"accepted"}}
+
+
+=== END RECORD ===
+.=== RAW CAPTURE modern JSON ===
+POST /mcp status=200
+content-type: application/json
+body:
+{"jsonrpc":"2.0","id":1,"result":{"cacheScope":"private","capabilities":{"prompts":{"listChanged":true},"resources":{"listChanged":true,"subscribe":true},"tools":{"listChanged":true}},"resultType":"complete","supportedVersions":["2026-07-28"],"ttlMs":0,"_meta":{"io.modelcontextprotocol/serverInfo":{"name":"asl-gate0-fixture","version":"0.0.0"}}}}
+=== END RECORD ===
+POST /mcp status=200
+content-type: application/json
+body:
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"text":"json-mode","type":"text"}],"isError":false,"resultType":"complete","structuredContent":{"result":"json-mode"},"_meta":{"io.modelcontextprotocol/serverInfo":{"name":"asl-gate0-fixture","version":"0.0.0"}}}}
+=== END RECORD ===
+POST /mcp status=200
+content-type: application/json
+body:
+{"jsonrpc":"2.0","id":3,"result":{"cacheScope":"private","resultType":"complete","tools":[{"description":"Return the supplied value unchanged.","inputSchema":{"type":"object","properties":{"value":{"title":"Value","type":"string"}},"required":["value"],"title":"echoArguments"},"name":"echo","outputSchema":{"properties":{"result":{"title":"Result","type":"string"}},"required":["result"],"title":"echoOutput","type":"object"}},{"description":"Report progress once, then sleep long enough to be cancelled.","inputSchema":{"type":"object","properties":{},"title":"slow_refundArguments"},"name":"slow_refund","outputSchema":{"properties":{"result":{"title":"Result","type":"string"}},"required":["result"],"title":"slow_refundOutput","type":"object"}}],"ttlMs":0,"_meta":{"io.modelcontextprotocol/serverInfo":{"name":"asl-gate0-fixture","version":"0.0.0"}}}}
+=== END RECORD ===
+.=== RAW CAPTURE legacy stateful ===
+POST /mcp status=200
+content-type: text/event-stream
+body:
+event: message
+data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":2,"progress":1,"total":10,"message":"accepted"}}
+
+event: message
+data: {"jsonrpc":"2.0","id":2,"error":{"code":-32800,"message":"Request cancelled"}}
+
+
+=== END RECORD ===
+.
+3 passed in 1.61s

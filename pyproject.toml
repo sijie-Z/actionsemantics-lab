@@ -1,0 +1,46 @@
+[project]
+name = "actionsemantics-lab"
+version = "0.0.0"
+description = "ActionSemantics Lab — MCP stateful-write lifecycle and commit-boundary testing workbench"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp==2.3.0",
+    "httpx2>=2.10.0,<3",
+    "uvicorn>=0.30",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+    "mypy>=1.11",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+markers = [
+    "unit: deterministic unit tests",
+    "protocol: MCP protocol and SDK feasibility tests",
+    "integration: multi-process integration tests",
+    "e2e: end-to-end tests",
+    "security: security-focused tests",
+]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+# Pack-shipped documentation and the static spec validator are frozen/out of
+# product scope. Ruff 0.17 also formats fenced Python inside Markdown, which
+# would rewrite frozen docs; keep lint/format scoped to product code.
+extend-exclude = ["docs", "scripts"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+explicit_package_bases = true
+mypy_path = "."
