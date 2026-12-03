@@ -15,7 +15,7 @@ Contract freeze (2026-12-03): docs/schemas/SQL-reference contradictions resolved
 | Gate 4/5 / EPIC-05 Agent Lanes | PARTIAL (scripted lane DONE; LLM P1 open) | `_GATE_EVIDENCE/gate5_e2e.md`; commit `0e77141` | Coding Agent | Scripted adapter via Worker + API; deterministic no-key run. Real LLM adapter ASL-0502 remains P1/non-Gate. |
 | Gate 4/5 / EPIC-06 Timeline / Evidence | PARTIAL (API/timeline/report DONE; UI open) | `_GATE_EVIDENCE/gate4_causal.md`; `_GATE_EVIDENCE/gate5_e2e.md`; commit `0e77141` | Coding Agent | append-only events, three-lane timeline API, JSON/HTML/JUnit report, UNKNOWN never PASS. Next.js three-lane UI + live push not built. |
 | Gate 5 / EPIC-07 Scenario / Benchmark UI | PARTIAL (backend product slice DONE; UI/BFF/replay-reset open) | `_GATE_EVIDENCE/gate5_e2e.md`; `_GATE_EVIDENCE/raw/gate5_pytest.txt`; commit `0e77141` | Coding Agent | Project/Target/Contract/Scenario CRUD, run lifecycle, events/timeline, reports, GET /runs, replay endpoint; 44 tests. Open: Next.js UI/BFF/session/CSRF, fresh-sandbox replay, executable Pytest export, evaluator wired into report. |
-| Gate 6 / EPIC-08 Security / CI / Packaging | NOT STARTED | — | Coding Agent | No production target; full Compose + BFF |
+| Gate 6 / EPIC-08 Security / CI / Packaging | NOT STARTED (CI/templates only) | `docs/09_delivery/CI_EVIDENCE.md`; `docs/09_delivery/ISSUE_PR_WORKFLOW.md` | Coding Agent | CI + issue/PR templates exist; SSRF/BFF/Compose/secret-scanning security work not started |
 | Gate 7 / EPIC-09 Competitor / Release | NOT STARTED | — | Coding Agent | Early probe after Gate 0; formal re-run here |
 
 Every implementation change must update this table and link to test output or commit hash. Do not mark a gate complete based only on generated code.
