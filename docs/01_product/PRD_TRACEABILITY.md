@@ -140,4 +140,4 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - ActionSemantics Lab formal six-step self-check: **6/6** (`scripts/gate7_self_check.py`, commit `b48037f`).
 - Material workflow not directly covered at equal fidelity: profile-scoped write → post-commit response loss → detached late commit under **read-model lag** → independent Oracle delta → unified protocol/backend timeline. CATT covers the first four pieces except read-lag; nobody covers the integrated read-lag + timeline workflow.
 - Conclusion: **narrow GO**; no standalone novelty for individual capabilities (Oracle, post-commit loss, protocol faults, reports). Position as an extension/interoperability workbench.
-- Not assessed: LIMBO and IdempotencyBench (no local runnable harness/credentials).
+- LIMBO not assessed (no public code/data/harness link). IdempotencyBench scripted harness run (46 tests, 320-task grid); real-model pilot not run (API key/budget).

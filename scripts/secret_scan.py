@@ -1,0 +1,71 @@
+"""Scan tracked files for high-confidence secret patterns.
+
+This is a release guard, not a replacement for GitHub secret scanning or a
+dedicated scanner. It deliberately skips untracked scratch directories.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+PATTERNS = [
+    ("github_pat", re.compile(r"github_pat_[A-Za-z0-9_]{20,}")),
+    ("github_token", re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}")),
+    ("aws_access_key", re.compile(r"AKIA[0-9A-Z]{16}")),
+    ("aws_secret", re.compile(r"aws_secret_access_key\s*[:=]\s*['\"]?[A-Za-z0-9/+=]{40}")),
+    ("private_key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
+    ("slack_token", re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}")),
+    ("stripe_live", re.compile(r"(?:sk|rk)_live_[A-Za-z0-9]{20,}")),
+    ("google_api_key", re.compile(r"AIza[0-9A-Za-z_-]{35}")),
+    ("openai_key", re.compile(r"sk-(?:proj-)?[A-Za-z0-9_-]{24,}")),
+]
+
+SKIP_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".zip", ".whl"}
+MAX_BYTES = 2 * 1024 * 1024
+
+
+def tracked_files() -> list[Path]:
+    result = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    )
+    return [ROOT / item.decode("utf-8") for item in result.stdout.split(b"\0") if item]
+
+
+def main() -> int:
+    findings: list[str] = []
+    for path in tracked_files():
+        if path.suffix.lower() in SKIP_SUFFIXES or not path.is_file():
+            continue
+        if path.stat().st_size > MAX_BYTES:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for line_number, line in enumerate(text.splitlines(), 1):
+            for name, pattern in PATTERNS:
+                match = pattern.search(line)
+                if match:
+                    findings.append(
+                        f"{path.relative_to(ROOT)}:{line_number}: {name} "
+                        f"(redacted, length={len(match.group(0))})"
+                    )
+    if findings:
+        print("Potential secrets found:")
+        for finding in findings:
+            print(f"  {finding}")
+        return 1
+    print(f"Secret scan passed: {len(tracked_files())} tracked files, no high-confidence patterns")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
