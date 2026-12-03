@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Worker crash/restart recovery: startup reconciliation marks orphaned runs
+  `ERROR`/`UNKNOWN` with an append-only `run.recovered` event; no auto-retry.
+- Real-stack Playwright browser check added to CI, with cross-platform Chromium
+  resolution and a full Compose stack.
+- Confirmed GitHub CodeQL default setup covers JavaScript/TypeScript;
+  avoided a conflicting advanced workflow.
+
 ## v0.1.0-rc.1 — 2026-12-03
 
 First tagged local-first proof-of-concept **release candidate**. The final v0.1.0 will be tagged only after remaining release criteria are met.

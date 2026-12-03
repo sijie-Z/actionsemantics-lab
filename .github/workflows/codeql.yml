@@ -1,0 +1,22 @@
+# Disabled placeholder.
+#
+# GitHub CodeQL default setup already analyzes actions, python,
+# javascript-typescript and typescript for this repository. GitHub rejects
+# SARIF uploads from an advanced CodeQL configuration while default setup is
+# enabled, so this workflow must not run CodeQL.
+#
+# It is kept only as a manual no-op; delete it after owner approval rather than
+# maintaining an advanced CodeQL configuration.
+name: codeql-js-disabled
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notice:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "JS/TS CodeQL is handled by GitHub default setup; no advanced analysis runs."

@@ -88,6 +88,7 @@ IGNORED_DIR_PARTS = frozenset(
         "build",
         "artifacts",
         "local-data",
+        "worktrees",
     }
 )
 

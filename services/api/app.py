@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import json
+import logging
 import os
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Any, Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
@@ -29,6 +32,8 @@ from services.worker.store import RunStore
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCENARIO_SCHEMA = os.path.join(ROOT, "docs/04_api/scenario.schema.json")
 FAULT_SCHEMA = os.path.join(ROOT, "docs/04_api/fault-plan.schema.json")
+
+logger = logging.getLogger(__name__)
 
 
 class ProjectCreate(BaseModel):
@@ -126,6 +131,20 @@ def build_app(
     run_worker = runner or execute_scripted_refund
     public_demo = os.environ.get("ASL_PUBLIC_DEMO", "false").lower() == "true"
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if os.environ.get("ASL_RECOVER_ORPHANED_RUNS", "true").lower() != "false":
+            try:
+                recovered = await asyncio.to_thread(RunStore().recover_orphaned_runs)
+            except Exception as exc:  # noqa: BLE001 - startup must survive an absent database
+                logger.warning("orphaned-run recovery skipped: %s", exc)
+            else:
+                if recovered:
+                    logger.warning(
+                        "recovered %d orphaned run(s) after worker restart", len(recovered)
+                    )
+        yield
+
     async def require_bearer(authorization: str | None = Header(default=None)) -> None:
         if not authorization or not authorization.startswith("Bearer "):
             raise HTTPException(401, "missing or invalid bearer token")
@@ -139,6 +158,7 @@ def build_app(
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        lifespan=lifespan,
     )
 
     @app.exception_handler(HTTPException)

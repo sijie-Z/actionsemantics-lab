@@ -149,3 +149,37 @@ jobs:
       - run: pnpm --filter @asl/web build
       - run: pnpm --filter @asl/web test
       - run: pnpm --filter @asl/web test:e2e
+
+  real-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: cp .env.example .env
+      - run: docker compose --env-file .env -f infra/compose.dev.yml up -d --build --wait
+      - name: Run Playwright real-stack check
+        run: pnpm --filter @asl/web real-stack-check
+        env:
+          UI_BASE_URL: http://127.0.0.1:3000
+          UI_BOOTSTRAP_TOKEN: local-only-generate-a-different-random-32-byte-secret
+          PLAYWRIGHT_CHROMIUM: /usr/bin/google-chrome
+      - name: Dump compose logs on failure
+        if: failure()
+        run: docker compose --env-file .env -f infra/compose.dev.yml logs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-stack-evidence
+          path: _GATE_EVIDENCE/raw/ui-real-run.png
+          if-no-files-found: ignore
+      - name: Tear down compose stack
+        if: always()
+        run: docker compose --env-file .env -f infra/compose.dev.yml down -v
