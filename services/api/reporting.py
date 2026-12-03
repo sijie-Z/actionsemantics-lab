@@ -96,6 +96,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
     duration_ms = None
     if run.get("started_at") and run.get("finished_at"):
         duration_ms = int((run["finished_at"] - run["started_at"]).total_seconds() * 1000)
+    attempt_count = len({event["attempt_id"] for event in events if event.get("attempt_id")})
     final_snapshot_json = final_json or {}
     report = {
         "run_id": run_id,
@@ -114,6 +115,10 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
             "baseline_effect_count": baseline_effects,
             "final_effect_count": final_effects,
             "contract_result": verdict["result"],
+            "attempt_count": attempt_count,
+            # Effects observed for a logical action that received more than one
+            # attempt. Same-key retries remain 1; new-key retries become 2.
+            "duplicate_effect_count": final_effects if attempt_count > 1 else None,
         },
         "oracle_verdict": {
             "outcome": final_snapshot_json.get("outcome", "UNKNOWN"),
