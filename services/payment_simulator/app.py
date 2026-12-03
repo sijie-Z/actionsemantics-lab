@@ -130,10 +130,11 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                 with conn.cursor() as cur:
                     cur.execute(
                         "INSERT INTO provider.idempotency_records "
-                        "(provider_scope, idempotency_key_digest, idempotency_key_version, payload_hash, state) "
-                        "VALUES (%s, %s, 1, %s, 'IN_PROGRESS') "
+                        "(provider_scope, idempotency_key_digest, idempotency_key_version, "
+                        " refund_case_id, payload_hash, state) "
+                        "VALUES (%s, %s, 1, %s, %s, 'IN_PROGRESS') "
                         "ON CONFLICT (provider_scope, idempotency_key_digest) DO NOTHING RETURNING id",
-                        (PAYMENT_SCOPE, key_digest, payload_hash),
+                        (PAYMENT_SCOPE, key_digest, request.refund_case_id, payload_hash),
                     )
                     inserted = cur.fetchone()
                     if inserted is None:

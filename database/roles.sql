@@ -14,6 +14,8 @@ DO $$ BEGIN CREATE ROLE asl_control_rw NOLOGIN; EXCEPTION WHEN duplicate_object 
 DO $$ BEGIN CREATE ROLE asl_business_writer NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE asl_payment_writer NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE asl_oracle_ro NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE ROLE asl_sandbox_writer NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE ROLE asl_sandbox_login LOGIN PASSWORD 'local-sandbox-only-change-me'; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Re-running this local bootstrap deliberately resets these disposable local passwords to
 -- the values in .env.example. For shared/staging deployments, provision login roles and
@@ -43,12 +45,14 @@ GRANT asl_control_rw TO asl_control_login;
 GRANT asl_business_writer TO asl_business_login;
 GRANT asl_payment_writer TO asl_payment_login;
 GRANT asl_oracle_ro TO asl_oracle_login;
+GRANT asl_sandbox_writer TO asl_sandbox_login;
 
 -- Reset role attributes and remove cross-role memberships left by earlier local runs.
 ALTER ROLE asl_control_rw NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 ALTER ROLE asl_business_writer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 ALTER ROLE asl_payment_writer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 ALTER ROLE asl_oracle_ro NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE asl_sandbox_writer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 ALTER ROLE asl_control_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 ALTER ROLE asl_business_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 ALTER ROLE asl_payment_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
@@ -155,3 +159,13 @@ GRANT SELECT ON business.refund_cases, business.refund_read_model TO asl_oracle_
 --     prevents UPDATE/DELETE of evidence but does not make evidence tamper-proof.
 --   * retention/purge is owner-operated; no application DELETE role exists.
 -- These are accepted for the local single-user MVP and must be revisited before shared use.
+
+
+-- Sandbox provisioning role: test-only INSERT-only scope for fresh Replay sandboxes.
+-- Never grant this role to the Agent, Proxy, MCP server, Payment Simulator or Oracle.
+REVOKE asl_sandbox_writer FROM asl_control_login, asl_business_login, asl_payment_login, asl_oracle_login;
+GRANT USAGE ON SCHEMA provider, business TO asl_sandbox_writer;
+GRANT SELECT ON business.refund_cases, business.orders, provider.payment_authorizations TO asl_sandbox_writer;
+GRANT INSERT ON business.orders, business.refund_cases, provider.payment_authorizations TO asl_sandbox_writer;
+ALTER DEFAULT PRIVILEGES IN SCHEMA provider REVOKE ALL ON TABLES FROM asl_sandbox_writer;
+ALTER DEFAULT PRIVILEGES IN SCHEMA business REVOKE ALL ON TABLES FROM asl_sandbox_writer;
