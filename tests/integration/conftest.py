@@ -12,6 +12,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from services.api.app import build_app
 from services.mcp_refund_server.app import app as mcp_app
 from services.payment_simulator.app import app as payment_app
 from services.proxy.app import build_proxy_app
@@ -129,3 +130,17 @@ def proxy_factory(gate1_services: dict[str, Any]):
     yield start
     for proxy in started:
         stop_asgi_app(proxy)
+
+
+@pytest.fixture
+def api_factory(gate1_services: dict[str, Any]):
+    started: list[RunningAsgiApp] = []
+
+    def start(token: str = "test-control-token") -> str:
+        api = start_asgi_app(build_app(token=token))
+        started.append(api)
+        return api.base_url
+
+    yield start
+    for api in started:
+        stop_asgi_app(api)

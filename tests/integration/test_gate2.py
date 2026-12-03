@@ -102,6 +102,23 @@ async def test_header_body_mismatch_rejected_before_upstream(proxy_factory: Any)
     assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
 
 
+async def test_mcp_param_mismatch_rejected_before_upstream(proxy_factory: Any) -> None:
+    proxy_url = proxy_factory()
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "issue_refund", "arguments": REFUND_001},
+    }
+    headers = _modern_headers("tools/call", "issue_refund")
+    headers["Mcp-Param-Amount-Minor"] = "4000"
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(proxy_url, headers=headers, json=body)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == -32020
+    assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
+
+
 async def test_before_forward_drop_has_zero_effects(proxy_factory: Any) -> None:
     proxy_url = proxy_factory(
         {
