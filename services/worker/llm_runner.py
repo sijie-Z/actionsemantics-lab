@@ -89,6 +89,7 @@ async def execute_llm_refund(
     same_idempotency_key: bool = True,
     parent_attempt_links: bool = True,
     concurrent: bool = False,
+    crash_after_backend_success: bool = False,
 ) -> dict[str, Any]:
     """Decide once with the real LLM adapter, then run the scripted MCP path."""
     decision: LLMDecision
@@ -136,6 +137,7 @@ async def execute_llm_refund(
         same_idempotency_key=same_idempotency_key,
         parent_attempt_links=parent_attempt_links,
         concurrent=concurrent,
+        crash_after_backend_success=crash_after_backend_success,
         tool_arguments=decision.tool_arguments,
         agent_metadata=decision.as_event_metadata(),
     )

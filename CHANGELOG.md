@@ -32,8 +32,9 @@
   documented as a proxy limitation.
 - Wall-clock concurrent duplicate attempts (`concurrent_attempt`,
   `concurrent_duplicate_requests`): one MCP client per attempt, deterministic
-  attempt/request IDs, response events retained in attempt order; partial-commit
-  crash remains open.
+  attempt/request IDs, response events retained in attempt order.
+- Partial-commit crash (`crash_after_backend_success_before_response_record`):
+  Oracle sees one effect while the local run ends ERROR/UNKNOWN, never PASS.
 - Bilingual README: English (`README.md`) and Simplified Chinese
   (`README.zh-CN.md`) with a top-of-page language switch.
 
