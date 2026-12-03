@@ -133,7 +133,13 @@ class HttpOracleAdapter:
         self._transport = transport
         self._snapshot_url = self._base_url.rstrip("/") + SNAPSHOT_PATH
 
-    def snapshot(self, refund_case_id: str) -> dict[str, Any]:
+    def snapshot(
+        self,
+        refund_case_id: str,
+        *,
+        run_id: str | None = None,
+        order_id: str | None = None,
+    ) -> dict[str, Any]:
         headers = {"Accept": "application/json"}
         if self._token:
             headers["Authorization"] = f"Bearer {self._token}"
@@ -144,47 +150,96 @@ class HttpOracleAdapter:
                 follow_redirects=False,
                 trust_env=False,
             ) as client:
+                params: dict[str, str] = {"refund_case_id": refund_case_id}
+                if run_id is not None:
+                    params["run_id"] = run_id
+                if order_id is not None:
+                    params["order_id"] = order_id
                 response = client.get(
                     self._snapshot_url,
-                    params={"refund_case_id": refund_case_id},
+                    params=params,
                     headers=headers,
                 )
         except (httpx2.HTTPError, httpx2.InvalidURL) as exc:
-            return self._error(refund_case_id, ERROR_TRANSPORT, type(exc).__name__)
+            return self._error(
+                refund_case_id,
+                ERROR_TRANSPORT,
+                type(exc).__name__,
+                run_id=run_id,
+                order_id=order_id,
+            )
 
         if response.status_code != 200:
             return self._error(
                 refund_case_id,
                 ERROR_STATUS,
                 "HTTPStatusError",
+                run_id=run_id,
+                order_id=order_id,
                 http_status=response.status_code,
             )
 
         try:
             payload = response.json()
         except ValueError as exc:
-            return self._error(refund_case_id, ERROR_INVALID_JSON, type(exc).__name__)
+            return self._error(
+                refund_case_id,
+                ERROR_INVALID_JSON,
+                type(exc).__name__,
+                run_id=run_id,
+                order_id=order_id,
+            )
 
         try:
             validate_snapshot_payload(payload)
         except SnapshotValidationError as exc:
-            return self._error(refund_case_id, ERROR_INVALID_SNAPSHOT, type(exc).__name__)
+            return self._error(
+                refund_case_id,
+                ERROR_INVALID_SNAPSHOT,
+                type(exc).__name__,
+                run_id=run_id,
+                order_id=order_id,
+            )
 
         remote_case_id = payload.get("refund_case_id")
-        if remote_case_id is not None and remote_case_id != refund_case_id:
+        remote_order_id = payload.get("order_id")
+        remote_run_id = payload.get("run_id")
+        if (
+            remote_case_id is not None
+            and remote_case_id != refund_case_id
+            or remote_order_id is not None
+            and order_id is not None
+            and remote_order_id != order_id
+            or remote_run_id is not None
+            and run_id is not None
+            and remote_run_id != run_id
+        ):
             return self._error(
                 refund_case_id,
                 ERROR_SCOPE_MISMATCH,
                 SnapshotValidationError.__name__,
+                run_id=run_id,
+                order_id=order_id,
             )
 
-        normalized = self._normalize_snapshot(refund_case_id, payload)
+        normalized = self._normalize_snapshot(
+            refund_case_id,
+            payload,
+            run_id=run_id,
+            order_id=order_id,
+        )
         if "snapshot_hash" not in normalized:
             normalized = with_snapshot_hash(normalized)
         return normalized
 
     @staticmethod
-    def _normalize_snapshot(refund_case_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def _normalize_snapshot(
+        refund_case_id: str,
+        payload: dict[str, Any],
+        *,
+        run_id: str | None,
+        order_id: str | None,
+    ) -> dict[str, Any]:
         effects: list[dict[str, Any]] = []
         raw_effects = payload.get("effects")
         if isinstance(raw_effects, list):
@@ -206,6 +261,17 @@ class HttpOracleAdapter:
         snapshot: dict[str, Any] = {
             "snapshot_id": _text_or_none(snapshot_id) or str(uuid.uuid4()),
             "refund_case_id": refund_case_id,
+            "run_id": run_id if run_id is not None else _text_or_none(payload.get("run_id")),
+            "order_id": order_id
+            if order_id is not None
+            else _text_or_none(payload.get("order_id")),
+            "scope": {
+                "refund_case_id": refund_case_id,
+                "order_id": order_id
+                if order_id is not None
+                else _text_or_none(payload.get("order_id")),
+                "run_id": run_id if run_id is not None else _text_or_none(payload.get("run_id")),
+            },
             "outcome": payload["outcome"],
             "confidence": payload["confidence"],
             "evidence_source": payload["evidence_source"],
@@ -239,6 +305,8 @@ class HttpOracleAdapter:
         error_code: str,
         error_class: str,
         *,
+        run_id: str | None = None,
+        order_id: str | None = None,
         http_status: int | None = None,
     ) -> dict[str, Any]:
         logger.warning(
@@ -249,6 +317,8 @@ class HttpOracleAdapter:
         )
         return unknown_snapshot(
             refund_case_id,
+            run_id=run_id,
+            order_id=order_id,
             evidence_source=ERROR_EVIDENCE_SOURCE,
             query_version=self.query_version,
             error_code=error_code,

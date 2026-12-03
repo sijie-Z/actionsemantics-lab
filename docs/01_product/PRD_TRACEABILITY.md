@@ -59,7 +59,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR-041 baseline/final scoped snapshot | 4 | ASL-0405 | DONE | RunStore snapshots; Gate 4 delta test |
 | FR-042 actual count/status/amount | 1 | ASL-0405 | DONE | OracleReader |
 | FR-043 evidence source/observed_at/confidence | 1 | ASL-0405 | DONE | snapshot fields |
-| FR-044 generic Oracle Adapter | 3 | ASL-0405 (P1) | OPEN | P1 |
+| FR-044 generic Oracle Adapter | 3 | ASL-0405 | DONE | Pluggable `OracleAdapter`: default PostgreSQL reader + optional local-only HTTP adapter; run/order scope; unavailable -> UNKNOWN |
 | FR-045 Oracle creds not exposed | 1 | ASL-0407 | DONE | subprocess import test; Gate 6 container test still needed |
 
 ## 6. Correlation

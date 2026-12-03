@@ -46,7 +46,13 @@ class OracleAdapter(Protocol):
 
     query_version: str
 
-    def snapshot(self, refund_case_id: str) -> dict[str, Any]:
+    def snapshot(
+        self,
+        refund_case_id: str,
+        *,
+        run_id: str | None = None,
+        order_id: str | None = None,
+    ) -> dict[str, Any]:
         """Return the scoped read-only snapshot for a refund case."""
         ...
 
@@ -100,6 +106,8 @@ def unknown_snapshot(
     *,
     evidence_source: str,
     query_version: str,
+    run_id: str | None = None,
+    order_id: str | None = None,
     error_code: str | None = None,
     error_class: str | None = None,
     http_status: int | None = None,
@@ -112,6 +120,13 @@ def unknown_snapshot(
     snapshot: dict[str, Any] = {
         "snapshot_id": str(uuid.uuid4()),
         "refund_case_id": refund_case_id,
+        "run_id": run_id,
+        "order_id": order_id,
+        "scope": {
+            "refund_case_id": refund_case_id,
+            "order_id": order_id,
+            "run_id": run_id,
+        },
         "outcome": "UNKNOWN",
         "confidence": "UNKNOWN",
         "evidence_source": evidence_source,

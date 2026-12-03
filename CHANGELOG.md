@@ -22,6 +22,8 @@
 - Static read-only `/demo` replay of a synthetic FAIL run: no API key, Control
   API request, or target execution; includes Oracle verdict, violations, faults
   and three-lane timeline.
+- Pluggable Oracle adapter: default PostgreSQL reader plus optional local-only
+  HTTP adapter, run/order scope fencing, and UNKNOWN-safe failure behavior.
 - Bilingual README: English (`README.md`) and Simplified Chinese
   (`README.zh-CN.md`) with a top-of-page language switch.
 

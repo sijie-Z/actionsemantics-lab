@@ -281,3 +281,73 @@ def test_unknown_snapshot_never_claims_effects() -> None:
     assert snapshot["refund_case_id"] == "CASE-1"
     assert snapshot["jobs"] == []
     assert snapshot["currency"] is None
+
+
+def test_http_adapter_sends_scope_and_preserves_order_run() -> None:
+    seen: dict[str, str] = {}
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.update(dict(request.url.params))
+        return httpx2.Response(
+            200,
+            json=_payload(run_id="run-1", order_id="ORDER-1"),
+        )
+
+    snapshot = _adapter(handler).snapshot(
+        "CASE-1",
+        run_id="run-1",
+        order_id="ORDER-1",
+    )
+    assert seen == {
+        "refund_case_id": "CASE-1",
+        "run_id": "run-1",
+        "order_id": "ORDER-1",
+    }
+    assert snapshot["run_id"] == "run-1"
+    assert snapshot["order_id"] == "ORDER-1"
+    assert snapshot["scope"] == {
+        "refund_case_id": "CASE-1",
+        "run_id": "run-1",
+        "order_id": "ORDER-1",
+    }
+    assert snapshot["outcome"] == "COMMITTED"
+
+
+@pytest.mark.parametrize(
+    ("overrides", "run_id", "order_id"),
+    [
+        ({"order_id": "ORDER-OTHER"}, "run-1", "ORDER-1"),
+        ({"run_id": "run-other"}, "run-1", "ORDER-1"),
+    ],
+)
+def test_http_adapter_scope_mismatch_is_unknown(
+    overrides: dict[str, object],
+    run_id: str,
+    order_id: str,
+) -> None:
+    snapshot = _adapter(lambda request: httpx2.Response(200, json=_payload(**overrides))).snapshot(
+        "CASE-1", run_id=run_id, order_id=order_id
+    )
+    _assert_safe_unknown(snapshot, ERROR_SCOPE_MISMATCH)
+    assert snapshot["run_id"] == run_id
+    assert snapshot["order_id"] == order_id
+
+
+def test_unknown_snapshot_keeps_scope_context() -> None:
+    snapshot = unknown_snapshot(
+        "CASE-1",
+        run_id="run-1",
+        order_id="ORDER-1",
+        evidence_source="test.error",
+        query_version="test-v1",
+        error_code="TEST_ERROR",
+    )
+    assert snapshot["run_id"] == "run-1"
+    assert snapshot["order_id"] == "ORDER-1"
+    assert snapshot["scope"] == {
+        "refund_case_id": "CASE-1",
+        "run_id": "run-1",
+        "order_id": "ORDER-1",
+    }
+    assert snapshot["outcome"] == "UNKNOWN"
+    assert snapshot["confidence"] == "UNKNOWN"

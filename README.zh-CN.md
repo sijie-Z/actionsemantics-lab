@@ -62,6 +62,8 @@ Evaluator 只返回 `PASS`、`FAIL`、`UNKNOWN`。**UNKNOWN 永远不会被提�
   capabilities、last-seen 和脱敏 probe 错误。
 - **Static replay demo** — [`/demo`](apps/web/app/demo/page.tsx) 渲染内置
   synthetic FAIL run，无需 API key，也不执行 target。
+- **Pluggable Oracle adapter** — 默认 PostgreSQL reader，可选本地 HTTP Oracle，
+  支持 run/order scope 和 UNKNOWN 安全失败。
 
 ## 快速开始（Docker Compose）
 

@@ -126,11 +126,18 @@ Contract 至少定义：
 class OracleAdapter(Protocol):
     query_version: str
 
-    def snapshot(self, refund_case_id: str) -> dict[str, Any]: ...
+    def snapshot(
+        self,
+        refund_case_id: str,
+        *,
+        run_id: str | None = None,
+        order_id: str | None = None,
+    ) -> dict[str, Any]: ...
 ```
 
 - `query_version`：适配器实现的查询版本，用于在证据中标注快照来源版本。
-- `snapshot(refund_case_id)`：返回该逻辑退款 case 的只读快照，至少包含 `outcome`、`confidence`、`effect_count`、`total_amount_minor`、`observed_at`、`evidence_source`、`query_version`。
+- `snapshot(refund_case_id, run_id=..., order_id=...)`：返回该逻辑退款 case 的只读快照，至少包含 `outcome`、`confidence`、`effect_count`、`total_amount_minor`、`observed_at`、`evidence_source`、`query_version`。
+- `run_id` 仅作为快照作用域/审计元数据记录；合成 provider ledger 没有 run_id 列，不能用它做虚假的 SQL 过滤。`order_id` 是业务实体 fence：DB adapter 的 effect/job 查询同时按 case 和 order 过滤；case 存在但 order 不匹配时返回 `UNKNOWN`（`ORACLE_SCOPE_MISMATCH`），不读取其他订单的效果。
 - `services/oracle/reader.py` 中的 `OracleReader` 保留原有 PostgreSQL 只读实现与名称；`PostgresOracleAdapter` 是注册表使用的默认适配器，既有 import 和测试保持兼容。
 - `get_oracle_adapter()`（`services/oracle/registry.py`）按 `ASL_ORACLE_ADAPTER` 选择 `postgres`（默认）或 `http`；未知值直接报错，禁止静默回退到其他证据源。
 - Worker（`services/worker/runner.py`）每次 Run 创建一个适配器实例，baseline 与 final checkpoint 使用同一实例。默认 `postgres` 路径行为不变。
@@ -160,7 +167,7 @@ URL 策略：
 请求契约：
 
 ```http
-GET {ASL_ORACLE_HTTP_URL}/snapshot?refund_case_id=<refund_case_id>
+GET {ASL_ORACLE_HTTP_URL}/snapshot?refund_case_id=<refund_case_id>&run_id=<run_id>&order_id=<order_id>
 Accept: application/json
 Authorization: Bearer <token>    # 仅在配置 token 时
 ```
@@ -177,7 +184,7 @@ Authorization: Bearer <token>    # 仅在配置 token 时
 | `evidence_source` | string | 非空证据源标识 |
 | `query_version` | string | 远端 Oracle 的查询版本 |
 
-可选字段：`refund_case_id`（若提供必须与被查询 case 一致）、`snapshot_id`、`snapshot_hash`（保留；缺省时由 adapter 按规范化 JSON 重算）、`effects`、`jobs`、`currency`、`link_method`、`refund_case_exists`、`read_model_visible_status`、`read_model_visible_effect_count`。未知字段不会被转发进快照。
+可选字段：`refund_case_id`、`run_id`、`order_id`（若提供必须与请求作用域一致，否则 UNKNOWN/`ORACLE_HTTP_SCOPE_MISMATCH`）、`snapshot_id`、`snapshot_hash`（保留；缺省时由 adapter 按规范化 JSON 重算）、`effects`、`jobs`、`currency`、`link_method`、`refund_case_exists`、`read_model_visible_status`、`read_model_visible_effect_count`。未知字段不会被转发进快照。
 
 失败契约：传输失败、非 200 状态、非法 JSON、缺少必需键、类型错误或 `refund_case_id` 不匹配时，adapter 返回安全 UNKNOWN 快照：
 
