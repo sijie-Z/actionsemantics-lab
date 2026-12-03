@@ -121,6 +121,19 @@ def _python_sbom() -> dict[str, Any]:
     return sbom
 
 
+PLATFORM_PACKAGE_PREFIXES = (
+    "@img/",
+    "@esbuild/",
+    "@next/swc-",
+    "lightningcss-",
+    "@rollup/",
+)
+
+
+def _is_platform_package(name: str) -> bool:
+    return name.startswith(PLATFORM_PACKAGE_PREFIXES)
+
+
 def _node_licenses() -> dict[str, list[str]]:
     pnpm = shutil.which("pnpm")
     if not pnpm:
@@ -142,10 +155,14 @@ def _node_licenses() -> dict[str, list[str]]:
         items = []
         for package in packages:
             name = package.get("name", "")
+            if _is_platform_package(name):
+                # Optional native binaries differ by CI OS; reviewed separately in
+                # DEPENDENCY_REVIEW.md so the snapshot is cross-platform.
+                continue
             for version in package.get("versions", []):
                 items.append(f"{name}@{version}")
         normalized[license_name] = sorted(set(items))
-    return dict(sorted(normalized.items()))
+    return dict(sorted((name, items) for name, items in normalized.items() if items))
 
 
 def _license_bucket(license_name: str) -> str:
