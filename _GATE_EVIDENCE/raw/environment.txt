@@ -1,0 +1,19 @@
+# Gate 0 environment (UTC)
+2026-12-03T03:32:16Z
+platform: MINGW64_NT-10.0-26200 LAPTOP-NJATA6R4 3.5.7-463ebcdc.x86_64 2025-03-03 17:26 UTC x86_64 Msys
+git HEAD: de557732c596018296f2fb9aed3e812164274cac
+branch: feature/ASL-G0-001-gate0-protocol
+Python 3.12.8
+uv 0.12.13 (0ebbd9274 2026-09-10 x86_64-pc-windows-msvc)
+v22.13.1
+10.15.1
+mcp==2.3.0
+mcp-types==2.3.0
+httpx2==2.17.0
+httpcore2==2.17.0
+uvicorn==0.55.0
+starlette==1.10.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
+ruff==0.17.6
+mypy==2.4.1

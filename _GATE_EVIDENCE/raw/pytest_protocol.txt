@@ -1,0 +1,24 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 12 items
+
+tests/protocol/test_proxy_spike.py::test_proxy_forwards_echo_without_rewriting_body PASSED [  8%]
+tests/protocol/test_proxy_spike.py::test_proxy_streams_sse_and_reports_first_byte_before_completion PASSED [ 16%]
+tests/protocol/test_proxy_spike.py::test_proxy_records_disconnect_and_abort_attempt_as_separate_events PASSED [ 25%]
+tests/protocol/test_raw_capture.py::test_modern_request_scoped_sse_raw_capture PASSED [ 33%]
+tests/protocol/test_raw_capture.py::test_modern_json_response_raw_capture PASSED [ 41%]
+tests/protocol/test_raw_capture.py::test_legacy_stateful_raw_capture PASSED [ 50%]
+tests/protocol/test_sdk_smoke.py::test_modern_auto_negotiates_2026_07_28 PASSED [ 58%]
+tests/protocol/test_sdk_smoke.py::test_legacy_negotiates_2025_11_25 PASSED [ 66%]
+tests/protocol/test_sse_cancel.py::test_modern_sse_stream_close_cancels_handler PASSED [ 75%]
+tests/protocol/test_sse_cancel.py::test_modern_json_response_does_not_cancel_handler PASSED [ 83%]
+tests/protocol/test_sse_cancel.py::test_legacy_stateful_stream_close_cancels_handler PASSED [ 91%]
+tests/protocol/test_sse_cancel.py::test_legacy_stateless_http_does_not_cancel_handler PASSED [100%]
+
+============================= 12 passed in 42.54s =============================
