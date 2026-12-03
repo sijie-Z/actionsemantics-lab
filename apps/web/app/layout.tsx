@@ -26,6 +26,7 @@ export default function RootLayout({
             <a href="/runs">Runs</a>
             <a href="/matrix">Matrix</a>
             <a href="/faults">Faults</a>
+            <a href="/demo">Demo</a>
             <a href="/login">Login</a>
           </nav>
         </header>
