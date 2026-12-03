@@ -31,12 +31,12 @@
 | Run/action/attempt/request/execution/effect IDs, append-only events | PASS | Gate 4, `_GATE_EVIDENCE/gate4_causal.md` |
 | Control API CRUD, scripted run, timeline, JSON/HTML/JUnit report | PASS (backend) | Gate 5, `_GATE_EVIDENCE/gate5_e2e.md` |
 | Next.js BFF/session/CSRF + workspace/run UI | PASS (local mock browser check) | Gate 5 UI, `_GATE_EVIDENCE/gate5_ui.md` |
+| Fresh-sandbox Replay + evaluator report + executable Pytest export | PASS | Gate 5, `_GATE_EVIDENCE/gate5_e2e.md` |
 | Full local suite | PASS | 44 tests; `uv run pytest -q` |
 
 ## Not executed / not claimed
 
 - Full real-stack browser/Playwright e2e: **not built**; the UI BFF browser check uses a mock control API (Gate 5 UI/Gate 6).
-- Fresh registered-sandbox reset/lease for Replay: **not implemented**; replay currently creates a new run against the same target.
 - Full Docker Compose app stack: not started; only PostgreSQL compose is exercised.
 - Real LLM adapter, LIMBO/IdempotencyBench executions: not part of Gate 0–5; research only.
 - Cross-container Oracle credential isolation and SSRF/cloud-metadata tests: Gate 6.
