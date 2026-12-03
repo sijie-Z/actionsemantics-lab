@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -43,6 +44,7 @@ def running_proxy(upstream_url: str) -> Iterator[str]:
 def _start_slow_call(
     client: Client,
     events: list[ProgressEvent],
+    progress_times: list[float] | None = None,
 ) -> asyncio.Task[Any]:
     async def on_progress(
         progress: float,
@@ -50,6 +52,8 @@ def _start_slow_call(
         message: str | None,
     ) -> None:
         events.append((progress, total, message))
+        if progress_times is not None:
+            progress_times.append(time.monotonic())
 
     return asyncio.create_task(client.call_tool("slow_refund", {}, progress_callback=on_progress))
 
@@ -88,13 +92,25 @@ async def test_proxy_streams_sse_and_reports_first_byte_before_completion(
 
             spike.reset_metrics()
             events: list[ProgressEvent] = []
+            progress_times: list[float] = []
             result = await asyncio.wait_for(
-                _start_slow_call(client, events),
+                _start_slow_call(client, events, progress_times),
                 timeout=35.0,
             )
+            client_completed_at = time.monotonic()
             assert _result_text(result) == "refund_finished"
             assert events and events[0] == (1.0, 10.0, "accepted"), (
                 "progress notification did not pass through the proxy"
+            )
+            assert progress_times, "client never observed a progress notification"
+            assert progress_times[0] < client_completed_at, (
+                "client received progress only at/after call completion"
+            )
+            print(
+                "PROXY CLIENT TIMING "
+                f"first_progress={progress_times[0]:.3f} "
+                f"completed={client_completed_at:.3f} "
+                f"delta_s={client_completed_at - progress_times[0]:.3f}"
             )
 
         assert await wait_until(lambda: spike.METRICS["completed"] is not None, 5.0)

@@ -30,7 +30,7 @@ Source: `_GATE_EVIDENCE/raw/environment.txt`
 | pytest / pytest-asyncio | 9.2.0 / 1.5.0 |
 | ruff / mypy | 0.17.6 / 2.4.1 |
 
-`pyproject.toml` pins `mcp==2.3.0`; `uv.lock` is committed. The task book's probe used the globally installed `httpx2==2.16.2`; the project lock resolved `httpx2==2.17.0`, which satisfies the frozen constraint. No API difference was observed in the exercised paths.
+`pyproject.toml` pins `mcp==2.3.0`; `uv.lock` is committed. The task book's probe used the globally installed `httpx2==2.16.2`; the project lock resolved `httpx2==2.17.0`, which satisfies the frozen constraint. The exercised paths passed on `2.17.0`; `2.16.2` was not re-run in the project environment.
 
 ---
 
@@ -145,9 +145,9 @@ Observed metrics from the full `slow_refund` call through the proxy (30 s tool; 
 
 ```text
 PROXY METRICS {
-  'request_started': 158291.656,
-  'first_byte': 158291.671,
-  'completed': 158321.718,
+  'request_started': 158732.359,
+  'first_byte': 158732.375,
+  'completed': 158762.406,
   'request_body_sha256': 'ff4b90007066337ede523981572c0906e515bd5564eb652a4d836dd8c35a3bc4',
   'upstream_body_sha256': 'ff4b90007066337ede523981572c0906e515bd5564eb652a4d836dd8c35a3bc4',
   'response_status': 200,
@@ -165,6 +165,7 @@ Asserted in tests:
 - `request_body_sha256 == upstream_body_sha256` — the inbound body received by the proxy equals the body sent upstream, proving the proxy did not rewrite JSON-RPC IDs or business parameters. This is an ingress/egress transparency check; it does not independently capture client intent beyond the proxy boundary.
 - proxy response status is 200 and content type is `text/event-stream` for the request-scoped SSE call;
 - progress notification `(1, 10, "accepted")` arrives through the proxy;
+- client-side progress arrives well before call completion: `PROXY CLIENT TIMING first_progress=158732.375 completed=158762.421 delta_s=30.046`. This is stronger than the proxy-side first-byte metric: a proxy that buffered the whole body before writing downstream could not deliver client-visible progress 30 s before the result. The exact gap is printed, not asserted as a fixed wall-clock duration;
 - upstream state `finished=True` after normal completion.
 
 Limitations:
@@ -194,10 +195,10 @@ Limitations:
 ## 8. Deviations, tooling fixes, and limitations
 
 1. **`httpx2` resolved version.** The task book's probe used global `httpx2==2.16.2`; the lock resolves `2.17.0` within the frozen `<3` constraint. All exercised paths passed.
-2. **Static validator file discovery.** `scripts/validate_specs.py::all_files()` originally scanned every file except `.git`, so after `uv sync`/`pnpm install` it parsed `.venv` and `node_modules` and failed on third-party Markdown links and CRLF files. It now ignores dependency/cache directories (`.venv`, `node_modules`, `__pycache__`, pytest/mypy/ruff caches, `.scratch`, build outputs). This is a tooling fix required to run the frozen validator in an implementation checkout; no frozen contract document was modified.
+2. **Static validator file discovery.** `scripts/validate_specs.py::all_files()` originally scanned every file except `.git`, so after `uv sync`/`pnpm install` it parsed `.venv` and `node_modules` and failed on third-party Markdown links and CRLF files. It now ignores dependency/cache directories (`.venv`, `node_modules`, `__pycache__`, pytest/mypy/ruff caches, `.scratch`, build outputs), matched against `path.relative_to(ROOT).parts` so a checkout directory named e.g. `build` cannot make file discovery vacuously empty. This is a tooling fix required to run the frozen validator in an implementation checkout; no frozen contract document was modified.
 3. **Ruff scope.** Ruff 0.17 also formats Python fences inside Markdown. `docs/` and `scripts/` are excluded in `[tool.ruff]` so `ruff format --check .` does not rewrite frozen docs (`docs/03_architecture/agent_adapter_spec.md` was the pre-existing target) or the pack validator. Product code (`services`, `tests`, config) is linted and formatted.
 4. **`MANIFEST.sha256` regenerated.** The pack manifest describes pack contents; new implementation/evidence files require regeneration for `--check-manifest` to pass. The regenerated manifest excludes dependency/cache directories, matching the validator fix.
-5. **Client cancellation method.** Tests cancel the client call task (Python `asyncio.Task.cancel()`), which closes the HTTP response stream; this is the request-scoped SSE close signal under test. A separate OS-level network cut was not simulated at Gate 0.
+5. **Client cancellation method.** For the modern request-scoped path, tests cancel the client call task (Python `asyncio.Task.cancel()`), which closes the HTTP response stream; that stream close is the cancellation signal under test. The legacy path uses the SDK's `notifications/cancelled` signal (see §4 and `state_model.md` §4.2), not a bare disconnect. A separate OS-level network cut was not simulated at Gate 0.
 6. **Proxy POST-only.** See §6. No fault injection, no strict Header/Body validation, no business-rule enforcement.
 7. **CI not run.** There is no remote; the workflow file is an unexecuted skeleton. Not claimed as ran.
 8. **Prettier CI scope.** Prettier 3.10 would reformat the frozen pack documents (50 files). `.prettierignore` excludes pack-owned docs/artifacts and generated evidence so the exact `lint` script (`prettier --check .`) passes on product-owned files; `pnpm lint` was run locally and passed.

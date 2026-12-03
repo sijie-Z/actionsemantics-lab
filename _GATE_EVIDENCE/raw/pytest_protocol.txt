@@ -21,4 +21,4 @@ tests/protocol/test_sse_cancel.py::test_modern_json_response_does_not_cancel_han
 tests/protocol/test_sse_cancel.py::test_legacy_stateful_client_cancel_observes_handler_cancellation PASSED [ 91%]
 tests/protocol/test_sse_cancel.py::test_legacy_stateless_http_does_not_cancel_handler PASSED [100%]
 
-============================= 12 passed in 42.45s =============================
+============================= 12 passed in 43.61s =============================

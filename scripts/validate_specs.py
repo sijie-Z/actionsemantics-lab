@@ -96,7 +96,7 @@ def all_files() -> list[Path]:
         (
             p
             for p in ROOT.rglob("*")
-            if p.is_file() and not (IGNORED_DIR_PARTS & set(p.parts))
+            if p.is_file() and not (IGNORED_DIR_PARTS & set(p.relative_to(ROOT).parts))
         ),
         key=lambda p: p.relative_to(ROOT).as_posix(),
     )

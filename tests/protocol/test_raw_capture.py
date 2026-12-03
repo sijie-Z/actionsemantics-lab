@@ -99,7 +99,7 @@ async def test_modern_json_response_raw_capture() -> None:
     with running_captured_fixture(
         json_response=True,
         stateless_http=False,
-    ) as (url, state, capture):
+    ) as (url, _state, capture):
         async with Client(url, mode="auto") as client:
             assert client.protocol_version == "2026-07-28"
             result = await client.call_tool("echo", {"value": "json-mode"})
@@ -111,7 +111,6 @@ async def test_modern_json_response_raw_capture() -> None:
         "progress notification leaked into a JSON response"
     )
     _print_capture("modern JSON", json_records)
-    assert state["cancelled"] is False
 
 
 async def test_legacy_stateful_raw_capture() -> None:

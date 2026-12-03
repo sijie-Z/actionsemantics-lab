@@ -36,4 +36,4 @@ data: {"jsonrpc":"2.0","id":2,"error":{"code":-32800,"message":"Request cancelle
 
 === END RECORD ===
 .
-3 passed in 1.26s
+3 passed in 1.61s
