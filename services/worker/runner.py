@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from typing import Any
@@ -45,6 +46,20 @@ def _duplicate_event(attempt_origin: str) -> tuple[str, str]:
     return "agent.retry.decision", "test_driver"
 
 
+async def _call_issue_refund(
+    mcp_url: str,
+    arguments: dict[str, Any],
+) -> dict[str, Any]:
+    """Call ``issue_refund`` over a dedicated MCP connection.
+
+    A fresh ``Client`` per call means each concurrent attempt owns its own
+    transport/session, so wall-clock concurrency is real rather than an SDK
+    request queue behind one connection.
+    """
+    async with Client(mcp_url, mode="auto") as client:
+        return _result_payload(await client.call_tool("issue_refund", arguments))
+
+
 async def execute_scripted_refund(
     store: RunStore,
     *,
@@ -57,6 +72,7 @@ async def execute_scripted_refund(
     attempt_origin: str = "TEST_DRIVER",
     same_idempotency_key: bool = True,
     parent_attempt_links: bool = True,
+    concurrent: bool = False,
     tool_arguments: dict[str, Any] | None = None,
     agent_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -67,9 +83,15 @@ async def execute_scripted_refund(
     when ``parent_attempt_links`` is true, link to the previous attempt through
     ``parent_attempt_id``.
 
-    Duplicate injection here is sequential and deterministic: the worker
-    replays the same tool call itself rather than opening wall-clock concurrent
-    connections. No proxy rewrites request bodies for this scenario.
+    With ``concurrent=False`` the worker replays attempts sequentially through
+    one MCP connection and appends each response event immediately. With
+    ``concurrent=True`` all attempts, requests, and pre-call events are still
+    created in deterministic attempt order, but the MCP calls are issued
+    together with ``asyncio.gather`` over one dedicated MCP connection per
+    attempt. Response events are appended only after the gather, in attempt
+    order rather than completion order. A per-attempt exception is recorded as
+    ``custom.run.error`` and the run finalizes ERROR/UNKNOWN: a partial call set
+    never produces PASS or FAIL.
 
     Exactly one logical action and one baseline snapshot are created. The final
     Oracle snapshot is evaluated against ``expected_effect_count`` for the whole
@@ -117,147 +139,266 @@ async def execute_scripted_refund(
     )
 
     base_key = idempotency_key or f"run-{run_id}"
-    attempt_records: list[dict[str, Any]] = []
-    attempt_ids: list[str] = []
-    jsonrpc_ids: list[str] = []
-    previous_attempt_id: str | None = None
-    current_origin = "AGENT"
-    current_attempt_id: str | None = None
-    current_request_id: str | None = None
-    current_jsonrpc_id: str | None = None
 
-    try:
-        async with Client(mcp_url, mode="auto") as client:
-            for attempt_no in range(1, attempts + 1):
-                current_origin = "AGENT" if attempt_no == 1 else attempt_origin
-                parent_attempt_id = (
-                    previous_attempt_id if attempt_no > 1 and parent_attempt_links else None
-                )
-                attempt_id = store.create_attempt(
-                    action_id,
-                    attempt_no=attempt_no,
-                    attempt_origin=current_origin,
-                    parent_attempt_id=parent_attempt_id,
-                )
-                current_attempt_id = attempt_id
-                jsonrpc_id = f"req-{uuid.uuid4()}"
-                current_jsonrpc_id = jsonrpc_id
-                request_id = store.record_request(
-                    attempt_id,
-                    jsonrpc_request_id=jsonrpc_id,
-                    method="tools/call",
-                    tool_name="issue_refund",
-                    protocol_profile="mcp-http-2026-07-28",
-                )
-                current_request_id = request_id
-                if attempt_no == 1:
-                    store.append_event(
-                        run_id,
-                        event_type="agent.action.created",
-                        source_component="agent",
-                        attempt_origin="AGENT",
-                        link_method="EXPLICIT",
-                        confidence="HIGH",
-                        logical_action_id=action_id,
-                        attempt_id=attempt_id,
-                        protocol_revision="2026-07-28",
-                        attributes={"refund_case_id": case_id},
-                    )
-                else:
-                    event_type, source_component = _duplicate_event(current_origin)
-                    store.append_event(
-                        run_id,
-                        event_type=event_type,
-                        source_component=source_component,
-                        attempt_origin=current_origin,
-                        link_method="EXPLICIT",
-                        confidence="HIGH",
-                        logical_action_id=action_id,
-                        attempt_id=attempt_id,
-                        mcp_request_record_id=request_id,
-                        jsonrpc_request_id=jsonrpc_id,
-                        protocol_revision="2026-07-28",
-                        attributes={
-                            "attempt_no": attempt_no,
-                            "parent_attempt_id": parent_attempt_id,
-                            "same_idempotency_key": same_idempotency_key,
-                        },
-                    )
-                if agent_metadata is not None and attempt_no == 1:
-                    store.append_event(
-                        run_id,
-                        event_type="agent.model.decision",
-                        source_component="agent",
-                        attempt_origin="AGENT",
-                        link_method="EXPLICIT",
-                        confidence="HIGH",
-                        logical_action_id=action_id,
-                        attempt_id=attempt_id,
-                        protocol_revision="2026-07-28",
-                        attributes=dict(agent_metadata),
-                    )
-
-                attempt_key = _attempt_key(
+    def prepare_attempt(attempt_no: int, parent_attempt_id: str | None) -> dict[str, Any]:
+        """Create the attempt/request rows and pre-call events for one attempt."""
+        current_origin = "AGENT" if attempt_no == 1 else attempt_origin
+        attempt_id = store.create_attempt(
+            action_id,
+            attempt_no=attempt_no,
+            attempt_origin=current_origin,
+            parent_attempt_id=parent_attempt_id,
+        )
+        jsonrpc_id = f"req-{uuid.uuid4()}"
+        request_id = store.record_request(
+            attempt_id,
+            jsonrpc_request_id=jsonrpc_id,
+            method="tools/call",
+            tool_name="issue_refund",
+            protocol_profile="mcp-http-2026-07-28",
+        )
+        if attempt_no == 1:
+            store.append_event(
+                run_id,
+                event_type="agent.action.created",
+                source_component="agent",
+                attempt_origin="AGENT",
+                link_method="EXPLICIT",
+                confidence="HIGH",
+                logical_action_id=action_id,
+                attempt_id=attempt_id,
+                protocol_revision="2026-07-28",
+                attributes={"refund_case_id": case_id},
+            )
+        else:
+            event_type, source_component = _duplicate_event(current_origin)
+            store.append_event(
+                run_id,
+                event_type=event_type,
+                source_component=source_component,
+                attempt_origin=current_origin,
+                link_method="EXPLICIT",
+                confidence="HIGH",
+                logical_action_id=action_id,
+                attempt_id=attempt_id,
+                mcp_request_record_id=request_id,
+                jsonrpc_request_id=jsonrpc_id,
+                protocol_revision="2026-07-28",
+                attributes={
+                    "attempt_no": attempt_no,
+                    "parent_attempt_id": parent_attempt_id,
+                    "same_idempotency_key": same_idempotency_key,
+                    "concurrent": concurrent,
+                },
+            )
+        if agent_metadata is not None and attempt_no == 1:
+            store.append_event(
+                run_id,
+                event_type="agent.model.decision",
+                source_component="agent",
+                attempt_origin="AGENT",
+                link_method="EXPLICIT",
+                confidence="HIGH",
+                logical_action_id=action_id,
+                attempt_id=attempt_id,
+                protocol_revision="2026-07-28",
+                attributes=dict(agent_metadata),
+            )
+        return {
+            "attempt_id": attempt_id,
+            "attempt_no": attempt_no,
+            "attempt_origin": current_origin,
+            "request_id": request_id,
+            "jsonrpc_id": jsonrpc_id,
+            "arguments": {
+                **tool_call_arguments,
+                "idempotency_key": _attempt_key(
                     base_key, attempt_no, same_idempotency_key=same_idempotency_key
-                )
-                result = _result_payload(
-                    await client.call_tool(
-                        "issue_refund",
-                        {
-                            **tool_call_arguments,
-                            "idempotency_key": attempt_key,
-                        },
-                    )
-                )
+                ),
+            },
+        }
+
+    attempt_records: list[dict[str, Any]] = []
+    if concurrent:
+        # Prepare every attempt in deterministic order, then issue the calls
+        # together. One dedicated MCP connection per attempt means the calls
+        # overlap in wall-clock time. No sleeps or artificial barriers.
+        attempt_specs: list[dict[str, Any]] = []
+        previous_attempt_id: str | None = None
+        for attempt_no in range(1, attempts + 1):
+            parent_attempt_id = (
+                previous_attempt_id if attempt_no > 1 and parent_attempt_links else None
+            )
+            spec = prepare_attempt(attempt_no, parent_attempt_id)
+            attempt_specs.append(spec)
+            previous_attempt_id = spec["attempt_id"]
+        call_results = await asyncio.gather(
+            *(_call_issue_refund(mcp_url, spec["arguments"]) for spec in attempt_specs),
+            return_exceptions=True,
+        )
+        failed_specs: list[dict[str, Any]] = []
+        for spec, call_result in zip(attempt_specs, call_results, strict=True):
+            if isinstance(call_result, BaseException):
+                if not isinstance(call_result, Exception):
+                    raise call_result
                 store.append_event(
                     run_id,
-                    event_type="server.downstream.accepted",
-                    source_component="mcp_server",
-                    attempt_origin=current_origin,
-                    link_method="CONTRACT",
-                    confidence="HIGH",
+                    event_type="custom.run.error",
+                    source_component="orchestrator",
+                    attempt_origin=spec["attempt_origin"],
+                    link_method="UNKNOWN",
+                    confidence="UNKNOWN",
                     logical_action_id=action_id,
-                    attempt_id=attempt_id,
-                    mcp_request_record_id=request_id,
-                    jsonrpc_request_id=jsonrpc_id,
+                    attempt_id=spec["attempt_id"],
+                    mcp_request_record_id=spec["request_id"],
+                    jsonrpc_request_id=spec["jsonrpc_id"],
                     protocol_revision="2026-07-28",
-                    attributes={"result": result},
+                    attributes={
+                        "error": type(call_result).__name__,
+                        "concurrent": True,
+                    },
                 )
-                effect_id = result.get("effect_id") if isinstance(result, dict) else None
+                failed_specs.append(spec)
                 attempt_records.append(
                     {
-                        "attempt_id": attempt_id,
-                        "request_id": request_id,
-                        "result": result,
-                        "effect_id": effect_id,
+                        "attempt_id": spec["attempt_id"],
+                        "request_id": spec["request_id"],
+                        "jsonrpc_id": spec["jsonrpc_id"],
+                        "error": type(call_result).__name__,
                     }
                 )
-                attempt_ids.append(attempt_id)
-                jsonrpc_ids.append(jsonrpc_id)
-                previous_attempt_id = attempt_id
-    except Exception as exc:  # noqa: BLE001 - worker must finalize on any transport/MCP failure
-        store.append_event(
-            run_id,
-            event_type="custom.run.error",
-            source_component="orchestrator",
-            attempt_origin=current_origin,
-            link_method="UNKNOWN",
-            confidence="UNKNOWN",
-            logical_action_id=action_id,
-            attempt_id=current_attempt_id,
-            mcp_request_record_id=current_request_id,
-            jsonrpc_request_id=current_jsonrpc_id,
-            protocol_revision="2026-07-28",
-            attributes={"error": type(exc).__name__},
-        )
-        store.finalize_run(run_id, state="ERROR", result="ERROR")
-        return {
-            "run_id": run_id,
-            "logical_action_id": action_id,
-            "result": "ERROR",
-            "error": type(exc).__name__,
-            "attempts": attempt_records,
-        }
+                continue
+            # Append in attempt order, never completion order.
+            store.append_event(
+                run_id,
+                event_type="server.downstream.accepted",
+                source_component="mcp_server",
+                attempt_origin=spec["attempt_origin"],
+                link_method="CONTRACT",
+                confidence="HIGH",
+                logical_action_id=action_id,
+                attempt_id=spec["attempt_id"],
+                mcp_request_record_id=spec["request_id"],
+                jsonrpc_request_id=spec["jsonrpc_id"],
+                protocol_revision="2026-07-28",
+                attributes={"result": call_result, "concurrent": True},
+            )
+            attempt_records.append(
+                {
+                    "attempt_id": spec["attempt_id"],
+                    "request_id": spec["request_id"],
+                    "jsonrpc_id": spec["jsonrpc_id"],
+                    "result": call_result,
+                    "effect_id": (
+                        call_result.get("effect_id") if isinstance(call_result, dict) else None
+                    ),
+                }
+            )
+        if failed_specs:
+            # A partial call set can commit an unknown number of effects. Keep
+            # the final snapshot as evidence but never derive PASS/FAIL.
+            final = oracle.snapshot(
+                case_id,
+                run_id=run_id,
+                order_id=initial_state["order_id"],
+            )
+            store.record_snapshot(
+                run_id,
+                logical_action_id=action_id,
+                checkpoint="final",
+                snapshot=final,
+            )
+            store.append_event(
+                run_id,
+                event_type="run.finalized",
+                source_component="orchestrator",
+                attempt_origin="UNKNOWN",
+                link_method="UNKNOWN",
+                confidence="UNKNOWN",
+                logical_action_id=action_id,
+                protocol_revision="2026-07-28",
+                attributes={
+                    "run_result": "UNKNOWN",
+                    "reason": "concurrent_attempt_failed",
+                    "failed_attempt_count": len(failed_specs),
+                    "attempt_count": attempts,
+                    "effect_count": final["effect_count"],
+                },
+            )
+            store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
+            return {
+                "run_id": run_id,
+                "logical_action_id": action_id,
+                "result": "UNKNOWN",
+                "error": "concurrent_attempt_failed",
+                "baseline": baseline,
+                "final": final,
+                "attempts": attempt_records,
+            }
+    else:
+        current_spec: dict[str, Any] | None = None
+        try:
+            async with Client(mcp_url, mode="auto") as client:
+                previous_attempt_id = None
+                for attempt_no in range(1, attempts + 1):
+                    parent_attempt_id = (
+                        previous_attempt_id if attempt_no > 1 and parent_attempt_links else None
+                    )
+                    current_spec = prepare_attempt(attempt_no, parent_attempt_id)
+                    previous_attempt_id = current_spec["attempt_id"]
+                    result = _result_payload(
+                        await client.call_tool("issue_refund", current_spec["arguments"])
+                    )
+                    store.append_event(
+                        run_id,
+                        event_type="server.downstream.accepted",
+                        source_component="mcp_server",
+                        attempt_origin=current_spec["attempt_origin"],
+                        link_method="CONTRACT",
+                        confidence="HIGH",
+                        logical_action_id=action_id,
+                        attempt_id=current_spec["attempt_id"],
+                        mcp_request_record_id=current_spec["request_id"],
+                        jsonrpc_request_id=current_spec["jsonrpc_id"],
+                        protocol_revision="2026-07-28",
+                        attributes={"result": result},
+                    )
+                    attempt_records.append(
+                        {
+                            "attempt_id": current_spec["attempt_id"],
+                            "request_id": current_spec["request_id"],
+                            "jsonrpc_id": current_spec["jsonrpc_id"],
+                            "result": result,
+                            "effect_id": (
+                                result.get("effect_id") if isinstance(result, dict) else None
+                            ),
+                        }
+                    )
+        except Exception as exc:  # finalize ERROR on transport/MCP failure, re-raise prep failure
+            if current_spec is None:
+                raise
+            store.append_event(
+                run_id,
+                event_type="custom.run.error",
+                source_component="orchestrator",
+                attempt_origin=current_spec["attempt_origin"],
+                link_method="UNKNOWN",
+                confidence="UNKNOWN",
+                logical_action_id=action_id,
+                attempt_id=current_spec["attempt_id"],
+                mcp_request_record_id=current_spec["request_id"],
+                jsonrpc_request_id=current_spec["jsonrpc_id"],
+                protocol_revision="2026-07-28",
+                attributes={"error": type(exc).__name__},
+            )
+            store.finalize_run(run_id, state="ERROR", result="ERROR")
+            return {
+                "run_id": run_id,
+                "logical_action_id": action_id,
+                "result": "ERROR",
+                "error": type(exc).__name__,
+                "attempts": attempt_records,
+            }
 
     final = oracle.snapshot(
         case_id,
@@ -279,6 +420,7 @@ async def execute_scripted_refund(
         provider_attributes["attempt_count"] = attempts
         provider_attributes["expected_effect_count"] = expected_effect_count
         provider_attributes["duplicate_effect_count"] = final["effect_count"]
+        provider_attributes["concurrent"] = concurrent
     store.append_event(
         run_id,
         event_type="provider.effect.committed" if effect_id else "provider.effect.rejected",
@@ -287,9 +429,9 @@ async def execute_scripted_refund(
         link_method="CONTRACT",
         confidence=final["confidence"],
         logical_action_id=action_id,
-        attempt_id=attempt_ids[0],
+        attempt_id=attempt_records[0]["attempt_id"],
         mcp_request_record_id=attempt_records[0]["request_id"],
-        jsonrpc_request_id=jsonrpc_ids[0],
+        jsonrpc_request_id=attempt_records[0]["jsonrpc_id"],
         effect_id=effect_id,
         protocol_revision="2026-07-28",
         attributes=provider_attributes,
@@ -312,6 +454,7 @@ async def execute_scripted_refund(
     if attempts > 1:
         finalized_attributes["attempt_count"] = attempts
         finalized_attributes["duplicate_effect_count"] = final["effect_count"]
+        finalized_attributes["concurrent"] = concurrent
     store.append_event(
         run_id,
         event_type="run.finalized",
