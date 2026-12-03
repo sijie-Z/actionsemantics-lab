@@ -1,0 +1,15 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 4 items
+
+tests/integration/test_gate5.py::test_auth_health_docs_and_crud PASSED   [ 25%]
+tests/integration/test_gate5.py::test_run_events_timeline_report_and_list PASSED [ 50%]
+tests/unit/test_gate5_report.py::test_html_unknown_is_not_pass PASSED    [ 75%]
+tests/unit/test_gate5_report.py::test_junit_unknown_is_skipped_not_pass PASSED [100%]
+
+============================== 4 passed in 3.03s ==============================
