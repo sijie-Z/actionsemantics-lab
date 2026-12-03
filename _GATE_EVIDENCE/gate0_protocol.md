@@ -165,7 +165,7 @@ Asserted in tests:
 - `request_body_sha256 == upstream_body_sha256` — the inbound body received by the proxy equals the body sent upstream, proving the proxy did not rewrite JSON-RPC IDs or business parameters. This is an ingress/egress transparency check; it does not independently capture client intent beyond the proxy boundary.
 - proxy response status is 200 and content type is `text/event-stream` for the request-scoped SSE call;
 - progress notification `(1, 10, "accepted")` arrives through the proxy;
-- client-side progress arrives well before call completion: `PROXY CLIENT TIMING first_progress=158732.375 completed=158762.421 delta_s=30.046`. This is stronger than the proxy-side first-byte metric: a proxy that buffered the whole body before writing downstream could not deliver client-visible progress 30 s before the result. The exact gap is printed, not asserted as a fixed wall-clock duration;
+- client-side progress timing is recorded and printed as an observation: `PROXY CLIENT TIMING first_progress=158732.375 completed=158762.421 delta_s=30.046`. The test asserts only that progress arrives before call completion; it does **not** enforce a minimum gap, so a deliberately buffering proxy can also satisfy the ordering (the independent reviewer reproduced `delta_s=0.265`). The implementation is a pass-through `StreamingResponse` by code inspection, and the required Gate 0 metric (`first_byte < completed`) is met; the 30 s gap is observed evidence, not a test-enforced threshold;
 - upstream state `finished=True` after normal completion.
 
 Limitations:
