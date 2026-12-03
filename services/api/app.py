@@ -149,6 +149,47 @@ def _validate_target(endpoint: str, environment_profile: str) -> None:
         raise HTTPException(400, str(exc)) from exc
 
 
+DUPLICATE_SAME_KEY_FAULTS = {
+    "duplicate_logical_attempt_same_key",
+    "duplicate_delivery",
+    "concurrent_duplicate_requests",
+}
+DUPLICATE_NEW_KEY_FAULTS = {
+    "concurrent_attempt",
+    "retry_with_new_idempotency_key",
+}
+PROXY_FAULT_ORIGIN_FAULTS = {
+    "duplicate_delivery",
+    "concurrent_duplicate_requests",
+}
+
+
+def _duplicate_attempt_plan(scenario_doc: dict[str, Any]) -> dict[str, Any]:
+    """Derive worker attempt semantics from the scenario fault plan.
+
+    These faults are executed by the scripted worker as a sequential,
+    deterministic replay. The proxy never rewrites request bodies or adds
+    idempotency keys; the intervention is explicit here and in the run's
+    ``config_snapshot``.
+    """
+    fault_types = {
+        str(fault.get("type"))
+        for fault in scenario_doc.get("fault_plan") or []
+        if isinstance(fault, dict) and fault.get("type")
+    }
+    same_key_duplicate = bool(fault_types & DUPLICATE_SAME_KEY_FAULTS)
+    new_key_duplicate = bool(fault_types & DUPLICATE_NEW_KEY_FAULTS)
+    duplicate = same_key_duplicate or new_key_duplicate
+    return {
+        "attempts": 2 if duplicate else 1,
+        "attempt_origin": (
+            "PROXY_FAULT" if fault_types & PROXY_FAULT_ORIGIN_FAULTS else "TEST_DRIVER"
+        ),
+        "same_idempotency_key": not duplicate or same_key_duplicate,
+        "parent_attempt_links": True,
+    }
+
+
 def build_app(
     *,
     token: str | None = None,
@@ -428,6 +469,7 @@ def build_app(
                 "expected_effect_count_for_this_arm", 1
             )
         )
+        attempt_plan = _duplicate_attempt_plan(scenario_doc)
         run = repo.create_run(
             project_id=scenario["project_id"],
             scenario_id=scenario["id"],
@@ -440,6 +482,7 @@ def build_app(
                 "max_duration_seconds": body.max_duration_seconds,
                 "cost_budget_usd": body.cost_budget_usd,
                 "agent_profile": agent,
+                "attempt_plan": attempt_plan,
             },
         )
         background_tasks.add_task(
@@ -450,6 +493,10 @@ def build_app(
             scenario_doc["initial_state"],
             expected,
             f"run-{run['run_id']}",
+            attempts=attempt_plan["attempts"],
+            attempt_origin=attempt_plan["attempt_origin"],
+            same_idempotency_key=attempt_plan["same_idempotency_key"],
+            parent_attempt_links=attempt_plan["parent_attempt_links"],
         )
         return JSONResponse(
             run,
@@ -464,6 +511,11 @@ def build_app(
         initial_state: dict[str, Any],
         expected_effect_count: int,
         idempotency_key: str,
+        *,
+        attempts: int = 1,
+        attempt_origin: str = "TEST_DRIVER",
+        same_idempotency_key: bool = True,
+        parent_attempt_links: bool = True,
     ) -> None:
         store = RunStore()
         try:
@@ -474,6 +526,10 @@ def build_app(
                 initial_state=initial_state,
                 expected_effect_count=expected_effect_count,
                 idempotency_key=idempotency_key,
+                attempts=attempts,
+                attempt_origin=attempt_origin,
+                same_idempotency_key=same_idempotency_key,
+                parent_attempt_links=parent_attempt_links,
             )
         except Exception:  # noqa: BLE001 - a crashed worker must leave ERROR, never success
             store.finalize_run(run_id, state="ERROR", result="ERROR")
@@ -597,6 +653,7 @@ def build_app(
                 "expected_effect_count_for_this_arm", 1
             )
         )
+        attempt_plan = _duplicate_attempt_plan(scenario_doc)
         replay = repo.create_run(
             project_id=scenario["project_id"],
             scenario_id=scenario["id"],
@@ -609,6 +666,7 @@ def build_app(
                 "replay_of_run_id": run_id,
                 "replay_mode": body.replay_mode,
                 "sandbox": fresh_state,
+                "attempt_plan": attempt_plan,
             },
         )
         background_tasks.add_task(
@@ -619,6 +677,10 @@ def build_app(
             fresh_state,
             expected,
             f"replay-{replay['run_id']}",
+            attempts=attempt_plan["attempts"],
+            attempt_origin=attempt_plan["attempt_origin"],
+            same_idempotency_key=attempt_plan["same_idempotency_key"],
+            parent_attempt_links=attempt_plan["parent_attempt_links"],
         )
         return JSONResponse(
             replay,
