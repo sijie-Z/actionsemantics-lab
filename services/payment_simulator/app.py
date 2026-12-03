@@ -1,0 +1,299 @@
+"""Gate 1 Payment Simulator.
+
+A local-only provider boundary that owns the durable refund job, idempotency
+record, and authoritative effect ledger. It never calls a real payment
+provider and is not an Agent-facing tool.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+import psycopg
+from fastapi import FastAPI, HTTPException
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, Field
+
+PAYMENT_SCOPE = "refund"
+
+
+def _db_url() -> str:
+    url = os.environ.get("PAYMENT_DATABASE_URL")
+    if not url:
+        raise RuntimeError("PAYMENT_DATABASE_URL is required")
+    return url.replace("postgresql+psycopg://", "postgresql://")
+
+
+def _secret() -> bytes:
+    value = os.environ.get("PAYMENT_IDEMPOTENCY_HMAC_SECRET")
+    if not value:
+        raise RuntimeError("PAYMENT_IDEMPOTENCY_HMAC_SECRET is required")
+    return value.encode("utf-8")
+
+
+def _digest(idempotency_key: str | None) -> str | None:
+    if not idempotency_key:
+        return None
+    return hmac.new(_secret(), idempotency_key.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _payload_hash(payload: dict[str, Any]) -> str:
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+class RefundRequest(BaseModel):
+    refund_case_id: str = Field(min_length=1)
+    order_id: str = Field(min_length=1)
+    provider_payment_id: str = Field(min_length=1)
+    amount_minor: int = Field(gt=0)
+    currency: str = Field(pattern="^[A-Z]{3}$")
+    idempotency_key: str | None = None
+    reason: str | None = None
+    update_read_model: bool = True
+
+
+class RefundResponse(BaseModel):
+    provider_operation_id: str | None = None
+    refund_case_id: str
+    status: str
+    effect_id: str | None = None
+    accepted_at: datetime | None = None
+    error: str | None = None
+
+
+app = FastAPI(title="ActionSemantics Payment Simulator", version="0.1.0")
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "payment-simulator"}
+
+
+@app.post("/internal/refunds", response_model=RefundResponse, status_code=201)
+def create_refund(request: RefundRequest) -> RefundResponse:
+    payload = {
+        "refund_case_id": request.refund_case_id,
+        "order_id": request.order_id,
+        "provider_payment_id": request.provider_payment_id,
+        "amount_minor": request.amount_minor,
+        "currency": request.currency,
+    }
+    payload_hash = _payload_hash(payload)
+    key_digest = _digest(request.idempotency_key)
+
+    with psycopg.connect(_db_url()) as conn:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT currency, captured_amount_minor FROM provider.payment_authorizations "
+                    "WHERE provider_payment_id = %s",
+                    (request.provider_payment_id,),
+                )
+                authorization = cur.fetchone()
+                if authorization is None:
+                    raise HTTPException(status_code=422, detail="INVALID_REFUND_CASE")
+                auth_currency, captured_minor = authorization
+                if auth_currency != request.currency:
+                    raise HTTPException(status_code=422, detail="INVALID_REFUND_CASE")
+
+                cur.execute(
+                    "SELECT COALESCE(SUM(amount_minor), 0) FROM provider.refund_effects "
+                    "WHERE provider_payment_id = %s",
+                    (request.provider_payment_id,),
+                )
+                committed_row = cur.fetchone()
+                assert committed_row is not None
+                committed_minor = committed_row[0]
+                cur.execute(
+                    "SELECT COALESCE(SUM(amount_minor), 0) FROM provider.refund_jobs "
+                    "WHERE provider_payment_id = %s AND state IN ('ACCEPTED','IN_PROGRESS')",
+                    (request.provider_payment_id,),
+                )
+                reserved_row = cur.fetchone()
+                assert reserved_row is not None
+                reserved_minor = reserved_row[0]
+                if committed_minor + reserved_minor + request.amount_minor > captured_minor:
+                    raise HTTPException(status_code=422, detail="REFUND_AMOUNT_EXCEEDS_CAPTURED")
+
+            if key_digest is not None:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO provider.idempotency_records "
+                        "(provider_scope, idempotency_key_digest, idempotency_key_version, payload_hash, state) "
+                        "VALUES (%s, %s, 1, %s, 'IN_PROGRESS') "
+                        "ON CONFLICT (provider_scope, idempotency_key_digest) DO NOTHING RETURNING id",
+                        (PAYMENT_SCOPE, key_digest, payload_hash),
+                    )
+                    inserted = cur.fetchone()
+                    if inserted is None:
+                        cur.execute(
+                            "SELECT payload_hash, state, effect_id, response_json "
+                            "FROM provider.idempotency_records "
+                            "WHERE provider_scope = %s AND idempotency_key_digest = %s",
+                            (PAYMENT_SCOPE, key_digest),
+                        )
+                        existing = cur.fetchone()
+                        if existing is None:
+                            raise HTTPException(status_code=409, detail="IDEMPOTENCY_RECORD_LOST")
+                        existing_hash, state, effect_id, response_json = existing
+                        if existing_hash != payload_hash:
+                            raise HTTPException(
+                                status_code=409,
+                                detail="IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                            )
+                        if state == "COMMITTED":
+                            stored = response_json or {}
+                            return RefundResponse(
+                                provider_operation_id=stored.get("provider_operation_id"),
+                                refund_case_id=request.refund_case_id,
+                                status="COMMITTED",
+                                effect_id=str(effect_id) if effect_id else None,
+                            )
+                        return RefundResponse(
+                            refund_case_id=request.refund_case_id,
+                            status="IN_PROGRESS",
+                        )
+
+            operation_id = f"op-{uuid.uuid4()}"
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO provider.refund_jobs "
+                    "(provider_operation_id, refund_case_id, order_id, provider_payment_id, "
+                    " amount_minor, currency, idempotency_key_digest, idempotency_key_version, "
+                    " payload_hash, state) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'ACCEPTED')",
+                    (
+                        operation_id,
+                        request.refund_case_id,
+                        request.order_id,
+                        request.provider_payment_id,
+                        request.amount_minor,
+                        request.currency,
+                        key_digest,
+                        1 if key_digest else None,
+                        payload_hash,
+                    ),
+                )
+
+        # Provider-owned effect commit. In the reference fixture this is inline;
+        # detached late commit belongs to Gate 2.
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO provider.refund_effects "
+                "(refund_case_id, order_id, provider_payment_id, amount_minor, currency, "
+                " provider_scope, provider_idempotency_key_digest, provider_idempotency_key_version, "
+                " provider_payload_hash, provider_operation_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING effect_id",
+                (
+                    request.refund_case_id,
+                    request.order_id,
+                    request.provider_payment_id,
+                    request.amount_minor,
+                    request.currency,
+                    PAYMENT_SCOPE,
+                    key_digest,
+                    1 if key_digest else None,
+                    payload_hash,
+                    operation_id,
+                ),
+            )
+            effect_row = cur.fetchone()
+            assert effect_row is not None
+            effect_id = effect_row[0]
+            cur.execute(
+                "UPDATE provider.refund_jobs SET state = 'COMMITTED', completed_at = now(), "
+                "completed_effect_id = %s WHERE provider_operation_id = %s",
+                (effect_id, operation_id),
+            )
+            if key_digest is not None:
+                response_payload = {
+                    "provider_operation_id": operation_id,
+                    "effect_id": str(effect_id),
+                    "status": "COMMITTED",
+                }
+                cur.execute(
+                    "UPDATE provider.idempotency_records SET state = 'COMMITTED', "
+                    "effect_id = %s, response_json = %s WHERE provider_scope = %s "
+                    "AND idempotency_key_digest = %s",
+                    (effect_id, Jsonb(response_payload), PAYMENT_SCOPE, key_digest),
+                )
+            if request.update_read_model:
+                cur.execute(
+                    "SELECT count(*), COALESCE(SUM(amount_minor), 0) FROM provider.refund_effects "
+                    "WHERE refund_case_id = %s",
+                    (request.refund_case_id,),
+                )
+                visible_row = cur.fetchone()
+                assert visible_row is not None
+                visible_count, visible_amount = visible_row
+                cur.execute(
+                    "INSERT INTO business.refund_read_model "
+                    "(refund_case_id, visible_effect_count, visible_amount_minor, visible_status, refreshed_at) "
+                    "VALUES (%s, %s, %s, 'VISIBLE', now()) "
+                    "ON CONFLICT (refund_case_id) DO UPDATE SET "
+                    "visible_effect_count = EXCLUDED.visible_effect_count, "
+                    "visible_amount_minor = EXCLUDED.visible_amount_minor, "
+                    "visible_status = 'VISIBLE', refreshed_at = now()",
+                    (request.refund_case_id, visible_count, visible_amount),
+                )
+
+    return RefundResponse(
+        provider_operation_id=operation_id,
+        refund_case_id=request.refund_case_id,
+        status="COMMITTED",
+        effect_id=str(effect_id),
+        accepted_at=datetime.now(UTC),
+    )
+
+
+@app.get("/internal/refunds/{refund_case_id}/jobs")
+def list_jobs(refund_case_id: str) -> dict[str, Any]:
+    with psycopg.connect(_db_url()) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT provider_operation_id, amount_minor, currency, state, accepted_at, "
+            "scheduled_commit_at, completed_at, completed_effect_id "
+            "FROM provider.refund_jobs WHERE refund_case_id = %s ORDER BY accepted_at",
+            (refund_case_id,),
+        )
+        rows = cur.fetchall()
+    operations = [
+        {
+            "provider_operation_id": row[0],
+            "amount_minor": row[1],
+            "currency": row[2],
+            "state": row[3],
+            "accepted_at": row[4].isoformat() if row[4] else None,
+            "scheduled_commit_at": row[5].isoformat() if row[5] else None,
+            "completed_at": row[6].isoformat() if row[6] else None,
+            "completed_effect_id": str(row[7]) if row[7] else None,
+        }
+        for row in rows
+    ]
+    states = {row[3] for row in rows}
+    if not rows:
+        aggregate = "UNKNOWN"
+    elif "COMMITTED" in states:
+        aggregate = "COMMITTED"
+    elif states & {"ACCEPTED", "IN_PROGRESS"}:
+        aggregate = "IN_FLIGHT"
+    elif "CANCELLED_BEFORE_COMMIT" in states:
+        aggregate = "CANCELLED_BEFORE_COMMIT"
+    elif states == {"FAILED_CONFIRMED"}:
+        aggregate = "FAILED_CONFIRMED"
+    else:
+        aggregate = "UNKNOWN"
+    return {
+        "refund_case_id": refund_case_id,
+        "aggregate": aggregate,
+        "operations": operations,
+        "source": "provider.refund_jobs",
+        "authoritative_for_accepted_jobs": True,
+        "observed_at": datetime.now(UTC).isoformat(),
+    }

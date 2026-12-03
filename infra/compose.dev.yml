@@ -21,7 +21,7 @@ services:
       retries: 20
     security_opt:
       - no-new-privileges:true
-    networks: [asl-local]
+    networks: [asl-local, asl-dev]
 
 volumes:
   asl_pgdata:
@@ -29,3 +29,6 @@ volumes:
 networks:
   asl-local:
     internal: true
+  # Non-internal network used only to publish the loopback-bound Postgres port
+  # for the host-run development profile. Do not attach app services here.
+  asl-dev:

@@ -1,0 +1,141 @@
+"""Independent read-only Effect Oracle (Gate 1).
+
+Reads the provider ledger and approved business projection through the
+`asl_oracle_login` role. Explicit column lists only: the role has column-level
+grants and must not use SELECT *.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+import psycopg
+
+
+def _oracle_url() -> str:
+    url = os.environ.get("ORACLE_DATABASE_URL")
+    if not url:
+        raise RuntimeError("ORACLE_DATABASE_URL is required")
+    return url.replace("postgresql+psycopg://", "postgresql://")
+
+
+class OracleReader:
+    """Scoped, read-only Oracle for synthetic refund cases."""
+
+    query_version = "oracle-refund-v1"
+
+    def snapshot(self, refund_case_id: str) -> dict[str, Any]:
+        with psycopg.connect(_oracle_url()) as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT effect_id, refund_case_id, order_id, provider_payment_id, "
+                "amount_minor, currency, provider_scope, provider_operation_id, committed_at "
+                "FROM provider.refund_effects WHERE refund_case_id = %s "
+                "ORDER BY committed_at",
+                (refund_case_id,),
+            )
+            effect_rows = cur.fetchall()
+            cur.execute(
+                "SELECT provider_operation_id, refund_case_id, order_id, provider_payment_id, "
+                "amount_minor, currency, state, accepted_at, scheduled_commit_at, "
+                "completed_at, completed_effect_id "
+                "FROM provider.refund_jobs WHERE refund_case_id = %s "
+                "ORDER BY accepted_at",
+                (refund_case_id,),
+            )
+            job_rows = cur.fetchall()
+            cur.execute(
+                "SELECT refund_case_id, order_id FROM business.refund_cases "
+                "WHERE refund_case_id = %s",
+                (refund_case_id,),
+            )
+            case_row = cur.fetchone()
+            cur.execute(
+                "SELECT visible_effect_count, visible_amount_minor, visible_status "
+                "FROM business.refund_read_model WHERE refund_case_id = %s",
+                (refund_case_id,),
+            )
+            read_model_row = cur.fetchone()
+
+        effect_count = len(effect_rows)
+        total_amount = sum(row[4] for row in effect_rows)
+        currencies = {row[5] for row in effect_rows}
+        job_states = {row[6] for row in job_rows}
+
+        if effect_count > 0:
+            outcome = "COMMITTED"
+            confidence = "HIGH"
+            source = "provider.refund_effects"
+        elif job_states & {"ACCEPTED", "IN_PROGRESS"}:
+            outcome = "IN_FLIGHT"
+            confidence = "HIGH"
+            source = "provider.refund_jobs"
+        elif "CANCELLED_BEFORE_COMMIT" in job_states:
+            outcome = "CANCELLED_BEFORE_COMMIT"
+            confidence = "HIGH"
+            source = "provider.refund_jobs"
+        elif job_states == {"FAILED_CONFIRMED"}:
+            outcome = "FAILED_CONFIRMED"
+            confidence = "HIGH"
+            source = "provider.refund_jobs"
+        else:
+            # No job row is not proof of non-dispatch; without a dispatch fence
+            # or linearizable operation registry the result stays UNKNOWN.
+            outcome = "UNKNOWN"
+            confidence = "UNKNOWN"
+            source = "provider.refund_jobs"
+
+        observed_at = datetime.now(UTC)
+        snapshot = {
+            "snapshot_id": str(uuid.uuid4()),
+            "refund_case_id": refund_case_id,
+            "outcome": outcome,
+            "confidence": confidence,
+            "evidence_source": source,
+            "query_version": self.query_version,
+            "observed_at": observed_at.isoformat(),
+            "effect_count": effect_count,
+            "total_amount_minor": total_amount,
+            "currency": next(iter(currencies)) if len(currencies) == 1 else None,
+            "effects": [
+                {
+                    "effect_id": str(row[0]),
+                    "refund_case_id": row[1],
+                    "order_id": row[2],
+                    "provider_payment_id": row[3],
+                    "amount_minor": row[4],
+                    "currency": row[5],
+                    "provider_scope": row[6],
+                    "provider_operation_id": row[7],
+                    "committed_at": row[8].isoformat() if row[8] else None,
+                }
+                for row in effect_rows
+            ],
+            "jobs": [
+                {
+                    "provider_operation_id": row[0],
+                    "state": row[6],
+                    "amount_minor": row[4],
+                    "currency": row[5],
+                    "accepted_at": row[7].isoformat() if row[7] else None,
+                    "completed_at": row[9].isoformat() if row[9] else None,
+                    "completed_effect_id": str(row[10]) if row[10] else None,
+                }
+                for row in job_rows
+            ],
+            "refund_case_exists": case_row is not None,
+            "read_model_visible_status": read_model_row[2] if read_model_row else "NOT_VISIBLE",
+            "read_model_visible_effect_count": read_model_row[0] if read_model_row else 0,
+        }
+        canonical = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), default=str)
+        snapshot["snapshot_hash"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        return snapshot
+
+
+def snapshot(refund_case_id: str) -> dict[str, Any]:
+    """Convenience function for scripts/tests."""
+    return OracleReader().snapshot(refund_case_id)
