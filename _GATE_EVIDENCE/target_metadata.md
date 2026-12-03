@@ -56,7 +56,8 @@ pnpm lint
 All matched files use Prettier code style!
 ```
 
-GitHub CI for this branch is pending; this evidence is local only.
+GitHub Actions PR #21: 9/9 required checks green, including `real-stack` and
+`Analyze (javascript-typescript)`.
 
 ## Limitations
 
