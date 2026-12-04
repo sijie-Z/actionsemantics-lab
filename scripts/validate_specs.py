@@ -104,6 +104,11 @@ def all_files() -> list[Path]:
             if name.endswith(IGNORED_FILE_SUFFIXES):
                 continue
             path = Path(dirpath) / name
+            # Next.js 16 generates apps/web/AGENTS.md for its own dev tooling;
+            # it is not a tracked package artifact and must not enter the
+            # release manifest depending on whether a dev server ran locally.
+            if path.relative_to(ROOT).as_posix() == "apps/web/AGENTS.md":
+                continue
             if path.is_file():
                 files.append(path)
     return sorted(files, key=lambda p: p.relative_to(ROOT).as_posix())

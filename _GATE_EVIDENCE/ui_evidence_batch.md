@@ -13,6 +13,9 @@
 - Real-stack browser check adds negative auth coverage: a wrong bootstrap token
   stays on `/login` with an error and no storage, and an unauthenticated run URL
   redirects to `/login`.
+- Mock browser check is cross-platform (Linux/macOS/Windows Chromium lookup) and
+  now verifies an `UNKNOWN` run fixture: headline `UNKNOWN`, `IN_FLIGHT`
+  evidence, no PASS/FAIL promotion.
 
 ## DNS hardening
 
@@ -46,6 +49,9 @@ exit 0
 
 pnpm lint
 exit 0
+
+UI_BASE_URL=http://localhost:3106 UI_BOOTSTRAP_TOKEN=test-bootstrap-token pnpm --filter @asl/web browser-check
+exit 0 (UNKNOWN fixture verified)
 ```
 
 ## Still open
