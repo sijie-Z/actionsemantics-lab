@@ -11,6 +11,7 @@
   --danger: #fb7185;
   --ok: #34d399;
   --radius: 14px;
+  color-scheme: dark;
 }
 
 * {
@@ -36,6 +37,26 @@ body {
 a {
   color: var(--accent);
   text-decoration: none;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .topbar {
