@@ -127,6 +127,10 @@ Must not:
 - Supports delayed read-model visibility in a separate projection table.
 - Never calls real payment providers.
 - A future stronger profile may run the provider simulator on a separate PostgreSQL instance to test database-level failure-domain separation.
+- Optional provider-instance overlay: `infra/compose.provider-isolated.yml` puts
+  provider jobs/effects/read-model on a separate PostgreSQL instance; the Oracle
+  reads business identity from the main instance and provider evidence from the
+  provider instance.
 - Optional per-run database profile: `ASL_RUN_DB_PROFILE=database` clones
   `asl_run_template` for each run. MCP, Payment and Oracle derive the database
   from the run id; data is physically separate per run but still on one local

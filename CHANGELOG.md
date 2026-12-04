@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Optional separate provider PostgreSQL instance overlay: provider jobs/effects
+  and read model move off the control/business instance; Oracle splits its
+  connections and Compose real-stack runs the two-instance topology.
 - Optional per-run database isolation: Compose clones a template database per
   run and MCP/Payment/Oracle route by run id; default shared profile remains.
 - Theme polish: dark color-scheme, focus-visible outlines and reduced-motion

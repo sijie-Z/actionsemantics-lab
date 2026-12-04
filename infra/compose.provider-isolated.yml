@@ -1,0 +1,74 @@
+# Optional overlay: run the provider ledger on a separate PostgreSQL instance.
+# Usage: docker compose -f infra/compose.dev.yml -f infra/compose.provider-isolated.yml up
+name: actionsemantics-lab
+
+services:
+  postgres_provider:
+    image: postgres:17.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: actionsemantics
+      POSTGRES_USER: asl_bootstrap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-me}
+    volumes:
+      - asl_pgdata_provider:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U asl_bootstrap -d actionsemantics"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    networks: [asl-local, asl-oracle]
+
+  migrate_provider:
+    image: actionsemantics-lab/python:local
+    pull_policy: never
+    restart: "no"
+    init: true
+    command: ["python", "scripts/bootstrap_db.py"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-me}
+      ASL_RUN_DB_PROFILE: database
+      RUN_DATABASE_ADMIN_URL: postgresql+psycopg://asl_bootstrap:${POSTGRES_PASSWORD:-local-only-change-me}@postgres_provider:5432/actionsemantics
+      MIGRATION_DATABASE_URL: postgresql+psycopg://asl_bootstrap:${POSTGRES_PASSWORD:-local-only-change-me}@postgres_provider:5432/actionsemantics
+    depends_on:
+      postgres_provider:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [asl-local]
+
+  payment_simulator:
+    environment:
+      PAYMENT_DATABASE_URL: postgresql+psycopg://asl_payment_login:local-payment-only-change-me@postgres_provider:5432/actionsemantics
+      ASL_RUN_DB_PROFILE: database
+    depends_on:
+      migrate_provider:
+        condition: service_completed_successfully
+
+  mcp:
+    environment:
+      BUSINESS_READ_MODEL_DATABASE_URL: postgresql+psycopg://asl_business_login:local-business-only-change-me@postgres_provider:5432/actionsemantics
+    depends_on:
+      migrate_provider:
+        condition: service_completed_successfully
+
+  oracle_service:
+    environment:
+      ORACLE_PROVIDER_DATABASE_URL: postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@postgres_provider:5432/actionsemantics
+    depends_on:
+      migrate_provider:
+        condition: service_completed_successfully
+
+  api:
+    depends_on:
+      migrate_provider:
+        condition: service_completed_successfully
+    environment:
+      PROVIDER_RUN_DATABASE_ADMIN_URL: postgresql+psycopg://asl_run_admin_login:local-run-admin-only-change-me@postgres_provider:5432/actionsemantics
+      PROVIDER_SANDBOX_DATABASE_URL: postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@postgres_provider:5432/actionsemantics
+
+volumes:
+  asl_pgdata_provider:
