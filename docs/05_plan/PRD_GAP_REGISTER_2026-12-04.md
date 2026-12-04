@@ -9,6 +9,8 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
 - Gate 0–2 protocol/proxy/refund reference path; Gate 5 CRUD/run/report/UI;
   Compose stack; BFF auth; Oracle service isolation.
 - Gate 6 CI has nine jobs, including a two-instance real-stack Playwright run.
+  Gate 6 itself is the Security and packaging checklist; the nine jobs are the
+  CI pipeline, not a second Gate definition.
 - Gate 7 competitor parity was run narrowly; no broad novelty claim.
 - Per-run DB clone profile, separate provider PostgreSQL instance, Oracle
   business/provider split, run retention CLI, DNS pinning, proxy capability,
@@ -41,21 +43,32 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
    - Refs: FR-054/Gate 3–4; `docs/03_architecture/event_catalog.md`,
      `services/worker/runner.py`, `services/proxy/app.py`.
 
-3. **Run-scoped Oracle is logical, and unscoped provider rows are invisible.**
-   - The default profile is still shared; logical `run_id` filtering excludes
-     provider rows written without a run id (direct provider calls, exported
-     pytest, legacy fixtures).
-   - `PENDING_VISIBILITY` is defined but not produced; read-model staleness
-     becomes IN_FLIGHT/UNKNOWN.
-   - Refs: FR-044/Gate 4; `services/oracle/reader.py`.
+3. **Run-scoped Oracle coverage is fail-closed; physical isolation remains opt-in.**
+   - PARTIAL (Batch 1, 2026-12-05). Run-scoped snapshots count unscoped
+     effects/jobs and return UNKNOWN (`UNSCOPED_EFFECTS_PRESENT` /
+     `UNSCOPED_JOBS_PRESENT`) instead of silently omitting them; foreign-run
+     rows are reported separately and never counted. `PENDING_VISIBILITY` and
+     read-model visibility are produced, and drop-before-forward cannot
+     synthesize PASS over incomplete coverage.
+   - Remaining: the default profile is still shared, so unscoped rows are
+     detected but not eliminated; making per-run isolation the product default
+     and removing direct/unscoped write paths remain open.
+   - Refs: FR-044/Gate 4; `services/oracle/reader.py`,
+     `services/worker/runner.py`.
 
-4. **Verdict authority is reconciled after the fact, not evaluated once.**
-   - Worker count/amount verdict, report contract verdict and run row can be
-     updated by reconciliation after `run.finalized`; the correction event is
-     append-only but the UI/Matrix read the updated row.
-   - A run with no final snapshot still has a report, just with null evidence;
-     the UI does not always distinguish “no evidence” from “Oracle UNKNOWN”.
-   - Refs: Gate 3/4; `services/api/reporting.py`, `services/api/app.py`.
+4. **Verdicts are append-only versions; readers share the latest projection.**
+   - FIXED (Batch 1, 2026-12-05). `control.run_verdicts` records
+     version/reason/snapshot/watermark/contract hash/supersedes. Worker
+     finalization, contract reconciliation and startup recovery append versions;
+     `control.runs.result` is the projection of the latest version and report /
+     run / matrix read it. A PASS without an authoritative final snapshot is
+     downgraded and emits `custom.run.verdict_downgraded`; a database trigger
+     enforces the same invariant for direct SQL writers.
+   - Remaining: the UI does not yet display verdict version/history; it reads the
+     latest projection only.
+   - Refs: Gate 3/4; `services/worker/store.py`,
+     `database/migrations/versions/0005_run_verdicts.py`,
+     `services/api/reporting.py`.
 
 5. **The full S-004 multi-attempt blind-retry strategy is not implemented.**
    - Single-attempt detached commit/read lag and changed-payload retry work;
@@ -69,8 +82,9 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
    - Two PostgreSQL processes are local single-node instances; no replication,
      failover, backup/restore profile, or cross-instance attestation.
    - Run databases are retained; retention is an explicit CLI, not a scheduler.
-   - Refs: NFR-002/009; `infra/compose.provider-isolated.yml`,
-     `services/runtime/run_db_retention.py`.
+   - Refs: NFR-008/014; `infra/compose.provider-isolated.yml`,
+     `services/runtime/run_db_retention.py`. Managed HA is outside the
+     single-node self-hosted MVP boundary; do not claim multi-node availability.
 
 7. **Payment boundary is network-isolated but unauthenticated.**
    - The Payment Simulator has no bearer auth; a process on `asl-payment`

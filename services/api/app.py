@@ -1066,7 +1066,12 @@ def build_app(
                             "contract_result": report["result"],
                         },
                     )
-                    store.finalize_run(run_id, state="COMPLETED", result=report["result"])
+                    store.finalize_run(
+                        run_id,
+                        state="COMPLETED",
+                        result=report["result"],
+                        reason="contract_reconciliation",
+                    )
             except Exception:  # reconciliation must not crash the worker
                 logger.exception("run report reconciliation failed for %s", run_id)
         except TimeoutError:

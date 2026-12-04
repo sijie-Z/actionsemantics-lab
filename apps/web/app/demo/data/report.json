@@ -29,7 +29,7 @@
     "confidence": "HIGH",
     "evidence_source": "provider.refund_effects",
     "observed_at": "2026-12-03T10:00:08Z",
-    "query_version": "oracle-refund-v1",
+    "query_version": "oracle-refund-v2",
     "snapshot_hash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "currency": "USD",
     "link_method": "CONTRACT",

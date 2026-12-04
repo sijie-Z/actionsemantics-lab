@@ -366,21 +366,27 @@ class Repository:
         state: str | None = None,
     ) -> list[dict[str, Any]]:
         query = (
-            "SELECT id::text AS run_id, state, result, protocol_profile, seed, "
-            "project_id::text AS project_id, scenario_id::text AS scenario_id, "
-            "started_at, finished_at FROM control.runs"
+            "SELECT r.id::text AS run_id, r.state, r.result, r.protocol_profile, r.seed, "
+            "r.project_id::text AS project_id, r.scenario_id::text AS scenario_id, "
+            "r.started_at, r.finished_at, v.version AS verdict_version, "
+            "v.id::text AS verdict_id "
+            "FROM control.runs r "
+            "LEFT JOIN LATERAL ("
+            "SELECT id, version FROM control.run_verdicts "
+            "WHERE run_id = r.id ORDER BY version DESC LIMIT 1"
+            ") v ON TRUE"
         )
         clauses: list[str] = []
         params: list[Any] = []
         if project_id is not None:
-            clauses.append("project_id = %s")
+            clauses.append("r.project_id = %s")
             params.append(project_id)
         if state is not None:
-            clauses.append("state = %s")
+            clauses.append("r.state = %s")
             params.append(state)
         if clauses:
             query += " WHERE " + " AND ".join(clauses)
-        query += " ORDER BY created_at DESC, id"
+        query += " ORDER BY r.created_at DESC, r.id"
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(query, tuple(params))
             return list(cur.fetchall())
@@ -440,11 +446,18 @@ class Repository:
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT id::text AS run_id, state, result, protocol_profile, seed, "
-                "project_id::text AS project_id, scenario_id::text AS scenario_id, "
-                "agent_adapter, model_provider, model_name, model_version, model_parameters, "
-                "started_at, finished_at, config_snapshot, error_code, error_message_redacted "
-                "FROM control.runs WHERE id = %s",
+                "SELECT r.id::text AS run_id, r.state, r.result, r.protocol_profile, r.seed, "
+                "r.project_id::text AS project_id, r.scenario_id::text AS scenario_id, "
+                "r.agent_adapter, r.model_provider, r.model_name, r.model_version, "
+                "r.model_parameters, r.started_at, r.finished_at, r.config_snapshot, "
+                "r.error_code, r.error_message_redacted, v.version AS verdict_version, "
+                "v.id::text AS verdict_id "
+                "FROM control.runs r "
+                "LEFT JOIN LATERAL ("
+                "SELECT id, version FROM control.run_verdicts "
+                "WHERE run_id = r.id ORDER BY version DESC LIMIT 1"
+                ") v ON TRUE "
+                "WHERE r.id = %s",
                 (run_id,),
             )
             return cur.fetchone()

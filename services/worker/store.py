@@ -18,6 +18,45 @@ DEFAULT_RUN_STALE_SECONDS = 300
 RECOVERABLE_RUN_STATES = ("QUEUED", "PREPARING", "RUNNING", "CANCEL_REQUESTED", "FINALIZING")
 RECOVERY_CONNECT_TIMEOUT_SECONDS = 5
 
+ACTION_STATUS_BY_OUTCOME = {
+    "COMMITTED": "COMMITTED",
+    "IN_FLIGHT": "IN_FLIGHT",
+    "PENDING_VISIBILITY": "PENDING_VISIBILITY",
+    "FAILED_CONFIRMED": "FAILED_CONFIRMED",
+    "CANCELLED_BEFORE_COMMIT": "CANCELLED_BEFORE_COMMIT",
+    "UNKNOWN": "UNKNOWN",
+}
+
+
+def _authoritative_final_snapshot_exists(cur: psycopg.Cursor[Any], run_id: str) -> bool:
+    cur.execute(
+        "SELECT 1 FROM control.oracle_snapshots "
+        "WHERE run_id = %s AND checkpoint = 'final' "
+        "AND outcome IN ('NOT_DISPATCHED','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT') "
+        "AND confidence IN ('HIGH','MEDIUM') "
+        "AND COALESCE(snapshot_json->>'link_method', 'UNKNOWN') IN ('EXPLICIT','CONTRACT') "
+        "LIMIT 1",
+        (run_id,),
+    )
+    return cur.fetchone() is not None
+
+
+def _append_event_in_transaction(
+    cur: psycopg.Cursor[Any],
+    run_id: str,
+    sequence_no: int,
+    event_type: str,
+    attributes: dict[str, Any],
+) -> None:
+    cur.execute(
+        "INSERT INTO control.run_events "
+        "(run_id, sequence_no, event_type, occurred_at, observed_at, source_component, "
+        " attempt_origin, link_method, confidence, redacted, attributes) "
+        "VALUES (%s, %s, %s, now(), now(), 'orchestrator', 'UNKNOWN', 'UNKNOWN', "
+        " 'UNKNOWN', TRUE, %s)",
+        (run_id, sequence_no, event_type, Jsonb(attributes)),
+    )
+
 
 def _control_url() -> str:
     url = os.environ.get("DATABASE_URL")
@@ -330,15 +369,123 @@ class RunStore:
                     snapshot.get("outcome", "UNKNOWN"),
                 ),
             )
+            if checkpoint != "baseline":
+                mapped_status = ACTION_STATUS_BY_OUTCOME.get(
+                    str(snapshot.get("outcome") or "UNKNOWN")
+                )
+                if mapped_status is not None:
+                    cur.execute(
+                        "UPDATE control.logical_actions SET status = %s, updated_at = now() "
+                        "WHERE id = %s",
+                        (mapped_status, logical_action_id),
+                    )
         return snapshot_id
 
-    def finalize_run(self, run_id: str, *, state: str, result: str | None) -> None:
+    def finalize_run(
+        self,
+        run_id: str,
+        *,
+        state: str,
+        result: str | None,
+        reason: str = "finalize",
+    ) -> str | None:
+        """Write a terminal state and append one immutable verdict version.
+
+        ``control.runs.result`` is a projection of the latest verdict row.
+        Reconciliation and recovery therefore append a new version instead of
+        rewriting history. A PASS without an authoritative final Oracle snapshot
+        is downgraded to UNKNOWN and a correction event is appended in the same
+        transaction.
+        """
+        requested_result = result
+        effective_result = result or "UNKNOWN"
         with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
             cur.execute(
-                "UPDATE control.runs SET state = %s, result = %s, finished_at = now() "
-                "WHERE id = %s AND state <> 'CANCELLED'",
-                (state, result, run_id),
+                "SELECT state, last_sequence FROM control.runs WHERE id = %s FOR UPDATE",
+                (run_id,),
             )
+            row = cur.fetchone()
+            if row is None:
+                return None
+            current_state = str(row[0])
+            watermark = int(row[1])
+            if current_state == "CANCELLED" and state != "CANCELLED":
+                return None
+            if current_state == "COMPLETED" and state != "COMPLETED":
+                return None
+
+            if effective_result == "PASS" and not _authoritative_final_snapshot_exists(cur, run_id):
+                effective_result = "UNKNOWN"
+                watermark += 1
+                _append_event_in_transaction(
+                    cur,
+                    run_id,
+                    watermark,
+                    "custom.run.verdict_downgraded",
+                    {
+                        "requested_result": requested_result,
+                        "effective_result": effective_result,
+                        "reason": "PASS requires an authoritative final Oracle snapshot",
+                    },
+                )
+
+            cur.execute(
+                "SELECT id::text AS id FROM control.run_verdicts "
+                "WHERE run_id = %s ORDER BY version DESC LIMIT 1",
+                (run_id,),
+            )
+            previous = cur.fetchone()
+            supersedes_verdict_id = previous[0] if previous else None
+            cur.execute(
+                "SELECT COALESCE(MAX(version), 0) + 1 FROM control.run_verdicts WHERE run_id = %s",
+                (run_id,),
+            )
+            version_row = cur.fetchone()
+            assert version_row is not None
+            version = int(version_row[0])
+
+            cur.execute(
+                "SELECT id::text AS id FROM control.oracle_snapshots "
+                "WHERE run_id = %s AND checkpoint = 'final' "
+                "ORDER BY observed_at DESC, id DESC LIMIT 1",
+                (run_id,),
+            )
+            snapshot_row = cur.fetchone()
+            oracle_snapshot_id = snapshot_row[0] if snapshot_row else None
+
+            cur.execute(
+                "SELECT c.content_hash FROM control.scenarios s "
+                "JOIN control.effect_contracts c ON c.id = s.contract_id "
+                "JOIN control.runs r ON r.scenario_id = s.id "
+                "WHERE r.id = %s",
+                (run_id,),
+            )
+            contract_row = cur.fetchone()
+            contract_hash = contract_row[0] if contract_row else None
+
+            cur.execute(
+                "INSERT INTO control.run_verdicts "
+                "(run_id, version, status, reason, oracle_snapshot_id, "
+                " event_watermark, contract_hash, issued_at, supersedes_verdict_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, now(), %s)",
+                (
+                    run_id,
+                    version,
+                    effective_result,
+                    reason,
+                    oracle_snapshot_id,
+                    watermark,
+                    contract_hash,
+                    supersedes_verdict_id,
+                ),
+            )
+            cur.execute(
+                "UPDATE control.runs SET state = %s, result = %s, "
+                "finished_at = COALESCE(finished_at, now()), last_sequence = %s "
+                "WHERE id = %s",
+                (state, effective_result, watermark, run_id),
+            )
+        return effective_result
 
     def recover_orphaned_runs(self, stale_after_seconds: int | None = None) -> list[dict[str, Any]]:
         """Mark runs abandoned by a dead worker as ERROR/UNKNOWN.
@@ -396,6 +543,19 @@ class RunStore:
                 )
                 recovered_state = "CANCELLED" if previous_state == "CANCEL_REQUESTED" else "ERROR"
                 recovered_result = "CANCELLED" if recovered_state == "CANCELLED" else "UNKNOWN"
+                cur.execute(
+                    "SELECT COALESCE(MAX(version), 0) + 1 FROM control.run_verdicts "
+                    "WHERE run_id = %s",
+                    (run_id,),
+                )
+                verdict_row = cur.fetchone()
+                assert verdict_row is not None
+                cur.execute(
+                    "INSERT INTO control.run_verdicts "
+                    "(run_id, version, status, reason, event_watermark) "
+                    "VALUES (%s, %s, %s, 'worker_recovery', %s)",
+                    (run_id, int(verdict_row[0]), recovered_result, sequence_no),
+                )
                 cur.execute(
                     "UPDATE control.runs SET state = %s, result = %s, "
                     "finished_at = now() WHERE id = %s",

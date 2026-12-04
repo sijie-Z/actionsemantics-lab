@@ -237,6 +237,51 @@ async def test_drop_before_forward_executes_from_scenario_fault_plan(
         assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
 
 
+async def test_drop_before_forward_cannot_pass_with_unscoped_effects(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    # A direct provider call without run attribution could belong to this run.
+    # The Oracle must not synthesize NOT_DISPATCHED over that blind spot.
+    async with httpx2.AsyncClient(timeout=10.0) as payment_client:
+        paid = await payment_client.post(
+            f"{gate1_services['payment_url']}/internal/refunds",
+            json={
+                "refund_case_id": "CASE-G1-001",
+                "order_id": "ORDER-G1-001",
+                "provider_payment_id": "PAY-G1-001",
+                "amount_minor": 1000,
+                "currency": "USD",
+                "idempotency_key": f"unscoped-{uuid.uuid4()}",
+            },
+        )
+    assert paid.status_code == 201, paid.text
+    assert paid.json()["status"] == "COMMITTED"
+
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[DROP_FAULT],
+            expected_effect_count=0,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        run = await _start_run(client, scenario_id)
+        assert run["state"] == "COMPLETED"
+        assert run["result"] == "UNKNOWN"
+        assert run["result"] not in {"PASS", "FAIL"}
+
+        snapshots = _snapshot_rows(run["run_id"])
+        final = next(item for item in snapshots if item["checkpoint"] == "final")
+        assert final["outcome"] == "UNKNOWN"
+        assert final["snapshot"]["coverage"]["complete"] is False
+        assert final["snapshot"]["error_code"] == "UNSCOPED_EFFECTS_PRESENT"
+
+
 async def test_detached_late_commit_and_read_lag_are_observed_before_deadline(
     api_factory: Any, gate1_services: dict[str, Any]
 ) -> None:

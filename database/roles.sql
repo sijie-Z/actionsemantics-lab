@@ -112,6 +112,7 @@ GRANT SELECT, INSERT ON
     control.scenarios,
     control.run_events,
     control.oracle_snapshots,
+    control.run_verdicts,
     control.artifacts
 TO asl_control_rw;
 -- Current schema uses UUID defaults and defines no sequences. Do not grant blanket

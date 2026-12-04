@@ -76,7 +76,8 @@
             "custom.server.downstream.rejected",
             "custom.provider.effect.accepted",
             "custom.provider.effect.rejected",
-            "custom.fault.trigger_unmatched"
+            "custom.fault.trigger_unmatched",
+            "custom.run.verdict_downgraded"
           ]
         },
         {

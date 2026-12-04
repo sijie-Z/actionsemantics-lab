@@ -33,6 +33,8 @@ This document resolves the vocabulary drift between `data_model.md`, `system_arc
 
 A missing provider job row is **not** proof of `NOT_DISPATCHED`; it is `UNKNOWN`.
 
+Run-scoped Oracle coverage is fail-closed. If any provider effect or job for the same case/order has `run_id IS NULL`, the run-scoped snapshot is `UNKNOWN` with `UNSCOPED_EFFECTS_PRESENT` or `UNSCOPED_JOBS_PRESENT`, even when scoped effects are visible. Rows attributed to another run are reported as foreign evidence and do not become part of this run's count.
+
 ---
 
 ## 2. Read-model vocabulary
@@ -62,6 +64,8 @@ PRD language `NOT_YET_VISIBLE` / `PENDING` maps to `PENDING_VISIBILITY`. Do not 
 | `CANCELLED` | Run was cancelled before a business verdict; `oracle_verdict.outcome` may be `UNKNOWN`, `IN_FLIGHT`, or `CANCELLED_BEFORE_COMMIT` |
 
 `Run.state=COMPLETED` never implies `result=PASS`. A cancelled Run may still have committed effects; cancellation is not rollback.
+
+`control.run_verdicts` is the append-only verdict history. `control.runs.result` and `report.result` are projections of the latest version. Worker finalization, contract reconciliation and startup recovery append a new version instead of rewriting an earlier one; `supersedes_verdict_id` links the chain. A `PASS` without an authoritative final Oracle snapshot is downgraded to `UNKNOWN` and emits `custom.run.verdict_downgraded`; a database trigger enforces the same invariant for direct SQL writers.
 
 ---
 

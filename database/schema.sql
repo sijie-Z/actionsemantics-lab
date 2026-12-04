@@ -180,6 +180,23 @@ CREATE TABLE IF NOT EXISTS control.oracle_snapshots (
     outcome TEXT NOT NULL CHECK (outcome IN ('NOT_DISPATCHED','IN_FLIGHT','PENDING_VISIBILITY','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT','UNKNOWN'))
 );
 
+-- Append-only verdict history. control.runs.result is a denormalized projection of
+-- the latest version; readers must not disagree about which verdict is authoritative.
+CREATE TABLE IF NOT EXISTS control.run_verdicts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL CHECK (version > 0),
+    status TEXT NOT NULL CHECK (status IN ('PASS','FAIL','UNKNOWN','ERROR','CANCELLED')),
+    reason TEXT NOT NULL DEFAULT 'finalize',
+    oracle_snapshot_id UUID REFERENCES control.oracle_snapshots(id) ON DELETE SET NULL,
+    event_watermark BIGINT NOT NULL DEFAULT 0 CHECK (event_watermark >= 0),
+    contract_hash TEXT,
+    issued_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    supersedes_verdict_id UUID REFERENCES control.run_verdicts(id) ON DELETE SET NULL,
+    UNIQUE (run_id, version)
+);
+CREATE INDEX IF NOT EXISTS ix_run_verdicts_run ON control.run_verdicts(run_id, version DESC);
+
 CREATE TABLE IF NOT EXISTS control.fault_executions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
@@ -203,6 +220,30 @@ CREATE TABLE IF NOT EXISTS control.artifacts (
     redaction_profile TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- A PASS verdict must be backed by an authoritative final Oracle snapshot.
+-- The application enforces this as well; the trigger is the last line of defence
+-- for direct SQL writers and test fixtures.
+CREATE OR REPLACE FUNCTION control.enforce_run_pass_evidence() RETURNS trigger AS $$
+BEGIN
+    IF NEW.result = 'PASS' AND NOT EXISTS (
+        SELECT 1 FROM control.oracle_snapshots s
+        WHERE s.run_id = NEW.id
+          AND s.checkpoint = 'final'
+          AND s.outcome IN ('NOT_DISPATCHED','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT')
+          AND s.confidence IN ('HIGH','MEDIUM')
+          AND COALESCE(s.snapshot_json->>'link_method', 'UNKNOWN') IN ('EXPLICIT','CONTRACT')
+    ) THEN
+        NEW.result := 'UNKNOWN';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_run_pass_evidence ON control.runs;
+CREATE TRIGGER trg_run_pass_evidence
+BEFORE INSERT OR UPDATE ON control.runs
+FOR EACH ROW EXECUTE FUNCTION control.enforce_run_pass_evidence();
 
 -- Business reference environment. Use distinct DB role from the control plane.
 CREATE TABLE IF NOT EXISTS business.orders (

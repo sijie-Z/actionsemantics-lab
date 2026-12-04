@@ -37,7 +37,7 @@ def _oracle_provider_url(run_id: str | None = None) -> str:
 class OracleReader:
     """Scoped, read-only Oracle for synthetic refund cases."""
 
-    query_version = "oracle-refund-v1"
+    query_version = "oracle-refund-v2"
 
     def snapshot(
         self,
@@ -111,15 +111,68 @@ class OracleReader:
             )
             read_model_row = cur.fetchone()
 
+            unscoped_effects = 0
+            unscoped_jobs = 0
+            foreign_effects = 0
+            foreign_jobs = 0
+            if run_id is not None:
+                # Rows without a run attribution may belong to this run but
+                # cannot be proven to. Count them so coverage is fail-closed.
+                cur.execute(
+                    "SELECT "
+                    "count(effect_id) FILTER (WHERE run_id IS NULL), "
+                    "count(effect_id) FILTER (WHERE run_id IS NOT NULL AND run_id <> %s) "
+                    "FROM provider.refund_effects "
+                    "WHERE refund_case_id = %s AND (%s::text IS NULL OR order_id = %s)",
+                    (run_id, refund_case_id, order_id, order_id),
+                )
+                coverage_row = cur.fetchone()
+                assert coverage_row is not None
+                unscoped_effects, foreign_effects = (int(value) for value in coverage_row)
+                cur.execute(
+                    "SELECT "
+                    "count(provider_operation_id) FILTER (WHERE run_id IS NULL), "
+                    "count(provider_operation_id) FILTER (WHERE run_id IS NOT NULL AND run_id <> %s) "
+                    "FROM provider.refund_jobs "
+                    "WHERE refund_case_id = %s AND (%s::text IS NULL OR order_id = %s)",
+                    (run_id, refund_case_id, order_id, order_id),
+                )
+                job_coverage_row = cur.fetchone()
+                assert job_coverage_row is not None
+                unscoped_jobs, foreign_jobs = (int(value) for value in job_coverage_row)
+
         effect_count = len(effect_rows)
         total_amount = sum(row[4] for row in effect_rows)
         currencies = {row[5] for row in effect_rows}
         job_states = {row[7] for row in job_rows}
 
-        if effect_count > 0:
+        coverage_complete = run_id is None or (unscoped_effects == 0 and unscoped_jobs == 0)
+        if run_id is None:
+            coverage_reason = "case_scope"
+        elif coverage_complete:
+            coverage_reason = "complete"
+        elif unscoped_effects:
+            coverage_reason = "unscoped_effect_rows"
+        else:
+            coverage_reason = "unscoped_job_rows"
+
+        error_code: str | None = None
+        if not coverage_complete:
+            outcome = "UNKNOWN"
+            confidence = "UNKNOWN"
+            source = "oracle.coverage"
+            error_code = "UNSCOPED_EFFECTS_PRESENT" if unscoped_effects else "UNSCOPED_JOBS_PRESENT"
+        elif effect_count > 0:
             outcome = "COMMITTED"
             confidence = "HIGH"
             source = "provider.refund_effects"
+        elif "COMMITTED" in job_states:
+            # The authoritative execution ledger says the durable job committed,
+            # but the effect row is not visible yet. Do not upgrade or downgrade
+            # it to COMMITTED/UNKNOWN; the projection is pending.
+            outcome = "PENDING_VISIBILITY"
+            confidence = "HIGH"
+            source = "provider.refund_jobs"
         elif job_states & {"ACCEPTED", "IN_PROGRESS"}:
             outcome = "IN_FLIGHT"
             confidence = "HIGH"
@@ -138,7 +191,34 @@ class OracleReader:
             outcome = "UNKNOWN"
             confidence = "UNKNOWN"
             source = "provider.refund_jobs"
-        link_method = "CONTRACT" if effect_count > 0 or job_states else "UNKNOWN"
+        link_method = (
+            "UNKNOWN"
+            if not coverage_complete
+            else ("CONTRACT" if effect_count > 0 or job_states else "UNKNOWN")
+        )
+
+        read_model_status = str(read_model_row[2]) if read_model_row else "NOT_VISIBLE"
+        read_model_visible_count = int(read_model_row[0]) if read_model_row else 0
+        read_model_visible_amount = int(read_model_row[1]) if read_model_row else 0
+        if (
+            outcome == "IN_FLIGHT"
+            or (effect_count == 0 and "COMMITTED" in job_states)
+            or (effect_count > 0 and read_model_visible_count < effect_count)
+        ):
+            visibility_status = "PENDING_VISIBILITY"
+        elif read_model_status == "STALE":
+            visibility_status = "STALE"
+        elif effect_count > 0 and read_model_visible_count >= effect_count:
+            visibility_status = "VISIBLE"
+        elif outcome in {
+            "COMMITTED",
+            "FAILED_CONFIRMED",
+            "CANCELLED_BEFORE_COMMIT",
+            "NOT_DISPATCHED",
+        }:
+            visibility_status = "VISIBLE" if read_model_status == "VISIBLE" else "NOT_VISIBLE"
+        else:
+            visibility_status = read_model_status
 
         observed_at = datetime.now(UTC)
         snapshot = {
@@ -157,6 +237,23 @@ class OracleReader:
             "query_version": self.query_version,
             "observed_at": observed_at.isoformat(),
             "link_method": link_method,
+            "coverage": {
+                "scope": "run" if run_id is not None else "case",
+                "complete": coverage_complete,
+                "scoped_effect_count": effect_count,
+                "unscoped_effect_count": unscoped_effects,
+                "unscoped_job_count": unscoped_jobs,
+                "foreign_run_effect_count": foreign_effects,
+                "foreign_run_job_count": foreign_jobs,
+                "reason": coverage_reason,
+            },
+            "visibility": {
+                "status": visibility_status,
+                "read_model_status": read_model_status,
+                "read_model_visible_effect_count": read_model_visible_count,
+                "read_model_visible_amount_minor": read_model_visible_amount,
+                "ledger_effect_count": effect_count,
+            },
             "effect_count": effect_count,
             "total_amount_minor": total_amount,
             "currency": next(iter(currencies)) if len(currencies) == 1 else None,
@@ -192,6 +289,8 @@ class OracleReader:
             "read_model_visible_status": read_model_row[2] if read_model_row else "NOT_VISIBLE",
             "read_model_visible_effect_count": read_model_row[0] if read_model_row else 0,
         }
+        if error_code is not None:
+            snapshot["error_code"] = error_code
         canonical = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), default=str)
         snapshot["snapshot_hash"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         return snapshot
