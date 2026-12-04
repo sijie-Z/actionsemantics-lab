@@ -144,9 +144,9 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA provider GRANT SELECT ON TABLES TO asl_paymen
 -- Oracle is deliberately read-only. It can inspect durable provider job state, authoritative
 -- effect rows and the eventually-consistent read model, but not HMAC/payload digests or key records.
 GRANT USAGE ON SCHEMA provider, business TO asl_oracle_ro;
-GRANT SELECT (effect_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, provider_scope, provider_operation_id, committed_at)
+GRANT SELECT (effect_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, provider_scope, provider_operation_id, run_id, committed_at)
     ON provider.refund_effects TO asl_oracle_ro;
-GRANT SELECT (provider_operation_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, state, accepted_at, scheduled_commit_at, completed_at, completed_effect_id)
+GRANT SELECT (provider_operation_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, run_id, state, accepted_at, scheduled_commit_at, completed_at, completed_effect_id)
     ON provider.refund_jobs TO asl_oracle_ro;
 GRANT SELECT ON business.refund_cases, business.refund_read_model TO asl_oracle_ro;
 

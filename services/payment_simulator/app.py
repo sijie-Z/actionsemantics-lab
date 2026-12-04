@@ -58,6 +58,7 @@ class RefundRequest(BaseModel):
     idempotency_key: str | None = None
     reason: str | None = None
     update_read_model: bool = True
+    run_id: str | None = None
     commit_mode: Literal["inline", "detached"] = "inline"
     commit_delay_ms: int = Field(default=0, ge=0, le=30000)
     read_model_delay_ms: int = Field(default=0, ge=0, le=30000)
@@ -216,8 +217,8 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                     "INSERT INTO provider.refund_jobs "
                     "(provider_operation_id, refund_case_id, order_id, provider_payment_id, "
                     " amount_minor, currency, idempotency_key_digest, idempotency_key_version, "
-                    " payload_hash, state) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'ACCEPTED')",
+                    " payload_hash, run_id, state) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'ACCEPTED')",
                     (
                         operation_id,
                         request.refund_case_id,
@@ -228,6 +229,7 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                         key_digest,
                         1 if key_digest else None,
                         payload_hash,
+                        request.run_id,
                     ),
                 )
 
@@ -246,6 +248,7 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                     payload_hash,
                     request.update_read_model,
                     request.read_model_delay_ms,
+                    request.run_id,
                 ),
             )
             timer.daemon = True
@@ -268,6 +271,7 @@ def create_refund(request: RefundRequest) -> RefundResponse:
             payload_hash,
             request.update_read_model,
             request.read_model_delay_ms,
+            request.run_id,
         )
 
     return RefundResponse(
@@ -312,6 +316,7 @@ def _commit_effect(
     payload_hash: str,
     update_read_model: bool,
     read_model_delay_ms: int,
+    run_id: str | None = None,
 ) -> str | None:
     with psycopg.connect(_db_url()) as conn, conn.transaction(), conn.cursor() as cur:
         cur.execute(
@@ -325,8 +330,8 @@ def _commit_effect(
             "INSERT INTO provider.refund_effects "
             "(refund_case_id, order_id, provider_payment_id, amount_minor, currency, "
             " provider_scope, provider_idempotency_key_digest, provider_idempotency_key_version, "
-            " provider_payload_hash, provider_operation_id) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING effect_id",
+            " provider_payload_hash, provider_operation_id, run_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING effect_id",
             (
                 refund_case_id,
                 order_id,
@@ -338,6 +343,7 @@ def _commit_effect(
                 1 if key_digest else None,
                 payload_hash,
                 operation_id,
+                run_id,
             ),
         )
         effect_row = cur.fetchone()

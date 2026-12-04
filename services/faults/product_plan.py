@@ -43,6 +43,7 @@ BEHAVIOUR_FAULT_TYPES = frozenset(
         "concurrent_attempt",
         "concurrent_duplicate_requests",
         "retry_with_new_idempotency_key",
+        "retry_with_changed_effect_payload",
         "crash_after_backend_success_before_response_record",
     }
 )
@@ -239,7 +240,7 @@ def parse_fault_plan(fault_plan: list[dict[str, Any]] | None) -> ProductFaultPla
             "return_timeout_to_client and drop_response_after_commit are mutually exclusive"
         )
     _validate_duplicate_faults(by_type)
-    return ProductFaultPlan(items=tuple(simulated))
+    return ProductFaultPlan(items=tuple(items))
 
 
 def parse_observation(observation: dict[str, Any] | None) -> ObservationWindow:

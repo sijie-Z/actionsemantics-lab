@@ -253,6 +253,34 @@ def _apply_faults_to_arguments(
     return updated
 
 
+def _apply_changed_payload(
+    arguments: dict[str, Any],
+    *,
+    attempt_no: int,
+    fault: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Change the effect amount on a retry while keeping the same key.
+
+    S-008 requires the provider to reject the second payload with
+    ``IDEMPOTENCY_KEY_PAYLOAD_MISMATCH``; changing the amount is sufficient and
+    does not require a hidden business-parameter rewrite in the proxy.
+    """
+    if attempt_no <= 1 or fault is None:
+        return arguments
+    updated = dict(arguments)
+    params = fault.get("params")
+    delta = -1
+    if isinstance(params, dict):
+        raw_delta = params.get("amount_delta_minor", delta)
+        if isinstance(raw_delta, int) and not isinstance(raw_delta, bool):
+            delta = raw_delta
+    try:
+        updated["amount_minor"] = int(updated["amount_minor"]) + delta
+    except (KeyError, TypeError, ValueError):
+        return arguments
+    return updated
+
+
 def _drop_before_forward_snapshot(
     observed: dict[str, Any],
     *,
@@ -547,7 +575,7 @@ async def execute_scripted_refund(
     try:
         fault_plan_obj = parse_fault_plan(fault_plan)
         observation_window = parse_observation(observation)
-        if fault_plan_obj.items and attempts != 1:
+        if fault_plan_obj.for_attempt(1).has_any and attempts != 1:
             raise ProductFaultPlanError(
                 "delivery/commit faults require a single scripted attempt; "
                 "duplicate/concurrent/crash faults cannot be combined with them"
@@ -603,6 +631,14 @@ async def execute_scripted_refund(
         )
 
     base_key = idempotency_key or f"run-{run_id}"
+    changed_payload_fault = next(
+        (
+            item
+            for item in fault_plan_obj.items
+            if str(item.get("type")) == "retry_with_changed_effect_payload"
+        ),
+        None,
+    )
 
     def prepare_attempt(attempt_no: int, parent_attempt_id: str | None) -> dict[str, Any]:
         """Create the attempt/request rows and pre-call events for one attempt."""
@@ -668,6 +704,23 @@ async def execute_scripted_refund(
                 protocol_revision=protocol_revision,
                 attributes=dict(agent_metadata),
             )
+        arguments = _apply_faults_to_arguments(
+            {
+                **tool_call_arguments,
+                "asl_run_id": run_id,
+                "idempotency_key": _attempt_key(
+                    base_key,
+                    attempt_no,
+                    same_idempotency_key=same_idempotency_key,
+                ),
+            },
+            fault_plan_obj.for_attempt(attempt_no),
+        )
+        arguments = _apply_changed_payload(
+            arguments,
+            attempt_no=attempt_no,
+            fault=changed_payload_fault,
+        )
         return {
             "attempt_id": attempt_id,
             "attempt_no": attempt_no,
@@ -675,17 +728,7 @@ async def execute_scripted_refund(
             "request_id": request_id,
             "jsonrpc_id": jsonrpc_id,
             "faults": fault_plan_obj.for_attempt(attempt_no),
-            "arguments": _apply_faults_to_arguments(
-                {
-                    **tool_call_arguments,
-                    "idempotency_key": _attempt_key(
-                        base_key,
-                        attempt_no,
-                        same_idempotency_key=same_idempotency_key,
-                    ),
-                },
-                fault_plan_obj.for_attempt(attempt_no),
-            ),
+            "arguments": arguments,
         }
 
     attempt_records: list[dict[str, Any]] = []
