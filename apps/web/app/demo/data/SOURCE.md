@@ -23,3 +23,12 @@ endpoint was executed to produce it, and the demo requires no API key.
 
 No credentials, bearer tokens, cookies, passwords, API keys, or live endpoint URLs are
 present. Because this is frozen demo input, do not replace it with live run output.
+
+## Additional static datasets
+
+`pass-report.json`/`pass-events.json` and
+`unknown-report.json`/`unknown-events.json` are synthetic demonstration fixtures
+derived from the same frozen shapes. They are **not** measured runs: the PASS
+fixture illustrates one effect and no violations, while the UNKNOWN fixture
+illustrates nonterminal Oracle evidence that must never be promoted to PASS or
+FAIL. They contain no live endpoints, credentials, or runtime API calls.

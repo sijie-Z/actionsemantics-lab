@@ -387,6 +387,9 @@ class Repository:
         """
         query = (
             "SELECT r.protocol_profile, r.agent_adapter, "
+            "COALESCE(r.model_provider, 'none') AS model_provider, "
+            "COALESCE(r.model_name, 'none') AS model_name, "
+            "t.environment_profile AS target_environment, "
             "c.contract_id, c.version AS contract_version, f.faults, "
             "count(*) AS total, "
             "count(*) FILTER (WHERE r.result = 'PASS') AS pass, "
@@ -397,6 +400,7 @@ class Repository:
             "OR r.result NOT IN ('PASS','FAIL','UNKNOWN','ERROR')) AS other "
             "FROM control.runs r "
             "JOIN control.scenarios s ON s.id = r.scenario_id "
+            "JOIN control.targets t ON t.id = s.target_id "
             "JOIN control.effect_contracts c ON c.id = s.contract_id "
             "CROSS JOIN LATERAL ("
             "SELECT COALESCE(string_agg(fault_type, '+' ORDER BY fault_type), 'none') AS faults "
@@ -414,8 +418,10 @@ class Repository:
             query += "WHERE r.project_id = %s "
             params = (project_id,)
         query += (
-            "GROUP BY r.protocol_profile, r.agent_adapter, c.contract_id, c.version, f.faults "
-            "ORDER BY r.protocol_profile, r.agent_adapter, c.contract_id, c.version, f.faults"
+            "GROUP BY r.protocol_profile, r.agent_adapter, r.model_provider, "
+            "r.model_name, t.environment_profile, c.contract_id, c.version, f.faults "
+            "ORDER BY r.protocol_profile, r.agent_adapter, r.model_provider, "
+            "r.model_name, t.environment_profile, c.contract_id, c.version, f.faults"
         )
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(query, params)

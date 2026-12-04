@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Static demo now has a dataset index plus FAIL/PASS/UNKNOWN frozen
+  datasets; reliability matrix adds model and target-environment dimensions.
 - UI L-series: logout control, specific login errors, stricter session parsing,
   evidence download security headers, loading/error boundaries and a demo
   dataset index.
