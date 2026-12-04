@@ -38,12 +38,12 @@ class OracleReader:
         run_id: str | None = None,
         order_id: str | None = None,
     ) -> dict[str, Any]:
-        """Return a read-only snapshot scoped to one case/order (and run context).
+        """Return a read-only snapshot scoped to one case/order/run.
 
-        ``run_id`` is recorded as scope metadata, not used as a provider-ledger
-        column: the synthetic provider ledger has no run_id. ``order_id`` is an
-        additional business-entity fence; a mismatch returns UNKNOWN rather than
-        reading another order's effects.
+        When ``run_id`` is provided, provider jobs and effects are filtered to
+        that control-plane run. ``order_id`` is an additional business-entity
+        fence; a mismatch returns UNKNOWN rather than reading another order's
+        effects.
         """
         with psycopg.connect(_oracle_url()) as conn, conn.cursor() as cur:
             cur.execute(
@@ -64,21 +64,23 @@ class OracleReader:
 
             cur.execute(
                 "SELECT effect_id, refund_case_id, order_id, provider_payment_id, "
-                "amount_minor, currency, provider_scope, provider_operation_id, committed_at "
+                "amount_minor, currency, provider_scope, provider_operation_id, run_id, committed_at "
                 "FROM provider.refund_effects WHERE refund_case_id = %s "
                 "AND (%s::text IS NULL OR order_id = %s) "
+                "AND (%s::text IS NULL OR run_id = %s) "
                 "ORDER BY committed_at",
-                (refund_case_id, order_id, order_id),
+                (refund_case_id, order_id, order_id, run_id, run_id),
             )
             effect_rows = cur.fetchall()
             cur.execute(
                 "SELECT provider_operation_id, refund_case_id, order_id, provider_payment_id, "
-                "amount_minor, currency, state, accepted_at, scheduled_commit_at, "
+                "amount_minor, currency, run_id, state, accepted_at, scheduled_commit_at, "
                 "completed_at, completed_effect_id "
                 "FROM provider.refund_jobs WHERE refund_case_id = %s "
                 "AND (%s::text IS NULL OR order_id = %s) "
+                "AND (%s::text IS NULL OR run_id = %s) "
                 "ORDER BY accepted_at",
-                (refund_case_id, order_id, order_id),
+                (refund_case_id, order_id, order_id, run_id, run_id),
             )
             job_rows = cur.fetchall()
             cur.execute(
@@ -91,7 +93,7 @@ class OracleReader:
         effect_count = len(effect_rows)
         total_amount = sum(row[4] for row in effect_rows)
         currencies = {row[5] for row in effect_rows}
-        job_states = {row[6] for row in job_rows}
+        job_states = {row[7] for row in job_rows}
 
         if effect_count > 0:
             outcome = "COMMITTED"
@@ -147,19 +149,21 @@ class OracleReader:
                     "currency": row[5],
                     "provider_scope": row[6],
                     "provider_operation_id": row[7],
-                    "committed_at": row[8].isoformat() if row[8] else None,
+                    "run_id": row[8],
+                    "committed_at": row[9].isoformat() if row[9] else None,
                 }
                 for row in effect_rows
             ],
             "jobs": [
                 {
                     "provider_operation_id": row[0],
-                    "state": row[6],
+                    "run_id": row[6],
+                    "state": row[7],
                     "amount_minor": row[4],
                     "currency": row[5],
-                    "accepted_at": row[7].isoformat() if row[7] else None,
-                    "completed_at": row[9].isoformat() if row[9] else None,
-                    "completed_effect_id": str(row[10]) if row[10] else None,
+                    "accepted_at": row[8].isoformat() if row[8] else None,
+                    "completed_at": row[10].isoformat() if row[10] else None,
+                    "completed_effect_id": str(row[11]) if row[11] else None,
                 }
                 for row in job_rows
             ],

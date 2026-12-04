@@ -83,6 +83,7 @@ async def issue_refund(
     commit_mode: Literal["inline", "detached"] | None = None,
     commit_delay_ms: int | None = None,
     read_model_delay_ms: int | None = None,
+    asl_run_id: str | None = None,
 ) -> dict[str, Any]:
     """Issue a synthetic refund through the provider boundary.
 
@@ -107,6 +108,10 @@ async def issue_refund(
         payload["commit_delay_ms"] = commit_delay_ms
     if read_model_delay_ms is not None:
         payload["read_model_delay_ms"] = read_model_delay_ms
+    if asl_run_id is not None:
+        # Control-plane correlation for the synthetic provider ledger only; it
+        # is not a business idempotency key and is never exposed to an Agent.
+        payload["run_id"] = asl_run_id
     async with httpx2.AsyncClient(timeout=10.0) as client:
         response = await client.post(f"{_payment_base()}/internal/refunds", json=payload)
     body = response.json()

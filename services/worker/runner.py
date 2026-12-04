@@ -678,6 +678,7 @@ async def execute_scripted_refund(
             "arguments": _apply_faults_to_arguments(
                 {
                     **tool_call_arguments,
+                    "asl_run_id": run_id,
                     "idempotency_key": _attempt_key(
                         base_key,
                         attempt_no,

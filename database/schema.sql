@@ -249,6 +249,7 @@ CREATE TABLE IF NOT EXISTS provider.refund_jobs (
     idempotency_key_digest TEXT,
     idempotency_key_version INTEGER CHECK (idempotency_key_version IS NULL OR idempotency_key_version >= 1),
     payload_hash TEXT NOT NULL,
+    run_id TEXT,
     state TEXT NOT NULL CHECK (state IN ('ACCEPTED','IN_PROGRESS','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT','UNKNOWN')),
     accepted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     scheduled_commit_at TIMESTAMPTZ,
@@ -256,6 +257,7 @@ CREATE TABLE IF NOT EXISTS provider.refund_jobs (
     completed_effect_id UUID
 );
 CREATE INDEX IF NOT EXISTS ix_provider_refund_jobs_case ON provider.refund_jobs(refund_case_id, accepted_at);
+CREATE INDEX IF NOT EXISTS ix_provider_refund_job_run ON provider.refund_jobs(run_id, refund_case_id);
 
 CREATE TABLE IF NOT EXISTS provider.idempotency_records (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -284,9 +286,11 @@ CREATE TABLE IF NOT EXISTS provider.refund_effects (
     provider_idempotency_key_version INTEGER CHECK (provider_idempotency_key_version IS NULL OR provider_idempotency_key_version >= 1),
     provider_payload_hash TEXT NOT NULL,
     provider_operation_id TEXT NOT NULL UNIQUE REFERENCES provider.refund_jobs(provider_operation_id),
+    run_id TEXT,
     committed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ix_provider_refund_effect_case ON provider.refund_effects(refund_case_id, committed_at);
+CREATE INDEX IF NOT EXISTS ix_provider_refund_effect_run ON provider.refund_effects(run_id, refund_case_id);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_provider_refund_effect_idempotency_key
     ON provider.refund_effects(provider_scope, provider_idempotency_key_digest)
     WHERE provider_idempotency_key_digest IS NOT NULL;

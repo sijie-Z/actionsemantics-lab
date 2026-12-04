@@ -205,7 +205,11 @@ async def test_successful_decision_delegates_and_records_model_metadata(
     assert calls == [
         (
             "issue_refund",
-            {**INITIAL_STATE, "idempotency_key": "run-key-1"},
+            {
+                **INITIAL_STATE,
+                "idempotency_key": "run-key-1",
+                "asl_run_id": "run-llm-1",
+            },
         )
     ]
     event_types = [event["event_type"] for event in store.events]

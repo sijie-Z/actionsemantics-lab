@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Run-scoped Oracle evidence: provider jobs/effects carry `run_id` and the
+  Oracle filters by run when requested; legacy case-wide reads remain available.
 - Scenario fault/observation executor: product runs now execute a controlled
   drop/response-loss/detached-commit/read-lag subset, poll checkpoints and
   deadlines, return server_execution_id, and keep nonterminal evidence UNKNOWN.
