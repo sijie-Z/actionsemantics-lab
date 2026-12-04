@@ -98,6 +98,7 @@ services:
     environment:
       PROXY_UPSTREAM_URL: http://mcp:58001/mcp
       PROXY_MODE: strict
+      PROXY_PROTOCOL_PROFILE: ${PROXY_PROTOCOL_PROFILE:-}
     depends_on:
       mcp:
         condition: service_healthy
@@ -182,8 +183,8 @@ services:
       ASL_UI_BOOTSTRAP_TOKEN: ${ASL_UI_BOOTSTRAP_TOKEN:-local-only-generate-a-different-random-32-byte-secret}
       ASL_SESSION_SECRET: ${ASL_SESSION_SECRET:-local-only-generate-another-random-32-byte-secret}
       CONTROL_API_BASE_URL: http://api:8080
-      ASL_ALLOWED_ORIGINS: ${ASL_WEB_ORIGINS:-http://127.0.0.1:3000,http://localhost:3000}
-      ASL_ALLOWED_HOSTS: 127.0.0.1,localhost
+      ASL_ALLOWED_ORIGINS: ${ASL_ALLOWED_ORIGINS:-http://127.0.0.1:3000,http://localhost:3000}
+      ASL_ALLOWED_HOSTS: ${ASL_ALLOWED_HOSTS:-127.0.0.1,localhost}
       ASL_HTTPS: "0"
     depends_on:
       api:

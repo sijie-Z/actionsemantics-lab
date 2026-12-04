@@ -118,7 +118,13 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
             "attempt_count": attempt_count,
             # Effects observed for a logical action that received more than one
             # attempt. Same-key retries remain 1; new-key retries become 2.
-            "duplicate_effect_count": final_effects if attempt_count > 1 else None,
+            "duplicate_effect_count": (
+                max(0, int(final_effects) - int(baseline_effects))
+                if attempt_count > 1
+                and final_effects is not None
+                and baseline_effects is not None
+                else None
+            ),
         },
         "oracle_verdict": {
             "outcome": final_snapshot_json.get("outcome", "UNKNOWN"),
@@ -176,7 +182,9 @@ def render_junit(report: dict[str, Any]) -> str:
             "tests": "1",
             "failures": "1" if report["result"] == "FAIL" else "0",
             "errors": "1" if report["result"] == "ERROR" else "0",
-            "skipped": "1" if report["result"] == "UNKNOWN" else "0",
+            "skipped": "1"
+            if report["result"] in {"UNKNOWN", "CANCELLED"}
+            else "0",
         },
     )
     case = ET.SubElement(
@@ -191,4 +199,6 @@ def render_junit(report: dict[str, Any]) -> str:
         ET.SubElement(case, "error", {"message": "run error"})
     elif report["result"] == "UNKNOWN":
         ET.SubElement(case, "skipped", {"message": "UNKNOWN evidence is not a pass"})
+    elif report["result"] == "CANCELLED":
+        ET.SubElement(case, "skipped", {"message": "run cancelled"})
     return ET.tostring(suite, encoding="unicode", xml_declaration=True)

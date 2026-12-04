@@ -175,11 +175,11 @@ jobs:
         if: failure()
         run: docker compose --env-file .env -f infra/compose.dev.yml logs
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: success()
         with:
           name: real-stack-evidence
-          path: _GATE_EVIDENCE/raw/ui-real-run.png
-          if-no-files-found: ignore
+          path: _GATE_EVIDENCE/raw/ui-real-run-ci.png
+          if-no-files-found: error
       - name: Tear down compose stack
         if: always()
         run: docker compose --env-file .env -f infra/compose.dev.yml down -v

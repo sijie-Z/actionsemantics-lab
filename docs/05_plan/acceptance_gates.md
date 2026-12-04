@@ -1,5 +1,8 @@
 # Milestone Acceptance Gates
 
+> **Scope checklist, not live verification.** Current evidence/status is in `docs/IMPLEMENTATION_STATUS.md` and `_GATE_EVIDENCE/`; unchecked boxes here describe planned acceptance scope and may predate post-RC implementation.
+
+
 **Authority:** This file is the only acceptance language for the project. `START_HERE_FOR_AGENT.md` describes implementation phases; `task_backlog.yaml` describes work breakdown; `GATE_MAP.md` maps them. When they disagree, this file and `GATE_MAP.md` win.
 
 **Rule:** A gate is VERIFIED only with evidence at the named path, a supervisor re-run of the read-only commands, and a read-back of the claimed commit. "Code generated" is not "verified".

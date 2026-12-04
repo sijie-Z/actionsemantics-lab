@@ -15,7 +15,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 DEFAULT_RUN_STALE_SECONDS = 300
-RECOVERABLE_RUN_STATES = ("QUEUED", "PREPARING", "RUNNING", "FINALIZING")
+RECOVERABLE_RUN_STATES = ("QUEUED", "PREPARING", "RUNNING", "CANCEL_REQUESTED", "FINALIZING")
 RECOVERY_CONNECT_TIMEOUT_SECONDS = 5
 
 
@@ -120,10 +120,38 @@ class RunStore:
 
     def start_run(self, run_id: str) -> None:
         with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            # Only a still-QUEUED run may transition to RUNNING. A cancellation
+            # requested before the worker starts must not be overwritten.
             cur.execute(
-                "UPDATE control.runs SET state = 'RUNNING', started_at = now() WHERE id = %s",
+                "UPDATE control.runs SET state = 'RUNNING', started_at = now() "
+                "WHERE id = %s AND state = 'QUEUED'",
                 (run_id,),
             )
+
+    def request_cancel(self, run_id: str) -> str | None:
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "UPDATE control.runs SET state = 'CANCEL_REQUESTED' "
+                "WHERE id = %s AND state IN ('QUEUED','PREPARING','RUNNING') "
+                "RETURNING state",
+                (run_id,),
+            )
+            row = cur.fetchone()
+        return None if row is None else str(row[0])
+
+    def get_run_state(self, run_id: str) -> tuple[str, str | None]:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT state, result FROM control.runs WHERE id = %s", (run_id,))
+            row = cur.fetchone()
+        if row is None:
+            raise KeyError(run_id)
+        return str(row[0]), (None if row[1] is None else str(row[1]))
+
+    def cancel_requested(self, run_id: str) -> bool:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT state FROM control.runs WHERE id = %s", (run_id,))
+            row = cur.fetchone()
+        return bool(row and row[0] == "CANCEL_REQUESTED")
 
     def create_logical_action(
         self,

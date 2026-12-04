@@ -29,12 +29,16 @@ export default function MatrixPage() {
     total_runs: 0,
   });
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setMatrix(await apiJson<MatrixResponse>("/matrix"));
+      setError(null);
+      setLoaded(true);
     } catch {
       setError("Could not load the reliability matrix.");
+      setLoaded(true);
     }
   }, []);
 
@@ -53,14 +57,22 @@ export default function MatrixPage() {
       </p>
       {error ? <p className="error">{error}</p> : null}
       <div className="panel">
-        <p className="muted">
-          {matrix.total_runs} run(s) across {matrix.rows.length} matrix row(s).
-        </p>
-        {matrix.rows.length === 0 ? (
+        {!loaded ? (
+          <p className="muted">Loading matrix…</p>
+        ) : error ? (
+          <p className="muted">Matrix unavailable.</p>
+        ) : (
+          <p className="muted">
+            {matrix.total_runs} run(s) across {matrix.rows.length} matrix
+            row(s).
+          </p>
+        )}
+        {loaded && !error && matrix.rows.length === 0 ? (
           <p className="muted">
             No runs yet. Start a run from the workspace to populate the matrix.
           </p>
-        ) : (
+        ) : null}
+        {loaded && !error && matrix.rows.length > 0 ? (
           <table>
             <thead>
               <tr>
@@ -97,7 +109,7 @@ export default function MatrixPage() {
               ))}
             </tbody>
           </table>
-        )}
+        ) : null}
       </div>
     </>
   );

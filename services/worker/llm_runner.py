@@ -90,11 +90,23 @@ async def execute_llm_refund(
     parent_attempt_links: bool = True,
     concurrent: bool = False,
     crash_after_backend_success: bool = False,
+    protocol_profile: str = "mcp-http-2026-07-28",
+    cost_budget_usd: float | None = None,
 ) -> dict[str, Any]:
     """Decide once with the real LLM adapter, then run the scripted MCP path."""
     decision: LLMDecision
     try:
         config = LLMConfig.from_env()
+        if cost_budget_usd is not None:
+            from dataclasses import replace
+            from decimal import Decimal
+
+            if cost_budget_usd <= 0:
+                raise LLMConfigError(
+                    "llm_config_invalid_budget",
+                    "request cost_budget_usd must be positive for an LLM run",
+                )
+            config = replace(config, cost_budget_usd=Decimal(str(cost_budget_usd)))
         decision = await LLMAdapter(config).decide_refund(initial_state, run_id)
     except LLMConfigError as exc:
         return _record_preflight_failure(
@@ -138,6 +150,8 @@ async def execute_llm_refund(
         parent_attempt_links=parent_attempt_links,
         concurrent=concurrent,
         crash_after_backend_success=crash_after_backend_success,
+        protocol_profile=protocol_profile,
+        cost_budget_usd=cost_budget_usd,
         tool_arguments=decision.tool_arguments,
         agent_metadata=decision.as_event_metadata(),
     )

@@ -1,5 +1,8 @@
 # Gate Map — Single Acceptance Language
 
+> **Scope checklist, not live verification.** Current evidence/status is in `docs/IMPLEMENTATION_STATUS.md` and `_GATE_EVIDENCE/`; unchecked boxes here describe planned acceptance scope and may predate post-RC implementation.
+
+
 **Status:** frozen 2026-12-03 (development pack 1.0.8-contract-freeze)
 **Authority:** `docs/05_plan/acceptance_gates.md` is the **only** acceptance language for this project. `START_HERE_FOR_AGENT.md` phases describe implementation order; `task_backlog.yaml` EPICs are work breakdown. When they disagree, this map and `acceptance_gates.md` win.
 

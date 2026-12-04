@@ -92,7 +92,15 @@ export async function readJsonBody(
 }
 
 export function clientKey(request: NextRequest): string {
-  return (
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local"
-  );
+  // Do not trust a client-supplied X-Forwarded-For unless a trusted reverse
+  // proxy is explicitly configured. The local product is loopback-only, so a
+  // single local bucket is safer than a spoofable header.
+  if (process.env.ASL_TRUST_PROXY !== "1") return "local";
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (!forwarded) return "local";
+  const hops = forwarded
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return hops.at(-1) ?? "local";
 }

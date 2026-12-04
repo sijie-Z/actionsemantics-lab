@@ -44,7 +44,7 @@ claim full MCP conformance or exactly-once execution.
 ## Verification at release
 
 - Python full suite: **152 passed** (90 unit/protocol + 62 integration)
-- Web tests: **17 passed**
+- Web tests: **19 passed**
 - Gate 7 six-step self-check: **6/6**
 - GitHub Actions: **9/9 required checks green**
 - CodeQL open alerts: **0**

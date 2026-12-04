@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { ApiError, apiJson, logout } from "@/lib/client";
@@ -117,11 +117,13 @@ export default function WorkspacePage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [targets, setTargets] = useState<Target[]>([]);
+  const [targetId, setTargetId] = useState("");
   const [runs, setRuns] = useState<Run[]>([]);
   const [contract, setContract] = useState<ContractCreated | null>(null);
   const [scenario, setScenario] = useState<ScenarioCreated | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const projectRequest = useRef(0);
 
   const [projectName, setProjectName] = useState("");
   const [targetName, setTargetName] = useState("local-refund");
@@ -136,6 +138,8 @@ export default function WorkspacePage() {
   const [orderId, setOrderId] = useState("ORDER-G1-001");
   const [paymentId, setPaymentId] = useState("PAY-G1-001");
   const [amountMinor, setAmountMinor] = useState("5000");
+  const [faultPlanText, setFaultPlanText] = useState("[]");
+  const [agentAdapter, setAgentAdapter] = useState("scripted");
 
   const selectedProject =
     projects.find((project) => project.id === projectId) ?? null;
@@ -152,19 +156,27 @@ export default function WorkspacePage() {
   }, []);
 
   const loadProjectData = useCallback(async (id: string) => {
-    if (!id) {
-      setTargets([]);
-      setRuns([]);
-      return;
-    }
+    const request = projectRequest.current + 1;
+    projectRequest.current = request;
+    setTargets([]);
+    setRuns([]);
+    if (!id) return;
     try {
       const [targetData, runData] = await Promise.all([
         apiJson<Target[]>(`/targets?project_id=${encodeURIComponent(id)}`),
         apiJson<Run[]>(`/runs?project_id=${encodeURIComponent(id)}`),
       ]);
+      if (request !== projectRequest.current) return;
       setTargets(targetData);
+      setTargetId((current) =>
+        targetData.some((target) => target.id === current)
+          ? current
+          : (targetData[0]?.id ?? ""),
+      );
       setRuns(runData);
+      setError(null);
     } catch {
+      if (request !== projectRequest.current) return;
       setError("Could not load targets or runs.");
     }
   }, []);
@@ -184,9 +196,7 @@ export default function WorkspacePage() {
       await action();
     } catch (err) {
       setError(
-        err instanceof ApiError
-          ? `${err.code} (${err.status})`
-          : "Request failed.",
+        err instanceof ApiError ? err.message || err.code : "Request failed.",
       );
     } finally {
       setBusy(false);
@@ -255,14 +265,29 @@ export default function WorkspacePage() {
     event.preventDefault();
     if (!projectId || !targets[0] || !contract) return;
     await runAction(async () => {
+      let faultPlan: unknown;
+      try {
+        faultPlan = JSON.parse(faultPlanText) as unknown;
+      } catch (err) {
+        throw new Error(
+          err instanceof SyntaxError
+            ? `Fault plan JSON: ${err.message}`
+            : "Fault plan is not valid JSON.",
+        );
+      }
+      if (!Array.isArray(faultPlan)) {
+        throw new Error("Fault plan must be a JSON array.");
+      }
+      const selectedTarget =
+        targets.find((target) => target.id === targetId) ?? targets[0];
       const created = await apiJson<ScenarioCreated>("/scenarios", {
         method: "POST",
         body: JSON.stringify({
           project_id: projectId,
           name: scenarioName,
-          target_id: targets[0].id,
+          target_id: selectedTarget.id,
           contract_id: contract.id,
-          protocol_profile: "mcp-http-2026-07-28",
+          protocol_profile: selectedTarget.protocol_profile,
           seed: Number(seed),
           initial_state: {
             refund_case_id: caseId,
@@ -273,13 +298,17 @@ export default function WorkspacePage() {
             order_total_minor: 10000,
             captured_amount_minor: 10000,
           },
-          fault_plan: [],
+          fault_plan: faultPlan,
           observation: {
             oracle_checkpoints_ms: [0],
             final_deadline_ms: 15000,
             unknown_if_deadline_exceeded: true,
           },
-          agent_profile: { adapter: "scripted", strategy: "single_attempt" },
+          agent_profile: {
+            adapter: agentAdapter,
+            strategy:
+              agentAdapter === "llm" ? "single_attempt" : "single_attempt",
+          },
           expected_contract: {
             max_effects_per_action: 1,
             same_logical_action_across_retries: true,
@@ -464,6 +493,22 @@ export default function WorkspacePage() {
           <p className="muted" style={{ marginTop: 12 }}>
             {targets.length} registered target{targets.length === 1 ? "" : "s"}.
           </p>
+          <label htmlFor="target-select">Scenario target</label>
+          <select
+            id="target-select"
+            value={targetId}
+            onChange={(event) => setTargetId(event.target.value)}
+            disabled={targets.length === 0}
+          >
+            {targets.length === 0 ? (
+              <option value="">Register a target first</option>
+            ) : null}
+            {targets.map((target) => (
+              <option key={target.id} value={target.id}>
+                {target.name} · {target.protocol_profile}
+              </option>
+            ))}
+          </select>
         </section>
       </div>
 

@@ -9,7 +9,11 @@ import {
   readJsonBody,
   sameOriginFetch,
 } from "@/lib/http";
-import { checkRateLimit } from "@/lib/rate-limit";
+import {
+  checkRateLimit,
+  clearRateLimit,
+  rateLimitRetryAfterSeconds,
+} from "@/lib/rate-limit";
 import {
   constantTimeEquals,
   issueSession,
@@ -32,8 +36,14 @@ export async function POST(request: NextRequest): Promise<Response> {
       "same-origin Fetch Metadata required",
     );
   }
-  if (!checkRateLimit(`login:${clientKey(request)}`)) {
-    return jsonError(429, "RATE_LIMITED", "too many login attempts");
+  const loginKey = `login:${clientKey(request)}`;
+  if (!checkRateLimit(loginKey)) {
+    const response = jsonError(429, "RATE_LIMITED", "too many login attempts");
+    response.headers.set(
+      "Retry-After",
+      String(rateLimitRetryAfterSeconds(loginKey)),
+    );
+    return response;
   }
 
   let body: unknown;
@@ -64,6 +74,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     return jsonError(401, "UNAUTHORIZED", "invalid bootstrap token");
   }
 
+  clearRateLimit(loginKey);
   const { payload, token } = issueSession();
   const response = NextResponse.json(
     { csrf: payload.csrf },

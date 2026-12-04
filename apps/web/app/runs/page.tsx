@@ -30,12 +30,16 @@ function badge(value: string | null): string {
 export default function RunsPage() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setRuns(await apiJson<Run[]>("/runs"));
+      setError(null);
+      setLoaded(true);
     } catch {
       setError("Could not load runs.");
+      setLoaded(true);
     }
   }, []);
 
@@ -52,7 +56,11 @@ export default function RunsPage() {
       </p>
       {error ? <p className="error">{error}</p> : null}
       <div className="panel">
-        {runs.length === 0 ? (
+        {!loaded ? (
+          <p className="muted">Loading runs…</p>
+        ) : error ? (
+          <p className="muted">Runs unavailable.</p>
+        ) : runs.length === 0 ? (
           <p className="muted">No runs yet. Start one from the workspace.</p>
         ) : (
           <table>

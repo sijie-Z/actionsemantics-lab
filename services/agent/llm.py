@@ -191,6 +191,11 @@ class LLMConfig:
                 "llm_config_invalid_base_url",
                 "ASL_LLM_BASE_URL must be an absolute http(s) URL",
             )
+        if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "::1", "localhost"}:
+            raise LLMConfigError(
+                "llm_config_insecure_base_url",
+                "ASL_LLM_BASE_URL must use https unless it is loopback",
+            )
         return cls(
             api_key=api_key,
             model=model,
@@ -399,7 +404,11 @@ class LLMAdapter:
             "content-type": "application/json",
         }
         try:
-            client_options: dict[str, Any] = {"timeout": config.timeout_seconds}
+            client_options: dict[str, Any] = {
+                "timeout": config.timeout_seconds,
+                "trust_env": False,
+                "follow_redirects": False,
+            }
             if self._transport is not None:
                 client_options["transport"] = self._transport
             async with httpx2.AsyncClient(**client_options) as client:

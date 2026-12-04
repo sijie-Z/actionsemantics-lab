@@ -44,7 +44,12 @@ def evaluate_contract(
     currency = snapshot.get("currency")
     effects = snapshot.get("effects") or []
 
-    if outcome == "UNKNOWN":
+    authoritative = (
+        outcome in {"COMMITTED", "FAILED_CONFIRMED", "CANCELLED_BEFORE_COMMIT", "NOT_DISPATCHED"}
+        and confidence in {"HIGH", "MEDIUM"}
+        and link_method in {"EXPLICIT", "CONTRACT"}
+    )
+    if not authoritative:
         return {
             "result": "UNKNOWN",
             "outcome": outcome,
@@ -55,7 +60,11 @@ def evaluate_contract(
                     "invariant_id": "EVIDENCE",
                     "code": "EVIDENCE_INSUFFICIENT",
                     "expected": "authoritative Oracle evidence",
-                    "observed": "UNKNOWN",
+                    "observed": {
+                        "outcome": outcome,
+                        "confidence": confidence,
+                        "link_method": link_method,
+                    },
                 }
             ],
             "effect_count": effect_count,

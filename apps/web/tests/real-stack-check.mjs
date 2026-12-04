@@ -124,21 +124,37 @@ try {
   await page.waitForSelector("text=provider.effect.committed", {
     timeout: 30000,
   });
-  await page.waitForSelector("text=PASS", { timeout: 30000 });
-  await page.screenshot({
-    path: path.join(outputDir, "ui-real-run.png"),
-    fullPage: true,
-  });
+  // The run page contains static prose mentioning PASS; wait for the exact
+  // headline badge and the Oracle final-effect row, not a substring.
+  await page.waitForFunction(
+    () => document.querySelector("h1 .badge")?.textContent?.trim() === "PASS",
+    undefined,
+    { timeout: 30000 },
+  );
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("table tr")].some(
+        (row) =>
+          row.querySelector("th")?.textContent?.trim() === "Final effects" &&
+          row.querySelector("td")?.textContent?.trim() === "1",
+      ),
+    undefined,
+    { timeout: 30000 },
+  );
+  const screenshotPath = path.join(outputDir, "ui-real-run-ci.png");
+  await page.screenshot({ path: screenshotPath, fullPage: true });
   const body = await page.locator("body").innerText();
   assert.match(body, /provider\.effect\.committed/);
   assert.match(body, /COMMITTED/);
-  assert.match(body, /PASS/);
+  const headlineBadge = await page.locator("h1 .badge").innerText();
+  assert.equal(headlineBadge.trim(), "PASS");
   console.log(
     JSON.stringify(
       {
         run_url: page.url(),
-        screenshot: path.join(outputDir, "ui-real-run.png"),
+        screenshot: screenshotPath,
         real_stack: true,
+        headline_result: headlineBadge.trim(),
       },
       null,
       2,

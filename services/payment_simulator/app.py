@@ -72,7 +72,13 @@ class RefundResponse(BaseModel):
     error: str | None = None
 
 
-app = FastAPI(title="ActionSemantics Payment Simulator", version="0.1.0")
+app = FastAPI(
+    title="ActionSemantics Payment Simulator",
+    version="0.1.0",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 
 
 @app.get("/health")
@@ -95,17 +101,55 @@ def create_refund(request: RefundRequest) -> RefundResponse:
     with psycopg.connect(_db_url()) as conn:
         with conn.transaction():
             with conn.cursor() as cur:
+                # Serialize capacity/idempotency decisions per payment without
+                # requiring UPDATE privilege on the read-only authorization row.
                 cur.execute(
-                    "SELECT currency, captured_amount_minor FROM provider.payment_authorizations "
+                    "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                    (request.provider_payment_id,),
+                )
+                cur.execute(
+                    "SELECT currency, captured_amount_minor, order_id "
+                    "FROM provider.payment_authorizations "
                     "WHERE provider_payment_id = %s",
                     (request.provider_payment_id,),
                 )
                 authorization = cur.fetchone()
                 if authorization is None:
                     raise HTTPException(status_code=422, detail="INVALID_REFUND_CASE")
-                auth_currency, captured_minor = authorization
-                if auth_currency != request.currency:
+                auth_currency, captured_minor, auth_order_id = authorization
+                if auth_currency != request.currency or auth_order_id != request.order_id:
                     raise HTTPException(status_code=422, detail="INVALID_REFUND_CASE")
+
+                # An existing idempotency record is authoritative even when the
+                # payment is already at/near its captured capacity. Replaying a
+                # committed retry must not be rejected by a fresh capacity sum.
+                if key_digest is not None:
+                    cur.execute(
+                        "SELECT payload_hash, state, effect_id, response_json "
+                        "FROM provider.idempotency_records "
+                        "WHERE provider_scope = %s AND idempotency_key_digest = %s",
+                        (PAYMENT_SCOPE, key_digest),
+                    )
+                    early_existing = cur.fetchone()
+                    if early_existing is not None:
+                        existing_hash, state, effect_id, response_json = early_existing
+                        if existing_hash != payload_hash:
+                            raise HTTPException(
+                                status_code=409,
+                                detail="IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                            )
+                        if state == "COMMITTED":
+                            stored = response_json or {}
+                            return RefundResponse(
+                                provider_operation_id=stored.get("provider_operation_id"),
+                                refund_case_id=request.refund_case_id,
+                                status="COMMITTED",
+                                effect_id=str(effect_id) if effect_id else None,
+                            )
+                        return RefundResponse(
+                            refund_case_id=request.refund_case_id,
+                            status="IN_PROGRESS",
+                        )
 
                 cur.execute(
                     "SELECT COALESCE(SUM(amount_minor), 0) FROM provider.refund_effects "

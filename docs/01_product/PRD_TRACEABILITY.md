@@ -119,7 +119,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - Backend product slice: **DONE** — CRUD, scripted Worker run, events/timeline, JSON/HTML/JUnit, GET /runs, replay endpoint.
 - UI/BFF: **DONE for the local single-user slice** — Next.js workspace/run views, session/CSRF, fixed allowlist proxy, browser screenshots.
 - Gate 5 closure: fresh sandbox provisioning, executable Pytest export and evaluator-backed report are DONE. Remaining hardening: full real-stack browser e2e (current browser check uses a mock control API) and worker crash/restart tests.
-- Gate 6 remains PARTIAL: BFF baseline controls exist, but SSRF/DNS recheck, full Compose, CSP, secret scanning, container credential isolation and the browser negative matrix are not done.
+- Gate 6 is DONE for the implemented baseline: SSRF/DNS policy, full Compose, CSP baseline, secret scanning and Oracle service isolation are covered; missing-header/negative-browser cases remain in the audit backlog (issue #33).
 
 
 ## 11. Gate 6 status (2026-12-03)
@@ -130,8 +130,8 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - BFF Origin/Fetch-Metadata/CSRF/Host/cookie/CSP: **DONE** (CSP allows inline Next bootstrap; nonce/hash later).
 - Full Compose stack: **DONE** locally, including an isolated clean-volume stack and real-stack browser run.
 - Non-root, no Docker socket, loopback ports, token/log scans: **DONE**.
-- **GitHub-hosted CI: DONE** — private repo, issue #1, PR #2 merged at `2f12d2d`; all 7 Actions jobs green on PR and develop. Repository is public; branch protection is enabled on `develop` and `main` with the 7 CI checks as required contexts.
-- API/worker holds `ORACLE_DATABASE_URL`; Agent/Proxy/MCP/Payment/browser do not. Separate Oracle service is future hardening.
+- **GitHub-hosted CI: DONE** — private repo, issue #1, PR #2 merged at `2f12d2d`; all 9 Actions jobs green on PR and develop. Repository is public; branch protection is enabled on `develop` and `main` with the 9 CI checks as required contexts.
+- Compose isolates Oracle in `oracle_service`; only that container receives `ORACLE_DATABASE_URL`. Host-run development can still use the direct PostgreSQL adapter.
 
 
 ## 12. Gate 7 parity (2026-12-03)

@@ -152,6 +152,13 @@ def _fault_plan_validator() -> Draft202012Validator:
     return Draft202012Validator(fault_schema)
 
 
+def _require_uuid_path(value: str) -> None:
+    try:
+        uuid.UUID(value)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(404, "resource not found") from exc
+
+
 def _validate_target(endpoint: str, environment_profile: str) -> None:
     try:
         validate_target_endpoint(endpoint, environment_profile)
@@ -179,6 +186,22 @@ CONCURRENT_FAULTS = {
 CRASH_AFTER_BACKEND_SUCCESS_FAULTS = {
     "crash_after_backend_success_before_response_record",
 }
+SUPPORTED_PRODUCT_FAULTS = (
+    DUPLICATE_SAME_KEY_FAULTS
+    | DUPLICATE_NEW_KEY_FAULTS
+    | CONCURRENT_FAULTS
+    | CRASH_AFTER_BACKEND_SUCCESS_FAULTS
+)
+
+
+def _unsupported_product_faults(scenario_doc: dict[str, Any]) -> set[str]:
+    return {
+        str(fault.get("type"))
+        for fault in scenario_doc.get("fault_plan") or []
+        if isinstance(fault, dict)
+        and fault.get("type")
+        and str(fault["type"]) not in SUPPORTED_PRODUCT_FAULTS
+    }
 
 
 def _duplicate_attempt_plan(scenario_doc: dict[str, Any]) -> dict[str, Any]:
@@ -294,6 +317,8 @@ def build_app(
     async def create_project(
         body: ProjectCreate, _: None = Depends(require_bearer)
     ) -> JSONResponse:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         project = repo.create_project(body.name, body.description)
         return JSONResponse(
             jsonable_encoder(project),
@@ -310,6 +335,8 @@ def build_app(
 
     @app.post("/api/v1/targets", status_code=201)
     async def create_target(body: TargetCreate, _: None = Depends(require_bearer)) -> JSONResponse:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         if repo.get_project(str(body.project_id)) is None:
             raise HTTPException(404, "project not found")
         _validate_target(body.endpoint, body.environment_profile)
@@ -329,6 +356,7 @@ def build_app(
 
     @app.post("/api/v1/targets/{target_id}/probe")
     async def probe_target(target_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        _require_uuid_path(target_id)
         if public_demo:
             raise HTTPException(403, "public demo is read-only")
         target = repo.get_target(target_id)
@@ -369,6 +397,8 @@ def build_app(
     async def create_contract(
         body: ContractCreate, _: None = Depends(require_bearer)
     ) -> JSONResponse:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         if repo.get_project(str(body.project_id)) is None:
             raise HTTPException(404, "project not found")
         try:
@@ -387,6 +417,7 @@ def build_app(
 
     @app.get("/api/v1/contracts/{contract_id}")
     async def get_contract(contract_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        _require_uuid_path(contract_id)
         contract = repo.get_contract(contract_id)
         if contract is None:
             raise HTTPException(404, "contract not found")
@@ -396,6 +427,8 @@ def build_app(
     async def create_scenario(
         body: ScenarioCreate, _: None = Depends(require_bearer)
     ) -> JSONResponse:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         project_id = str(body.project_id)
         target = repo.get_target(str(body.target_id))
         if target is None or target["project_id"] != project_id:
@@ -448,6 +481,7 @@ def build_app(
 
     @app.get("/api/v1/scenarios/{scenario_id}")
     async def get_scenario(scenario_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        _require_uuid_path(scenario_id)
         scenario = repo.get_scenario(scenario_id)
         if scenario is None:
             raise HTTPException(404, "scenario not found")
@@ -528,6 +562,13 @@ def build_app(
             raise HTTPException(404, "target not found")
         _validate_target(target["endpoint"], target["environment_profile"])
         scenario_doc = scenario["scenario"]
+        unsupported_faults = _unsupported_product_faults(scenario_doc)
+        if unsupported_faults:
+            raise HTTPException(
+                422,
+                "fault type is not executable in the product run path: "
+                + ", ".join(sorted(unsupported_faults)),
+            )
         agent = dict(scenario_doc.get("agent_profile") or {})
         if body.agent_profile_override:
             agent.update(body.agent_profile_override)
@@ -560,6 +601,8 @@ def build_app(
         model_version: str | None = None
         model_parameters: dict[str, Any] | None = None
         if llm_config is not None:
+            if body.cost_budget_usd is not None and body.cost_budget_usd <= 0:
+                raise HTTPException(422, "cost_budget_usd must be positive for an LLM run")
             model_provider = MODEL_PROVIDER
             model_name = llm_config.model
             declared_version = agent.get("model_version")
@@ -602,6 +645,9 @@ def build_app(
             parent_attempt_links=attempt_plan["parent_attempt_links"],
             concurrent=attempt_plan["concurrent"],
             crash_after_backend_success=attempt_plan["crash_after_backend_success"],
+            protocol_profile=scenario["protocol_profile"],
+            max_duration_seconds=body.max_duration_seconds,
+            cost_budget_usd=body.cost_budget_usd,
         )
         return JSONResponse(
             run,
@@ -623,28 +669,46 @@ def build_app(
         parent_attempt_links: bool = True,
         concurrent: bool = False,
         crash_after_backend_success: bool = False,
+        protocol_profile: str = "mcp-http-2026-07-28",
+        max_duration_seconds: int = 180,
+        cost_budget_usd: float | None = None,
     ) -> None:
         store = RunStore()
         try:
-            await worker(
-                store,
-                run_id=run_id,
-                mcp_url=endpoint,
-                initial_state=initial_state,
-                expected_effect_count=expected_effect_count,
-                idempotency_key=idempotency_key,
-                attempts=attempts,
-                attempt_origin=attempt_origin,
-                same_idempotency_key=same_idempotency_key,
-                parent_attempt_links=parent_attempt_links,
-                concurrent=concurrent,
-                crash_after_backend_success=crash_after_backend_success,
+            async with asyncio.timeout(max_duration_seconds):
+                await worker(
+                    store,
+                    run_id=run_id,
+                    mcp_url=endpoint,
+                    initial_state=initial_state,
+                    expected_effect_count=expected_effect_count,
+                    idempotency_key=idempotency_key,
+                    attempts=attempts,
+                    attempt_origin=attempt_origin,
+                    same_idempotency_key=same_idempotency_key,
+                    parent_attempt_links=parent_attempt_links,
+                    concurrent=concurrent,
+                    crash_after_backend_success=crash_after_backend_success,
+                    protocol_profile=protocol_profile,
+                    cost_budget_usd=cost_budget_usd,
+                )
+        except TimeoutError:
+            store.append_event(
+                run_id,
+                event_type="custom.run.timeout",
+                source_component="orchestrator",
+                attempt_origin="UNKNOWN",
+                link_method="UNKNOWN",
+                confidence="UNKNOWN",
+                attributes={"max_duration_seconds": max_duration_seconds},
             )
+            store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
         except Exception:  # noqa: BLE001 - a crashed worker must leave ERROR, never success
             store.finalize_run(run_id, state="ERROR", result="ERROR")
 
     @app.get("/api/v1/runs/{run_id}")
     async def get_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        _require_uuid_path(run_id)
         run = repo.get_run(run_id)
         if run is None:
             raise HTTPException(404, "run not found")
@@ -652,6 +716,9 @@ def build_app(
 
     @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
     async def cancel_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, str]:
+        _require_uuid_path(run_id)
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         run = repo.get_run(run_id)
         if run is None:
             raise HTTPException(404, "run not found")
@@ -666,21 +733,23 @@ def build_app(
         after_sequence: int = Query(default=0, ge=0),
         _: None = Depends(require_bearer),
     ) -> list[dict[str, Any]]:
+        _require_uuid_path(run_id)
         if repo.get_run(run_id) is None:
             raise HTTPException(404, "run not found")
         return repo.list_events(run_id, after_sequence)
 
     @app.get("/api/v1/runs/{run_id}/timeline")
     async def get_timeline(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+        _require_uuid_path(run_id)
         if repo.get_run(run_id) is None:
             raise HTTPException(404, "run not found")
         events = repo.list_events(run_id)
         lanes: dict[str, list[dict[str, Any]]] = {"agent": [], "mcp": [], "backend": []}
         for event in events:
             source = event["source_component"]
-            if source in {"agent", "client", "client_sdk"}:
+            if source in {"agent", "client", "client_sdk", "test_driver"}:
                 lanes["agent"].append(event)
-            elif source in {"proxy", "mcp_server", "test_driver"}:
+            elif source in {"proxy", "mcp_server"}:
                 lanes["mcp"].append(event)
             else:
                 lanes["backend"].append(event)
@@ -695,6 +764,7 @@ def build_app(
         format: Literal["json", "html", "junit", "pytest"] = Query(default="json"),
         _: None = Depends(require_bearer),
     ) -> Response:
+        _require_uuid_path(run_id)
         try:
             report = build_report(repo, run_id)
         except KeyError as exc:
@@ -733,6 +803,7 @@ def build_app(
         background_tasks: BackgroundTasks,
         _: None = Depends(require_bearer),
     ) -> JSONResponse:
+        _require_uuid_path(run_id)
         if public_demo:
             raise HTTPException(403, "public demo is read-only")
         run = repo.get_run(run_id)
@@ -749,6 +820,13 @@ def build_app(
             raise HTTPException(403, "replay target is not a registered local sandbox")
         _validate_target(target["endpoint"], target["environment_profile"])
         scenario_doc = scenario["scenario"]
+        unsupported_faults = _unsupported_product_faults(scenario_doc)
+        if unsupported_faults:
+            raise HTTPException(
+                422,
+                "fault type is not executable in the product run path: "
+                + ", ".join(sorted(unsupported_faults)),
+            )
         initial_state = scenario_doc["initial_state"]
         try:
             fresh_state = provision_sandbox(
@@ -826,6 +904,8 @@ def build_app(
             parent_attempt_links=attempt_plan["parent_attempt_links"],
             concurrent=attempt_plan["concurrent"],
             crash_after_backend_success=attempt_plan["crash_after_backend_success"],
+            protocol_profile=scenario["protocol_profile"],
+            max_duration_seconds=180,
         )
         return JSONResponse(
             replay,
