@@ -356,7 +356,9 @@ async def test_detached_commit_recovers_after_restart(gate1_services: dict[str, 
             "WHERE provider_operation_id = %s",
             (operation_id,),
         )
-    assert _recover_due_jobs(limit=10) >= 1
+    # The startup sweeper may win the race and commit the job before this
+    # explicit sweep; either path must result in the effect and read model.
+    _recover_due_jobs(limit=10)
     assert await _wait_for(
         lambda: (
             OracleReader().snapshot(fresh["refund_case_id"], run_id="run-restart-recovery")[
