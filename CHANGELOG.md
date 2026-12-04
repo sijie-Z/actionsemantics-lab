@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Post-v0.1.0 audit batch 2: project secret-assignment detection and a Pytest
+  export guard for unreproducible fault-plan scenarios.
 - Post-v0.1.0 audit batch 1: real-stack evidence integrity, real cancellation,
   BFF 401 handling, UUID allowlist, error messages, login rate limiting,
   delta/authoritative verdicts, payment order/capacity safety, public-demo
