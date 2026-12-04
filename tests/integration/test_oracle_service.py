@@ -123,10 +123,12 @@ def test_snapshot_wrong_order_returns_unknown(oracle_http: RunningAsgiApp) -> No
     _assert_no_secrets(response.text)
 
 
-def test_snapshot_without_configured_token_is_open(
+def test_snapshot_without_configured_token_is_open_only_with_explicit_opt_in(
     gate1_services: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Blank ASL_ORACLE_SERVICE_TOKEN disables auth for loopback development."""
+    """Blank token is usable only with the explicit loopback escape hatch."""
+    monkeypatch.setenv("ASL_ORACLE_ALLOW_INSECURE", "1")
     running = start_asgi_app(build_oracle_app(service_token=""))
     try:
         with httpx2.Client(base_url=running.base_url, timeout=10.0, trust_env=False) as client:
@@ -135,6 +137,22 @@ def test_snapshot_without_configured_token_is_open(
         stop_asgi_app(running)
     assert response.status_code == 200
     assert response.json()["refund_case_id"] == "CASE-G1-001"
+    _assert_no_secrets(response.text)
+
+
+def test_blank_token_fails_closed(
+    gate1_services: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ASL_ORACLE_ALLOW_INSECURE", raising=False)
+    running = start_asgi_app(build_oracle_app(service_token=""))
+    try:
+        with httpx2.Client(base_url=running.base_url, timeout=10.0, trust_env=False) as client:
+            response = client.get("/snapshot", params={"refund_case_id": "CASE-G1-001"})
+    finally:
+        stop_asgi_app(running)
+    assert response.status_code == 503
+    assert response.json()["code"] == "ORACLE_AUTH_NOT_CONFIGURED"
     _assert_no_secrets(response.text)
 
 

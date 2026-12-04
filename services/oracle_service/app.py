@@ -38,10 +38,15 @@ AdapterFactory = Callable[[], OracleAdapter]
 
 
 def _resolve_service_token(service_token: str | None) -> str | None:
-    """Return the configured token; ``None`` means authentication is disabled."""
+    """Return the configured token, or ``None`` when auth is unconfigured."""
     if service_token is None:
         service_token = os.environ.get("ASL_ORACLE_SERVICE_TOKEN", "")
     return service_token.strip() or None
+
+
+def _allow_insecure_oracle() -> bool:
+    """Explicit loopback-only escape hatch; never enabled by default."""
+    return os.environ.get("ASL_ORACLE_ALLOW_INSECURE", "").strip().lower() == "1"
 
 
 def build_oracle_app(
@@ -52,10 +57,12 @@ def build_oracle_app(
     """Build the Oracle HTTP app.
 
     ``service_token`` defaults to ``ASL_ORACLE_SERVICE_TOKEN``. An empty or
-    blank value disables bearer auth for loopback-only development. Tests may
-    inject an adapter factory without changing the database environment.
+    blank value fails closed unless ``ASL_ORACLE_ALLOW_INSECURE=1`` is set
+    explicitly for loopback-only development. Tests may inject an adapter
+    factory without changing the database environment.
     """
     expected_token = _resolve_service_token(service_token)
+    allow_insecure = _allow_insecure_oracle()
     make_adapter: AdapterFactory = adapter_factory or PostgresOracleAdapter
 
     app = FastAPI(
@@ -68,7 +75,9 @@ def build_oracle_app(
 
     async def require_bearer(authorization: str | None = Header(default=None)) -> None:
         if expected_token is None:
-            return
+            if allow_insecure:
+                return
+            raise HTTPException(503, "ORACLE_AUTH_NOT_CONFIGURED")
         if not authorization or not authorization.startswith("Bearer "):
             raise HTTPException(401, UNAUTHORIZED_MESSAGE)
         supplied = authorization.removeprefix("Bearer ").strip()
@@ -80,7 +89,15 @@ def build_oracle_app(
         headers = dict(exc.headers or {})
         if exc.status_code == 401:
             headers.setdefault("WWW-Authenticate", "Bearer")
-        code = "UNAUTHORIZED" if exc.status_code == 401 else str(exc.status_code)
+        code = (
+            "UNAUTHORIZED"
+            if exc.status_code == 401
+            else (
+                "ORACLE_AUTH_NOT_CONFIGURED"
+                if exc.detail == "ORACLE_AUTH_NOT_CONFIGURED"
+                else str(exc.status_code)
+            )
+        )
         return JSONResponse(
             {"code": code, "message": str(exc.detail)},
             status_code=exc.status_code,

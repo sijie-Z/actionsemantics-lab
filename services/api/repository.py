@@ -176,7 +176,9 @@ class Repository:
             cur.execute(
                 "INSERT INTO control.effect_contracts "
                 "(project_id, contract_id, version, operation, tool_name, contract_json, content_hash) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id::text AS id",
+                "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (project_id, contract_id, version) DO NOTHING "
+                "RETURNING id::text AS id",
                 (
                     project_id,
                     contract.contract_id,
@@ -188,7 +190,21 @@ class Repository:
                 ),
             )
             row = cur.fetchone()
-            assert row is not None
+            if row is None:
+                # A concurrent creator won the race; read the immutable row.
+                cur.execute(
+                    "SELECT id::text AS id, content_hash FROM control.effect_contracts "
+                    "WHERE project_id = %s AND contract_id = %s AND version = %s",
+                    (project_id, contract.contract_id, contract.version),
+                )
+                existing = cur.fetchone()
+                if existing is None or existing["content_hash"] != digest:
+                    raise ConflictError("contract version is immutable")
+                return {
+                    "id": existing["id"],
+                    "contract_id": contract.contract_id,
+                    "version": contract.version,
+                }
             return {
                 "id": row["id"],
                 "contract_id": contract.contract_id,
@@ -231,40 +247,45 @@ class Repository:
         scenario_json: dict[str, Any],
     ) -> dict[str, Any]:
         digest = self.content_hash(scenario_json)
-        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
-            cur.execute(
-                "SELECT coalesce(max(version), 0) AS version FROM control.scenarios "
-                "WHERE project_id = %s AND name = %s",
-                (project_id, name),
-            )
-            row = cur.fetchone()
-            assert row is not None
-            version = int(row["version"]) + 1
-            cur.execute(
-                "INSERT INTO control.scenarios "
-                "(project_id, target_id, contract_id, name, version, protocol_profile, seed, "
-                " scenario_json, content_hash) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "RETURNING id::text AS id, version",
-                (
-                    project_id,
-                    target_id,
-                    contract_row_id,
-                    name,
-                    version,
-                    protocol_profile,
-                    seed,
-                    Jsonb(scenario_json),
-                    digest,
-                ),
-            )
-            created = cur.fetchone()
-            assert created is not None
-            return {
-                "id": created["id"],
-                "scenario_id": scenario_json["scenario_id"],
-                "version": created["version"],
-            }
+        for _attempt in range(3):
+            try:
+                with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT coalesce(max(version), 0) AS version FROM control.scenarios "
+                        "WHERE project_id = %s AND name = %s",
+                        (project_id, name),
+                    )
+                    row = cur.fetchone()
+                    assert row is not None
+                    version = int(row["version"]) + 1
+                    cur.execute(
+                        "INSERT INTO control.scenarios "
+                        "(project_id, target_id, contract_id, name, version, protocol_profile, seed, "
+                        " scenario_json, content_hash) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                        "RETURNING id::text AS id, version",
+                        (
+                            project_id,
+                            target_id,
+                            contract_row_id,
+                            name,
+                            version,
+                            protocol_profile,
+                            seed,
+                            Jsonb(scenario_json),
+                            digest,
+                        ),
+                    )
+                    created = cur.fetchone()
+                    assert created is not None
+                    return {
+                        "id": created["id"],
+                        "scenario_id": scenario_json["scenario_id"],
+                        "version": created["version"],
+                    }
+            except psycopg.errors.UniqueViolation:
+                continue
+        raise ConflictError("scenario version conflict; retry")
 
     def get_scenario(self, scenario_row_id: str) -> dict[str, Any] | None:
         with self._connect() as conn, conn.cursor() as cur:
@@ -423,7 +444,12 @@ class Repository:
             row = cur.fetchone()
             return None if row is None else str(row["state"])
 
-    def list_events(self, run_id: str, after_sequence: int = 0) -> list[dict[str, Any]]:
+    def list_events(
+        self,
+        run_id: str,
+        after_sequence: int = 0,
+        limit: int = 1000,
+    ) -> list[dict[str, Any]]:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT event_id::text AS event_id, run_id::text AS run_id, sequence_no, "
@@ -433,8 +459,8 @@ class Repository:
                 "server_execution_id::text AS server_execution_id, effect_id::text AS effect_id, "
                 "trace_id, span_id, protocol_revision, link_method, confidence, redacted, attributes "
                 "FROM control.run_events WHERE run_id = %s AND sequence_no > %s "
-                "ORDER BY sequence_no",
-                (run_id, after_sequence),
+                "ORDER BY sequence_no LIMIT %s",
+                (run_id, after_sequence, max(1, min(limit, 5000))),
             )
             return list(cur.fetchall())
 

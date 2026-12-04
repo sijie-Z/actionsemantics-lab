@@ -354,13 +354,11 @@ def build_app(
         )
 
     @app.get("/api/v1/projects")
-    async def list_projects(_: None = Depends(require_bearer)) -> list[dict[str, Any]]:
+    def list_projects(_: None = Depends(require_bearer)) -> list[dict[str, Any]]:
         return repo.list_projects()
 
     @app.post("/api/v1/projects", status_code=201)
-    async def create_project(
-        body: ProjectCreate, _: None = Depends(require_bearer)
-    ) -> JSONResponse:
+    def create_project(body: ProjectCreate, _: None = Depends(require_bearer)) -> JSONResponse:
         if public_demo:
             raise HTTPException(403, "public demo is read-only")
         project = repo.create_project(body.name, body.description)
@@ -371,14 +369,14 @@ def build_app(
         )
 
     @app.get("/api/v1/targets")
-    async def list_targets(
+    def list_targets(
         project_id: str | None = Query(default=None),
         _: None = Depends(require_bearer),
     ) -> list[dict[str, Any]]:
         return repo.list_targets(project_id)
 
     @app.post("/api/v1/targets", status_code=201)
-    async def create_target(body: TargetCreate, _: None = Depends(require_bearer)) -> JSONResponse:
+    def create_target(body: TargetCreate, _: None = Depends(require_bearer)) -> JSONResponse:
         if public_demo:
             raise HTTPException(403, "public demo is read-only")
         if repo.get_project(str(body.project_id)) is None:
@@ -438,9 +436,7 @@ def build_app(
         return updated
 
     @app.post("/api/v1/contracts", status_code=201)
-    async def create_contract(
-        body: ContractCreate, _: None = Depends(require_bearer)
-    ) -> JSONResponse:
+    def create_contract(body: ContractCreate, _: None = Depends(require_bearer)) -> JSONResponse:
         if public_demo:
             raise HTTPException(403, "public demo is read-only")
         if repo.get_project(str(body.project_id)) is None:
@@ -460,7 +456,7 @@ def build_app(
         )
 
     @app.get("/api/v1/contracts/{contract_id}")
-    async def get_contract(contract_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+    def get_contract(contract_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
         _require_uuid_path(contract_id)
         contract = repo.get_contract(contract_id)
         if contract is None:
@@ -468,9 +464,7 @@ def build_app(
         return {"id": contract["id"], "contract": contract["contract"]}
 
     @app.post("/api/v1/scenarios", status_code=201)
-    async def create_scenario(
-        body: ScenarioCreate, _: None = Depends(require_bearer)
-    ) -> JSONResponse:
+    def create_scenario(body: ScenarioCreate, _: None = Depends(require_bearer)) -> JSONResponse:
         if public_demo:
             raise HTTPException(403, "public demo is read-only")
         project_id = str(body.project_id)
@@ -508,15 +502,18 @@ def build_app(
             _scenario_validator().validate(scenario_json)
         except Exception as exc:
             raise HTTPException(422, f"invalid scenario: {exc}") from exc
-        created = repo.create_scenario(
-            project_id=project_id,
-            target_id=str(body.target_id),
-            contract_row_id=str(body.contract_id),
-            name=body.name,
-            protocol_profile=body.protocol_profile,
-            seed=body.seed,
-            scenario_json=scenario_json,
-        )
+        try:
+            created = repo.create_scenario(
+                project_id=project_id,
+                target_id=str(body.target_id),
+                contract_row_id=str(body.contract_id),
+                name=body.name,
+                protocol_profile=body.protocol_profile,
+                seed=body.seed,
+                scenario_json=scenario_json,
+            )
+        except ConflictError as exc:
+            raise HTTPException(409, str(exc)) from exc
         return JSONResponse(
             created,
             status_code=201,
@@ -524,7 +521,7 @@ def build_app(
         )
 
     @app.get("/api/v1/scenarios/{scenario_id}")
-    async def get_scenario(scenario_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+    def get_scenario(scenario_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
         _require_uuid_path(scenario_id)
         scenario = repo.get_scenario(scenario_id)
         if scenario is None:
@@ -532,7 +529,7 @@ def build_app(
         return scenario["scenario"]
 
     @app.post("/api/v1/fault-plans/dry-run")
-    async def dry_run_fault_plan(
+    def dry_run_fault_plan(
         body: FaultDryRunCreate, _: None = Depends(require_bearer)
     ) -> dict[str, Any]:
         """Simulate event-gated fault firing without a target, run, or DB write."""
@@ -575,7 +572,7 @@ def build_app(
         }
 
     @app.get("/api/v1/runs")
-    async def list_runs(
+    def list_runs(
         project_id: str | None = Query(default=None),
         state: str | None = Query(default=None),
         _: None = Depends(require_bearer),
@@ -583,7 +580,7 @@ def build_app(
         return repo.list_runs(project_id=project_id, state=state)
 
     @app.get("/api/v1/matrix")
-    async def reliability_matrix(
+    def reliability_matrix(
         project_id: str | None = Query(default=None),
         _: None = Depends(require_bearer),
     ) -> dict[str, Any]:
@@ -591,7 +588,7 @@ def build_app(
         return {"rows": rows, "total_runs": sum(int(row["total"]) for row in rows)}
 
     @app.post("/api/v1/runs", status_code=202)
-    async def create_run(
+    def create_run(
         body: RunCreate,
         background_tasks: BackgroundTasks,
         request: Request,
@@ -813,7 +810,7 @@ def build_app(
             store.finalize_run(run_id, state="ERROR", result="ERROR")
 
     @app.get("/api/v1/runs/{run_id}")
-    async def get_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+    def get_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
         _require_uuid_path(run_id)
         run = repo.get_run(run_id)
         if run is None:
@@ -821,7 +818,7 @@ def build_app(
         return run
 
     @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
-    async def cancel_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, str]:
+    def cancel_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, str]:
         _require_uuid_path(run_id)
         if public_demo:
             raise HTTPException(403, "public demo is read-only")
@@ -834,18 +831,19 @@ def build_app(
         return {"run_id": run_id, "state": state}
 
     @app.get("/api/v1/runs/{run_id}/events")
-    async def get_events(
+    def get_events(
         run_id: str,
         after_sequence: int = Query(default=0, ge=0),
+        limit: int = Query(default=1000, ge=1, le=5000),
         _: None = Depends(require_bearer),
     ) -> list[dict[str, Any]]:
         _require_uuid_path(run_id)
         if repo.get_run(run_id) is None:
             raise HTTPException(404, "run not found")
-        return repo.list_events(run_id, after_sequence)
+        return repo.list_events(run_id, after_sequence, limit)
 
     @app.get("/api/v1/runs/{run_id}/timeline")
-    async def get_timeline(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+    def get_timeline(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
         _require_uuid_path(run_id)
         if repo.get_run(run_id) is None:
             raise HTTPException(404, "run not found")
@@ -865,7 +863,7 @@ def build_app(
         }
 
     @app.get("/api/v1/runs/{run_id}/report")
-    async def get_report(
+    def get_report(
         run_id: str,
         format: Literal["json", "html", "junit", "pytest"] = Query(default="json"),
         _: None = Depends(require_bearer),
@@ -905,7 +903,7 @@ def build_app(
         return JSONResponse(report)
 
     @app.post("/api/v1/runs/{run_id}/replay", status_code=202)
-    async def replay_run(
+    def replay_run(
         run_id: str,
         body: ReplayCreate,
         background_tasks: BackgroundTasks,
