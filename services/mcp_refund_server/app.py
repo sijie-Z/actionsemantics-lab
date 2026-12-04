@@ -100,6 +100,12 @@ async def issue_refund(
     commit_delay_ms: int | None = None,
     read_model_delay_ms: int | None = None,
     asl_run_id: str | None = None,
+    asl_component_url: str | None = None,
+    asl_component_token: str | None = None,
+    asl_payment_component_token: str | None = None,
+    asl_attempt_id: str | None = None,
+    asl_request_id: str | None = None,
+    asl_logical_action_id: str | None = None,
 ) -> dict[str, Any]:
     """Issue a synthetic refund through the provider boundary.
 
@@ -128,6 +134,16 @@ async def issue_refund(
         # Control-plane correlation for the synthetic provider ledger only; it
         # is not a business idempotency key and is never exposed to an Agent.
         payload["run_id"] = asl_run_id
+    if asl_component_url and asl_component_token:
+        payload.update(
+            {
+                "asl_component_url": asl_component_url,
+                "asl_component_token": asl_payment_component_token,
+                "asl_attempt_id": asl_attempt_id,
+                "asl_mcp_request_id": asl_request_id,
+                "asl_logical_action_id": asl_logical_action_id,
+            }
+        )
     async with httpx2.AsyncClient(timeout=10.0) as client:
         response = await client.post(f"{_payment_base()}/internal/refunds", json=payload)
     body = response.json()
@@ -139,6 +155,35 @@ async def issue_refund(
             "server_execution_id": server_execution_id,
         }
     body["server_execution_id"] = server_execution_id
+    component_evidence = False
+    if asl_component_url and asl_component_token:
+        accepted = body.get("status") in {"COMMITTED", "ACCEPTED", "IN_PROGRESS"}
+        event_type = (
+            "server.downstream.accepted" if accepted else "custom.server.downstream.rejected"
+        )
+        try:
+            async with httpx2.AsyncClient(timeout=3.0) as client:
+                evidence = await client.post(
+                    asl_component_url,
+                    headers={"x-asl-component-token": asl_component_token},
+                    json={
+                        "event_type": event_type,
+                        "attempt_origin": "AGENT",
+                        "attempt_id": asl_attempt_id,
+                        "mcp_request_record_id": asl_request_id,
+                        "logical_action_id": asl_logical_action_id,
+                        "protocol_revision": "2026-07-28",
+                        "attributes": {
+                            "tool_name": "issue_refund",
+                            "result_status": body.get("status"),
+                            "result": body,
+                        },
+                    },
+                )
+                component_evidence = evidence.status_code == 200
+        except Exception:  # noqa: BLE001 - evidence channel is best effort
+            component_evidence = False
+    body["component_evidence"] = component_evidence
     return body
 
 

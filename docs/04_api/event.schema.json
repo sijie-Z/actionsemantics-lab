@@ -72,7 +72,11 @@
             "oracle.snapshot.completed",
             "oracle.outcome.classified",
             "run.finalized",
-            "run.recovered"
+            "run.recovered",
+            "custom.server.downstream.rejected",
+            "custom.provider.effect.accepted",
+            "custom.provider.effect.rejected",
+            "custom.fault.trigger_unmatched"
           ]
         },
         {

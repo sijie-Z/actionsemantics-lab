@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- P0 slice: event-gated retries and per-producer component evidence for the
+  MCP server and Payment Simulator, with worker duplicate suppression.
 - Audit batch 5: no-evidence report honesty, fault trigger/attempt validation,
   provenance labels, run-page request sequencing, logout response check,
   full-suite CI lane and docs/supply-chain cleanup.

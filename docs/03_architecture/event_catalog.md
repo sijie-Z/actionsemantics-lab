@@ -29,18 +29,22 @@
 | `proxy.fault.fired` | Fault Scheduler | MCP | Actual injection time and outcome captured |
 | `server.execution.accepted` | Reference MCP Server | Server | Handler began; not proof of business commit |
 | `server.execution.cancel_observed` | Reference MCP Server | Server | Handler observed cancellation; not proof of rollback |
-| `server.downstream.accepted` | Reference MCP Server | Server | Downstream operation accepted; exact semantics documented by fixture |
+| `server.downstream.accepted` | Reference MCP Server | Server | Downstream operation accepted; exact semantics documented by fixture. With `ASL_COMPONENT_EVIDENCE=1` it is written by the MCP server through the per-run evidence capability; otherwise the worker records it with `provenance=worker_observed_tool_response`. |
 | `provider.job.cancelled_before_commit` | Payment Simulator | Backend | Durable provider job was cancelled before any effect commit; requires persisted terminal job state |
 | `read_model.query.completed` | Read Model Simulator / MCP Server | Backend | Eventual projection query completed; never authoritative for commit or retry safety |
 | `server.commit.started` | Reference MCP Server / Provider Simulator | Server/Backend | Phase marker only |
 | `server.commit.completed` | Reference MCP Server / Provider Simulator | Server/Backend | Must be emitted after transaction commit |
 | `server.response.started` | Reference MCP Server | Server | Response begins |
 | `provider.effect.accepted` | Payment Simulator | Backend | Provider operation accepted |
-| `provider.effect.committed` | Payment Simulator | Backend | Authoritative durable effect exists |
+| `provider.effect.committed` | Payment Simulator | Backend | Authoritative durable effect exists. Component mode writes it from the Payment Simulator; crash/recovery paths may carry `provenance=oracle_derived`. |
 | `provider.effect.rejected` | Payment Simulator | Backend | Authoritative rejection |
 | `read_model.effect.visible` | Read Model Simulator | Backend | Projection visibility only; not authoritative commit |
 | `oracle.snapshot.completed` | Effect Oracle | Oracle | Scoped query completed, includes source and hash |
 | `oracle.outcome.classified` | Effect Oracle | Oracle | COMMITTED/FAILED/CANCELLED_BEFORE_COMMIT/UNKNOWN classification with evidence level |
+| `custom.server.downstream.rejected` | Reference MCP Server | Server | Tool response reported a non-accepted status; not a commit |
+| `custom.provider.effect.accepted` | Payment Simulator | Backend | Provider accepted a detached operation; commit not yet proven |
+| `custom.provider.effect.rejected` | Payment Simulator | Backend | Provider rejected the operation |
+| `custom.fault.trigger_unmatched` | Fault Scheduler | Control | A retry/duplicate fault trigger was never observed, so the retry was not executed |
 | `run.finalized` | Orchestrator | Control | Run terminal result; must not equate COMPLETED with PASS |
 
 ## Fault trigger rules
@@ -52,6 +56,9 @@
 - A fault must define its event match cardinality when more than one matching event can occur. Use `params.attempt_numbers`, `params.attempt_no`, or an explicit `max_fires`; do not let an event-gated fault fire an undocumented number of times.
 - Event `occurred_at` is the producer's time; `observed_at` is when the collector received it. Store both. Cross-process clocks are not assumed perfectly synchronized; use monotonic durations within each process and show clock uncertainty where relevant.
 - A Proxy event never asserts a backend commit. A backend `provider.effect.committed` event must originate from the Payment Simulator after its DB transaction commits.
+- Component evidence is appended through `POST /internal/run-events/{run_id}` with a per-run capability token. Accepted event types are limited to `server.downstream.accepted`, `custom.server.downstream.rejected`, `provider.effect.committed`, `custom.provider.effect.accepted` and `custom.provider.effect.rejected`; the API maps the event type to its allowed producer.
+- Retry/duplicate faults whose trigger is `server.downstream.accepted` only execute attempt 2+ when that event was observed; otherwise `custom.fault.trigger_unmatched` is appended and the run is observed without the retry.
+- `custom.fault.trigger_unmatched` records a declared trigger that never occurred; it is not a fault injection.
 
 ## Required event envelope
 

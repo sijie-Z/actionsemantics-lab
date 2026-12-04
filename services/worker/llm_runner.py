@@ -96,6 +96,8 @@ async def execute_llm_refund(
     protocol_profile: str = "mcp-http-2026-07-28",
     fault_plan: list[dict[str, Any]] | None = None,
     proxy_fault: dict[str, Any] | None = None,
+    target_pin: tuple[str, list[str]] | None = None,
+    component_evidence: dict[str, str] | None = None,
     observation: dict[str, Any] | None = None,
     cost_budget_usd: float | None = None,
 ) -> dict[str, Any]:
@@ -159,6 +161,7 @@ async def execute_llm_refund(
         protocol_profile=protocol_profile,
         fault_plan=fault_plan,
         proxy_fault=proxy_fault,
+        component_evidence=component_evidence,
         observation=observation,
         cost_budget_usd=cost_budget_usd,
         tool_arguments=decision.tool_arguments,
