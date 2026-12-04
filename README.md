@@ -93,6 +93,27 @@ Open <http://127.0.0.1:3000/login>, enter the local
 Create a contract and scenario, then start a scripted run. A passing run shows
 the Agent/MCP/Backend timeline and an independent Oracle verdict.
 
+
+### Isolation profiles
+
+Compose already enables per-run database clones (`ASL_RUN_DB_PROFILE=database`)
+on one PostgreSQL instance. To place the provider ledger and read model on a
+separate PostgreSQL instance:
+
+```bash
+docker compose --env-file .env -f infra/compose.dev.yml -f infra/compose.provider-isolated.yml up -d --build --wait
+```
+
+Run databases are retained by default. Cleanup is explicit and dry-run-first:
+
+```bash
+python scripts/run_db_retention.py --days 14          # dry run
+python scripts/run_db_retention.py --days 14 --apply  # drop eligible terminal runs
+```
+
+Only terminal runs older than the cutoff with exact `asl_run_<32hex>` database
+names are eligible; control evidence is never deleted by this command.
+
 The default `.env.example` values are local-only. Change tokens and secrets
 before exposing anything beyond loopback.
 
