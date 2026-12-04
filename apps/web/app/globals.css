@@ -279,11 +279,23 @@ th {
 }
 
 .event {
+  border: 0;
   border-left: 2px solid var(--accent);
   padding: 7px 9px;
   margin-bottom: 8px;
   background: #101722;
   border-radius: 0 8px 8px 0;
+  color: inherit;
+  cursor: pointer;
+  display: block;
+  text-align: left;
+  width: 100%;
+}
+
+.event[aria-pressed="true"],
+.event:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .event .type {

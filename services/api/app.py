@@ -742,6 +742,7 @@ def build_app(
             protocol_profile=scenario["protocol_profile"],
             fault_plan=worker_fault_plan,
             proxy_fault=(proxy_faults[0] if proxy_faults else None),
+            target_environment_profile=target["environment_profile"],
             observation=observation,
             max_duration_seconds=body.max_duration_seconds,
             cost_budget_usd=body.cost_budget_usd,
@@ -769,12 +770,17 @@ def build_app(
         protocol_profile: str = "mcp-http-2026-07-28",
         fault_plan: list[dict[str, Any]] | None = None,
         proxy_fault: dict[str, Any] | None = None,
+        target_environment_profile: str = "local",
         observation: dict[str, Any] | None = None,
         max_duration_seconds: int = 180,
         cost_budget_usd: float | None = None,
     ) -> None:
         store = RunStore()
         try:
+            # Re-run the DNS/allowlist check at worker start. This narrows the
+            # rebinding window between API creation and the actual connection;
+            # it is not a connection-time IP pin (documented limitation).
+            validate_target_endpoint(endpoint, target_environment_profile)
             async with asyncio.timeout(max_duration_seconds):
                 await worker(
                     store,
@@ -1017,6 +1023,7 @@ def build_app(
             crash_after_backend_success=attempt_plan["crash_after_backend_success"],
             protocol_profile=scenario["protocol_profile"],
             fault_plan=fault_plan,
+            target_environment_profile=target["environment_profile"],
             observation=observation,
             max_duration_seconds=180,
         )
