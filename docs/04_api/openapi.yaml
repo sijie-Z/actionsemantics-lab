@@ -633,6 +633,9 @@ components:
       required:
       - protocol_profile
       - agent_adapter
+      - model_provider
+      - model_name
+      - target_environment
       - contract_id
       - contract_version
       - faults
@@ -646,6 +649,12 @@ components:
         protocol_profile:
           type: string
         agent_adapter:
+          type: string
+        model_provider:
+          type: string
+        model_name:
+          type: string
+        target_environment:
           type: string
         contract_id:
           type: string

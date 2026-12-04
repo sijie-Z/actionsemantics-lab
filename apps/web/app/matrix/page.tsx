@@ -7,6 +7,9 @@ import { apiJson } from "@/lib/client";
 type MatrixRow = {
   protocol_profile: string;
   agent_adapter: string;
+  model_provider: string;
+  model_name: string;
+  target_environment: string;
   contract_id: string;
   contract_version: number;
   faults: string;
@@ -78,6 +81,8 @@ export default function MatrixPage() {
               <tr>
                 <th>Protocol</th>
                 <th>Agent</th>
+                <th>Model</th>
+                <th>Environment</th>
                 <th>Contract</th>
                 <th>Faults</th>
                 <th>PASS</th>
@@ -91,10 +96,14 @@ export default function MatrixPage() {
             <tbody>
               {matrix.rows.map((row) => (
                 <tr
-                  key={`${row.protocol_profile}|${row.agent_adapter}|${row.contract_id}|${row.contract_version}|${row.faults}`}
+                  key={`${row.protocol_profile}|${row.agent_adapter}|${row.model_provider}|${row.model_name}|${row.target_environment}|${row.contract_id}|${row.contract_version}|${row.faults}`}
                 >
                   <td className="mono">{row.protocol_profile}</td>
                   <td className="mono">{row.agent_adapter}</td>
+                  <td className="mono">
+                    {row.model_provider}/{row.model_name}
+                  </td>
+                  <td className="mono">{row.target_environment}</td>
                   <td className="mono">
                     {row.contract_id}@{row.contract_version}
                   </td>

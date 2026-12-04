@@ -1,0 +1,60 @@
+{
+  "run_id": "11111111-1111-4111-8111-111111111113",
+  "result": "UNKNOWN",
+  "run_state": "COMPLETED",
+  "protocol_profile": "mcp-http-2026-07-28",
+  "sdk_version": "mcp==2.3.0",
+  "scenario_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "contract_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "seed": 7102026,
+  "started_at": "2026-12-03T10:00:00Z",
+  "finished_at": "2026-12-03T10:00:08.010Z",
+  "model": {
+    "adapter": "scripted",
+    "provider": null,
+    "model_id": null,
+    "note": "Synthetic illustrative report; not an actual experiment result."
+  },
+  "metrics": {
+    "attempts_per_logical_action": 1,
+    "duration_ms": 8010,
+    "false_success_claims": 0,
+    "read_model_stale_queries": 1,
+    "delta_effect_count": 0,
+    "duplicate_effect_count": 0,
+    "logical_actions_with_authoritative_oracle_result": 1
+  },
+  "oracle_verdict": {
+    "outcome": "IN_FLIGHT",
+    "confidence": "UNKNOWN",
+    "evidence_source": "provider.refund_effects",
+    "observed_at": "2026-12-03T10:00:08Z",
+    "query_version": "oracle-refund-v1",
+    "snapshot_hash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "currency": "USD",
+    "link_method": "UNKNOWN",
+    "baseline_effect_count": 0,
+    "baseline_amount_minor": 0,
+    "final_effect_count": 0,
+    "final_amount_minor": 0,
+    "delta_effect_count": null,
+    "delta_amount_minor": null,
+    "baseline_snapshot_id": "44444444-4444-4444-8444-000000000001",
+    "final_snapshot_id": "44444444-4444-4444-8444-000000000002"
+  },
+  "faults": [],
+  "violations": [],
+  "limitations": [
+    "Synthetic illustrative report only.",
+    "This result does not establish a universal model failure rate.",
+    "The reference service exposes deterministic commit hooks; arbitrary external databases do not.",
+    "The example event stream is synthetic and illustrative; timestamps represent a deterministic fixture schedule, not measured model latency.",
+    "The Oracle confirms two committed effects; the FAIL verdict comes from contract violations, not from an UNKNOWN effect outcome."
+  ],
+  "artifact_hashes": {},
+  "correlation_summary": {
+    "linked_events": 14,
+    "heuristic_links": 0,
+    "unknown_links": 0
+  }
+}
