@@ -157,7 +157,12 @@ try {
     await badPage.goto(`${base}/login`, { waitUntil: "networkidle" });
     await badPage.fill("#bootstrap", "definitely-wrong-bootstrap-token");
     await badPage.click('button[type="submit"]');
-    await badPage.waitForSelector("text=Login failed", { timeout: 15000 });
+    const loginError = badPage.locator(".error");
+    await loginError.waitFor({ state: "visible", timeout: 15000 });
+    assert.match(
+      await loginError.innerText(),
+      /invalid bootstrap token|Login failed/i,
+    );
     assert.match(badPage.url(), /\/login$/);
     const badStorage = await badPage.evaluate(() => ({
       local: Object.keys(localStorage),
