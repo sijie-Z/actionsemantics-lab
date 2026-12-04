@@ -273,6 +273,9 @@ async def test_run_events_timeline_report_and_list(
         assert replay_run["config_snapshot"]["replay_of_run_id"] == run_id
         assert replay_run["config_snapshot"]["sandbox"]["refund_case_id"].startswith("CASE-REPLAY-")
         assert replay_run["result"] == "PASS"
+        replay_report = await client.get(f"/api/v1/runs/{replay_run_id}/report", headers=_headers())
+        assert replay_report.status_code == 200
+        assert replay_report.json()["result"] == "PASS"
         assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 1
 
         exported = await client.get(
