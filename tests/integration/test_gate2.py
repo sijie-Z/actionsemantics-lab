@@ -278,3 +278,43 @@ async def test_legacy_client_through_proxy(proxy_factory: Any) -> None:
             await client.call_tool("get_refund_status", {"refund_case_id": "CASE-G1-003"})
         )
         assert result["aggregate"] == "UNKNOWN"
+
+
+async def test_missing_modern_version_with_routing_headers_rejected(proxy_factory: Any) -> None:
+    proxy_url = proxy_factory(protocol_profile="mcp-http-2026-07-28")
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "issue_refund", "arguments": REFUND_001},
+    }
+    headers = _modern_headers("tools/call", "issue_refund")
+    headers.pop("MCP-Protocol-Version")
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(proxy_url, headers=headers, json=body)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == -32020
+    assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
+
+
+async def test_decoy_top_level_param_cannot_satisfy_mcp_param_header(
+    proxy_factory: Any,
+) -> None:
+    proxy_url = proxy_factory()
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "amount_minor": 5000,
+        "params": {
+            "name": "issue_refund",
+            "arguments": {**REFUND_001, "amount_minor": 4000},
+        },
+    }
+    headers = _modern_headers("tools/call", "issue_refund")
+    headers["Mcp-Param-Amount-Minor"] = "5000"
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(proxy_url, headers=headers, json=body)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == -32020
+    assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0

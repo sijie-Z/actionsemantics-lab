@@ -36,6 +36,7 @@ HOP_BY_HOP_HEADERS = frozenset(
 )
 FRAMING_HEADERS = frozenset({"host", "content-length"})
 MODERN_VERSION = "2026-07-28"
+MODERN_PROFILE = "mcp-http-2026-07-28"
 LEGACY_VERSION = "2025-11-25"
 NAMED_METHODS = {"tools/call", "resources/read", "prompts/get"}
 
@@ -84,7 +85,7 @@ def _forward_response_headers(upstream: httpx2.Response) -> dict[str, str]:
 def _decode_name(value: str) -> str:
     if value.startswith("=?base64?") and value.endswith("?="):
         encoded = value[len("=?base64?") : -2]
-        return base64.b64decode(encoded).decode("utf-8")
+        return base64.b64decode(encoded, validate=True).decode("utf-8")
     return value
 
 
@@ -98,10 +99,13 @@ def _jsonrpc_error(request_id: Any, code: int, message: str) -> JSONResponse:
 def _find_param(body: dict[str, Any], name: str) -> tuple[bool, Any]:
     raw_params = body.get("params")
     params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
-    sources = [params]
+    sources: list[dict[str, Any]] = []
     arguments = params.get("arguments")
     if isinstance(arguments, dict):
+        # The MCP SDK executes params.arguments; a decoy top-level parameter
+        # must not satisfy a Mcp-Param-* header.
         sources.append(arguments)
+    sources.append(params)
     normalized = name.lower().replace("-", "_")
     for source in sources:
         for key, value in source.items():
@@ -139,11 +143,19 @@ def _validate_mcp_params(headers: Any, body: dict[str, Any]) -> tuple[bool, str 
     return True, None
 
 
-def _validate_modern(headers: Any, body: dict[str, Any]) -> tuple[bool, str | None]:
+def _validate_modern(
+    headers: Any,
+    body: dict[str, Any],
+    *,
+    require_modern: bool = False,
+) -> tuple[bool, str | None]:
     version = headers.get("mcp-protocol-version")
     method = body.get("method")
     if version != MODERN_VERSION:
-        # Legacy and non-modern traffic is not subject to modern routing headers.
+        # A proxy configured for a modern target requires the version header.
+        # Without that configuration, legacy traffic must remain usable.
+        if require_modern:
+            return False, "MCP-Protocol-Version is required for modern target"
         return True, None
     accept = headers.get("accept", "")
     if "application/json" not in accept or "text/event-stream" not in accept:
@@ -188,6 +200,7 @@ def build_proxy_app(
     *,
     fault: dict[str, Any] | None = None,
     mode: str = "strict",
+    protocol_profile: str | None = None,
 ) -> Starlette:
     """Build the Gate 2 proxy. ``fault`` is a single proxy-layer fault."""
 
@@ -201,6 +214,19 @@ def build_proxy_app(
         raise ValueError(f"unsupported proxy fault: {fault.get('type')}")
 
     async def handle_mcp(request: Request) -> Response:
+        # Reject duplicate security-relevant headers instead of validating the
+        # first and forwarding the last.
+        for header_name in (
+            "mcp-protocol-version",
+            "mcp-method",
+            "mcp-name",
+        ):
+            if len(request.headers.getlist(header_name)) > 1:
+                return _jsonrpc_error(None, -32020, f"duplicate {header_name} header")
+        for header_name in request.headers.keys():
+            if header_name.lower().startswith("mcp-param-"):
+                if len(request.headers.getlist(header_name)) > 1:
+                    return _jsonrpc_error(None, -32020, f"duplicate {header_name} header")
         body = await request.body()
         METRICS["request_received"] += 1
         METRICS["request_body_sha256"] = hashlib.sha256(body).hexdigest()
@@ -216,7 +242,11 @@ def build_proxy_app(
                 return _jsonrpc_error(None, -32700, "Parse error")
 
         if mode == "strict":
-            valid, reason = _validate_modern(request.headers, body_doc)
+            valid, reason = _validate_modern(
+                request.headers,
+                body_doc,
+                require_modern=protocol_profile in {MODERN_VERSION, MODERN_PROFILE},
+            )
             if not valid:
                 EVENTS.append("proxy.header_body.mismatch")
                 return _jsonrpc_error(body_doc.get("id"), -32020, reason or "HeaderMismatch")

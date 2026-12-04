@@ -98,6 +98,7 @@ services:
     environment:
       PROXY_UPSTREAM_URL: http://mcp:58001/mcp
       PROXY_MODE: strict
+      PROXY_PROTOCOL_PROFILE: ${PROXY_PROTOCOL_PROFILE:-}
     depends_on:
       mcp:
         condition: service_healthy

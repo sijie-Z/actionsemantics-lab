@@ -127,8 +127,16 @@ def proxy_factory(gate1_services: dict[str, Any]):
     def start(
         fault: dict[str, Any] | None = None,
         mode: str = "strict",
+        protocol_profile: str | None = None,
     ) -> str:
-        proxy = start_asgi_app(build_proxy_app(gate1_services["mcp_url"], fault=fault, mode=mode))
+        proxy = start_asgi_app(
+            build_proxy_app(
+                gate1_services["mcp_url"],
+                fault=fault,
+                mode=mode,
+                protocol_profile=protocol_profile,
+            )
+        )
         started.append(proxy)
         return f"{proxy.base_url}/mcp"
 

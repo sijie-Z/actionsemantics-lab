@@ -41,6 +41,10 @@
   recorded on generated events.
 - **Unsupported fault plan:** `POST /runs` and replay now reject fault types that
   the product run path cannot execute instead of silently ignoring them.
+- **Proxy hardening:** modern profile can require `MCP-Protocol-Version`;
+  arguments take precedence over decoy top-level params; duplicate security
+  headers are rejected; Base64 sentinels use strict validation; the package
+  exports the strict builder.
 - **Budgets/timeout:** worker runs under `asyncio.timeout(max_duration_seconds)`;
   LLM request budget is validated and applied; timeout ends ERROR/UNKNOWN.
 - **Supply chain:** any DISALLOWED license fails the gate even with `--write`.
