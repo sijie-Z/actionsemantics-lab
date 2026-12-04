@@ -81,7 +81,7 @@ async def test_non_json_downstream_failure_still_emits_rejection_evidence(
         currency="USD",
         asl_run_id="run-1",
         asl_component_url="http://127.0.0.1:1234/internal/run-events/run-1",
-        asl_component_token="server-token",
+        asl_component_token="test-server-token",
         asl_attempt_id="8f38f6de-3f79-4d40-8f95-4c1f4f6a4b1d",
     )
 
@@ -123,7 +123,7 @@ async def test_cancelled_handler_emits_cancel_observation_evidence(
             currency="USD",
             asl_run_id="run-1",
             asl_component_url="http://127.0.0.1:1234/internal/run-events/run-1",
-            asl_component_token="server-token",
+            asl_component_token="test-server-token",
             asl_attempt_id="8f38f6de-3f79-4d40-8f95-4c1f4f6a4b1d",
         )
 
