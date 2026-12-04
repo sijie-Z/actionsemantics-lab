@@ -162,7 +162,7 @@ Apache License 2.0。见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
 ## 已知限制
 
 - 本地单用户工作台，没有多租户 identity/RLS。
-- API/worker 持有 Oracle URL；独立 Oracle service 是后续工作。
+- 主机本地开发仍可能使用直连 DB Oracle adapter；Docker Compose 已由独立 `oracle_service` 隔离 Oracle 凭证。
 - CSP 目前使用 inline Next bootstrap；nonce/hash CSP 延后。
 - LIMBO 没有公开 harness；IdempotencyBench 真实模型 pilot 尚未运行。
 - 正式 `v0.1.0` 会等 RC 经过 dogfooding、剩余发布条件满足后再打 tag。

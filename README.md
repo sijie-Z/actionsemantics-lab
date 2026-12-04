@@ -169,7 +169,7 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 ## Known limitations
 
 - Local single-user workbench; no multi-tenant identity/RLS.
-- API/worker holds the Oracle URL; a separate Oracle service is future work.
+- Host-run development may still use the direct DB Oracle adapter; Docker Compose isolates it in a standalone `oracle_service`.
 - CSP uses inline Next bootstrap; nonce/hash CSP is deferred.
 - LIMBO has no public harness; IdempotencyBench real-model pilot has not run.
 - The final `v0.1.0` tag is intentionally deferred until the RC has been

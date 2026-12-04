@@ -194,3 +194,17 @@ Authorization: Bearer <token>    # 仅在配置 token 时
 - 存在 HTTP status 时记录 `http_status`，诊断日志只记录 error code、异常类名和主机名。
 
 安全边界：token 只从环境读取，不进入日志、快照或错误信息；URL 内嵌凭据在构造阶段即被拒绝；HTTP adapter 是可选项，默认 `postgres` 路径不依赖任何网络出口。
+
+## 11. Compose Oracle 服务隔离（NFR-002）
+
+Docker Compose profile 中，`ORACLE_DATABASE_URL` **只注入 `oracle_service`** 容器；API/worker 不再持有 Oracle DB 凭证，而是通过内部网络调用：
+
+```text
+API/worker --HTTP bearer--> oracle_service:58004/snapshot --> read-only Oracle role
+```
+
+- `oracle_service` 无 published port，只在 `asl-local` 内网；非 root、cap-drop、no-new-privileges。
+- API/worker 配置 `ASL_ORACLE_ADAPTER=http`、`ASL_ORACLE_HTTP_URL=http://oracle_service:58004`、共享 token 和 host allowlist。
+- 服务端 `ASL_ORACLE_SERVICE_TOKEN` 为空时禁用 bearer（仅适合 loopback 本地开发）；Compose 默认设置本地 token。
+- `/health` 不鉴权；`/snapshot` 可选 bearer；服务只返回 Oracle snapshot，不返回 DB URL/异常文本。
+- Host-run 本地 profile 仍可使用 `postgres` adapter；要获得同等隔离，运行 `oracle_service` 并设置 HTTP adapter。
