@@ -115,13 +115,23 @@ def ensure_run_template(
     source_database: str = "actionsemantics",
     owner_role: str = "asl_run_admin_login",
     admin_url: str | None = None,
+    refresh: bool = False,
 ) -> None:
-    """Create the template after migrations/seed (local development helper)."""
+    """Create the template after migrations/seed (local development helper).
+
+    ``refresh`` recreates an existing template so a migration does not leave new
+    runs cloning an old schema. The caller must own the template or be a
+    bootstrap/superuser (the Compose migrate service satisfies this).
+    """
     postgres_url = admin_url or _postgres_admin_url()
     with psycopg.connect(postgres_url, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (RUN_TEMPLATE,))
         if cur.fetchone() is not None:
-            return
+            if not refresh:
+                return
+            cur.execute(
+                sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(RUN_TEMPLATE))
+            )
         cur.execute(
             sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
                 sql.Identifier(RUN_TEMPLATE), sql.Identifier(source_database)

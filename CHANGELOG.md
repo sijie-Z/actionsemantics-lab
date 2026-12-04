@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Run database retention hardening: template refresh after migrations and an
+  orphaned-database report (report only, never auto-drop).
 - Run database retention CLI: dry-run by default, explicit `--apply`, terminal-
   run/age/template checks and per-database error reporting.
 - Optional separate provider PostgreSQL instance overlay: provider jobs/effects
