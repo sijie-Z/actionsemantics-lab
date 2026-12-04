@@ -88,6 +88,25 @@ docker compose --env-file .env -f infra/compose.dev.yml up -d --build --wait
 创建 contract 和 scenario，启动 scripted run。成功 run 会显示
 Agent/MCP/Backend timeline 和独立 Oracle 判定。
 
+### 隔离配置
+
+Compose 默认已启用单实例上的 per-run 数据库克隆（`ASL_RUN_DB_PROFILE=database`）。
+如需把 provider ledger 和 read model 放到独立 PostgreSQL 实例：
+
+```bash
+docker compose --env-file .env -f infra/compose.dev.yml -f infra/compose.provider-isolated.yml up -d --build --wait
+```
+
+run 数据库默认保留；清理必须显式执行，且默认 dry-run：
+
+```bash
+python scripts/run_db_retention.py --days 14          # dry run
+python scripts/run_db_retention.py --days 14 --apply  # 删除符合条件的历史 run 数据库
+```
+
+只有超过 cutoff 的终态 run、且数据库名严格匹配 `asl_run_<32hex>` 才会被删除；
+control 中的事件、快照和报告不会被该命令删除。
+
 `.env.example` 的默认值仅用于本地。超出 loopback 暴露前必须更换 token 和 secret。
 
 ## 本地开发

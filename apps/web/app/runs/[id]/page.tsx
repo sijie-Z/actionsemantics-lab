@@ -24,6 +24,11 @@ type Run = {
     };
     proxy?: { fault_id?: string; fault_type?: string };
     attempt_plan?: Record<string, unknown>;
+    isolation?: {
+      profile?: string;
+      database?: string;
+      provider_instance?: boolean;
+    };
   };
 };
 
@@ -362,6 +367,18 @@ export default function RunDetailPage() {
                 <th>Error</th>
                 <td>{run.error_code ?? "—"}</td>
               </tr>
+              {run.config_snapshot?.isolation?.database ? (
+                <tr>
+                  <th>Isolation</th>
+                  <td className="mono">
+                    {run.config_snapshot.isolation.profile ?? "database"} ·{" "}
+                    {run.config_snapshot.isolation.database}
+                    {run.config_snapshot.isolation.provider_instance
+                      ? " · separate provider instance"
+                      : ""}
+                  </td>
+                </tr>
+              ) : null}
               {report?.metrics ? (
                 <>
                   <tr>

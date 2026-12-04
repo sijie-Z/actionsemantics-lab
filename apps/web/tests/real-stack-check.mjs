@@ -141,6 +141,18 @@ try {
     undefined,
     { timeout: 30000 },
   );
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("table tr")].some(
+        (row) =>
+          row.querySelector("th")?.textContent?.trim() === "Isolation" &&
+          row
+            .querySelector("td")
+            ?.textContent?.includes("separate provider instance"),
+      ),
+    undefined,
+    { timeout: 30000 },
+  );
   const screenshotPath = path.join(outputDir, "ui-real-run-ci.png");
   await page.screenshot({ path: screenshotPath, fullPage: true });
   const body = await page.locator("body").innerText();

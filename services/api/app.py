@@ -1044,7 +1044,11 @@ def build_app(
             replay_snapshot["isolation"] = {
                 "profile": "database",
                 "database": created_database,
+                "provider_instance": bool(
+                    os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL")
+                ),
             }
+            repo.update_run_config_snapshot(replay["run_id"], replay_snapshot)
             sandbox_url = os.environ.get("SANDBOX_DATABASE_URL")
             if sandbox_url:
                 provision_sandbox(

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Isolation UX/docs: run config records database/provider-isolation metadata,
+  the run page shows it, real-stack asserts it, and README documents Compose
+  profiles/retention.
 - Run database retention hardening: template refresh after migrations and an
   orphaned-database report (report only, never auto-drop).
 - Run database retention CLI: dry-run by default, explicit `--apply`, terminal-
