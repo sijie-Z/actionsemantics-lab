@@ -646,6 +646,21 @@ async def execute_scripted_refund(
         ),
         None,
     )
+    retry_delay_ms = max(
+        (
+            int(item.get("at_ms", 0) or 0)
+            for item in fault_plan_obj.items
+            if str(item.get("type"))
+            in {
+                "duplicate_logical_attempt_same_key",
+                "duplicate_delivery",
+                "retry_with_new_idempotency_key",
+                "retry_with_changed_effect_payload",
+            }
+        ),
+        default=0,
+    )
+    retry_delay_ms = min(max(retry_delay_ms, 0), 30_000)
 
     def prepare_attempt(attempt_no: int, parent_attempt_id: str | None) -> dict[str, Any]:
         """Create the attempt/request rows and pre-call events for one attempt."""
@@ -910,6 +925,8 @@ async def execute_scripted_refund(
             async with connection as client:
                 previous_attempt_id = None
                 for attempt_no in range(1, attempts + 1):
+                    if attempt_no > 1 and retry_delay_ms > 0:
+                        await asyncio.sleep(retry_delay_ms / 1000.0)
                     if store.cancel_requested(run_id):
                         return _finalize_cancelled(
                             store,
