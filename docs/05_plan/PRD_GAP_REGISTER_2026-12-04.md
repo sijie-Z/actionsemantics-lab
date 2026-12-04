@@ -18,8 +18,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
 ## P0 — architecture/product gaps still visible to a user
 
 1. **Fault plan execution is a controlled subset, not the PRD fault matrix.**
-   - `fault_plan.trigger`/`max_fires` are validated for the executable subset,
-     but runtime injection is not driven by the recorded event scheduler.
+   - `fault_plan.trigger`/`max_fires` are validated; retry/duplicate faults
+     now gate on an observed `server.downstream.accepted` rather than firing
+     unconditionally, and retry `at_ms` is honored. A live scheduler still does
+     not drive proxy/target timing.
    - `close_client_sse`, full catalog S-004 blind-retry, S-005/S-006
      cancellation, and several proxy/server/read-model faults are rejected or
      not executable through the product run path.
@@ -27,11 +29,13 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
    - Refs: FR-020/021/025/029; `services/faults/product_plan.py`,
      `services/worker/runner.py`, `services/proxy/app.py`.
 
-2. **Causal evidence is still partly orchestrator-synthesized.**
-   - `server.downstream.accepted` and `provider.effect.committed` are recorded by
-     the worker (now provenance-labelled), not emitted by the MCP server /
-     Payment Simulator. A consumer cannot treat the three-lane timeline as fully
-     producer-originated evidence.
+2. **Causal evidence is now producer-backed in component mode, with fallbacks.**
+   - With `ASL_COMPONENT_EVIDENCE=1`, the MCP server and Payment Simulator append
+     `server.downstream.accepted` / `provider.effect.committed` through a
+     per-run capability endpoint, and the worker skips its duplicate events.
+   - Without that mode (including most unit tests), the worker records
+     provenance-labelled fallback events. Crash/recovery paths still use
+     Oracle-derived provider evidence.
    - Proxy-originated evidence exists only for the three in-process proxy faults;
      the standalone proxy does not feed the control event log per run.
    - Refs: FR-054/Gate 3–4; `docs/03_architecture/event_catalog.md`,

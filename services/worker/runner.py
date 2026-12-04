@@ -540,6 +540,7 @@ async def execute_scripted_refund(
     protocol_profile: str = "mcp-http-2026-07-28",
     fault_plan: list[dict[str, Any]] | None = None,
     proxy_fault: dict[str, Any] | None = None,
+    component_evidence: dict[str, str] | None = None,
     observation: dict[str, Any] | None = None,
     cost_budget_usd: float | None = None,
     tool_arguments: dict[str, Any] | None = None,
@@ -730,6 +731,18 @@ async def execute_scripted_refund(
             {
                 **tool_call_arguments,
                 "asl_run_id": run_id,
+                **(
+                    {
+                        "asl_attempt_id": attempt_id,
+                        "asl_request_id": request_id,
+                        "asl_logical_action_id": action_id,
+                        "asl_component_url": component_evidence["url"],
+                        "asl_component_token": component_evidence["token"],
+                        "asl_payment_component_token": component_evidence["payment_token"],
+                    }
+                    if component_evidence is not None
+                    else {}
+                ),
                 "idempotency_key": _attempt_key(
                     base_key,
                     attempt_no,
@@ -754,6 +767,23 @@ async def execute_scripted_refund(
         }
 
     attempt_records: list[dict[str, Any]] = []
+    observed_triggers: set[str] = set()
+    retry_gate_fault = next(
+        (
+            item
+            for item in fault_plan_obj.items
+            if str(item.get("type"))
+            in {
+                "duplicate_logical_attempt_same_key",
+                "duplicate_delivery",
+                "retry_with_new_idempotency_key",
+                "retry_with_changed_effect_payload",
+                "concurrent_attempt",
+            }
+            and str(item.get("trigger")) == "server.downstream.accepted"
+        ),
+        None,
+    )
     used_drop_fault: dict[str, Any] | None = None
     if concurrent:
         # Prepare every attempt in deterministic order, then issue the calls
@@ -830,7 +860,7 @@ async def execute_scripted_refund(
                 )
             # A simulated post-commit crash must not also record a local
             # response as if it had been observed.
-            if not crash_after_backend_success:
+            if not crash_after_backend_success and component_evidence is None:
                 store.append_event(
                     run_id,
                     event_type="server.downstream.accepted",
@@ -927,6 +957,27 @@ async def execute_scripted_refund(
                 for attempt_no in range(1, attempts + 1):
                     if attempt_no > 1 and retry_delay_ms > 0:
                         await asyncio.sleep(retry_delay_ms / 1000.0)
+                    if (
+                        attempt_no > 1
+                        and retry_gate_fault is not None
+                        and "server.downstream.accepted" not in observed_triggers
+                    ):
+                        store.append_event(
+                            run_id,
+                            event_type="custom.fault.trigger_unmatched",
+                            source_component="fault_scheduler",
+                            attempt_origin="TEST_DRIVER",
+                            link_method="EXPLICIT",
+                            confidence="HIGH",
+                            logical_action_id=action_id,
+                            protocol_revision=protocol_revision,
+                            attributes={
+                                "fault_id": str(retry_gate_fault.get("id")),
+                                "trigger": "server.downstream.accepted",
+                                "reason": "retry not executed because trigger was not observed",
+                            },
+                        )
+                        break
                     if store.cancel_requested(run_id):
                         return _finalize_cancelled(
                             store,
@@ -1007,7 +1058,11 @@ async def execute_scripted_refund(
                         )
                         break
 
-                    if isinstance(result, dict) and not crash_after_backend_success:
+                    if (
+                        isinstance(result, dict)
+                        and not crash_after_backend_success
+                        and component_evidence is None
+                    ):
                         _record_server_execution(
                             store,
                             run_id=run_id,
@@ -1034,13 +1089,15 @@ async def execute_scripted_refund(
                                     )
                                 },
                             )
-                    if not crash_after_backend_success:
-                        result_status = result.get("status") if isinstance(result, dict) else None
-                        accepted = result_status in {
-                            "COMMITTED",
-                            "ACCEPTED",
-                            "IN_PROGRESS",
-                        }
+                    result_status = result.get("status") if isinstance(result, dict) else None
+                    accepted = result_status in {
+                        "COMMITTED",
+                        "ACCEPTED",
+                        "IN_PROGRESS",
+                    }
+                    if accepted:
+                        observed_triggers.add("server.downstream.accepted")
+                    if not crash_after_backend_success and component_evidence is None:
                         store.append_event(
                             run_id,
                             event_type=(
@@ -1377,7 +1434,7 @@ async def execute_scripted_refund(
         provider_attributes["expected_effect_count"] = expected_effect_count
         provider_attributes["duplicate_effect_count"] = max(0, delta_effects)
         provider_attributes["concurrent"] = concurrent
-    if authoritative:
+    if authoritative and component_evidence is None:
         provider_event = (
             "provider.effect.committed" if delta_effects > 0 else "provider.effect.rejected"
         )
@@ -1396,7 +1453,7 @@ async def execute_scripted_refund(
             protocol_revision=protocol_revision,
             attributes=provider_attributes,
         )
-    else:
+    elif component_evidence is None:
         store.append_event(
             run_id,
             event_type="custom.provider.effect.unknown",

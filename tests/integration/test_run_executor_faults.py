@@ -589,3 +589,33 @@ async def test_proxy_fault_type_with_wrong_layer_is_rejected(
         )
     assert rejected.status_code == 422
     assert "layer=proxy" in rejected.json()["message"]
+
+
+async def test_component_evidence_originates_from_mcp(
+    api_factory: Any, gate1_services: dict[str, Any], monkeypatch: Any
+) -> None:
+    monkeypatch.setenv("ASL_COMPONENT_EVIDENCE", "true")
+    monkeypatch.delenv("ASL_COMPONENT_EVIDENCE_BASE_URL", raising=False)
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        run = await _start_run(client, scenario_id)
+        assert run["state"] == "COMPLETED"
+        assert run["result"] == "PASS"
+        events = await _events(client, run["run_id"])
+    accepted = [event for event in events if event["event_type"] == "server.downstream.accepted"]
+    assert len(accepted) == 1
+    assert accepted[0]["attributes"]["provenance"] == "component_reported"
+    committed = [event for event in events if event["event_type"] == "provider.effect.committed"]
+    assert len(committed) == 1
+    assert committed[0]["attributes"]["provenance"] == "component_reported"

@@ -17,6 +17,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+import httpx2
 import psycopg
 from fastapi import FastAPI, HTTPException
 from psycopg.types.json import Jsonb
@@ -71,6 +72,11 @@ class RefundRequest(BaseModel):
     commit_mode: Literal["inline", "detached"] = "inline"
     commit_delay_ms: int = Field(default=0, ge=0, le=30000)
     read_model_delay_ms: int = Field(default=0, ge=0, le=30000)
+    asl_component_url: str | None = None
+    asl_component_token: str | None = None
+    asl_attempt_id: str | None = None
+    asl_mcp_request_id: str | None = None
+    asl_logical_action_id: str | None = None
 
 
 class RefundResponse(BaseModel):
@@ -94,6 +100,43 @@ app = FastAPI(
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "payment-simulator"}
+
+
+def _emit_component_evidence(request: RefundRequest, response: RefundResponse) -> None:
+    """Best-effort provider-originated evidence; the Oracle remains authoritative."""
+    if not request.asl_component_url or not request.asl_component_token:
+        return
+    accepted = response.status in {"COMMITTED", "ACCEPTED", "IN_PROGRESS"}
+    if response.status == "COMMITTED":
+        event_type = "provider.effect.committed"
+    elif accepted:
+        event_type = "custom.provider.effect.accepted"
+    else:
+        event_type = "custom.provider.effect.rejected"
+    try:
+        with httpx2.Client(timeout=3.0) as client:
+            client.post(
+                request.asl_component_url,
+                headers={"x-asl-component-token": request.asl_component_token},
+                json={
+                    "event_type": event_type,
+                    "source_component": "payment_simulator",
+                    "attempt_origin": "AGENT",
+                    "attempt_id": request.asl_attempt_id,
+                    "mcp_request_record_id": request.asl_mcp_request_id,
+                    "logical_action_id": request.asl_logical_action_id,
+                    "protocol_revision": "2026-07-28",
+                    "attributes": {
+                        "status": response.status,
+                        "effect_id": response.effect_id,
+                        "provider_operation_id": response.provider_operation_id,
+                        "amount_minor": request.amount_minor,
+                        "effect_count": 1 if accepted and response.effect_id else 0,
+                    },
+                },
+            )
+    except Exception:  # noqa: BLE001 - evidence is best effort
+        logger.warning("provider component evidence post failed")
 
 
 @app.post("/internal/refunds", response_model=RefundResponse, status_code=201)
@@ -152,16 +195,20 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                             )
                         if state == "COMMITTED":
                             stored = response_json or {}
-                            return RefundResponse(
+                            response = RefundResponse(
                                 provider_operation_id=stored.get("provider_operation_id"),
                                 refund_case_id=request.refund_case_id,
                                 status="COMMITTED",
                                 effect_id=str(effect_id) if effect_id else None,
                             )
-                        return RefundResponse(
+                            _emit_component_evidence(request, response)
+                            return response
+                        response = RefundResponse(
                             refund_case_id=request.refund_case_id,
                             status="IN_PROGRESS",
                         )
+                        _emit_component_evidence(request, response)
+                        return response
 
                 cur.execute(
                     "SELECT COALESCE(SUM(amount_minor), 0) FROM provider.refund_effects "
@@ -211,16 +258,20 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                             )
                         if state == "COMMITTED":
                             stored = response_json or {}
-                            return RefundResponse(
+                            response = RefundResponse(
                                 provider_operation_id=stored.get("provider_operation_id"),
                                 refund_case_id=request.refund_case_id,
                                 status="COMMITTED",
                                 effect_id=str(effect_id) if effect_id else None,
                             )
-                        return RefundResponse(
+                            _emit_component_evidence(request, response)
+                            return response
+                        response = RefundResponse(
                             refund_case_id=request.refund_case_id,
                             status="IN_PROGRESS",
                         )
+                        _emit_component_evidence(request, response)
+                        return response
 
             operation_id = f"op-{uuid.uuid4()}"
             with conn.cursor() as cur:
@@ -265,16 +316,19 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                     request.update_read_model,
                     request.read_model_delay_ms,
                     request.run_id,
+                    request,
                 ),
             )
             timer.daemon = True
             timer.start()
-            return RefundResponse(
+            response = RefundResponse(
                 provider_operation_id=operation_id,
                 refund_case_id=request.refund_case_id,
                 status="ACCEPTED",
                 accepted_at=datetime.now(UTC),
             )
+            _emit_component_evidence(request, response)
+            return response
 
         effect_id = _commit_effect(
             operation_id,
@@ -290,13 +344,15 @@ def create_refund(request: RefundRequest) -> RefundResponse:
             request.run_id,
         )
 
-    return RefundResponse(
+    response = RefundResponse(
         provider_operation_id=operation_id,
         refund_case_id=request.refund_case_id,
         status="COMMITTED",
         effect_id=effect_id,
         accepted_at=datetime.now(UTC),
     )
+    _emit_component_evidence(request, response)
+    return response
 
 
 def _candidate_database_urls() -> list[str]:
@@ -439,6 +495,7 @@ def _commit_effect(
     update_read_model: bool,
     read_model_delay_ms: int,
     run_id: str | None = None,
+    component_request: RefundRequest | None = None,
 ) -> str | None:
     with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
         cur.execute(
@@ -489,6 +546,16 @@ def _commit_effect(
                 (effect_id, Jsonb(response_payload), PAYMENT_SCOPE, key_digest),
             )
 
+    if component_request is not None:
+        _emit_component_evidence(
+            component_request,
+            RefundResponse(
+                provider_operation_id=operation_id,
+                refund_case_id=refund_case_id,
+                status="COMMITTED",
+                effect_id=str(effect_id),
+            ),
+        )
     if update_read_model:
         if read_model_delay_ms > 0:
             timer = threading.Timer(

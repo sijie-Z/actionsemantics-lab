@@ -386,6 +386,7 @@ def build_app(
         lifespan=lifespan,
     )
     run_proxies: dict[str, dict[str, Any]] = {}
+    component_tokens: dict[str, dict[str, str]] = {}
     proxy_store = RunStore()
 
     @app.middleware("http")
@@ -464,6 +465,58 @@ def build_app(
             status_code=upstream.status_code,
             media_type=upstream.headers.get("content-type"),
         )
+
+    @app.post("/internal/run-events/{run_id}")
+    async def internal_run_event(run_id: str, request: Request) -> JSONResponse:
+        """Append component-originated evidence with a per-run capability."""
+        expected_tokens = component_tokens.get(run_id)
+        supplied = request.headers.get("x-asl-component-token", "")
+        try:
+            body = await request.json()
+        except Exception as exc:
+            raise HTTPException(422, "invalid component evidence payload") from exc
+        if not isinstance(body, dict):
+            raise HTTPException(422, "invalid component evidence payload")
+        event_type = str(body.get("event_type") or "")
+        allowed_sources = {
+            "server.downstream.accepted": "mcp_server",
+            "custom.server.downstream.rejected": "mcp_server",
+            "provider.effect.committed": "payment_simulator",
+            "custom.provider.effect.accepted": "payment_simulator",
+            "custom.provider.effect.rejected": "payment_simulator",
+        }
+        source = allowed_sources.get(event_type)
+        if source is None:
+            raise HTTPException(422, "unsupported component evidence event")
+        expected = (expected_tokens or {}).get(source)
+        if expected is None or not hmac.compare_digest(
+            supplied.encode("utf-8"), expected.encode("utf-8")
+        ):
+            raise HTTPException(403, "invalid component evidence capability")
+        attributes = body.get("attributes")
+        if attributes is not None and not isinstance(attributes, dict):
+            raise HTTPException(422, "attributes must be an object")
+        try:
+            RunStore().append_event(
+                run_id,
+                event_type=event_type,
+                source_component=source,
+                attempt_origin=str(body.get("attempt_origin") or "AGENT"),
+                link_method="EXPLICIT",
+                confidence="HIGH",
+                logical_action_id=body.get("logical_action_id"),
+                attempt_id=body.get("attempt_id"),
+                mcp_request_record_id=body.get("mcp_request_record_id"),
+                jsonrpc_request_id=body.get("jsonrpc_request_id"),
+                protocol_revision=str(body.get("protocol_revision") or "2026-07-28"),
+                attributes={**(attributes or {}), "provenance": "component_reported"},
+            )
+        except Exception as exc:
+            logger.warning(
+                "component evidence append failed for %s: %s", run_id, type(exc).__name__
+            )
+            raise HTTPException(503, "component evidence unavailable") from exc
+        return JSONResponse({"accepted": True})
 
     @app.get("/api/v1/projects")
     def list_projects(_: None = Depends(require_bearer)) -> list[dict[str, Any]]:
@@ -879,6 +932,22 @@ def build_app(
                 logger.exception("failed to create run database for %s", run["run_id"])
                 RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
                 raise HTTPException(503, "run database isolation is unavailable") from exc
+        component_evidence: dict[str, str] | None = None
+        if os.environ.get("ASL_COMPONENT_EVIDENCE", "false").lower() == "true":
+            component_token = secrets.token_urlsafe(32)
+            payment_token = secrets.token_urlsafe(32)
+            component_tokens[run["run_id"]] = {
+                "mcp_server": component_token,
+                "payment_simulator": payment_token,
+            }
+            component_base = (
+                os.environ.get("ASL_COMPONENT_EVIDENCE_BASE_URL") or str(request.base_url)
+            ).rstrip("/")
+            component_evidence = {
+                "url": f"{component_base}/internal/run-events/{run['run_id']}",
+                "token": component_token,
+                "payment_token": payment_token,
+            }
         target_pin = _target_pin(target["endpoint"], target["environment_profile"])
         selected_worker = runner or (
             execute_llm_refund if adapter == "llm" else execute_scripted_refund
@@ -902,6 +971,7 @@ def build_app(
             proxy_fault=(proxy_faults[0] if proxy_faults else None),
             target_environment_profile=target["environment_profile"],
             target_pin=target_pin,
+            component_evidence=component_evidence,
             observation=observation,
             max_duration_seconds=body.max_duration_seconds,
             cost_budget_usd=body.cost_budget_usd,
@@ -931,6 +1001,7 @@ def build_app(
         proxy_fault: dict[str, Any] | None = None,
         target_environment_profile: str = "local",
         target_pin: tuple[str, list[str]] | None = None,
+        component_evidence: dict[str, str] | None = None,
         observation: dict[str, Any] | None = None,
         max_duration_seconds: int = 180,
         cost_budget_usd: float | None = None,
@@ -967,6 +1038,7 @@ def build_app(
                         protocol_profile=protocol_profile,
                         fault_plan=fault_plan,
                         proxy_fault=proxy_fault,
+                        component_evidence=component_evidence,
                         observation=observation,
                         cost_budget_usd=cost_budget_usd,
                     )
@@ -1012,6 +1084,7 @@ def build_app(
             store.finalize_run(run_id, state="ERROR", result="ERROR")
         finally:
             run_proxies.pop(run_id, None)
+            component_tokens.pop(run_id, None)
 
     @app.get("/api/v1/runs/{run_id}")
     def get_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
@@ -1123,6 +1196,7 @@ def build_app(
         run_id: str,
         body: ReplayCreate,
         background_tasks: BackgroundTasks,
+        request: Request,
         _: None = Depends(require_bearer),
     ) -> JSONResponse:
         _require_uuid_path(run_id)
@@ -1249,6 +1323,22 @@ def build_app(
                     sandbox_suffix,
                     url=url_for_database(provider_sandbox_url, created_database),
                 )
+        component_evidence: dict[str, str] | None = None
+        if os.environ.get("ASL_COMPONENT_EVIDENCE", "false").lower() == "true":
+            component_token = secrets.token_urlsafe(32)
+            payment_token = secrets.token_urlsafe(32)
+            component_tokens[replay["run_id"]] = {
+                "mcp_server": component_token,
+                "payment_simulator": payment_token,
+            }
+            component_base = (
+                os.environ.get("ASL_COMPONENT_EVIDENCE_BASE_URL") or str(request.base_url)
+            ).rstrip("/")
+            component_evidence = {
+                "url": f"{component_base}/internal/run-events/{replay['run_id']}",
+                "token": component_token,
+                "payment_token": payment_token,
+            }
         target_pin = _target_pin(target["endpoint"], target["environment_profile"])
         replay_worker = runner or (
             execute_llm_refund if replay_adapter == "llm" else execute_scripted_refund
@@ -1271,6 +1361,7 @@ def build_app(
             fault_plan=fault_plan,
             target_environment_profile=target["environment_profile"],
             target_pin=target_pin,
+            component_evidence=component_evidence,
             observation=observation,
             max_duration_seconds=180,
         )
