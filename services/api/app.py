@@ -174,6 +174,7 @@ DUPLICATE_SAME_KEY_FAULTS = {
     "duplicate_logical_attempt_same_key",
     "duplicate_delivery",
     "concurrent_duplicate_requests",
+    "retry_with_changed_effect_payload",
 }
 DUPLICATE_NEW_KEY_FAULTS = {
     "concurrent_attempt",

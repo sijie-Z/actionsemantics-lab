@@ -212,9 +212,7 @@ async def test_run_events_timeline_report_and_list(
         run = await _wait_run(client, run_id)
         assert run["state"] == "COMPLETED"
         assert run["result"] == "PASS"
-        scoped = OracleReader().snapshot(
-            "CASE-G1-001", run_id=run_id, order_id="ORDER-G1-001"
-        )
+        scoped = OracleReader().snapshot("CASE-G1-001", run_id=run_id, order_id="ORDER-G1-001")
         assert scoped["effect_count"] == 1
         unrelated = OracleReader().snapshot(
             "CASE-G1-001", run_id=str(uuid.uuid4()), order_id="ORDER-G1-001"

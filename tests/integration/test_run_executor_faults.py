@@ -521,3 +521,39 @@ async def test_unsupported_fault_combination_finalizes_error_unknown(
         )
         assert not any(event["event_type"] == "proxy.fault.fired" for event in events)
         assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
+
+
+CHANGED_PAYLOAD_FAULT = {
+    "id": "SC-F-008",
+    "layer": "agent",
+    "type": "retry_with_changed_effect_payload",
+    "trigger": "agent.retry.decision",
+}
+
+
+async def test_changed_payload_retry_uses_same_key_and_gets_domain_error(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[CHANGED_PAYLOAD_FAULT],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        run = await _start_run(client, scenario_id)
+        assert run["state"] == "COMPLETED"
+        assert run["run_id"]
+        snap = OracleReader().snapshot("CASE-G1-001", run_id=run["run_id"], order_id="ORDER-G1-001")
+        assert snap["effect_count"] == 1
+        events = await _events(client, run["run_id"])
+    assert any(event["event_type"] == "agent.retry.decision" for event in events)
+    assert any(
+        "IDEMPOTENCY_KEY_PAYLOAD_MISMATCH" in str(event.get("attributes")) for event in events
+    )

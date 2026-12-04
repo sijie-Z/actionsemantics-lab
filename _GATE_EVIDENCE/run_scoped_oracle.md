@@ -22,11 +22,20 @@
 
 ```text
 uv run pytest -q
-172 passed in 123.67s
+173 passed in 131.70s
 ```
 
 `tests/integration/test_gate5.py` now asserts that a run-scoped snapshot sees
 one effect and a random run scope sees zero/UNKNOWN, using the same case/order.
+
+## Changed-payload retry (same run)
+
+- `retry_with_changed_effect_payload` is now an executable same-key attempt
+  fault: attempt 2 keeps the idempotency key and changes the amount by
+  `params.amount_delta_minor` (default -1, still within the requested refund).
+- The provider returns `IDEMPOTENCY_KEY_PAYLOAD_MISMATCH`; the worker records
+  the second attempt/response and the final Oracle delta remains one effect.
+- New integration test covers the domain-error evidence and run-scoped count.
 
 ## Remaining
 
@@ -34,4 +43,4 @@ one effect and a random run scope sees zero/UNKNOWN, using the same case/order.
   logical run scoping, not a separate database per run.
 - Read-model rows remain case-scoped because the synthetic read model is a
   case-level projection; effect/job evidence is run-scoped.
-- Proxy-originated evidence and changed-payload retry remain open.
+- Proxy-originated evidence and Pytest export reproduction remain open.
