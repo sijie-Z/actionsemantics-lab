@@ -91,6 +91,8 @@ async def execute_llm_refund(
     concurrent: bool = False,
     crash_after_backend_success: bool = False,
     protocol_profile: str = "mcp-http-2026-07-28",
+    fault_plan: list[dict[str, Any]] | None = None,
+    observation: dict[str, Any] | None = None,
     cost_budget_usd: float | None = None,
 ) -> dict[str, Any]:
     """Decide once with the real LLM adapter, then run the scripted MCP path."""
@@ -151,6 +153,8 @@ async def execute_llm_refund(
         concurrent=concurrent,
         crash_after_backend_success=crash_after_backend_success,
         protocol_profile=protocol_profile,
+        fault_plan=fault_plan,
+        observation=observation,
         cost_budget_usd=cost_budget_usd,
         tool_arguments=decision.tool_arguments,
         agent_metadata=decision.as_event_metadata(),

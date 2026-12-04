@@ -216,15 +216,16 @@ async def test_run_events_timeline_report_and_list(
         events = await client.get(f"/api/v1/runs/{run_id}/events", headers=_headers())
         assert events.status_code == 200
         items = events.json()
-        assert [item["sequence_no"] for item in items] == [1, 2, 3, 4]
+        assert [item["sequence_no"] for item in items] == [1, 2, 3, 4, 5]
         assert items[0]["link_method"] == "EXPLICIT"
+        assert any(item["event_type"] == "server.execution.accepted" for item in items)
         assert items[-1]["event_type"] == "run.finalized"
 
         timeline = await client.get(f"/api/v1/runs/{run_id}/timeline", headers=_headers())
         assert timeline.status_code == 200
         lanes = {lane["lane"]: lane["events"] for lane in timeline.json()["lanes"]}
         assert len(lanes["agent"]) == 1
-        assert len(lanes["mcp"]) == 1
+        assert len(lanes["mcp"]) == 2
         assert len(lanes["backend"]) == 2
 
         report_response = await client.get(f"/api/v1/runs/{run_id}/report", headers=_headers())

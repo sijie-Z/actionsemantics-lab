@@ -32,6 +32,10 @@ from services.agent.llm import (
 from services.api.export import render_pytest
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
+from services.faults.product_plan import (
+    BEHAVIOUR_FAULT_TYPES,
+    SIMULATED_FAULT_TYPES,
+)
 from services.faults.scheduler import DeterministicScheduler
 from services.sandbox.reset import provision_sandbox
 from services.security.target_policy import validate_target_endpoint
@@ -187,6 +191,15 @@ CRASH_AFTER_BACKEND_SUCCESS_FAULTS = {
     "crash_after_backend_success_before_response_record",
 }
 SUPPORTED_PRODUCT_FAULTS = (
+    DUPLICATE_SAME_KEY_FAULTS
+    | DUPLICATE_NEW_KEY_FAULTS
+    | CONCURRENT_FAULTS
+    | CRASH_AFTER_BACKEND_SUCCESS_FAULTS
+    | SIMULATED_FAULT_TYPES
+)
+
+# Keep the API allowlist and the worker parser from silently diverging.
+assert BEHAVIOUR_FAULT_TYPES.issubset(
     DUPLICATE_SAME_KEY_FAULTS
     | DUPLICATE_NEW_KEY_FAULTS
     | CONCURRENT_FAULTS
@@ -587,14 +600,19 @@ def build_app(
             )
         )
         attempt_plan = _duplicate_attempt_plan(scenario_doc)
+        fault_plan = list(scenario_doc.get("fault_plan") or [])
+        observation = dict(scenario_doc.get("observation") or {})
         config_snapshot: dict[str, Any] = {
             "scenario_hash": scenario["content_hash"],
             "target_ref": scenario["target_id"],
+            "protocol_profile": scenario["protocol_profile"],
             "max_duration_seconds": body.max_duration_seconds,
             "cost_budget_usd": body.cost_budget_usd,
             "adapter": adapter,
             "agent_profile": agent,
             "attempt_plan": attempt_plan,
+            "fault_plan": fault_plan,
+            "observation": observation,
         }
         model_provider: str | None = None
         model_name: str | None = None
@@ -646,6 +664,8 @@ def build_app(
             concurrent=attempt_plan["concurrent"],
             crash_after_backend_success=attempt_plan["crash_after_backend_success"],
             protocol_profile=scenario["protocol_profile"],
+            fault_plan=fault_plan,
+            observation=observation,
             max_duration_seconds=body.max_duration_seconds,
             cost_budget_usd=body.cost_budget_usd,
         )
@@ -670,6 +690,8 @@ def build_app(
         concurrent: bool = False,
         crash_after_backend_success: bool = False,
         protocol_profile: str = "mcp-http-2026-07-28",
+        fault_plan: list[dict[str, Any]] | None = None,
+        observation: dict[str, Any] | None = None,
         max_duration_seconds: int = 180,
         cost_budget_usd: float | None = None,
     ) -> None:
@@ -690,6 +712,8 @@ def build_app(
                     concurrent=concurrent,
                     crash_after_backend_success=crash_after_backend_success,
                     protocol_profile=protocol_profile,
+                    fault_plan=fault_plan,
+                    observation=observation,
                     cost_budget_usd=cost_budget_usd,
                 )
         except TimeoutError:
@@ -843,6 +867,8 @@ def build_app(
             )
         )
         attempt_plan = _duplicate_attempt_plan(scenario_doc)
+        fault_plan = list(scenario_doc.get("fault_plan") or [])
+        observation = dict(scenario_doc.get("observation") or {})
         replay_agent = dict(scenario_doc.get("agent_profile") or {})
         replay_adapter = str(replay_agent.get("adapter", "scripted"))
         replay_llm: LLMConfig | None = None
@@ -857,12 +883,15 @@ def build_app(
         replay_snapshot: dict[str, Any] = {
             "scenario_hash": scenario["content_hash"],
             "target_ref": target_id,
+            "protocol_profile": scenario["protocol_profile"],
             "replay_of_run_id": run_id,
             "replay_mode": body.replay_mode,
             "sandbox": fresh_state,
             "adapter": replay_adapter,
             "agent_profile": replay_agent,
             "attempt_plan": attempt_plan,
+            "fault_plan": fault_plan,
+            "observation": observation,
         }
         if replay_llm is not None:
             replay_snapshot["llm"] = {
@@ -907,6 +936,8 @@ def build_app(
             concurrent=attempt_plan["concurrent"],
             crash_after_backend_success=attempt_plan["crash_after_backend_success"],
             protocol_profile=scenario["protocol_profile"],
+            fault_plan=fault_plan,
+            observation=observation,
             max_duration_seconds=180,
         )
         return JSONResponse(

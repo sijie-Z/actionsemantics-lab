@@ -4,11 +4,26 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 import uuid
+from contextlib import nullcontext
+from datetime import UTC, datetime
 from typing import Any
 
 from mcp.client import Client
 
+from services.faults.product_plan import (
+    DROP_RESPONSE,
+    PROXY_FAULT_TYPES,
+    TERMINAL_ORACLE_OUTCOMES,
+    ObservationWindow,
+    ProductFaultPlanError,
+    SimulatedFaults,
+    fault_delay_ms,
+    parse_fault_plan,
+    parse_observation,
+)
+from services.oracle.base import with_snapshot_hash
 from services.oracle.registry import get_oracle_adapter
 from services.worker.store import RunStore
 
@@ -60,6 +75,361 @@ async def _call_issue_refund(
     """
     async with Client(mcp_url, mode=mode) as client:
         return _result_payload(await client.call_tool("issue_refund", arguments))
+
+
+def _fault_origin(fault: dict[str, Any]) -> str:
+    return "PROXY_FAULT" if str(fault.get("type")) in PROXY_FAULT_TYPES else "TEST_DRIVER"
+
+
+def _append_fault_fired(
+    store: RunStore,
+    *,
+    run_id: str,
+    logical_action_id: str,
+    spec: dict[str, Any],
+    fault: dict[str, Any],
+    protocol_revision: str,
+    extra_attributes: dict[str, Any] | None = None,
+) -> None:
+    attributes: dict[str, Any] = {
+        "fault_id": str(fault.get("id")),
+        "fault_type": str(fault.get("type")),
+        "injection_layer": fault.get("layer"),
+        "trigger": fault.get("trigger"),
+        "at_ms": int(fault.get("at_ms", 0) or 0),
+        "delay_ms": fault_delay_ms(fault),
+        "max_fires": int(fault.get("max_fires", 1) or 1),
+        "execution_origin": "WORKER_CONTROLLED",
+        "fired_at": datetime.now(UTC).isoformat(),
+    }
+    if extra_attributes:
+        attributes.update(extra_attributes)
+    store.append_event(
+        run_id,
+        event_type="proxy.fault.fired",
+        source_component="fault_scheduler",
+        attempt_origin=_fault_origin(fault),
+        link_method="EXPLICIT",
+        confidence="HIGH",
+        logical_action_id=logical_action_id,
+        attempt_id=spec["attempt_id"],
+        mcp_request_record_id=spec["request_id"],
+        jsonrpc_request_id=spec["jsonrpc_id"],
+        protocol_revision=protocol_revision,
+        attributes=attributes,
+    )
+
+
+def _append_local_response_lost(
+    store: RunStore,
+    *,
+    run_id: str,
+    logical_action_id: str,
+    spec: dict[str, Any],
+    fault: dict[str, Any],
+    protocol_revision: str,
+    error: str | None = None,
+) -> None:
+    attributes: dict[str, Any] = {
+        "fault_id": str(fault.get("id")),
+        "fault_type": str(fault.get("type")),
+        "local_response_lost": True,
+        "client_observation": "timeout_or_incomplete_stream"
+        if fault.get("type") != DROP_RESPONSE
+        else "response_dropped",
+    }
+    if error is not None:
+        attributes["error"] = error
+    canonical_type = (
+        "proxy.response.dropped"
+        if fault.get("type") == DROP_RESPONSE
+        else "client.timeout.observed"
+    )
+    store.append_event(
+        run_id,
+        event_type=canonical_type,
+        source_component="fault_scheduler",
+        attempt_origin=_fault_origin(fault),
+        link_method="EXPLICIT",
+        confidence="HIGH",
+        logical_action_id=logical_action_id,
+        attempt_id=spec["attempt_id"],
+        mcp_request_record_id=spec["request_id"],
+        jsonrpc_request_id=spec["jsonrpc_id"],
+        protocol_revision=protocol_revision,
+        attributes=attributes,
+    )
+    store.append_event(
+        run_id,
+        event_type="custom.response.lost",
+        source_component="fault_scheduler",
+        attempt_origin=_fault_origin(fault),
+        link_method="EXPLICIT",
+        confidence="HIGH",
+        logical_action_id=logical_action_id,
+        attempt_id=spec["attempt_id"],
+        mcp_request_record_id=spec["request_id"],
+        jsonrpc_request_id=spec["jsonrpc_id"],
+        protocol_revision=protocol_revision,
+        attributes=attributes,
+    )
+
+
+def _record_server_execution(
+    store: RunStore,
+    *,
+    run_id: str,
+    logical_action_id: str,
+    spec: dict[str, Any],
+    result: dict[str, Any],
+    protocol_revision: str,
+) -> str | None:
+    """Persist the real server execution ID returned in the MCP tool payload."""
+    raw = result.get("server_execution_id")
+    if raw is None:
+        return None
+    try:
+        server_execution_id = str(uuid.UUID(str(raw)))
+    except (TypeError, ValueError):
+        server_execution_id = None
+    if server_execution_id is None:
+        store.append_event(
+            run_id,
+            event_type="server.execution.accepted",
+            source_component="mcp_server",
+            attempt_origin=spec["attempt_origin"],
+            link_method="UNKNOWN",
+            confidence="UNKNOWN",
+            logical_action_id=logical_action_id,
+            attempt_id=spec["attempt_id"],
+            mcp_request_record_id=spec["request_id"],
+            jsonrpc_request_id=spec["jsonrpc_id"],
+            protocol_revision=protocol_revision,
+            attributes={"server_execution_id_available": False, "invalid_id": str(raw)},
+        )
+        return None
+    recorder = getattr(store, "record_execution", None)
+    if callable(recorder):
+        recorder(
+            spec["request_id"],
+            component_name="reference-mcp-server",
+            phase="accepted",
+            execution_id=server_execution_id,
+        )
+    store.append_event(
+        run_id,
+        event_type="server.execution.accepted",
+        source_component="mcp_server",
+        attempt_origin=spec["attempt_origin"],
+        link_method="EXPLICIT",
+        confidence="HIGH",
+        logical_action_id=logical_action_id,
+        attempt_id=spec["attempt_id"],
+        mcp_request_record_id=spec["request_id"],
+        jsonrpc_request_id=spec["jsonrpc_id"],
+        server_execution_id=server_execution_id,
+        protocol_revision=protocol_revision,
+        attributes={
+            "tool_name": "issue_refund",
+            "phase": "accepted",
+            "result_status": result.get("status"),
+        },
+    )
+    return server_execution_id
+
+
+def _apply_faults_to_arguments(
+    arguments: dict[str, Any],
+    faults: SimulatedFaults,
+) -> dict[str, Any]:
+    if not faults.has_any:
+        return dict(arguments)
+    updated = dict(arguments)
+    if faults.detach_and_delay_commit is not None:
+        updated["commit_mode"] = "detached"
+        updated["commit_delay_ms"] = fault_delay_ms(faults.detach_and_delay_commit)
+    if faults.delay_visibility is not None:
+        updated["read_model_delay_ms"] = fault_delay_ms(faults.delay_visibility)
+    return updated
+
+
+def _drop_before_forward_snapshot(
+    observed: dict[str, Any],
+    *,
+    fault: dict[str, Any],
+) -> dict[str, Any]:
+    """Add a trusted no-dispatch fence to the final Oracle observation.
+
+    The provider ledger cannot prove absence without a dispatch fence. Here the
+    worker knows it did not call MCP, so the final snapshot is explicitly
+    derived from proxy-fault evidence plus the Oracle's zero/new effect count,
+    and records the underlying Oracle outcome rather than hiding it.
+    """
+    derived = dict(observed)
+    derived["snapshot_id"] = str(uuid.uuid4())
+    derived["oracle_observed_outcome"] = observed.get("outcome")
+    derived["oracle_observed_confidence"] = observed.get("confidence")
+    derived["oracle_observed_evidence_source"] = observed.get("evidence_source")
+    derived["outcome"] = "NOT_DISPATCHED"
+    derived["confidence"] = "HIGH"
+    derived["link_method"] = "EXPLICIT"
+    derived["evidence_source"] = "proxy.drop_before_forward+provider.refund_effects"
+    derived["dispatch_fence"] = {
+        "fault_id": str(fault.get("id")),
+        "fault_type": str(fault.get("type")),
+        "execution_origin": "WORKER_CONTROLLED",
+        "mcp_call_skipped": True,
+    }
+    return with_snapshot_hash(derived)
+
+
+async def _observe_final_snapshot(
+    store: RunStore,
+    oracle: Any,
+    *,
+    run_id: str,
+    logical_action_id: str,
+    case_id: str,
+    order_id: str,
+    observation: ObservationWindow,
+    faults: SimulatedFaults,
+    protocol_revision: str,
+) -> dict[str, Any]:
+    """Record configured checkpoint snapshots and poll the final Oracle state.
+
+    Checkpoint offsets are measured from the end of the MCP call. A
+    non-terminal snapshot at the deadline remains evidence only; the caller
+    maps it to UNKNOWN, never to FAIL solely because it is non-terminal.
+    """
+    if not observation.enabled:
+        final = oracle.snapshot(case_id, run_id=run_id, order_id=order_id)
+        store.record_snapshot(
+            run_id,
+            logical_action_id=logical_action_id,
+            checkpoint="final",
+            snapshot=final,
+        )
+        return final
+
+    checkpoints = [
+        offset for offset in observation.checkpoints_ms if offset <= observation.final_deadline_ms
+    ]
+    started = time.monotonic()
+    checkpoint_index = 0
+    terminal = False
+    deadline_reached = False
+    polls_for_delay = faults.needs_observation_polling
+    last_snapshot: dict[str, Any] | None = None
+
+    while True:
+        elapsed_ms = (time.monotonic() - started) * 1000.0
+
+        if checkpoint_index < len(checkpoints):
+            offset = checkpoints[checkpoint_index]
+            if elapsed_ms >= offset:
+                last_snapshot = oracle.snapshot(case_id, run_id=run_id, order_id=order_id)
+                store.record_snapshot(
+                    run_id,
+                    logical_action_id=logical_action_id,
+                    checkpoint=f"observation.checkpoint.{offset}ms",
+                    snapshot=last_snapshot,
+                )
+                terminal = last_snapshot.get("outcome") in TERMINAL_ORACLE_OUTCOMES
+                checkpoint_index += 1
+                if checkpoint_index >= len(checkpoints) and terminal and polls_for_delay:
+                    break
+                continue
+
+        if elapsed_ms >= observation.final_deadline_ms:
+            deadline_reached = True
+            break
+
+        if checkpoint_index >= len(checkpoints) and not polls_for_delay:
+            break
+
+        if polls_for_delay and not terminal:
+            last_snapshot = oracle.snapshot(case_id, run_id=run_id, order_id=order_id)
+            terminal = last_snapshot.get("outcome") in TERMINAL_ORACLE_OUTCOMES
+            if terminal and checkpoint_index >= len(checkpoints):
+                break
+
+        remaining_ms = observation.final_deadline_ms - elapsed_ms
+        next_checkpoint_ms = (
+            checkpoints[checkpoint_index] - elapsed_ms
+            if checkpoint_index < len(checkpoints)
+            else remaining_ms
+        )
+        sleep_ms = max(0.0, min(100.0, remaining_ms, next_checkpoint_ms))
+        if sleep_ms <= 0:
+            continue
+        await asyncio.sleep(sleep_ms / 1000.0)
+
+    final = oracle.snapshot(case_id, run_id=run_id, order_id=order_id)
+    store.record_snapshot(
+        run_id,
+        logical_action_id=logical_action_id,
+        checkpoint="final",
+        snapshot=final,
+    )
+    if deadline_reached and final.get("outcome") not in TERMINAL_ORACLE_OUTCOMES:
+        store.append_event(
+            run_id,
+            event_type="custom.observation.deadline_exceeded",
+            source_component="orchestrator",
+            attempt_origin="TEST_DRIVER",
+            link_method="CONTRACT",
+            confidence="HIGH",
+            logical_action_id=logical_action_id,
+            protocol_revision=protocol_revision,
+            attributes={
+                "final_deadline_ms": observation.final_deadline_ms,
+                "outcome": final.get("outcome"),
+                "unknown_if_deadline_exceeded": observation.unknown_if_deadline_exceeded,
+                "verdict_effect": "UNKNOWN",
+            },
+        )
+    return final
+
+
+def _finalize_unsupported_plan(
+    store: RunStore,
+    *,
+    run_id: str,
+    error: ProductFaultPlanError,
+    protocol_revision: str,
+) -> dict[str, Any]:
+    store.start_run(run_id)
+    store.append_event(
+        run_id,
+        event_type="custom.run.unsupported_fault_plan",
+        source_component="orchestrator",
+        attempt_origin="UNKNOWN",
+        link_method="UNKNOWN",
+        confidence="UNKNOWN",
+        protocol_revision=protocol_revision,
+        attributes={"reason": str(error), "run_result": "UNKNOWN"},
+    )
+    store.append_event(
+        run_id,
+        event_type="run.finalized",
+        source_component="orchestrator",
+        attempt_origin="UNKNOWN",
+        link_method="UNKNOWN",
+        confidence="UNKNOWN",
+        protocol_revision=protocol_revision,
+        attributes={
+            "run_result": "UNKNOWN",
+            "reason": "unsupported_fault_plan",
+            "detail": str(error),
+        },
+    )
+    store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
+    return {
+        "run_id": run_id,
+        "result": "UNKNOWN",
+        "error": "unsupported_fault_plan",
+        "detail": str(error),
+    }
 
 
 def _finalize_cancelled(
@@ -134,6 +504,8 @@ async def execute_scripted_refund(
     concurrent: bool = False,
     crash_after_backend_success: bool = False,
     protocol_profile: str = "mcp-http-2026-07-28",
+    fault_plan: list[dict[str, Any]] | None = None,
+    observation: dict[str, Any] | None = None,
     cost_budget_usd: float | None = None,
     tool_arguments: dict[str, Any] | None = None,
     agent_metadata: dict[str, Any] | None = None,
@@ -172,6 +544,21 @@ async def execute_scripted_refund(
     client_mode = "legacy" if legacy_profile else "auto"
     if attempt_origin not in VALID_ATTEMPT_ORIGINS:
         raise ValueError(f"unsupported attempt_origin: {attempt_origin}")
+    try:
+        fault_plan_obj = parse_fault_plan(fault_plan)
+        observation_window = parse_observation(observation)
+        if fault_plan_obj.items and attempts != 1:
+            raise ProductFaultPlanError(
+                "delivery/commit faults require a single scripted attempt; "
+                "duplicate/concurrent/crash faults cannot be combined with them"
+            )
+    except ProductFaultPlanError as exc:
+        return _finalize_unsupported_plan(
+            store,
+            run_id=run_id,
+            error=exc,
+            protocol_revision=protocol_revision,
+        )
 
     oracle = get_oracle_adapter()
     store.start_run(run_id)
@@ -232,7 +619,7 @@ async def execute_scripted_refund(
             jsonrpc_request_id=jsonrpc_id,
             method="tools/call",
             tool_name="issue_refund",
-            protocol_profile="mcp-http-2026-07-28",
+            protocol_profile=protocol_profile,
         )
         if attempt_no == 1:
             store.append_event(
@@ -287,15 +674,22 @@ async def execute_scripted_refund(
             "attempt_origin": current_origin,
             "request_id": request_id,
             "jsonrpc_id": jsonrpc_id,
-            "arguments": {
-                **tool_call_arguments,
-                "idempotency_key": _attempt_key(
-                    base_key, attempt_no, same_idempotency_key=same_idempotency_key
-                ),
-            },
+            "faults": fault_plan_obj.for_attempt(attempt_no),
+            "arguments": _apply_faults_to_arguments(
+                {
+                    **tool_call_arguments,
+                    "idempotency_key": _attempt_key(
+                        base_key,
+                        attempt_no,
+                        same_idempotency_key=same_idempotency_key,
+                    ),
+                },
+                fault_plan_obj.for_attempt(attempt_no),
+            ),
         }
 
     attempt_records: list[dict[str, Any]] = []
+    used_drop_fault: dict[str, Any] | None = None
     if concurrent:
         # Prepare every attempt in deterministic order, then issue the calls
         # together. One dedicated MCP connection per attempt means the calls
@@ -360,6 +754,15 @@ async def execute_scripted_refund(
                     }
                 )
                 continue
+            if isinstance(call_result, dict):
+                _record_server_execution(
+                    store,
+                    run_id=run_id,
+                    logical_action_id=action_id,
+                    spec=spec,
+                    result=call_result,
+                    protocol_revision=protocol_revision,
+                )
             # A simulated post-commit crash must not also record a local
             # response as if it had been observed.
             if not crash_after_backend_success:
@@ -444,7 +847,13 @@ async def execute_scripted_refund(
     else:
         current_spec: dict[str, Any] | None = None
         try:
-            async with Client(mcp_url, mode=client_mode) as client:
+            first_attempt_faults = fault_plan_obj.for_attempt(1)
+            connection = (
+                nullcontext(None)
+                if first_attempt_faults.drop_before_forward is not None
+                else Client(mcp_url, mode=client_mode)
+            )
+            async with connection as client:
                 previous_attempt_id = None
                 for attempt_no in range(1, attempts + 1):
                     if store.cancel_requested(run_id):
@@ -464,9 +873,96 @@ async def execute_scripted_refund(
                     )
                     current_spec = prepare_attempt(attempt_no, parent_attempt_id)
                     previous_attempt_id = current_spec["attempt_id"]
-                    result = _result_payload(
-                        await client.call_tool("issue_refund", current_spec["arguments"])
-                    )
+                    attempt_faults: SimulatedFaults = current_spec["faults"]
+
+                    if attempt_faults.drop_before_forward is not None:
+                        used_drop_fault = attempt_faults.drop_before_forward
+                        _append_fault_fired(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            fault=used_drop_fault,
+                            protocol_revision=protocol_revision,
+                            extra_attributes={"mcp_call_skipped": True},
+                        )
+                        attempt_records.append(
+                            {
+                                "attempt_id": current_spec["attempt_id"],
+                                "request_id": current_spec["request_id"],
+                                "jsonrpc_id": current_spec["jsonrpc_id"],
+                                "result": None,
+                                "dropped_before_forward": True,
+                            }
+                        )
+                        continue
+
+                    try:
+                        if client is None:
+                            raise RuntimeError("MCP client is unavailable for a non-dropped call")
+                        result = _result_payload(
+                            await client.call_tool("issue_refund", current_spec["arguments"])
+                        )
+                    except Exception as exc:
+                        response_loss_fault = attempt_faults.response_loss_fault
+                        if response_loss_fault is None:
+                            raise
+                        _append_fault_fired(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            fault=response_loss_fault,
+                            protocol_revision=protocol_revision,
+                            extra_attributes={"transport_error": type(exc).__name__},
+                        )
+                        _append_local_response_lost(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            fault=response_loss_fault,
+                            protocol_revision=protocol_revision,
+                            error=type(exc).__name__,
+                        )
+                        attempt_records.append(
+                            {
+                                "attempt_id": current_spec["attempt_id"],
+                                "request_id": current_spec["request_id"],
+                                "jsonrpc_id": current_spec["jsonrpc_id"],
+                                "error": type(exc).__name__,
+                                "local_response_lost": True,
+                            }
+                        )
+                        break
+
+                    if isinstance(result, dict):
+                        _record_server_execution(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            result=result,
+                            protocol_revision=protocol_revision,
+                        )
+                    for simulated_fault in (
+                        attempt_faults.detach_and_delay_commit,
+                        attempt_faults.delay_visibility,
+                    ):
+                        if simulated_fault is not None:
+                            _append_fault_fired(
+                                store,
+                                run_id=run_id,
+                                logical_action_id=action_id,
+                                spec=current_spec,
+                                fault=simulated_fault,
+                                protocol_revision=protocol_revision,
+                                extra_attributes={
+                                    "upstream_status": (
+                                        result.get("status") if isinstance(result, dict) else None
+                                    )
+                                },
+                            )
                     if not crash_after_backend_success:
                         store.append_event(
                             run_id,
@@ -482,6 +978,24 @@ async def execute_scripted_refund(
                             protocol_revision=protocol_revision,
                             attributes={"result": result},
                         )
+                    if attempt_faults.response_loss_fault is not None:
+                        _append_fault_fired(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            fault=attempt_faults.response_loss_fault,
+                            protocol_revision=protocol_revision,
+                            extra_attributes={"local_response_lost": True},
+                        )
+                        _append_local_response_lost(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            fault=attempt_faults.response_loss_fault,
+                            protocol_revision=protocol_revision,
+                        )
                     attempt_records.append(
                         {
                             "attempt_id": current_spec["attempt_id"],
@@ -491,6 +1005,7 @@ async def execute_scripted_refund(
                             "effect_id": (
                                 result.get("effect_id") if isinstance(result, dict) else None
                             ),
+                            "local_response_lost": attempt_faults.has_response_loss,
                         }
                     )
         except Exception as exc:  # finalize ERROR/UNKNOWN on transport/MCP failure
@@ -502,7 +1017,7 @@ async def execute_scripted_refund(
                     run_id=run_id,
                     order_id=initial_state["order_id"],
                 )
-            except Exception:  # noqa: BLE001 - preserve the original run error
+            except Exception:  # noqa: BLE001 - keep transport failure evidence-free, not fatal
                 final = None
             if final is not None:
                 store.record_snapshot(
@@ -562,17 +1077,45 @@ async def execute_scripted_refund(
             protocol_revision=protocol_revision,
         )
 
-    final = oracle.snapshot(
-        case_id,
-        run_id=run_id,
-        order_id=initial_state["order_id"],
-    )
-    store.record_snapshot(
-        run_id,
-        logical_action_id=action_id,
-        checkpoint="final",
-        snapshot=final,
-    )
+    if used_drop_fault is not None:
+        observed_final = oracle.snapshot(
+            case_id,
+            run_id=run_id,
+            order_id=initial_state["order_id"],
+        )
+        if (
+            observation_window.enabled
+            and 0 in observation_window.checkpoints_ms
+            and observation_window.final_deadline_ms >= 0
+        ):
+            store.record_snapshot(
+                run_id,
+                logical_action_id=action_id,
+                checkpoint="observation.checkpoint.0ms",
+                snapshot=observed_final,
+            )
+        final = _drop_before_forward_snapshot(
+            observed_final,
+            fault=used_drop_fault,
+        )
+        store.record_snapshot(
+            run_id,
+            logical_action_id=action_id,
+            checkpoint="final",
+            snapshot=final,
+        )
+    else:
+        final = await _observe_final_snapshot(
+            store,
+            oracle,
+            run_id=run_id,
+            logical_action_id=action_id,
+            case_id=case_id,
+            order_id=initial_state["order_id"],
+            observation=observation_window,
+            faults=fault_plan_obj.for_attempt(1),
+            protocol_revision=protocol_revision,
+        )
     effect_id = final["effects"][0]["effect_id"] if final["effects"] else None
     if crash_after_backend_success and final["effect_count"] > 0:
         store.append_event(
