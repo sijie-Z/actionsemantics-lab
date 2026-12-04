@@ -100,8 +100,9 @@ docker compose --env-file .env -f infra/compose.dev.yml -f infra/compose.provide
 run 数据库默认保留；清理必须显式执行，且默认 dry-run：
 
 ```bash
-python scripts/run_db_retention.py --days 14          # dry run
-python scripts/run_db_retention.py --days 14 --apply  # 删除符合条件的历史 run 数据库
+# 需要部署环境中的 DATABASE_URL 与 run-admin URL
+uv run python scripts/run_db_retention.py --days 14          # dry run
+uv run python scripts/run_db_retention.py --days 14 --apply  # 删除符合条件的历史 run 数据库
 ```
 
 只有超过 cutoff 的终态 run、且数据库名严格匹配 `asl_run_<32hex>` 才会被删除；

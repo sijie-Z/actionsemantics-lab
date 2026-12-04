@@ -828,7 +828,11 @@ async def execute_scripted_refund(
                     mcp_request_record_id=spec["request_id"],
                     jsonrpc_request_id=spec["jsonrpc_id"],
                     protocol_revision=protocol_revision,
-                    attributes={"result": call_result, "concurrent": True},
+                    attributes={
+                        "result": call_result,
+                        "concurrent": True,
+                        "provenance": "worker_observed_tool_response",
+                    },
                 )
             attempt_records.append(
                 {
@@ -1014,9 +1018,19 @@ async def execute_scripted_refund(
                                 },
                             )
                     if not crash_after_backend_success:
+                        result_status = result.get("status") if isinstance(result, dict) else None
+                        accepted = result_status in {
+                            "COMMITTED",
+                            "ACCEPTED",
+                            "IN_PROGRESS",
+                        }
                         store.append_event(
                             run_id,
-                            event_type="server.downstream.accepted",
+                            event_type=(
+                                "server.downstream.accepted"
+                                if accepted
+                                else "custom.server.downstream.rejected"
+                            ),
                             source_component="mcp_server",
                             attempt_origin=current_spec["attempt_origin"],
                             link_method="CONTRACT",
@@ -1026,7 +1040,10 @@ async def execute_scripted_refund(
                             mcp_request_record_id=current_spec["request_id"],
                             jsonrpc_request_id=current_spec["jsonrpc_id"],
                             protocol_revision=protocol_revision,
-                            attributes={"result": result},
+                            attributes={
+                                "result": result,
+                                "provenance": "worker_observed_tool_response",
+                            },
                         )
                     if attempt_faults.response_loss_fault is not None:
                         _append_fault_fired(
@@ -1268,6 +1285,7 @@ async def execute_scripted_refund(
             attributes={
                 "effect_count": final["effect_count"],
                 "total_amount_minor": final["total_amount_minor"],
+                "provenance": "oracle_derived",
             },
         )
         store.append_event(
@@ -1335,6 +1353,7 @@ async def execute_scripted_refund(
         "effect_count": delta_effects,
         "total_amount_minor": delta_amount,
         "baseline_effect_count": baseline_effects,
+        "provenance": "oracle_derived",
     }
     if attempts > 1:
         provider_attributes["attempt_count"] = attempts

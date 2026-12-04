@@ -49,7 +49,7 @@ CI checks completed.
 CI_INTEGRATION_EXIT=0
 ```
 
-The integration job starts the local PostgreSQL 17.6 Compose service, applies Alembic + roles + seed, and runs Gate 1–5 integration tests. The GitHub service-container path uses the same command and environment values but has not been executed on GitHub yet.
+The integration job starts the PostgreSQL 17.6 service, applies Alembic + roles + seed, and runs the full pytest suite (`pytest -q`) so unit, protocol, integration and security-marked tests all execute in one DB-backed lane.
 
 ## GitHub Actions
 
@@ -60,14 +60,14 @@ The integration job starts the local PostgreSQL 17.6 Compose service, applies Al
 | lint | Ruff check + format check |
 | typecheck | Mypy over `services tests packages` |
 | test | unit + protocol |
-| integration | PostgreSQL 17.6 service, Alembic/roles/seed, `pytest -m integration` + security |
+| integration | PostgreSQL 17.6 service, Alembic/roles/seed, full `pytest -q` (unit + protocol + integration + security) |
 | contract | spec validation + MANIFEST check |
 | compose | Compose config validation |
 | supply-chain | SBOM/license snapshot check + tracked-file secret scan |
 | node | pnpm lint/build/web tests + BFF e2e |
 | real-stack | full Compose stack + Playwright browser PASS check (required 9th context) |
 
-Observed on GitHub after release polish:
+Observed on GitHub after release polish (historical PR list through #28; post-RC PRs #36–#54 are tracked in issue #33 and checked by the same nine jobs):
 
 - PR #16: 9/9 required checks green, including `real-stack` (1m54s); CodeQL default setup covers `javascript-typescript`.
 - PR #17: 9/9 required checks green for the Reliability Matrix and bilingual README; `real-stack` 1m58s.

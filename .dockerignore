@@ -7,3 +7,8 @@ node_modules
 _GATE_EVIDENCE
 diagrams
 *.log
+.env
+.env.*
+*.pem
+*.key
+secrets/

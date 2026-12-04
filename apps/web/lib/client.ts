@@ -57,11 +57,22 @@ export async function login(bootstrapToken: string): Promise<void> {
 
 export async function logout(): Promise<void> {
   const csrf = await ensureCsrf();
-  await fetch("/api/auth/logout", {
+  const response = await fetch("/api/auth/logout", {
     method: "POST",
     credentials: "same-origin",
     headers: { "x-asl-csrf": csrf },
   });
+  if (!response.ok && response.status !== 401) {
+    const body = (await response.json().catch(() => ({}))) as {
+      code?: string;
+      message?: string;
+    };
+    throw new ApiError(
+      response.status,
+      body.code ?? "LOGOUT_FAILED",
+      body.message,
+    );
+  }
   csrfToken = null;
 }
 

@@ -43,14 +43,14 @@ uv run python scripts/secret_scan.py
 python scripts/validate_specs.py --check-manifest
 ```
 
-- [x] Full Python suite: 152 passed (90 unit/protocol + 62 integration)
+- [x] Full Python suite: 183 passed (latest audit batch; full `pytest -q`)
 - [x] Gate 7 self-check: 6/6
 - [x] Full Compose stack healthy
 - [x] Clean-volume Compose stack healthy
 - [x] Real-stack browser run PASS
 - [x] GitHub Actions 9/9 required checks green on PRs and `develop`
 - [x] Final release PR `develop` → `main` with 9/9 checks
-- [x] Web tests: 19 passed; `real-stack` Playwright job green
+- [x] Web tests/build/lint green; `real-stack` Playwright job green
 
 ## Release steps
 

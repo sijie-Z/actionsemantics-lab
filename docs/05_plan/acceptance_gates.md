@@ -84,7 +84,7 @@ Scope: SDK pin, modern/legacy paths, request-scoped SSE cancellation, and a **no
 - [ ] Oracle evidence is separate from the Agent response.
 - [ ] Append-only event API enforces monotonic `sequence_no` per Run; events are immutable.
 
-**Evidence:** `_GATE_EVIDENCE/gate4_correlation.md` + event assertions.
+**Evidence:** `_GATE_EVIDENCE/gate4_causal.md` + event assertions.
 **Fail action:** downgrade unsupported edges to HEURISTIC/UNKNOWN; do not claim causal proof.
 
 ---

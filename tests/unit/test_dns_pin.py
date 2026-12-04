@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import socket
 
+import pytest
+
 from services.security.dns_pin import pin_dns
+
+pytestmark = pytest.mark.unit
 
 
 def test_pin_returns_only_validated_addresses() -> None:
