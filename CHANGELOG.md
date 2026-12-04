@@ -5,7 +5,8 @@
 - ESLint 9 + jsx-a11y is now part of `pnpm lint`; supply-chain snapshots
   regenerated for the added dev dependencies.
 - UI evidence: run timeline filters/detail/timestamps/bounded load-more, report
-  metrics/hashes and fault schedule, plus negative-auth browser checks.
+  metrics/hashes and fault schedule, negative-auth browser checks, and a
+  cross-platform UNKNOWN mock fixture that fails on PASS/FAIL promotion.
 - DNS: worker target resolution is validated at run start and pinned for the
   worker call via a process-local resolver map, preventing a second DNS answer
   from redirecting that call.
