@@ -120,9 +120,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
             # attempt. Same-key retries remain 1; new-key retries become 2.
             "duplicate_effect_count": (
                 max(0, int(final_effects) - int(baseline_effects))
-                if attempt_count > 1
-                and final_effects is not None
-                and baseline_effects is not None
+                if attempt_count > 1 and final_effects is not None and baseline_effects is not None
                 else None
             ),
         },
@@ -182,9 +180,7 @@ def render_junit(report: dict[str, Any]) -> str:
             "tests": "1",
             "failures": "1" if report["result"] == "FAIL" else "0",
             "errors": "1" if report["result"] == "ERROR" else "0",
-            "skipped": "1"
-            if report["result"] in {"UNKNOWN", "CANCELLED"}
-            else "0",
+            "skipped": "1" if report["result"] in {"UNKNOWN", "CANCELLED"} else "0",
         },
     )
     case = ET.SubElement(

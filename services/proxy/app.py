@@ -223,10 +223,12 @@ def build_proxy_app(
         ):
             if len(request.headers.getlist(header_name)) > 1:
                 return _jsonrpc_error(None, -32020, f"duplicate {header_name} header")
-        for header_name in request.headers.keys():
-            if header_name.lower().startswith("mcp-param-"):
-                if len(request.headers.getlist(header_name)) > 1:
-                    return _jsonrpc_error(None, -32020, f"duplicate {header_name} header")
+        for header_name in request.headers:
+            if (
+                header_name.lower().startswith("mcp-param-")
+                and len(request.headers.getlist(header_name)) > 1
+            ):
+                return _jsonrpc_error(None, -32020, f"duplicate {header_name} header")
         body = await request.body()
         METRICS["request_received"] += 1
         METRICS["request_body_sha256"] = hashlib.sha256(body).hexdigest()
