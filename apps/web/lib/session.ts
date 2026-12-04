@@ -43,8 +43,13 @@ export function verifySession(
   token: string | undefined,
 ): SessionPayload | null {
   if (!token) return null;
-  const [body, mac] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [body, mac] = parts;
   if (!body || !mac) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(body) || !/^[A-Za-z0-9_-]+$/.test(mac)) {
+    return null;
+  }
   try {
     const expected = createHmac("sha256", sessionSecret())
       .update(body)
@@ -61,8 +66,10 @@ export function verifySession(
     ) as SessionPayload;
     if (
       typeof payload.sid !== "string" ||
+      payload.sid.length < 16 ||
       typeof payload.csrf !== "string" ||
-      typeof payload.exp !== "number" ||
+      payload.csrf.length < 32 ||
+      !Number.isInteger(payload.exp) ||
       payload.exp <= Math.floor(Date.now() / 1000)
     ) {
       return null;

@@ -884,12 +884,18 @@ def build_app(
             report = build_report(repo, run_id)
         except KeyError as exc:
             raise HTTPException(404, "run, scenario or contract not found") from exc
+        evidence_headers = {
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "Cache-Control": "no-store",
+            "X-Frame-Options": "DENY",
+        }
         if format == "html":
             return HTMLResponse(
                 render_html(report),
                 headers={
+                    **evidence_headers,
                     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
-                    "X-Frame-Options": "DENY",
                     "Content-Disposition": f'attachment; filename="{run_id}.html"',
                 },
             )
@@ -897,7 +903,10 @@ def build_app(
             return Response(
                 render_junit(report),
                 media_type="application/xml",
-                headers={"Content-Disposition": f'attachment; filename="{run_id}.xml"'},
+                headers={
+                    **evidence_headers,
+                    "Content-Disposition": f'attachment; filename="{run_id}.xml"',
+                },
             )
         if format == "pytest":
             try:
@@ -909,9 +918,12 @@ def build_app(
             return Response(
                 source,
                 media_type="text/x-python",
-                headers={"Content-Disposition": f'attachment; filename="test_{run_id}.py"'},
+                headers={
+                    **evidence_headers,
+                    "Content-Disposition": f'attachment; filename="test_{run_id}.py"',
+                },
             )
-        return JSONResponse(report)
+        return JSONResponse(report, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/v1/runs/{run_id}/replay", status_code=202)
     def replay_run(
