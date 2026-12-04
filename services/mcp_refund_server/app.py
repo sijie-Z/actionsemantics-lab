@@ -30,6 +30,15 @@ def _business_url(run_id: str | None = None) -> str:
     return database_url_for_run(url, run_id)
 
 
+def _read_model_url(run_id: str | None = None) -> str:
+    url = os.environ.get("BUSINESS_READ_MODEL_DATABASE_URL") or os.environ.get(
+        "BUSINESS_DATABASE_URL"
+    )
+    if not url:
+        raise RuntimeError("BUSINESS_DATABASE_URL is required")
+    return database_url_for_run(url, run_id)
+
+
 def _payment_base() -> str:
     return os.environ.get("PAYMENT_SIM_BASE_URL", "http://127.0.0.1:58002").rstrip("/")
 
@@ -156,7 +165,7 @@ async def get_refund_summary(
     asl_run_id: str | None = None,
 ) -> dict[str, Any]:
     """Return the deliberately eventual read-model projection (not authoritative)."""
-    with psycopg.connect(_business_url(asl_run_id)) as conn, conn.cursor() as cur:
+    with psycopg.connect(_read_model_url(asl_run_id)) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT visible_effect_count, visible_amount_minor, visible_status, refreshed_at "
             "FROM business.refund_read_model WHERE refund_case_id = %s",

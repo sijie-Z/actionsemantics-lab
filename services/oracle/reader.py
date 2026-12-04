@@ -27,6 +27,13 @@ def _oracle_url(run_id: str | None = None) -> str:
     return database_url_for_run(url, run_id)
 
 
+def _oracle_provider_url(run_id: str | None = None) -> str:
+    url = os.environ.get("ORACLE_PROVIDER_DATABASE_URL") or os.environ.get("ORACLE_DATABASE_URL")
+    if not url:
+        raise RuntimeError("ORACLE_DATABASE_URL is required")
+    return database_url_for_run(url, run_id)
+
+
 class OracleReader:
     """Scoped, read-only Oracle for synthetic refund cases."""
 
@@ -63,6 +70,10 @@ class OracleReader:
                     error_code="ORACLE_SCOPE_MISMATCH",
                 )
 
+        # Provider data may live on a separate PostgreSQL instance. The
+        # read-model projection is written by the Payment Simulator, so it is
+        # read on the provider connection as well.
+        with psycopg.connect(_oracle_provider_url(run_id)) as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT effect_id, refund_case_id, order_id, provider_payment_id, "
                 "amount_minor, currency, provider_scope, provider_operation_id, run_id, committed_at "

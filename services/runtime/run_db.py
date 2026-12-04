@@ -62,12 +62,25 @@ def _postgres_admin_url() -> str:
     return url_for_database(_admin_url(), "postgres")
 
 
-def create_run_database(run_id: str) -> str:
-    """Clone the template for one run; the caller must own the run id."""
+def provider_instance_enabled() -> bool:
+    """A provider instance is configured when its admin URL is present."""
+    return bool(os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL", "").strip())
+
+
+def _provider_postgres_admin_url() -> str:
+    value = os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL")
+    if not value:
+        raise RuntimeError(
+            "PROVIDER_RUN_DATABASE_ADMIN_URL is required for a separate provider instance"
+        )
+    return url_for_database(value, "postgres")
+
+
+def _create_database_at(run_id: str, admin_url: str) -> str:
     database = run_database_name(run_id)
     if database is None:
         raise ValueError("run database isolation is disabled or run id is invalid")
-    with psycopg.connect(_postgres_admin_url(), autocommit=True) as conn, conn.cursor() as cur:
+    with psycopg.connect(admin_url, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (database,))
         if cur.fetchone() is not None:
             raise RuntimeError(f"run database already exists: {database}")
@@ -79,12 +92,26 @@ def create_run_database(run_id: str) -> str:
     return database
 
 
+def create_run_database(run_id: str) -> str:
+    """Clone the template on the primary instance."""
+    return _create_database_at(run_id, _postgres_admin_url())
+
+
+def create_provider_run_database(run_id: str) -> str | None:
+    """Clone the provider instance template when a separate instance is configured."""
+    if not provider_instance_enabled():
+        return None
+    return _create_database_at(run_id, _provider_postgres_admin_url())
+
+
 def ensure_run_template(
     source_database: str = "actionsemantics",
     owner_role: str = "asl_run_admin_login",
+    admin_url: str | None = None,
 ) -> None:
     """Create the template after migrations/seed (local development helper)."""
-    with psycopg.connect(_postgres_admin_url(), autocommit=True) as conn, conn.cursor() as cur:
+    postgres_url = admin_url or _postgres_admin_url()
+    with psycopg.connect(postgres_url, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (RUN_TEMPLATE,))
         if cur.fetchone() is not None:
             return

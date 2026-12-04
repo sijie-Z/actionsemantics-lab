@@ -41,7 +41,12 @@ from services.faults.product_plan import (
 )
 from services.faults.scheduler import DeterministicScheduler
 from services.proxy.app import build_proxy_app
-from services.runtime.run_db import create_run_database, run_database_name, url_for_database
+from services.runtime.run_db import (
+    create_provider_run_database,
+    create_run_database,
+    run_database_name,
+    url_for_database,
+)
 from services.sandbox.reset import provision_sandbox
 from services.security.dns_pin import pin_dns
 from services.security.target_policy import validate_target_endpoint
@@ -728,6 +733,7 @@ def build_app(
         if run_database_name(run["run_id"]) is not None:
             try:
                 create_run_database(run["run_id"])
+                create_provider_run_database(run["run_id"])
             except Exception as exc:
                 logger.exception("failed to create run database for %s", run["run_id"])
                 RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
@@ -1030,6 +1036,7 @@ def build_app(
         if run_database_name(replay["run_id"]) is not None:
             try:
                 created_database = create_run_database(replay["run_id"])
+                create_provider_run_database(replay["run_id"])
             except Exception as exc:
                 logger.exception("failed to create replay run database for %s", replay["run_id"])
                 RunStore().finalize_run(replay["run_id"], state="ERROR", result="ERROR")
@@ -1044,6 +1051,13 @@ def build_app(
                     initial_state,
                     sandbox_suffix,
                     url=url_for_database(sandbox_url, created_database),
+                )
+            provider_sandbox_url = os.environ.get("PROVIDER_SANDBOX_DATABASE_URL")
+            if provider_sandbox_url and os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL"):
+                provision_sandbox(
+                    initial_state,
+                    sandbox_suffix,
+                    url=url_for_database(provider_sandbox_url, created_database),
                 )
         replay_worker = runner or (
             execute_llm_refund if replay_adapter == "llm" else execute_scripted_refund
