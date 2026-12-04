@@ -53,13 +53,7 @@ def test_oracle_splits_business_and_provider_connections(
     monkeypatch.setenv("ORACLE_DATABASE_URL", os.environ["ORACLE_DATABASE_URL"])
     monkeypatch.setenv("ORACLE_PROVIDER_DATABASE_URL", provider_url)
 
-    bootstrap_provider = (
-        BOOTSTRAP_URL.replace("postgresql+psycopg://", "postgresql://")
-        .replace("/actionsemantics", "/postgres")
-        .replace("/postgres", "/asl_run_" + run_id.replace("-", "").lower())
-    )
-    # The clone has the seed business/provider rows; insert one committed job/effect.
-    with psycopg.connect(bootstrap_provider) as conn, conn.transaction(), conn.cursor() as cur:
+    with psycopg.connect(provider_url) as conn, conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "INSERT INTO provider.refund_jobs "
             "(provider_operation_id, refund_case_id, order_id, provider_payment_id, "
