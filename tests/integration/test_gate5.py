@@ -247,10 +247,13 @@ async def test_run_events_timeline_report_and_list(
         html = await client.get(f"/api/v1/runs/{run_id}/report?format=html", headers=_headers())
         assert html.status_code == 200
         assert "Content-Security-Policy" in html.headers
+        assert html.headers["x-content-type-options"] == "nosniff"
+        assert html.headers["cache-control"] == "no-store"
         assert "ActionSemantics Lab Report" in html.text
 
         junit = await client.get(f"/api/v1/runs/{run_id}/report?format=junit", headers=_headers())
         assert junit.status_code == 200
+        assert junit.headers["x-content-type-options"] == "nosniff"
         root = ET.fromstring(junit.text)
         assert root.tag == "testsuite"
         assert root.attrib["tests"] == "1"
@@ -283,6 +286,7 @@ async def test_run_events_timeline_report_and_list(
         )
         assert exported.status_code == 200
         assert exported.headers["content-type"].startswith("text/x-python")
+        assert exported.headers["x-content-type-options"] == "nosniff"
         assert "def test_regression_" in exported.text
         export_dir = ROOT / ".scratch" / "exports"
         export_dir.mkdir(parents=True, exist_ok=True)

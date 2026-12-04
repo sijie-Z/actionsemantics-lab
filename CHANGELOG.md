@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- UI L-series: logout control, specific login errors, stricter session parsing,
+  evidence download security headers, loading/error boundaries and a demo
+  dataset index.
 - ESLint 9 + jsx-a11y is now part of `pnpm lint`; supply-chain snapshots
   regenerated for the added dev dependencies.
 - UI evidence: run timeline filters/detail/timestamps/bounded load-more, report

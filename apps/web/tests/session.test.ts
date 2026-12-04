@@ -27,6 +27,8 @@ test("tampered or malformed sessions are rejected", () => {
   assert.equal(verifySession(`${token}x`), null);
   assert.equal(verifySession(token.slice(0, -2)), null);
   assert.equal(verifySession("not-a-token"), null);
+  assert.equal(verifySession(`${token}.extra`), null);
+  assert.equal(verifySession(`${token} `), null);
   assert.equal(verifySession(undefined), null);
 });
 

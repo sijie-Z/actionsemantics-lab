@@ -74,9 +74,21 @@ a {
 }
 
 .topbar nav {
+  align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 18px;
   font-size: 14px;
+}
+
+.logout-control {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+}
+
+.logout-control .error {
+  max-width: 220px;
 }
 
 main {
@@ -334,7 +346,13 @@ pre {
     grid-template-columns: 1fr;
   }
   .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
     padding: 14px 16px;
+  }
+  .topbar nav {
+    gap: 12px;
   }
   main {
     padding: 22px 14px 60px;

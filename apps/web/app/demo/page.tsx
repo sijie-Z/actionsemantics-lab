@@ -90,6 +90,38 @@ export default function DemoPage() {
         </p>
       </section>
 
+      <section className="panel" aria-label="Demo dataset index">
+        <h2>Dataset index</h2>
+        <p className="muted">
+          Bundled pre-recorded datasets. This build contains one synthetic
+          refund failure; no live API or target is contacted.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Dataset</th>
+              <th>Result</th>
+              <th>Protocol</th>
+              <th>Seed</th>
+              <th>Open</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="mono">refund-fail-v1</td>
+              <td>
+                <span className={badge(report.result)}>{report.result}</span>
+              </td>
+              <td className="mono">{report.protocol_profile}</td>
+              <td className="mono">{report.seed}</td>
+              <td>
+                <a href="#timeline">Open replay</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
       <section className="panel">
         <h2>Run metadata</h2>
         <table>
@@ -228,7 +260,7 @@ export default function DemoPage() {
         </table>
       </section>
 
-      <section className="panel">
+      <section className="panel" id="timeline">
         <h2>Three-lane effect timeline</h2>
         <p className="muted">
           Events grouped by source component. Agent, MCP, and Backend evidence
