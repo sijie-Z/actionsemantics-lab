@@ -8,7 +8,8 @@ credentials.
 from __future__ import annotations
 
 import os
-from typing import Any
+import uuid
+from typing import Any, Literal
 
 import httpx2
 import psycopg
@@ -79,10 +80,19 @@ async def issue_refund(
     currency: str,
     idempotency_key: str | None = None,
     reason: str | None = None,
+    commit_mode: Literal["inline", "detached"] | None = None,
+    commit_delay_ms: int | None = None,
+    read_model_delay_ms: int | None = None,
 ) -> dict[str, Any]:
-    """Issue a synthetic refund through the provider boundary."""
+    """Issue a synthetic refund through the provider boundary.
+
+    ``commit_mode``, ``commit_delay_ms`` and ``read_model_delay_ms`` are
+    test-only Scenario controls forwarded to the local Payment Simulator. They
+    never select a real payment provider.
+    """
+    server_execution_id = str(uuid.uuid4())
     _validate_business_case(refund_case_id, order_id, amount_minor, currency)
-    payload = {
+    payload: dict[str, Any] = {
         "refund_case_id": refund_case_id,
         "order_id": order_id,
         "provider_payment_id": provider_payment_id,
@@ -91,6 +101,12 @@ async def issue_refund(
         "idempotency_key": idempotency_key,
         "reason": reason,
     }
+    if commit_mode is not None:
+        payload["commit_mode"] = commit_mode
+    if commit_delay_ms is not None:
+        payload["commit_delay_ms"] = commit_delay_ms
+    if read_model_delay_ms is not None:
+        payload["read_model_delay_ms"] = read_model_delay_ms
     async with httpx2.AsyncClient(timeout=10.0) as client:
         response = await client.post(f"{_payment_base()}/internal/refunds", json=payload)
     body = response.json()
@@ -99,7 +115,9 @@ async def issue_refund(
             "status": "ERROR",
             "error": body.get("detail", f"HTTP_{response.status_code}"),
             "refund_case_id": refund_case_id,
+            "server_execution_id": server_execution_id,
         }
+    body["server_execution_id"] = server_execution_id
     return body
 
 

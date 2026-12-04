@@ -226,7 +226,8 @@ def test_worker_scripted_refund(gate1_services: dict[str, Any]) -> None:
             (result["run_id"],),
         )
         events = cur.fetchall()
-        assert [row[0] for row in events] == [1, 2, 3, 4]
+        assert [row[0] for row in events] == [1, 2, 3, 4, 5]
+        assert events[1][1] == "server.execution.accepted"
         assert events[-1][1] == "run.finalized"
 
 
