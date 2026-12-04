@@ -13,7 +13,7 @@ import base64
 import hashlib
 import json
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import httpx2
@@ -201,8 +201,14 @@ def build_proxy_app(
     fault: dict[str, Any] | None = None,
     mode: str = "strict",
     protocol_profile: str | None = None,
+    event_sink: Callable[[dict[str, Any]], None] | None = None,
 ) -> Starlette:
-    """Build the Gate 2 proxy. ``fault`` is a single proxy-layer fault."""
+    """Build the Gate 2 proxy. ``fault`` is a single proxy-layer fault.
+
+    ``event_sink`` receives structured, append-only proxy observations. It is
+    how a control-plane run records proxy-originated evidence instead of
+    synthesizing the same event in the worker.
+    """
 
     if fault is not None and fault.get("layer") != "proxy":
         raise ValueError("Gate 2 proxy only accepts proxy-layer faults")
@@ -212,6 +218,12 @@ def build_proxy_app(
         "drop_response_after_commit",
     }:
         raise ValueError(f"unsupported proxy fault: {fault.get('type')}")
+
+    def emit(event_type: str, **attributes: Any) -> None:
+        EVENTS.append(event_type)
+        if event_sink is None:
+            return
+        event_sink({"event_type": event_type, "attributes": attributes})
 
     async def handle_mcp(request: Request) -> Response:
         # Reject duplicate security-relevant headers instead of validating the
@@ -253,10 +265,30 @@ def build_proxy_app(
                 EVENTS.append("proxy.header_body.mismatch")
                 return _jsonrpc_error(body_doc.get("id"), -32020, reason or "HeaderMismatch")
         EVENTS.append("proxy.headers.validated")
+        params = body_doc.get("params")
+        tool_name = (
+            params.get("name")
+            if isinstance(params, dict) and isinstance(params.get("name"), str)
+            else None
+        )
+        emit(
+            "proxy.request.received",
+            jsonrpc_request_id=body_doc.get("id"),
+            method=body_doc.get("method"),
+            tool_name=tool_name,
+            protocol_version=request.headers.get("mcp-protocol-version"),
+        )
+        emit("proxy.headers.validated", method=body_doc.get("method"), tool_name=tool_name)
 
         active_fault = fault if _fault_matches(fault, body_doc) else None
         if active_fault is not None and active_fault["type"] == "drop_before_forward":
-            EVENTS.append("proxy.fault.fired")
+            emit(
+                "proxy.fault.fired",
+                fault_id=str(active_fault.get("id")),
+                fault_type=str(active_fault.get("type")),
+                execution_origin="PROXY",
+                mcp_call_skipped=True,
+            )
             METRICS["response_status"] = 503
             return JSONResponse({"error": "FAULT_BEFORE_FORWARD"}, status_code=503)
 
@@ -282,16 +314,41 @@ def build_proxy_app(
         if active_fault is not None and active_fault["type"] == "return_timeout_to_client":
             at_ms = int(active_fault.get("at_ms", 0))
             await asyncio.sleep(at_ms / 1000.0)
-            EVENTS.append("proxy.fault.fired")
+            emit(
+                "client.timeout.observed",
+                fault_id=str(active_fault.get("id")),
+                fault_type=str(active_fault.get("type")),
+                execution_origin="PROXY",
+                local_response_lost=True,
+            )
+            emit(
+                "proxy.fault.fired",
+                fault_id=str(active_fault.get("id")),
+                fault_type=str(active_fault.get("type")),
+                execution_origin="PROXY",
+                local_response_lost=True,
+            )
             asyncio.create_task(_drain(upstream, client))
             return JSONResponse({"error": "FAULT_CLIENT_TIMEOUT"}, status_code=504)
 
         if active_fault is not None and active_fault["type"] == "drop_response_after_commit":
             await upstream.aread()
             METRICS["completed"] = time.monotonic()
-            EVENTS.append("proxy.response.completed")
-            EVENTS.append("proxy.response.dropped")
-            EVENTS.append("proxy.fault.fired")
+            emit("proxy.response.completed", http_status=upstream.status_code)
+            emit(
+                "proxy.response.dropped",
+                fault_id=str(active_fault.get("id")),
+                fault_type=str(active_fault.get("type")),
+                execution_origin="PROXY",
+                local_response_lost=True,
+            )
+            emit(
+                "proxy.fault.fired",
+                fault_id=str(active_fault.get("id")),
+                fault_type=str(active_fault.get("type")),
+                execution_origin="PROXY",
+                local_response_lost=True,
+            )
             await upstream.aclose()
             await client.aclose()
             return JSONResponse({"error": "FAULT_RESPONSE_LOST"}, status_code=504)
@@ -304,12 +361,12 @@ def build_proxy_app(
                         EVENTS.append("proxy.response.first_byte")
                     yield chunk
                 METRICS["completed"] = time.monotonic()
-                EVENTS.append("proxy.response.completed")
+                emit("proxy.response.completed", http_status=upstream.status_code)
             except (asyncio.CancelledError, GeneratorExit):
                 METRICS["client_disconnected"] = True
                 METRICS["upstream_abort_attempted"] = True
-                EVENTS.append("proxy.client_stream.closed")
-                EVENTS.append("proxy.upstream.abort.requested")
+                emit("proxy.client_stream.closed", upstream_abort_requested=True)
+                emit("proxy.upstream.abort.requested")
                 raise
             finally:
                 await upstream.aclose()
