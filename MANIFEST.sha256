@@ -123,7 +123,7 @@ bf2f7e8a8cb6b19831d8c745b2512f50d5b17a2e47e1e441171ddfecd9e7fc3d  apps/web/lib/r
 90e8ca6a5ef4028085b8bd41b1c71af4b7791a3278a3a1e1666d47c14da3521d  apps/web/tests/demo-data.test.ts
 7a7ea5c825ce0514380a4b7fd936154f27d9bed282f46c5a654b726e3799e90f  apps/web/tests/http.test.ts
 e69486e1420c418a0797bfd340f18181ffc042687fe989495e024249574d094a  apps/web/tests/mock-api.mjs
-1468b5677a90e476c1dc3d661d52e547e8f1662f9fa93f9cafd7ce0f25c9ee1f  apps/web/tests/real-stack-check.mjs
+30438afce86f88231b6cdb7a0c920524a2a1fde918691965bbb6734f1ebc90eb  apps/web/tests/real-stack-check.mjs
 ff7f7afc78400b205d1ba6444a10cd01fb5cf4e42dc7d864a93fffc7f5181224  apps/web/tests/session.test.ts
 2d4a6233b5c57443436266a756971fb38a7f17898cb5a459092399e17244d662  apps/web/tsconfig.json
 4994ed6b1a05d5c88ad2516f81c4acf523c808ae07090a789d292e9ce754a870  database/migrations/README.md
