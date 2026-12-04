@@ -43,4 +43,5 @@ one effect and a random run scope sees zero/UNKNOWN, using the same case/order.
   logical run scoping, not a separate database per run.
 - Read-model rows remain case-scoped because the synthetic read model is a
   case-level projection; effect/job evidence is run-scoped.
-- Proxy-originated evidence and Pytest export reproduction remain open.
+- Pytest export reproduction is addressed in `export_reproduction.md`; Proxy-originated
+  coverage remains partial.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pytest export: fault-plan scenarios now export a Control-API replay test instead
+  of being rejected; no-fault runs keep the target-only MCP export.
 - Proxy-originated product fault evidence: proxy-layer faults are executed by a
   run-scoped proxy that emits its own events; worker syntheses are no longer the
   source for those fault events. Standalone streaming/attempt linkage remain
