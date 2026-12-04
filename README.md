@@ -172,8 +172,7 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 - Host-run development may still use the direct DB Oracle adapter; Docker Compose isolates it in a standalone `oracle_service`.
 - CSP uses inline Next bootstrap; nonce/hash CSP is deferred.
 - LIMBO has no public harness; IdempotencyBench real-model pilot has not run.
-- The final `v0.1.0` tag is intentionally deferred until the RC has been
-  dogfooded and the remaining release criteria are met.
+- v0.1.0 is tagged; post-release audit findings and remaining architectural gaps are tracked in GitHub issue #33.
 
 ---
 

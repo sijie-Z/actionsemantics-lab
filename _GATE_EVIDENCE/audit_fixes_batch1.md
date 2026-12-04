@@ -39,6 +39,8 @@
   loopback base URLs.
 - **Protocol revision:** scenario profile selects legacy/auto MCP client and is
   recorded on generated events.
+- **Unsupported fault plan:** `POST /runs` and replay now reject fault types that
+  the product run path cannot execute instead of silently ignoring them.
 - **Budgets/timeout:** worker runs under `asyncio.timeout(max_duration_seconds)`;
   LLM request budget is validated and applied; timeout ends ERROR/UNKNOWN.
 - **Supply chain:** any DISALLOWED license fails the gate even with `--write`.

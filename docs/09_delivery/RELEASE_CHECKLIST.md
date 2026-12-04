@@ -50,7 +50,7 @@ python scripts/validate_specs.py --check-manifest
 - [x] Real-stack browser run PASS
 - [x] GitHub Actions 9/9 required checks green on PRs and `develop`
 - [x] Final release PR `develop` → `main` with 9/9 checks
-- [x] Web tests: 17 passed; `real-stack` Playwright job green
+- [x] Web tests: 19 passed; `real-stack` Playwright job green
 
 ## Release steps
 
@@ -59,7 +59,7 @@ python scripts/validate_specs.py --check-manifest
 3. Open `develop` → `main` release PR; required checks must be green.
 4. Merge; verify GitHub license and CodeQL/secret-scanning status.
 5. Attach or link `SUPPLY_CHAIN.md`, SBOM and Gate evidence in the release notes.
-6. Record known limitations: local single-user, API/worker holds Oracle URL,
+6. Record known limitations: local single-user, host-run Oracle adapter,
    CSP allows inline Next bootstrap, browser screenshot check is local/mock,
    no full MCP conformance claim, no exactly-once guarantee.
 
