@@ -16,13 +16,14 @@ import threading
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
-import httpx2
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from services.runtime.component_evidence import EvidenceDeliveryError, post_evidence
 from services.runtime.run_db import (
     RUN_TEMPLATE,
     database_url_for_run,
@@ -72,8 +73,6 @@ class RefundRequest(BaseModel):
     commit_mode: Literal["inline", "detached"] = "inline"
     commit_delay_ms: int = Field(default=0, ge=0, le=30000)
     read_model_delay_ms: int = Field(default=0, ge=0, le=30000)
-    asl_component_url: str | None = None
-    asl_component_token: str | None = None
     asl_attempt_id: str | None = None
     asl_mcp_request_id: str | None = None
     asl_logical_action_id: str | None = None
@@ -86,6 +85,12 @@ class RefundResponse(BaseModel):
     effect_id: str | None = None
     accepted_at: datetime | None = None
     error: str | None = None
+    provider_evidence: dict[str, Any] | None = None
+
+
+class EvidenceChannelIn(BaseModel):
+    evidence_url: str = Field(min_length=1)
+    token: str = Field(min_length=1)
 
 
 app = FastAPI(
@@ -102,41 +107,153 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "payment-simulator"}
 
 
-def _emit_component_evidence(request: RefundRequest, response: RefundResponse) -> None:
-    """Best-effort provider-originated evidence; the Oracle remains authoritative."""
-    if not request.asl_component_url or not request.asl_component_token:
-        return
-    accepted = response.status in {"COMMITTED", "ACCEPTED", "IN_PROGRESS"}
-    if response.status == "COMMITTED":
-        event_type = "provider.effect.committed"
-    elif accepted:
-        event_type = "custom.provider.effect.accepted"
-    else:
-        event_type = "custom.provider.effect.rejected"
-    try:
-        with httpx2.Client(timeout=3.0) as client:
-            client.post(
-                request.asl_component_url,
-                headers={"x-asl-component-token": request.asl_component_token},
-                json={
-                    "event_type": event_type,
-                    "source_component": "payment_simulator",
-                    "attempt_origin": "AGENT",
-                    "attempt_id": request.asl_attempt_id,
-                    "mcp_request_record_id": request.asl_mcp_request_id,
-                    "logical_action_id": request.asl_logical_action_id,
-                    "protocol_revision": "2026-07-28",
-                    "attributes": {
-                        "status": response.status,
-                        "effect_id": response.effect_id,
-                        "provider_operation_id": response.provider_operation_id,
-                        "amount_minor": request.amount_minor,
-                        "effect_count": 1 if accepted and response.effect_id else 0,
-                    },
-                },
-            )
-    except Exception:  # noqa: BLE001 - evidence is best effort
-        logger.warning("provider component evidence post failed")
+def _evidence_channel_exists(cur: psycopg.Cursor[Any], run_id: str | None) -> bool:
+    if not run_id:
+        return False
+    cur.execute("SELECT 1 FROM provider.evidence_channels WHERE run_id = %s", (run_id,))
+    return cur.fetchone() is not None
+
+
+def _enqueue_evidence(
+    cur: psycopg.Cursor[Any],
+    *,
+    run_id: str | None,
+    event_type: str,
+    client_event_id: str,
+    occurred_at: datetime,
+    attributes: dict[str, Any],
+    attempt_id: str | None = None,
+    request_record_id: str | None = None,
+    logical_action_id: str | None = None,
+    effect_id: str | None = None,
+    link_method: str = "CONTRACT",
+    confidence: str = "HIGH",
+) -> bool:
+    """Write one provider event into the durable outbox.
+
+    This runs inside the transaction that changes the job/effect/read-model
+    state, so a committed effect and its evidence either both exist or neither
+    does. The flusher owns network delivery.
+    """
+    if not run_id:
+        return False
+    if not _evidence_channel_exists(cur, run_id):
+        # No channel means component evidence is disabled for this run. Do not
+        # grow an undeliverable outbox or claim queued delivery.
+        return False
+    payload: dict[str, Any] = {
+        "event_type": event_type,
+        "client_event_id": client_event_id,
+        "occurred_at": occurred_at.isoformat(),
+        "attempt_origin": "AGENT",
+        "attempt_id": attempt_id,
+        "mcp_request_record_id": request_record_id,
+        "logical_action_id": logical_action_id,
+        "effect_id": effect_id,
+        "protocol_revision": "2026-07-28",
+        "link_method": link_method,
+        "confidence": confidence,
+        "attributes": attributes,
+    }
+    cur.execute(
+        "INSERT INTO provider.evidence_outbox "
+        "(run_id, event_type, client_event_id, occurred_at, payload) "
+        "VALUES (%s, %s, %s, %s, %s) "
+        "ON CONFLICT (run_id, client_event_id) DO NOTHING RETURNING id",
+        (run_id, event_type, client_event_id, occurred_at, Jsonb(payload)),
+    )
+    return cur.fetchone() is not None
+
+
+def _flush_evidence_outbox(limit: int = 100) -> int:
+    """Deliver pending provider evidence at least once, in outbox order."""
+    delivered = 0
+    for database_url in _candidate_database_urls():
+        try:
+            with psycopg.connect(database_url) as conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT o.id, o.payload, c.evidence_url, c.token "
+                    "FROM provider.evidence_outbox o "
+                    "JOIN provider.evidence_channels c ON c.run_id = o.run_id "
+                    "WHERE o.delivered_at IS NULL "
+                    "ORDER BY o.attempts, o.id LIMIT %s",
+                    (max(1, min(limit, 500)),),
+                )
+                rows = cur.fetchall()
+        except Exception as exc:  # noqa: BLE001 - one isolated DB must not stop others
+            logger.warning("evidence_outbox_scan_failed error_class=%s", type(exc).__name__)
+            continue
+        for row_id, payload, evidence_url, token in rows:
+            try:
+                if not isinstance(payload, dict):
+                    raise EvidenceDeliveryError("outbox payload is not an object")
+                post_evidence(evidence_url, token, payload, timeout_seconds=1.0, attempts=1)
+            except EvidenceDeliveryError as exc:
+                try:
+                    with (
+                        psycopg.connect(database_url) as conn,
+                        conn.transaction(),
+                        conn.cursor() as cur,
+                    ):
+                        cur.execute(
+                            "UPDATE provider.evidence_outbox SET attempts = attempts + 1, "
+                            "last_error = %s WHERE id = %s AND delivered_at IS NULL",
+                            (str(exc)[:500], row_id),
+                        )
+                except Exception:  # noqa: BLE001 - next sweep retries the row
+                    logger.warning("evidence_outbox_failure_record_failed")
+                continue
+            try:
+                with (
+                    psycopg.connect(database_url) as conn,
+                    conn.transaction(),
+                    conn.cursor() as cur,
+                ):
+                    cur.execute(
+                        "UPDATE provider.evidence_outbox SET delivered_at = now(), "
+                        "last_error = NULL WHERE id = %s AND delivered_at IS NULL",
+                        (row_id,),
+                    )
+            except Exception:  # noqa: BLE001 - a duplicate delivery is harmless
+                logger.warning("evidence_outbox_delivery_mark_failed")
+                continue
+            delivered += 1
+    return delivered
+
+
+@app.put("/internal/runs/{run_id}/evidence")
+def register_evidence_channel(
+    run_id: str,
+    body: EvidenceChannelIn,
+    x_asl_internal_token: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Register the run-scoped control endpoint used by the outbox.
+
+    Registration is performed by the control plane before dispatch. The token
+    is stored in the provider database only; it is never returned by this API.
+    When ``ASL_PAYMENT_EVIDENCE_TOKEN`` is configured, the caller must present
+    it and the evidence path must be the control ingest route.
+    """
+    from services.runtime.component_evidence import validate_evidence_url
+
+    expected_internal = os.environ.get("ASL_PAYMENT_EVIDENCE_TOKEN", "").strip()
+    if not expected_internal:
+        raise HTTPException(503, "internal evidence capability is not configured")
+    if not x_asl_internal_token or not hmac.compare_digest(
+        x_asl_internal_token.encode("utf-8"), expected_internal.encode("utf-8")
+    ):
+        raise HTTPException(403, "invalid internal evidence capability")
+    evidence_url = validate_evidence_url(body.evidence_url)
+    if urlsplit(evidence_url).path != f"/internal/run-events/{run_id}":
+        raise HTTPException(422, "evidence URL does not target this run")
+    with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO provider.evidence_channels (run_id, evidence_url, token) "
+            "VALUES (%s, %s, %s) ON CONFLICT (run_id) DO UPDATE SET "
+            "evidence_url = EXCLUDED.evidence_url, token = EXCLUDED.token, updated_at = now()",
+            (run_id, evidence_url, body.token),
+        )
+    return {"registered": True, "run_id": run_id}
 
 
 @app.post("/internal/refunds", response_model=RefundResponse, status_code=201)
@@ -174,6 +291,7 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                 auth_currency, captured_minor, auth_order_id = authorization
                 if auth_currency != request.currency or auth_order_id != request.order_id:
                     raise HTTPException(status_code=422, detail="INVALID_REFUND_CASE")
+                channel_registered = _evidence_channel_exists(cur, request.run_id)
 
                 # An existing idempotency record is authoritative even when the
                 # payment is already at/near its captured capacity. Replaying a
@@ -200,14 +318,20 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                                 refund_case_id=request.refund_case_id,
                                 status="COMMITTED",
                                 effect_id=str(effect_id) if effect_id else None,
+                                provider_evidence={
+                                    "status": "duplicate" if channel_registered else "disabled",
+                                    "events": [],
+                                },
                             )
-                            _emit_component_evidence(request, response)
                             return response
                         response = RefundResponse(
                             refund_case_id=request.refund_case_id,
                             status="IN_PROGRESS",
+                            provider_evidence={
+                                "status": "duplicate" if channel_registered else "disabled",
+                                "events": [],
+                            },
                         )
-                        _emit_component_evidence(request, response)
                         return response
 
                 cur.execute(
@@ -263,14 +387,20 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                                 refund_case_id=request.refund_case_id,
                                 status="COMMITTED",
                                 effect_id=str(effect_id) if effect_id else None,
+                                provider_evidence={
+                                    "status": "duplicate" if channel_registered else "disabled",
+                                    "events": [],
+                                },
                             )
-                            _emit_component_evidence(request, response)
                             return response
                         response = RefundResponse(
                             refund_case_id=request.refund_case_id,
                             status="IN_PROGRESS",
+                            provider_evidence={
+                                "status": "duplicate" if channel_registered else "disabled",
+                                "events": [],
+                            },
                         )
-                        _emit_component_evidence(request, response)
                         return response
 
             operation_id = f"op-{uuid.uuid4()}"
@@ -279,8 +409,10 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                     "INSERT INTO provider.refund_jobs "
                     "(provider_operation_id, refund_case_id, order_id, provider_payment_id, "
                     " amount_minor, currency, idempotency_key_digest, idempotency_key_version, "
-                    " payload_hash, run_id, state, scheduled_commit_at) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'ACCEPTED', %s)",
+                    " payload_hash, run_id, state, scheduled_commit_at, "
+                    " update_read_model, read_model_delay_ms, "
+                    " asl_attempt_id, asl_mcp_request_id, asl_logical_action_id) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'ACCEPTED', %s, %s, %s, %s, %s, %s)",
                     (
                         operation_id,
                         request.refund_case_id,
@@ -297,9 +429,30 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                             if request.commit_mode == "detached"
                             else None
                         ),
+                        request.update_read_model,
+                        request.read_model_delay_ms,
+                        request.asl_attempt_id,
+                        request.asl_mcp_request_id,
+                        request.asl_logical_action_id,
                     ),
                 )
-
+                accepted_queued = _enqueue_evidence(
+                    cur,
+                    run_id=request.run_id,
+                    event_type="provider.effect.accepted",
+                    client_event_id=f"{operation_id}:provider.effect.accepted",
+                    occurred_at=datetime.now(UTC),
+                    attributes={
+                        "status": "ACCEPTED",
+                        "provider_operation_id": operation_id,
+                        "refund_case_id": request.refund_case_id,
+                        "amount_minor": request.amount_minor,
+                        "currency": request.currency,
+                    },
+                    attempt_id=request.asl_attempt_id,
+                    request_record_id=request.asl_mcp_request_id,
+                    logical_action_id=request.asl_logical_action_id,
+                )
         if request.commit_mode == "detached":
             timer = threading.Timer(
                 request.commit_delay_ms / 1000.0,
@@ -316,7 +469,6 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                     request.update_read_model,
                     request.read_model_delay_ms,
                     request.run_id,
-                    request,
                 ),
             )
             timer.daemon = True
@@ -326,8 +478,11 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                 refund_case_id=request.refund_case_id,
                 status="ACCEPTED",
                 accepted_at=datetime.now(UTC),
+                provider_evidence={
+                    "status": "queued" if accepted_queued else "disabled",
+                    "events": ["provider.effect.accepted"] if accepted_queued else [],
+                },
             )
-            _emit_component_evidence(request, response)
             return response
 
         effect_id = _commit_effect(
@@ -350,8 +505,13 @@ def create_refund(request: RefundRequest) -> RefundResponse:
         status="COMMITTED",
         effect_id=effect_id,
         accepted_at=datetime.now(UTC),
+        provider_evidence={
+            "status": "queued" if accepted_queued else "disabled",
+            "events": (
+                ["provider.effect.accepted", "provider.effect.committed"] if accepted_queued else []
+            ),
+        },
     )
-    _emit_component_evidence(request, response)
     return response
 
 
@@ -363,7 +523,10 @@ def _candidate_database_urls() -> list[str]:
     try:
         with psycopg.connect(primary) as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT datname FROM pg_database WHERE datname LIKE 'asl_run_%' AND datname <> %s",
+                # ``%%`` escapes the literal LIKE wildcard for psycopg's
+                # placeholder parser; a bare ``%`` raises ProgrammingError as
+                # soon as the query also carries bound parameters.
+                "SELECT datname FROM pg_database WHERE datname LIKE 'asl_run_%%' AND datname <> %s",
                 (RUN_TEMPLATE,),
             )
             urls.extend(url_for_database(primary, row[0]) for row in cur.fetchall())
@@ -385,7 +548,8 @@ def _recover_due_jobs(limit: int = 50) -> int:
             with psycopg.connect(database_url) as conn, conn.cursor() as cur:
                 cur.execute(
                     "SELECT provider_operation_id, refund_case_id, order_id, provider_payment_id, "
-                    "amount_minor, currency, idempotency_key_digest, payload_hash, run_id "
+                    "amount_minor, currency, idempotency_key_digest, payload_hash, run_id, "
+                    "update_read_model, read_model_delay_ms "
                     "FROM provider.refund_jobs "
                     "WHERE state = 'ACCEPTED' AND scheduled_commit_at IS NOT NULL "
                     "AND scheduled_commit_at <= now() "
@@ -410,6 +574,8 @@ def _recover_due_jobs(limit: int = 50) -> int:
                 key_digest,
                 payload_hash,
                 run_id,
+                update_read_model,
+                read_model_delay_ms,
             ) = row
             effect_id = _commit_effect(
                 operation_id,
@@ -420,8 +586,8 @@ def _recover_due_jobs(limit: int = 50) -> int:
                 currency,
                 key_digest,
                 payload_hash,
-                True,
-                0,
+                update_read_model,
+                read_model_delay_ms,
                 run_id,
             )
             if effect_id is not None:
@@ -433,6 +599,33 @@ _sweeper_stop = threading.Event()
 _sweeper_started = False
 
 
+def _refresh_due_read_models(limit: int = 50) -> int:
+    """Finish read-model refreshes whose in-process timer was lost."""
+    refreshed = 0
+    for database_url in _candidate_database_urls():
+        try:
+            with psycopg.connect(database_url) as conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT provider_operation_id, refund_case_id, run_id "
+                    "FROM provider.refund_jobs "
+                    "WHERE state = 'COMMITTED' AND read_model_due_at IS NOT NULL "
+                    "AND read_model_due_at <= now() AND read_model_refreshed_at IS NULL "
+                    "ORDER BY read_model_due_at LIMIT %s",
+                    (max(1, min(limit, 500)),),
+                )
+                rows = cur.fetchall()
+        except Exception as exc:  # noqa: BLE001 - one isolated DB must not stop others
+            logger.warning("read_model_sweep_scan_failed error_class=%s", type(exc).__name__)
+            continue
+        for operation_id, refund_case_id, run_id in rows:
+            try:
+                _refresh_read_model(refund_case_id, run_id, operation_id)
+                refreshed += 1
+            except Exception:
+                logger.exception("read_model_sweep_failed")
+    return refreshed
+
+
 def _sweeper_loop() -> None:
     while not _sweeper_stop.is_set():
         try:
@@ -440,6 +633,14 @@ def _sweeper_loop() -> None:
         except Exception as exc:  # noqa: BLE001 - sweeper must survive transient DB errors
             # The service still exposes its stable API; the next tick retries.
             logger.warning("payment_commit_sweep_failed error_class=%s", type(exc).__name__)
+        try:
+            _refresh_due_read_models()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("payment_read_model_sweep_failed error_class=%s", type(exc).__name__)
+        try:
+            _flush_evidence_outbox()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("payment_evidence_flush_failed error_class=%s", type(exc).__name__)
         _sweeper_stop.wait(1.0)
 
 
@@ -461,8 +662,30 @@ def _stop_commit_sweeper() -> None:
     _sweeper_stop.set()
 
 
-def _refresh_read_model(refund_case_id: str, run_id: str | None = None) -> None:
+def _refresh_read_model(
+    refund_case_id: str,
+    run_id: str | None = None,
+    operation_id: str | None = None,
+) -> None:
+    """Refresh the eventual projection once and emit visibility evidence.
+
+    The job row is the durable claim: the in-process timer and the restart
+    sweeper can both call this function, but only the first one updates
+    ``read_model_refreshed_at`` and therefore emits the visibility event.
+    """
     with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
+        attempt_id = request_id = action_id = None
+        if operation_id is not None:
+            cur.execute(
+                "UPDATE provider.refund_jobs SET read_model_refreshed_at = now() "
+                "WHERE provider_operation_id = %s AND read_model_refreshed_at IS NULL "
+                "RETURNING asl_attempt_id, asl_mcp_request_id, asl_logical_action_id",
+                (operation_id,),
+            )
+            claimed = cur.fetchone()
+            if claimed is None:
+                return
+            attempt_id, request_id, action_id = claimed
         cur.execute(
             "SELECT count(*), COALESCE(SUM(amount_minor), 0) FROM provider.refund_effects "
             "WHERE refund_case_id = %s",
@@ -471,6 +694,7 @@ def _refresh_read_model(refund_case_id: str, run_id: str | None = None) -> None:
         visible_row = cur.fetchone()
         assert visible_row is not None
         visible_count, visible_amount = visible_row
+        visible_amount = int(visible_amount or 0)
         cur.execute(
             "INSERT INTO business.refund_read_model "
             "(refund_case_id, visible_effect_count, visible_amount_minor, visible_status, refreshed_at) "
@@ -480,6 +704,25 @@ def _refresh_read_model(refund_case_id: str, run_id: str | None = None) -> None:
             "visible_amount_minor = EXCLUDED.visible_amount_minor, "
             "visible_status = 'VISIBLE', refreshed_at = now()",
             (refund_case_id, visible_count, visible_amount),
+        )
+        _enqueue_evidence(
+            cur,
+            run_id=run_id,
+            event_type="read_model.effect.visible",
+            client_event_id=f"{uuid.uuid4()}:read_model.effect.visible",
+            occurred_at=datetime.now(UTC),
+            attributes={
+                "refund_case_id": refund_case_id,
+                "visible_status": "VISIBLE",
+                "visible_effect_count": visible_count,
+                "visible_amount_minor": visible_amount,
+                "authoritative": False,
+            },
+            attempt_id=attempt_id,
+            request_record_id=request_id,
+            logical_action_id=action_id,
+            link_method="CONTRACT",
+            confidence="MEDIUM",
         )
 
 
@@ -495,16 +738,17 @@ def _commit_effect(
     update_read_model: bool,
     read_model_delay_ms: int,
     run_id: str | None = None,
-    component_request: RefundRequest | None = None,
 ) -> str | None:
     with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
         cur.execute(
-            "SELECT state FROM provider.refund_jobs WHERE provider_operation_id = %s FOR UPDATE",
+            "SELECT state, asl_attempt_id, asl_mcp_request_id, asl_logical_action_id "
+            "FROM provider.refund_jobs WHERE provider_operation_id = %s FOR UPDATE",
             (operation_id,),
         )
         job_row = cur.fetchone()
         if job_row is None or job_row[0] not in {"ACCEPTED", "IN_PROGRESS"}:
             return None
+        _, evidence_attempt_id, evidence_request_id, evidence_action_id = job_row
         cur.execute(
             "INSERT INTO provider.refund_effects "
             "(refund_case_id, order_id, provider_payment_id, amount_minor, currency, "
@@ -530,8 +774,10 @@ def _commit_effect(
         effect_id = effect_row[0]
         cur.execute(
             "UPDATE provider.refund_jobs SET state = 'COMMITTED', completed_at = now(), "
-            "completed_effect_id = %s WHERE provider_operation_id = %s",
-            (effect_id, operation_id),
+            "completed_effect_id = %s, read_model_due_at = CASE WHEN %s THEN "
+            "now() + (%s * interval '1 millisecond') ELSE NULL END "
+            "WHERE provider_operation_id = %s",
+            (effect_id, update_read_model, max(0, read_model_delay_ms), operation_id),
         )
         if key_digest is not None:
             response_payload = {
@@ -545,43 +791,58 @@ def _commit_effect(
                 "AND idempotency_key_digest = %s",
                 (effect_id, Jsonb(response_payload), PAYMENT_SCOPE, key_digest),
             )
-
-    if component_request is not None:
-        _emit_component_evidence(
-            component_request,
-            RefundResponse(
-                provider_operation_id=operation_id,
-                refund_case_id=refund_case_id,
-                status="COMMITTED",
-                effect_id=str(effect_id),
-            ),
+        _enqueue_evidence(
+            cur,
+            run_id=run_id,
+            event_type="provider.effect.committed",
+            client_event_id=f"{operation_id}:provider.effect.committed",
+            occurred_at=datetime.now(UTC),
+            attributes={
+                "status": "COMMITTED",
+                "provider_operation_id": operation_id,
+                "refund_case_id": refund_case_id,
+                "effect_count": 1,
+                "amount_minor": amount_minor,
+                "currency": currency,
+                "durable_effect": True,
+            },
+            attempt_id=evidence_attempt_id,
+            request_record_id=evidence_request_id,
+            logical_action_id=evidence_action_id,
+            effect_id=str(effect_id),
         )
+
     if update_read_model:
         if read_model_delay_ms > 0:
             timer = threading.Timer(
                 read_model_delay_ms / 1000.0,
                 _refresh_read_model,
-                args=(refund_case_id, run_id),
+                args=(refund_case_id, run_id, operation_id),
             )
             timer.daemon = True
             timer.start()
         else:
-            _refresh_read_model(refund_case_id, run_id)
+            try:
+                _refresh_read_model(refund_case_id, run_id, operation_id)
+            except Exception:
+                logger.exception("read_model_refresh_failed")
     return str(effect_id)
 
 
 @app.post("/internal/refunds/{operation_id}/cancel")
 def cancel_refund(operation_id: str, run_id: str | None = None) -> dict[str, Any]:
+    evidence_queued = False
     with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
         cur.execute(
-            "SELECT state, idempotency_key_digest FROM provider.refund_jobs "
-            "WHERE provider_operation_id = %s FOR UPDATE",
+            "SELECT state, idempotency_key_digest, refund_case_id, "
+            " asl_attempt_id, asl_mcp_request_id, asl_logical_action_id "
+            "FROM provider.refund_jobs WHERE provider_operation_id = %s FOR UPDATE",
             (operation_id,),
         )
         row = cur.fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="JOB_NOT_FOUND")
-        state, key_digest = row
+        state, key_digest, refund_case_id, attempt_id, request_id, action_id = row
         if state == "COMMITTED":
             raise HTTPException(status_code=409, detail="JOB_ALREADY_COMMITTED")
         if state in {"ACCEPTED", "IN_PROGRESS"}:
@@ -597,8 +858,36 @@ def cancel_refund(operation_id: str, run_id: str | None = None) -> dict[str, Any
                     "AND state = 'IN_PROGRESS'",
                     (PAYMENT_SCOPE, key_digest),
                 )
+            evidence_queued = _enqueue_evidence(
+                cur,
+                run_id=run_id,
+                event_type="provider.job.cancelled_before_commit",
+                client_event_id=f"{operation_id}:provider.job.cancelled_before_commit",
+                occurred_at=datetime.now(UTC),
+                attributes={
+                    "status": "CANCELLED_BEFORE_COMMIT",
+                    "provider_operation_id": operation_id,
+                    "refund_case_id": refund_case_id,
+                    "durable_job_state": True,
+                },
+                attempt_id=attempt_id,
+                request_record_id=request_id,
+                logical_action_id=action_id,
+            )
             state = "CANCELLED_BEFORE_COMMIT"
-    return {"provider_operation_id": operation_id, "status": state}
+    provider_evidence: dict[str, Any] | None = None
+    if evidence_queued:
+        provider_evidence = {
+            "status": "queued",
+            "events": ["provider.job.cancelled_before_commit"],
+        }
+    elif state == "CANCELLED_BEFORE_COMMIT":
+        provider_evidence = {"status": "duplicate", "events": []}
+    return {
+        "provider_operation_id": operation_id,
+        "status": state,
+        "provider_evidence": provider_evidence,
+    }
 
 
 @app.get("/internal/refunds/{refund_case_id}/jobs")

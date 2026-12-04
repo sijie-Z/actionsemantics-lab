@@ -37,17 +37,14 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      `services/worker/runner.py`, `services/proxy/app.py`,
      `docs/03_architecture/fault_capability_matrix.md`.
 
-2. **Causal evidence is now producer-backed in component mode, with fallbacks.**
-   - With `ASL_COMPONENT_EVIDENCE=1`, the MCP server and Payment Simulator append
-     `server.downstream.accepted` / `provider.effect.committed` through a
-     per-run capability endpoint, and the worker skips its duplicate events.
-   - Without that mode (including most unit tests), the worker records
-     provenance-labelled fallback events. Crash/recovery paths still use
-     Oracle-derived provider evidence.
-   - Proxy-originated evidence exists only for the three in-process proxy faults;
-     the standalone proxy does not feed the control event log per run.
+2. **Producer evidence is durable and producer-owned on the reference path; some paths remain fallback.**
+   - PARTIAL (Batch 3, 2026-12-05). Component capabilities are durable, run-scoped and producer-scoped (hashed in `control.component_capabilities`, expiry instead of process memory); ingest accepts the full Server/Backend/Oracle event set and deduplicates retries by `client_event_id`.
+     The Payment Simulator now writes accepted/committed/cancelled/read-model events into `provider.evidence_outbox` in the same transaction as the business change, and delivers them at least once, including after restart recovery. The MCP server emits execution-accepted, downstream, response-started and cancellation events. The Oracle service (or the in-process adapter wrapper) emits snapshot and outcome events. The provider token is no longer passed into MCP tool arguments; channel registration is restricted to the control ingest path and guarded by an internal token when configured.
+     Server fallbacks are attempt-scoped and only used when no producer event exists; the provider final check is run-scoped for the logical action. A missing final provider event in component mode becomes `custom.evidence.producer_missing`, not a fabricated commit. The crash-after-backend-success path follows the same rule in component mode, so a late outbox delivery cannot duplicate a provider commit event.
+   - Remaining: the standalone Compose Proxy still has no per-run evidence/fault channel; the Provider Simulator does not emit a business-rejection event for pre-job HTTP validation failures (the MCP server does emit downstream rejection); capability revocation is expiry-only, with a 60s post-finalization cutoff for the target-held `mcp_server` token; Oracle evidence delivery is best-effort and reported, not outboxed; provider evidence delivery is at-least-once with ingest-side idempotency, and a permanently failing channel leaves rows pending rather than dead-lettered.
    - Refs: FR-054/Gate 3–4; `docs/03_architecture/event_catalog.md`,
-     `services/worker/runner.py`, `services/proxy/app.py`.
+     `services/payment_simulator/app.py`, `services/mcp_refund_server/app.py`,
+     `services/oracle_service/app.py`, `services/worker/runner.py`.
 
 3. **Run-scoped Oracle coverage is fail-closed; physical isolation remains opt-in.**
    - PARTIAL (Batch 1, 2026-12-05). Run-scoped snapshots count unscoped

@@ -8,13 +8,31 @@ from __future__ import annotations
 
 import os
 import uuid
-from datetime import UTC, datetime
+from collections.abc import Collection
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import psycopg
 from psycopg.types.json import Jsonb
 
+from services.runtime.component_evidence import verify_component_token
+
 DEFAULT_RUN_STALE_SECONDS = 300
+TERMINAL_RUN_STATES = frozenset({"COMPLETED", "FAILED", "ERROR", "CANCELLED", "UNKNOWN"})
+DEFAULT_MCP_TERMINAL_GRACE_SECONDS = 60
+
+
+def _mcp_terminal_grace_seconds() -> int:
+    raw = os.environ.get("ASL_MCP_CAPABILITY_TERMINAL_GRACE_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_MCP_TERMINAL_GRACE_SECONDS
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_MCP_TERMINAL_GRACE_SECONDS
+    return max(0, min(value, 3600))
+
+
 RECOVERABLE_RUN_STATES = ("QUEUED", "PREPARING", "RUNNING", "CANCEL_REQUESTED", "FINALIZING")
 RECOVERY_CONNECT_TIMEOUT_SECONDS = 5
 
@@ -298,6 +316,8 @@ class RunStore:
         span_id: str | None = None,
         protocol_revision: str | None = None,
         attributes: dict[str, Any] | None = None,
+        occurred_at: datetime | None = None,
+        client_event_id: str | None = None,
     ) -> dict[str, Any]:
         with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
             cur.execute(
@@ -314,13 +334,14 @@ class RunStore:
                 "(run_id, sequence_no, event_type, occurred_at, observed_at, source_component, "
                 " attempt_origin, logical_action_id, attempt_id, mcp_request_record_id, "
                 " jsonrpc_request_id, server_execution_id, effect_id, trace_id, span_id, "
-                " protocol_revision, link_method, confidence, redacted, attributes) "
-                "VALUES (%s, %s, %s, now(), now(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
-                " %s, %s, %s, TRUE, %s) RETURNING event_id",
+                " protocol_revision, link_method, confidence, redacted, client_event_id, attributes) "
+                "VALUES (%s, %s, %s, COALESCE(%s, now()), now(), %s, %s, %s, %s, %s, %s, %s, %s, "
+                " %s, %s, %s, %s, %s, TRUE, %s, %s) RETURNING event_id",
                 (
                     run_id,
                     sequence_no,
                     event_type,
+                    occurred_at,
                     source_component,
                     attempt_origin,
                     logical_action_id,
@@ -334,6 +355,7 @@ class RunStore:
                     protocol_revision,
                     link_method,
                     confidence,
+                    client_event_id,
                     Jsonb(attributes or {}),
                 ),
             )
@@ -341,6 +363,158 @@ class RunStore:
             assert event_row is not None
             event_id = event_row[0]
         return {"event_id": str(event_id), "sequence_no": sequence_no}
+
+    def append_component_event(
+        self,
+        run_id: str,
+        *,
+        event_type: str,
+        source_component: str,
+        client_event_id: str | None = None,
+        occurred_at: datetime | None = None,
+        **attributes: Any,
+    ) -> dict[str, Any]:
+        """Append producer evidence idempotently.
+
+        When ``client_event_id`` is present, a retry returns the original event
+        instead of appending a duplicate. The unique index on
+        ``(run_id, source_component, client_event_id)`` is the final race guard.
+        """
+        if client_event_id:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT event_id, sequence_no FROM control.run_events "
+                    "WHERE run_id = %s AND source_component = %s AND client_event_id = %s",
+                    (run_id, source_component, client_event_id),
+                )
+                existing = cur.fetchone()
+            if existing is not None:
+                return {
+                    "event_id": str(existing[0]),
+                    "sequence_no": existing[1],
+                    "duplicate": True,
+                }
+        try:
+            event = self.append_event(
+                run_id,
+                event_type=event_type,
+                source_component=source_component,
+                client_event_id=client_event_id,
+                occurred_at=occurred_at,
+                **attributes,
+            )
+        except psycopg.errors.UniqueViolation:
+            if not client_event_id:
+                raise
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT event_id, sequence_no FROM control.run_events "
+                    "WHERE run_id = %s AND source_component = %s AND client_event_id = %s",
+                    (run_id, source_component, client_event_id),
+                )
+                existing = cur.fetchone()
+            if existing is None:
+                raise
+            return {
+                "event_id": str(existing[0]),
+                "sequence_no": existing[1],
+                "duplicate": True,
+            }
+        return {**event, "duplicate": False}
+
+    def mcp_request_exists(self, run_id: str, request_id: str) -> bool:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM control.mcp_requests r "
+                "JOIN control.attempts a ON a.id = r.attempt_id "
+                "JOIN control.logical_actions la ON la.id = a.logical_action_id "
+                "WHERE r.id = %s AND la.run_id = %s",
+                (request_id, run_id),
+            )
+            return cur.fetchone() is not None
+
+    def logical_action_exists(self, run_id: str, action_id: str) -> bool:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM control.logical_actions WHERE id = %s AND run_id = %s",
+                (action_id, run_id),
+            )
+            return cur.fetchone() is not None
+
+    def attempt_exists(self, run_id: str, attempt_id: str) -> bool:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM control.attempts a "
+                "JOIN control.logical_actions la ON la.id = a.logical_action_id "
+                "WHERE a.id = %s AND la.run_id = %s",
+                (attempt_id, run_id),
+            )
+            return cur.fetchone() is not None
+
+    def event_exists(
+        self,
+        run_id: str,
+        event_types: Collection[str],
+        *,
+        source_component: str | None = None,
+        attempt_id: str | None = None,
+    ) -> bool:
+        if not event_types:
+            return False
+        sql = "SELECT 1 FROM control.run_events WHERE run_id = %s AND event_type = ANY(%s)"
+        params: list[Any] = [run_id, list(event_types)]
+        if source_component is not None:
+            sql += " AND source_component = %s"
+            params.append(source_component)
+        if attempt_id is not None:
+            sql += " AND attempt_id = %s"
+            params.append(attempt_id)
+        sql += " LIMIT 1"
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchone() is not None
+
+    def create_component_capability(
+        self,
+        run_id: str,
+        *,
+        producer: str,
+        token_hash: str,
+        expires_at: datetime,
+    ) -> None:
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO control.component_capabilities "
+                "(run_id, producer, token_hash, expires_at) VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT (run_id, producer) DO UPDATE SET "
+                "token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at, "
+                "created_at = now()",
+                (run_id, producer, token_hash, expires_at),
+            )
+
+    def validate_component_capability(self, run_id: str, producer: str, token: str) -> bool:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.token_hash, r.state, r.finished_at "
+                "FROM control.component_capabilities c "
+                "JOIN control.runs r ON r.id = c.run_id "
+                "WHERE c.run_id = %s AND c.producer = %s AND c.expires_at > now()",
+                (run_id, producer),
+            )
+            row = cur.fetchone()
+        if row is None:
+            return False
+        token_hash, state, finished_at = row
+        if not verify_component_token(token, token_hash):
+            return False
+        if producer == "mcp_server" and state in TERMINAL_RUN_STATES and finished_at is not None:
+            # The target server holds this capability. Do not let it append
+            # evidence long after the run is finalized; keep a short grace
+            # window for the response/cancellation race.
+            grace = _mcp_terminal_grace_seconds()
+            if finished_at < datetime.now(UTC) - timedelta(seconds=grace):
+                return False
+        return True
 
     def record_snapshot(
         self,

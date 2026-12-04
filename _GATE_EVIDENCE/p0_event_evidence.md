@@ -1,5 +1,9 @@
 # P0 batch — event-gated retries and producer evidence
 
+> Historical slice. Batch 3 supersedes the best-effort component-evidence path
+> described here with durable capabilities and the provider outbox; see
+> `_GATE_EVIDENCE/p0_producer_evidence.md`.
+
 **Branch:** `feat/p0-event-gating`
 **Issue:** #33
 

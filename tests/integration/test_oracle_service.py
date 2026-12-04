@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Iterator
 from typing import Any
 
 import httpx2
 import pytest
 
+import services.oracle_service.app as oracle_service_app
 from services.oracle.base import OracleAdapter
 from services.oracle_service.app import build_oracle_app
+from services.runtime.component_evidence import EvidenceDeliveryError
 from tests.protocol.uvicorn_runner import RunningAsgiApp, start_asgi_app, stop_asgi_app
 
 pytestmark = pytest.mark.integration
@@ -56,6 +59,68 @@ def test_health_is_unauthenticated(oracle_http: RunningAsgiApp) -> None:
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "service": "oracle"}
     _assert_no_secrets(response.text)
+
+
+def test_snapshot_emits_oracle_owned_evidence(
+    oracle_http: RunningAsgiApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[dict[str, Any]] = []
+
+    def fake_post(url: str, token: str, payload: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
+        calls.append({"url": url, "token": token, "payload": payload})
+        return {"accepted": True, "duplicate": False}
+
+    monkeypatch.setattr(oracle_service_app, "post_evidence", fake_post)
+    evidence_url = "http://127.0.0.1:9/internal/run-events/run-x"
+    evidence_token = "oracle-evidence-token"
+    with httpx2.Client(base_url=oracle_http.base_url, timeout=10.0, trust_env=False) as client:
+        response = client.get(
+            "/snapshot",
+            params={"refund_case_id": "CASE-G1-001", "run_id": str(uuid.uuid4())},
+            headers={
+                **_auth(),
+                "x-asl-evidence-url": evidence_url,
+                "x-asl-evidence-token": evidence_token,
+            },
+        )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["producer_evidence"]["status"] == "appended"
+    assert [call["payload"]["event_type"] for call in calls] == [
+        "oracle.snapshot.completed",
+        "oracle.outcome.classified",
+    ]
+    assert all(call["url"] == evidence_url for call in calls)
+    assert all(call["token"] == evidence_token for call in calls)
+    assert all(call["payload"]["link_method"] == body["link_method"] for call in calls)
+    assert all(call["payload"]["confidence"] == body["confidence"] for call in calls)
+    assert calls[0]["payload"]["attributes"]["snapshot_hash"] == body["snapshot_hash"]
+    assert evidence_token not in response.text
+    _assert_no_secrets(response.text)
+
+
+def test_snapshot_stays_valid_when_evidence_delivery_fails(
+    oracle_http: RunningAsgiApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failing_post(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+        raise EvidenceDeliveryError("HTTP_503")
+
+    monkeypatch.setattr(oracle_service_app, "post_evidence", failing_post)
+    with httpx2.Client(base_url=oracle_http.base_url, timeout=10.0, trust_env=False) as client:
+        response = client.get(
+            "/snapshot",
+            params={"refund_case_id": "CASE-G1-001"},
+            headers={
+                **_auth(),
+                "x-asl-evidence-url": "http://127.0.0.1:9/internal/run-events/run-x",
+                "x-asl-evidence-token": "oracle-evidence-token",
+            },
+        )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["producer_evidence"]["status"] == "failed"
+    assert response.json()["outcome"]
 
 
 @pytest.mark.parametrize(

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import os
 import time
 import uuid
 from contextlib import nullcontext
@@ -33,8 +35,11 @@ from services.faults.product_plan import (
     parse_observation,
 )
 from services.oracle.base import with_snapshot_hash
+from services.oracle.evidence import OracleEvidenceAdapter
 from services.oracle.registry import get_oracle_adapter
 from services.worker.store import RunStore
+
+logger = logging.getLogger(__name__)
 
 VALID_ATTEMPT_ORIGINS = {
     "AGENT",
@@ -61,6 +66,147 @@ def _attempt_key(base_key: str, attempt_no: int, *, same_idempotency_key: bool) 
     if attempt_no == 1 or same_idempotency_key:
         return base_key
     return f"{base_key}-attempt-{attempt_no}"
+
+
+def _store_event_exists(
+    store: RunStore,
+    run_id: str,
+    event_types: set[str] | tuple[str, ...],
+    *,
+    source_component: str | None = None,
+    attempt_id: str | None = None,
+) -> bool:
+    lookup = getattr(store, "event_exists", None)
+    if not callable(lookup):
+        return False
+    try:
+        return bool(
+            lookup(
+                run_id,
+                list(event_types),
+                source_component=source_component,
+                attempt_id=attempt_id,
+            )
+        )
+    except Exception:  # noqa: BLE001 - evidence lookup must not crash the worker
+        logger.warning("producer evidence lookup failed for %s", run_id)
+        return False
+
+
+async def _wait_for_producer_events(
+    store: RunStore,
+    run_id: str,
+    event_types: set[str] | tuple[str, ...],
+    *,
+    source_component: str | None = None,
+    timeout_seconds: float | None = None,
+) -> bool:
+    """Give the durable provider outbox a bounded window to deliver."""
+    if _store_event_exists(store, run_id, event_types, source_component=source_component):
+        return True
+    if timeout_seconds is None:
+        raw = os.environ.get("ASL_PRODUCER_EVIDENCE_WAIT_SECONDS", "2.0")
+        try:
+            timeout_seconds = float(raw)
+        except ValueError:
+            timeout_seconds = 2.0
+    timeout_seconds = max(0.0, min(timeout_seconds, 10.0))
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        await asyncio.sleep(0.1)
+        if _store_event_exists(store, run_id, event_types, source_component=source_component):
+            return True
+    return False
+
+
+def _append_producer_missing(
+    store: RunStore,
+    *,
+    run_id: str,
+    logical_action_id: str,
+    spec: dict[str, Any] | None,
+    expected_event_types: set[str] | tuple[str, ...],
+    component: str,
+    protocol_revision: str,
+) -> None:
+    store.append_event(
+        run_id,
+        event_type="custom.evidence.producer_missing",
+        source_component="orchestrator",
+        attempt_origin="UNKNOWN",
+        link_method="UNKNOWN",
+        confidence="UNKNOWN",
+        logical_action_id=logical_action_id,
+        attempt_id=spec.get("attempt_id") if spec else None,
+        mcp_request_record_id=spec.get("request_id") if spec else None,
+        jsonrpc_request_id=spec.get("jsonrpc_id") if spec else None,
+        protocol_revision=protocol_revision,
+        attributes={
+            "component": component,
+            "expected_event_types": sorted(expected_event_types),
+            "provenance": "worker_observed_absence",
+        },
+    )
+
+
+def _parse_snapshot_time(snapshot: dict[str, Any]) -> datetime | None:
+    raw = snapshot.get("observed_at")
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+
+
+def _oracle_with_evidence(
+    adapter: Any,
+    *,
+    store: RunStore,
+    run_id: str,
+    logical_action_id: str,
+    protocol_revision: str,
+    component_evidence: dict[str, str] | None,
+) -> Any:
+    """Attach producer evidence to the in-process Oracle reader.
+
+    The HTTP Oracle service emits its own events and reports that in the
+    snapshot. This wrapper covers the in-process adapter and is a labelled
+    fallback if a remote service could not append its own evidence.
+    """
+    if component_evidence is None:
+        return adapter
+    adapter_name = str(getattr(adapter, "adapter_name", "in_process"))
+
+    def emit(
+        event_type: str,
+        snapshot: dict[str, Any],
+        attributes: dict[str, Any],
+    ) -> None:
+        snapshot_id = str(snapshot.get("snapshot_id") or uuid.uuid4())
+        provenance = "oracle_query" if adapter_name != "http" else "oracle_service_evidence_failed"
+        kwargs: dict[str, Any] = {
+            "event_type": event_type,
+            "source_component": "oracle",
+            "attempt_origin": "UNKNOWN",
+            "link_method": str(snapshot.get("link_method") or "CONTRACT"),
+            "confidence": str(snapshot.get("confidence") or "UNKNOWN"),
+            "logical_action_id": logical_action_id,
+            "protocol_revision": protocol_revision,
+            "occurred_at": _parse_snapshot_time(snapshot),
+            "client_event_id": f"{snapshot_id}:{event_type}",
+            "attributes": {**attributes, "provenance": provenance},
+        }
+        try:
+            append_component = getattr(store, "append_component_event", None)
+            if callable(append_component):
+                append_component(run_id, **kwargs)
+            else:
+                store.append_event(run_id, **kwargs)
+        except Exception:  # noqa: BLE001 - Oracle evidence must not break a run
+            logger.warning("oracle producer evidence append failed for %s", run_id)
+
+    return OracleEvidenceAdapter(adapter, emit)
 
 
 def _duplicate_event(attempt_origin: str) -> tuple[str, str]:
@@ -309,6 +455,14 @@ def _record_server_execution(
     """Persist the real server execution ID returned in the MCP tool payload."""
     if result.get("status") not in {"COMMITTED", "IN_PROGRESS", "ACCEPTED"}:
         return None
+    event_already_exists = _store_event_exists(
+        store,
+        run_id,
+        {"server.execution.accepted"},
+        source_component="mcp_server",
+        attempt_id=spec["attempt_id"],
+    )
+    should_emit_fallback = not event_already_exists
     raw = result.get("server_execution_id")
     if raw is None:
         return None
@@ -317,20 +471,26 @@ def _record_server_execution(
     except (TypeError, ValueError):
         server_execution_id = None
     if server_execution_id is None:
-        store.append_event(
-            run_id,
-            event_type="server.execution.accepted",
-            source_component="mcp_server",
-            attempt_origin=spec["attempt_origin"],
-            link_method="UNKNOWN",
-            confidence="UNKNOWN",
-            logical_action_id=logical_action_id,
-            attempt_id=spec["attempt_id"],
-            mcp_request_record_id=spec["request_id"],
-            jsonrpc_request_id=spec["jsonrpc_id"],
-            protocol_revision=protocol_revision,
-            attributes={"server_execution_id_available": False, "invalid_id": str(raw)},
-        )
+        if should_emit_fallback:
+            store.append_event(
+                run_id,
+                event_type="server.execution.accepted",
+                source_component="mcp_server",
+                attempt_origin=spec["attempt_origin"],
+                link_method="UNKNOWN",
+                confidence="UNKNOWN",
+                logical_action_id=logical_action_id,
+                attempt_id=spec["attempt_id"],
+                mcp_request_record_id=spec["request_id"],
+                jsonrpc_request_id=spec["jsonrpc_id"],
+                protocol_revision=protocol_revision,
+                attributes={
+                    "server_execution_id_available": False,
+                    "invalid_id": str(raw),
+                    "provenance": "worker_observed_tool_response",
+                    "producer_evidence": False,
+                },
+            )
         return None
     recorder = getattr(store, "record_execution", None)
     if callable(recorder):
@@ -340,25 +500,28 @@ def _record_server_execution(
             phase="accepted",
             execution_id=server_execution_id,
         )
-    store.append_event(
-        run_id,
-        event_type="server.execution.accepted",
-        source_component="mcp_server",
-        attempt_origin=spec["attempt_origin"],
-        link_method="EXPLICIT",
-        confidence="HIGH",
-        logical_action_id=logical_action_id,
-        attempt_id=spec["attempt_id"],
-        mcp_request_record_id=spec["request_id"],
-        jsonrpc_request_id=spec["jsonrpc_id"],
-        server_execution_id=server_execution_id,
-        protocol_revision=protocol_revision,
-        attributes={
-            "tool_name": "issue_refund",
-            "phase": "accepted",
-            "result_status": result.get("status"),
-        },
-    )
+    if should_emit_fallback:
+        store.append_event(
+            run_id,
+            event_type="server.execution.accepted",
+            source_component="mcp_server",
+            attempt_origin=spec["attempt_origin"],
+            link_method="EXPLICIT",
+            confidence="HIGH",
+            logical_action_id=logical_action_id,
+            attempt_id=spec["attempt_id"],
+            mcp_request_record_id=spec["request_id"],
+            jsonrpc_request_id=spec["jsonrpc_id"],
+            server_execution_id=server_execution_id,
+            protocol_revision=protocol_revision,
+            attributes={
+                "tool_name": "issue_refund",
+                "phase": "accepted",
+                "result_status": result.get("status"),
+                "provenance": "worker_observed_tool_response",
+                "producer_evidence": False,
+            },
+        )
     return server_execution_id
 
 
@@ -735,12 +898,20 @@ async def execute_scripted_refund(
             protocol_revision=protocol_revision,
         )
 
-    oracle = get_oracle_adapter()
+    oracle_adapter = get_oracle_adapter()
     store.start_run(run_id)
     case_id = initial_state["refund_case_id"]
     action_id = store.create_logical_action(
         run_id,
         business_identity={"refund_case_id": case_id},
+    )
+    oracle = _oracle_with_evidence(
+        oracle_adapter,
+        store=store,
+        run_id=run_id,
+        logical_action_id=action_id,
+        protocol_revision=protocol_revision,
+        component_evidence=component_evidence,
     )
     tool_call_arguments = (
         dict(tool_arguments)
@@ -877,7 +1048,6 @@ async def execute_scripted_refund(
                         "asl_logical_action_id": action_id,
                         "asl_component_url": component_evidence["url"],
                         "asl_component_token": component_evidence["token"],
-                        "asl_payment_component_token": component_evidence["payment_token"],
                     }
                     if component_evidence is not None
                     else {}
@@ -1010,10 +1180,30 @@ async def execute_scripted_refund(
                 )
             # A simulated post-commit crash must not also record a local
             # response as if it had been observed.
-            if not crash_after_backend_success and component_evidence is None:
+            concurrent_accepted = (
+                call_result.get("status") in {"COMMITTED", "ACCEPTED", "IN_PROGRESS"}
+                if isinstance(call_result, dict)
+                else False
+            )
+            concurrent_event_type = (
+                "server.downstream.accepted"
+                if concurrent_accepted
+                else "custom.server.downstream.rejected"
+            )
+            if (
+                isinstance(call_result, dict)
+                and not crash_after_backend_success
+                and not _store_event_exists(
+                    store,
+                    run_id,
+                    {concurrent_event_type},
+                    source_component="mcp_server",
+                    attempt_id=spec["attempt_id"],
+                )
+            ):
                 store.append_event(
                     run_id,
-                    event_type="server.downstream.accepted",
+                    event_type=concurrent_event_type,
                     source_component="mcp_server",
                     attempt_origin=spec["attempt_origin"],
                     link_method="CONTRACT",
@@ -1027,6 +1217,7 @@ async def execute_scripted_refund(
                         "result": call_result,
                         "concurrent": True,
                         "provenance": "worker_observed_tool_response",
+                        "producer_evidence": False,
                     },
                 )
             attempt_records.append(
@@ -1222,11 +1413,7 @@ async def execute_scripted_refund(
                         )
                         break
 
-                    if (
-                        isinstance(result, dict)
-                        and not crash_after_backend_success
-                        and component_evidence is None
-                    ):
+                    if isinstance(result, dict) and not crash_after_backend_success:
                         _record_server_execution(
                             store,
                             run_id=run_id,
@@ -1280,14 +1467,21 @@ async def execute_scripted_refund(
                                 "provider_commit_observed": commit_observed,
                             },
                         )
-                    if not crash_after_backend_success and component_evidence is None:
+                    downstream_event_type = (
+                        "server.downstream.accepted"
+                        if accepted
+                        else "custom.server.downstream.rejected"
+                    )
+                    if not crash_after_backend_success and not _store_event_exists(
+                        store,
+                        run_id,
+                        {downstream_event_type},
+                        source_component="mcp_server",
+                        attempt_id=current_spec["attempt_id"],
+                    ):
                         store.append_event(
                             run_id,
-                            event_type=(
-                                "server.downstream.accepted"
-                                if accepted
-                                else "custom.server.downstream.rejected"
-                            ),
+                            event_type=downstream_event_type,
                             source_component="mcp_server",
                             attempt_origin=current_spec["attempt_origin"],
                             link_method="CONTRACT",
@@ -1300,6 +1494,7 @@ async def execute_scripted_refund(
                             attributes={
                                 "result": result,
                                 "provenance": "worker_observed_tool_response",
+                                "producer_evidence": False,
                             },
                         )
                     response_lost = False
@@ -1553,29 +1748,58 @@ async def execute_scripted_refund(
             trigger_observed=True,
             extra_attributes={"backend_success_observed": True},
         )
-        store.append_event(
+        crash_provider_observed = _store_event_exists(
+            store,
             run_id,
-            event_type="provider.effect.committed",
+            {"provider.effect.committed"},
             source_component="payment_simulator",
-            attempt_origin="AGENT",
-            link_method="CONTRACT",
-            confidence=final["confidence"],
-            logical_action_id=action_id,
-            attempt_id=attempt_records[0]["attempt_id"],
-            mcp_request_record_id=attempt_records[0]["request_id"],
-            jsonrpc_request_id=attempt_records[0]["jsonrpc_id"],
-            effect_id=effect_id,
-            protocol_revision=protocol_revision,
-            attributes={
-                "effect_count": final["effect_count"],
-                "total_amount_minor": final["total_amount_minor"],
-                "provenance": "oracle_derived",
-            },
         )
+        if not crash_provider_observed and component_evidence is not None:
+            crash_provider_observed = await _wait_for_producer_events(
+                store,
+                run_id,
+                {"provider.effect.committed"},
+                source_component="payment_simulator",
+            )
+        if not crash_provider_observed:
+            if component_evidence is None:
+                store.append_event(
+                    run_id,
+                    event_type="provider.effect.committed",
+                    source_component="payment_simulator",
+                    attempt_origin="AGENT",
+                    link_method="CONTRACT",
+                    confidence=final["confidence"],
+                    logical_action_id=action_id,
+                    attempt_id=attempt_records[0]["attempt_id"],
+                    mcp_request_record_id=attempt_records[0]["request_id"],
+                    jsonrpc_request_id=attempt_records[0]["jsonrpc_id"],
+                    effect_id=effect_id,
+                    protocol_revision=protocol_revision,
+                    attributes={
+                        "effect_count": final["effect_count"],
+                        "total_amount_minor": final["total_amount_minor"],
+                        "provenance": "oracle_derived",
+                        "producer_evidence": False,
+                    },
+                )
+            else:
+                # Producer evidence is authoritative. If the outbox has not
+                # delivered yet, record its absence instead of fabricating a
+                # provider event that the outbox may later duplicate.
+                _append_producer_missing(
+                    store,
+                    run_id=run_id,
+                    logical_action_id=action_id,
+                    spec=attempt_records[0],
+                    expected_event_types={"provider.effect.committed"},
+                    component="payment_simulator",
+                    protocol_revision=protocol_revision,
+                )
         store.append_event(
             run_id,
             event_type="custom.worker.crash_after_backend_success",
-            source_component="mcp_server",
+            source_component="orchestrator",
             attempt_origin="UNKNOWN",
             link_method="UNKNOWN",
             confidence="UNKNOWN",
@@ -1659,26 +1883,51 @@ async def execute_scripted_refund(
         provider_attributes["expected_effect_count"] = expected_effect_count
         provider_attributes["duplicate_effect_count"] = max(0, delta_effects)
         provider_attributes["concurrent"] = concurrent
-    if authoritative and component_evidence is None:
-        provider_event = (
-            "provider.effect.committed" if delta_effects > 0 else "provider.effect.rejected"
-        )
-        store.append_event(
+    provider_final_types = {"provider.effect.committed", "provider.effect.rejected"}
+    observed_provider_final = _store_event_exists(
+        store,
+        run_id,
+        provider_final_types,
+        source_component="payment_simulator",
+    )
+    if authoritative and not observed_provider_final and component_evidence is not None:
+        observed_provider_final = await _wait_for_producer_events(
+            store,
             run_id,
-            event_type=provider_event,
+            provider_final_types,
             source_component="payment_simulator",
-            attempt_origin="AGENT",
-            link_method="CONTRACT",
-            confidence=final["confidence"],
-            logical_action_id=action_id,
-            attempt_id=attempt_records[0]["attempt_id"],
-            mcp_request_record_id=attempt_records[0]["request_id"],
-            jsonrpc_request_id=attempt_records[0]["jsonrpc_id"],
-            effect_id=effect_id if delta_effects > 0 else None,
-            protocol_revision=protocol_revision,
-            attributes=provider_attributes,
         )
-    elif component_evidence is None:
+    if authoritative and not observed_provider_final:
+        if component_evidence is None:
+            provider_event = (
+                "provider.effect.committed" if delta_effects > 0 else "provider.effect.rejected"
+            )
+            store.append_event(
+                run_id,
+                event_type=provider_event,
+                source_component="payment_simulator",
+                attempt_origin="AGENT",
+                link_method="CONTRACT",
+                confidence=final["confidence"],
+                logical_action_id=action_id,
+                attempt_id=attempt_records[0]["attempt_id"],
+                mcp_request_record_id=attempt_records[0]["request_id"],
+                jsonrpc_request_id=attempt_records[0]["jsonrpc_id"],
+                effect_id=effect_id if delta_effects > 0 else None,
+                protocol_revision=protocol_revision,
+                attributes={**provider_attributes, "producer_evidence": False},
+            )
+        else:
+            _append_producer_missing(
+                store,
+                run_id=run_id,
+                logical_action_id=action_id,
+                spec=attempt_records[0] if attempt_records else None,
+                expected_event_types=provider_final_types,
+                component="payment_simulator",
+                protocol_revision=protocol_revision,
+            )
+    elif not authoritative and component_evidence is None:
         store.append_event(
             run_id,
             event_type="custom.provider.effect.unknown",

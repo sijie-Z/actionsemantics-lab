@@ -16,7 +16,10 @@ from __future__ import annotations
 import hmac
 import logging
 import os
+import time
+import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
@@ -25,6 +28,7 @@ from fastapi.responses import JSONResponse, Response
 
 from services.oracle.base import OracleAdapter
 from services.oracle.reader import PostgresOracleAdapter
+from services.runtime.component_evidence import EvidenceDeliveryError, post_evidence
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +37,12 @@ SERVICE_VERSION = "0.1.0"
 UNAUTHORIZED_MESSAGE = "missing or invalid bearer token"
 UNAVAILABLE_CODE = "ORACLE_UNAVAILABLE"
 UNAVAILABLE_MESSAGE = "oracle snapshot unavailable"
+
+# Evidence delivery happens inside GET /snapshot, and the worker's HTTP
+# adapter waits 5s for that response. Keep the two evidence posts well below
+# that budget: a slow control API must degrade to "failed" (the worker then
+# appends a labelled fallback), never turn a valid snapshot into a timeout.
+EVIDENCE_BUDGET_SECONDS = 2.0
 
 AdapterFactory = Callable[[], OracleAdapter]
 
@@ -47,6 +57,103 @@ def _resolve_service_token(service_token: str | None) -> str | None:
 def _allow_insecure_oracle() -> bool:
     """Explicit loopback-only escape hatch; never enabled by default."""
     return os.environ.get("ASL_ORACLE_ALLOW_INSECURE", "").strip().lower() == "1"
+
+
+def _emit_oracle_evidence(
+    snapshot: dict[str, Any],
+    *,
+    evidence_url: str,
+    evidence_token: str,
+) -> dict[str, Any]:
+    """Append oracle.snapshot.completed and oracle.outcome.classified.
+
+    The Oracle service performs no business writes; this only reports the
+    scoped query it just executed. Delivery failure is returned to the caller
+    and never turns a valid snapshot into an error.
+    """
+    snapshot_id = str(snapshot.get("snapshot_id") or uuid.uuid4())
+    occurred_at = snapshot.get("observed_at")
+    if not isinstance(occurred_at, str) or not occurred_at:
+        occurred_at = datetime.now(UTC).isoformat()
+    base_attributes = {
+        "snapshot_id": snapshot_id,
+        "snapshot_hash": snapshot.get("snapshot_hash"),
+        "refund_case_id": snapshot.get("refund_case_id"),
+        "run_id": snapshot.get("run_id"),
+        "outcome": snapshot.get("outcome"),
+        "confidence": snapshot.get("confidence"),
+        "evidence_source": snapshot.get("evidence_source"),
+        "query_version": snapshot.get("query_version"),
+        "effect_count": snapshot.get("effect_count"),
+        "total_amount_minor": snapshot.get("total_amount_minor"),
+        "coverage": snapshot.get("coverage"),
+        "visibility": snapshot.get("visibility"),
+    }
+    link_method = str(snapshot.get("link_method") or "UNKNOWN").upper()
+    if link_method not in {"EXPLICIT", "CONTRACT", "HEURISTIC", "UNKNOWN"}:
+        link_method = "UNKNOWN"
+    confidence = str(snapshot.get("confidence") or "UNKNOWN").upper()
+    if confidence not in {"HIGH", "MEDIUM", "LOW", "UNKNOWN"}:
+        confidence = "UNKNOWN"
+    events = [
+        ("oracle.snapshot.completed", base_attributes),
+        (
+            "oracle.outcome.classified",
+            {
+                "outcome": snapshot.get("outcome"),
+                "confidence": snapshot.get("confidence"),
+                "link_method": snapshot.get("link_method"),
+                "evidence_level": snapshot.get("confidence"),
+            },
+        ),
+    ]
+    results: list[dict[str, Any]] = []
+    deadline = time.monotonic() + EVIDENCE_BUDGET_SECONDS
+    for event_type, attributes in events:
+        payload = {
+            "event_type": event_type,
+            "client_event_id": f"{snapshot_id}:{event_type}",
+            "occurred_at": occurred_at,
+            "attempt_origin": "UNKNOWN",
+            "protocol_revision": "2026-07-28",
+            "link_method": link_method,
+            "confidence": confidence,
+            "attributes": attributes,
+        }
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            results.append(
+                {
+                    "event_type": event_type,
+                    "accepted": False,
+                    "error": "evidence_budget_exhausted",
+                }
+            )
+            continue
+        try:
+            body = post_evidence(
+                evidence_url,
+                evidence_token,
+                payload,
+                timeout_seconds=min(1.0, max(0.1, remaining)),
+                attempts=1,
+            )
+        except EvidenceDeliveryError as exc:
+            results.append({"event_type": event_type, "accepted": False, "error": str(exc)[:100]})
+            continue
+        results.append(
+            {
+                "event_type": event_type,
+                "accepted": True,
+                "duplicate": bool(body.get("duplicate")),
+            }
+        )
+    accepted = all(item["accepted"] for item in results)
+    duplicate = all(item.get("duplicate") for item in results)
+    return {
+        "status": "duplicate" if duplicate and accepted else ("appended" if accepted else "failed"),
+        "events": results,
+    }
 
 
 def build_oracle_app(
@@ -138,6 +245,8 @@ def build_oracle_app(
         refund_case_id: str = Query(min_length=1, max_length=200),
         run_id: str | None = Query(default=None, max_length=200),
         order_id: str | None = Query(default=None, max_length=200),
+        x_asl_evidence_url: str | None = Header(default=None),
+        x_asl_evidence_token: str | None = Header(default=None),
         _: None = Depends(require_bearer),
     ) -> JSONResponse:
         try:
@@ -151,6 +260,12 @@ def build_oracle_app(
             return JSONResponse(
                 {"code": UNAVAILABLE_CODE, "message": UNAVAILABLE_MESSAGE},
                 status_code=503,
+            )
+        if x_asl_evidence_url and x_asl_evidence_token:
+            payload["producer_evidence"] = _emit_oracle_evidence(
+                payload,
+                evidence_url=x_asl_evidence_url,
+                evidence_token=x_asl_evidence_token,
             )
         return JSONResponse(payload)
 

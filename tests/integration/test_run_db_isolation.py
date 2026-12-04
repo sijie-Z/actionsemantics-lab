@@ -133,3 +133,10 @@ def test_per_run_database_clone_is_isolated(
         assert cur.fetchone() == (1,)
     primary_oracle = OracleReader().snapshot("CASE-G1-001", order_id="ORDER-G1-001")
     assert primary_oracle["effect_count"] == 0
+
+    # Regression: the payment sweeper must find isolated run databases even
+    # though the query is parameterized. psycopg treats a bare "%" as a
+    # placeholder marker, so the LIKE pattern must escape it as "%%".
+    from services.payment_simulator.app import _candidate_database_urls
+
+    assert run_payment_url in _candidate_database_urls()

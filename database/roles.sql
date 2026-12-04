@@ -104,7 +104,8 @@ GRANT SELECT, INSERT, UPDATE ON
     control.attempts,
     control.mcp_requests,
     control.server_executions,
-    control.fault_executions
+    control.fault_executions,
+    control.component_capabilities
 TO asl_control_rw;
 -- Immutable or append-only records: SELECT + INSERT only.
 GRANT SELECT, INSERT ON
@@ -138,8 +139,15 @@ GRANT SELECT ON provider.payment_authorizations TO asl_payment_writer;
 GRANT SELECT, INSERT, UPDATE ON provider.refund_jobs, provider.idempotency_records TO asl_payment_writer;
 -- The authoritative business effect ledger is append-only for the runtime role.
 GRANT SELECT, INSERT ON provider.refund_effects TO asl_payment_writer;
--- Current reference schemas use UUID defaults and define no sequences. Payment Simulator
--- receives no sequence privileges; future sequence access must be granted per exact object.
+-- Durable outbox and per-run channel configuration. The outbox sequence is the
+-- only provider sequence the simulator may advance.
+GRANT SELECT, INSERT, UPDATE ON
+    provider.evidence_channels,
+    provider.evidence_outbox
+TO asl_payment_writer;
+GRANT USAGE, SELECT ON SEQUENCE provider.evidence_outbox_id_seq TO asl_payment_writer;
+-- Current reference schemas use UUID defaults otherwise. Payment Simulator
+-- receives no blanket sequence privileges; future sequence access must be granted per exact object.
 GRANT SELECT, INSERT, UPDATE ON business.refund_read_model TO asl_payment_writer;
 ALTER DEFAULT PRIVILEGES IN SCHEMA provider REVOKE ALL ON TABLES FROM asl_payment_writer;
 ALTER DEFAULT PRIVILEGES IN SCHEMA provider REVOKE ALL ON SEQUENCES FROM asl_payment_writer;
