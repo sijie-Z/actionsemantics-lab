@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Run database retention CLI: dry-run by default, explicit `--apply`, terminal-
+  run/age/template checks and per-database error reporting.
 - Optional separate provider PostgreSQL instance overlay: provider jobs/effects
   and read model move off the control/business instance; Oracle splits its
   connections and Compose real-stack runs the two-instance topology.

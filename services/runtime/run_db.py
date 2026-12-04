@@ -32,11 +32,18 @@ def profile_enabled() -> bool:
     return os.environ.get("ASL_RUN_DB_PROFILE", "shared").strip().lower() == RUN_DB_PROFILE
 
 
-def run_database_name(run_id: str | None) -> str | None:
-    """Return the isolated database name only for a real UUID run id."""
-    if not profile_enabled() or not run_id or not RUN_ID_RE.match(run_id):
+def database_name_for_run(run_id: str | None) -> str | None:
+    """Return the deterministic database name for a UUID run id."""
+    if not run_id or not RUN_ID_RE.match(run_id):
         return None
     return RUN_DB_PREFIX + run_id.replace("-", "").lower()
+
+
+def run_database_name(run_id: str | None) -> str | None:
+    """Return the isolated database name only when the profile is enabled."""
+    if not profile_enabled():
+        return None
+    return database_name_for_run(run_id)
 
 
 def url_for_database(base_url: str, database: str | None) -> str:
@@ -77,7 +84,7 @@ def _provider_postgres_admin_url() -> str:
 
 
 def _create_database_at(run_id: str, admin_url: str) -> str:
-    database = run_database_name(run_id)
+    database = database_name_for_run(run_id)
     if database is None:
         raise ValueError("run database isolation is disabled or run id is invalid")
     with psycopg.connect(admin_url, autocommit=True) as conn, conn.cursor() as cur:
