@@ -789,6 +789,8 @@ def build_app(
                 source = render_pytest(repo, run_id)
             except KeyError as exc:
                 raise HTTPException(404, "run, scenario or contract not found") from exc
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
             return Response(
                 source,
                 media_type="text/x-python",

@@ -502,7 +502,7 @@ async def execute_scripted_refund(
                     run_id=run_id,
                     order_id=initial_state["order_id"],
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001 - preserve the original run error
                 final = None
             if final is not None:
                 store.record_snapshot(

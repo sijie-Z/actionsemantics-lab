@@ -27,6 +27,13 @@ PATTERNS = [
 
 SKIP_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".zip", ".whl"}
 MAX_BYTES = 2 * 1024 * 1024
+PLACEHOLDER = re.compile(
+    r"(?i)(local-only|change-me|generate-a|replace-with|example|dummy|placeholder|test-|not-real|hunter2|repeat\(|\{[A-Za-z_]+\}|process\.env)"
+)
+PROJECT_SECRET = re.compile(
+    r"(?i)(ASL_[A-Z0-9_]*(?:TOKEN|SECRET)|PAYMENT_IDEMPOTENCY_HMAC_SECRET|POSTGRES_PASSWORD)\s*=\s*([^\s#]+)"
+)
+DB_URL = re.compile(r"postgresql(?:\+psycopg)?://[^:\s]+:([^@\s]+)@")
 
 
 def tracked_files() -> list[Path]:
@@ -41,14 +48,17 @@ def tracked_files() -> list[Path]:
 
 def main() -> int:
     findings: list[str] = []
+    skipped: list[str] = []
     for path in tracked_files():
         if path.suffix.lower() in SKIP_SUFFIXES or not path.is_file():
             continue
         if path.stat().st_size > MAX_BYTES:
+            skipped.append(f"{path.relative_to(ROOT)} (too large)")
             continue
         try:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
+            skipped.append(f"{path.relative_to(ROOT)} (non-UTF-8/unreadable)")
             continue
         for line_number, line in enumerate(text.splitlines(), 1):
             for name, pattern in PATTERNS:
@@ -58,12 +68,31 @@ def main() -> int:
                         f"{path.relative_to(ROOT)}:{line_number}: {name} "
                         f"(redacted, length={len(match.group(0))})"
                     )
+            assignment = PROJECT_SECRET.search(line)
+            if assignment and not PLACEHOLDER.search(assignment.group(2)):
+                findings.append(
+                    f"{path.relative_to(ROOT)}:{line_number}: project_secret_assignment "
+                    "(redacted)"
+                )
+            db_url = DB_URL.search(line)
+            if db_url and not PLACEHOLDER.search(db_url.group(1)):
+                findings.append(
+                    f"{path.relative_to(ROOT)}:{line_number}: database_url_password "
+                    "(redacted)"
+                )
+    if skipped:
+        print("Secret scan skipped:")
+        for item in skipped:
+            print(f"  {item}")
     if findings:
         print("Potential secrets found:")
         for finding in findings:
             print(f"  {finding}")
         return 1
-    print(f"Secret scan passed: {len(tracked_files())} tracked files, no high-confidence patterns")
+    print(
+        f"Secret scan passed: {len(tracked_files())} tracked files, "
+        "no high-confidence patterns"
+    )
     return 0
 
 

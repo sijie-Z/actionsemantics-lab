@@ -22,6 +22,8 @@ def render_pytest(repo: Repository, run_id: str) -> str:
     if scenario is None:
         raise KeyError(run["scenario_id"])
     doc = scenario["scenario"]
+    if doc.get("fault_plan"):
+        raise ValueError("Pytest export currently supports single-call no-fault scenarios only")
     initial = doc["initial_state"]
     expected_count = int(
         (doc.get("expected_contract") or {}).get("expected_effect_count_for_this_arm", 1)
