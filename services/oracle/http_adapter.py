@@ -29,6 +29,7 @@ from services.oracle.base import (
     validate_snapshot_payload,
     with_snapshot_hash,
 )
+from services.oracle.evidence import get_oracle_evidence_channel
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +144,10 @@ class HttpOracleAdapter:
         headers = {"Accept": "application/json"}
         if self._token:
             headers["Authorization"] = f"Bearer {self._token}"
+        evidence_channel = get_oracle_evidence_channel()
+        if evidence_channel is not None:
+            headers["x-asl-evidence-url"] = evidence_channel[0]
+            headers["x-asl-evidence-token"] = evidence_channel[1]
         try:
             with httpx2.Client(
                 timeout=self._timeout,
@@ -297,6 +302,9 @@ class HttpOracleAdapter:
             else None,
             "visibility": payload.get("visibility")
             if isinstance(payload.get("visibility"), dict)
+            else None,
+            "producer_evidence": payload.get("producer_evidence")
+            if isinstance(payload.get("producer_evidence"), dict)
             else None,
             "adapter": HttpOracleAdapter.adapter_name,
         }

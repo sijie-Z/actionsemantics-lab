@@ -11,6 +11,7 @@ import secrets
 import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -41,7 +42,17 @@ from services.faults.compiler import (
     compile_fault_plan,
 )
 from services.faults.scheduler import DeterministicScheduler
+from services.oracle.evidence import (
+    reset_oracle_evidence_channel,
+    set_oracle_evidence_channel,
+)
 from services.proxy.app import build_proxy_app
+from services.runtime.component_evidence import (
+    capability_ttl_seconds,
+    env_flag,
+    hash_component_token,
+    mint_component_token,
+)
 from services.runtime.run_db import (
     create_provider_run_database,
     create_run_database,
@@ -85,6 +96,101 @@ DEFAULT_FAULT_DRY_RUN_EVENTS: tuple[str, ...] = (
     "proxy.response.completed",
     "run.finalized",
 )
+
+# Producer ownership is fixed by event type; a producer token can never append
+# another producer's event type. `custom.*` aliases remain accepted for
+# compatibility with earlier clients, but new emitters use the canonical names.
+COMPONENT_EVENT_SOURCES: dict[str, str] = {
+    "server.execution.accepted": "mcp_server",
+    "server.execution.cancel_observed": "mcp_server",
+    "server.downstream.accepted": "mcp_server",
+    "custom.server.downstream.rejected": "mcp_server",
+    "server.response.started": "mcp_server",
+    "read_model.query.completed": "mcp_server",
+    "provider.effect.accepted": "payment_simulator",
+    "provider.effect.rejected": "payment_simulator",
+    "provider.effect.committed": "payment_simulator",
+    "custom.provider.effect.accepted": "payment_simulator",
+    "custom.provider.effect.rejected": "payment_simulator",
+    "provider.job.cancelled_before_commit": "payment_simulator",
+    "read_model.effect.visible": "payment_simulator",
+    "server.commit.started": "payment_simulator",
+    "server.commit.completed": "payment_simulator",
+    "oracle.snapshot.completed": "oracle",
+    "oracle.outcome.classified": "oracle",
+}
+COMPONENT_PRODUCERS = ("mcp_server", "payment_simulator", "oracle")
+ALLOWED_EVENT_LINK_METHODS = {"EXPLICIT", "CONTRACT", "HEURISTIC", "UNKNOWN"}
+ALLOWED_EVENT_CONFIDENCES = {"HIGH", "MEDIUM", "LOW", "UNKNOWN"}
+ALLOWED_ATTEMPT_ORIGINS = {
+    "AGENT",
+    "CLIENT_SDK",
+    "PROXY_FAULT",
+    "TEST_DRIVER",
+    "OPERATOR",
+    "UNKNOWN",
+}
+
+
+def _component_evidence_url(base_url: str, run_id: str) -> str:
+    return f"{base_url.rstrip('/')}/internal/run-events/{run_id}"
+
+
+def _issue_component_capabilities(
+    store: RunStore,
+    run_id: str,
+    *,
+    base_url: str,
+) -> dict[str, str]:
+    """Mint one durable capability per producer and return the plaintext tokens.
+
+    Only hashes are persisted. The provider token is handed directly to the
+    Payment Simulator by the control plane; it is never placed in an MCP tool
+    argument where the target server could read or replay it.
+    """
+    tokens = {producer: mint_component_token() for producer in COMPONENT_PRODUCERS}
+    expires_at = datetime.now(UTC) + timedelta(seconds=capability_ttl_seconds())
+    for producer, token in tokens.items():
+        store.create_component_capability(
+            run_id,
+            producer=producer,
+            token_hash=hash_component_token(token),
+            expires_at=expires_at,
+        )
+    return {
+        "url": _component_evidence_url(base_url, run_id),
+        "token": tokens["mcp_server"],
+        "oracle_token": tokens["oracle"],
+        "payment_token": tokens["payment_simulator"],
+    }
+
+
+def _register_payment_evidence_channel(
+    run_id: str,
+    *,
+    evidence_url: str,
+    token: str,
+) -> None:
+    """Install a durable provider evidence channel before a run starts.
+
+    The channel lives in the provider database so detached commits and restart
+    recovery can deliver evidence after the original request context is gone.
+    """
+    base_url = os.environ.get("PAYMENT_SIM_BASE_URL", "").rstrip("/")
+    if not base_url:
+        raise RuntimeError("PAYMENT_SIM_BASE_URL is required for component evidence")
+    with httpx2.Client(timeout=5.0) as client:
+        headers = {}
+        internal_token = os.environ.get("ASL_PAYMENT_EVIDENCE_TOKEN", "").strip()
+        if internal_token:
+            headers["x-asl-internal-token"] = internal_token
+        response = client.put(
+            f"{base_url}/internal/runs/{run_id}/evidence",
+            headers=headers,
+            json={"evidence_url": evidence_url, "token": token},
+        )
+    if response.status_code >= 400:
+        raise RuntimeError(f"payment evidence channel registration failed: {response.status_code}")
 
 
 class ProjectCreate(BaseModel):
@@ -266,7 +372,6 @@ def build_app(
         lifespan=lifespan,
     )
     run_proxies: dict[str, dict[str, Any]] = {}
-    component_tokens: dict[str, dict[str, str]] = {}
     proxy_store = RunStore()
 
     @app.middleware("http")
@@ -348,9 +453,19 @@ def build_app(
 
     @app.post("/internal/run-events/{run_id}")
     async def internal_run_event(run_id: str, request: Request) -> JSONResponse:
-        """Append component-originated evidence with a per-run capability."""
-        expected_tokens = component_tokens.get(run_id)
+        """Append producer-originated evidence with a run-scoped capability.
+
+        The event type selects the producer; the producer token it accompanies
+        must match that producer. A producer-supplied ``client_event_id`` makes
+        retries idempotent. ``occurred_at`` is preserved as producer time.
+        """
+        try:
+            run_uuid = str(uuid.UUID(run_id))
+        except ValueError as exc:
+            raise HTTPException(422, "invalid run id") from exc
         supplied = request.headers.get("x-asl-component-token", "")
+        if not supplied:
+            raise HTTPException(403, "invalid component evidence capability")
         try:
             body = await request.json()
         except Exception as exc:
@@ -358,45 +473,153 @@ def build_app(
         if not isinstance(body, dict):
             raise HTTPException(422, "invalid component evidence payload")
         event_type = str(body.get("event_type") or "")
-        allowed_sources = {
-            "server.downstream.accepted": "mcp_server",
-            "custom.server.downstream.rejected": "mcp_server",
-            "provider.effect.committed": "payment_simulator",
-            "custom.provider.effect.accepted": "payment_simulator",
-            "custom.provider.effect.rejected": "payment_simulator",
-        }
-        source = allowed_sources.get(event_type)
+        source = COMPONENT_EVENT_SOURCES.get(event_type)
         if source is None:
             raise HTTPException(422, "unsupported component evidence event")
-        expected = (expected_tokens or {}).get(source)
-        if expected is None or not hmac.compare_digest(
-            supplied.encode("utf-8"), expected.encode("utf-8")
-        ):
+        store = RunStore()
+        try:
+            authorised = store.validate_component_capability(run_uuid, source, supplied)
+        except Exception as exc:
+            logger.warning(
+                "component capability lookup failed for %s: %s", run_uuid, type(exc).__name__
+            )
+            raise HTTPException(503, "component evidence unavailable") from exc
+        if not authorised:
             raise HTTPException(403, "invalid component evidence capability")
+
         attributes = body.get("attributes")
         if attributes is not None and not isinstance(attributes, dict):
             raise HTTPException(422, "attributes must be an object")
+        client_event_id = body.get("client_event_id")
+        if client_event_id is not None:
+            if not isinstance(client_event_id, str) or not client_event_id.strip():
+                raise HTTPException(422, "client_event_id must be a non-empty string")
+            client_event_id = client_event_id.strip()[:200]
+
+        occurred_at: datetime | None = None
+        raw_occurred_at = body.get("occurred_at")
+        if raw_occurred_at is not None:
+            if not isinstance(raw_occurred_at, str):
+                raise HTTPException(422, "occurred_at must be an ISO-8601 string")
+            try:
+                occurred_at = datetime.fromisoformat(raw_occurred_at)
+            except ValueError as exc:
+                raise HTTPException(422, "occurred_at must be an ISO-8601 string") from exc
+            if occurred_at.tzinfo is None:
+                raise HTTPException(422, "occurred_at must include a timezone")
+
+        def _optional_uuid(value: Any, field: str) -> str | None:
+            if value is None:
+                return None
+            try:
+                return str(uuid.UUID(str(value)))
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(422, f"{field} must be a UUID") from exc
+
+        attempt_id = _optional_uuid(body.get("attempt_id"), "attempt_id")
+        request_record_id = _optional_uuid(
+            body.get("mcp_request_record_id"), "mcp_request_record_id"
+        )
+        server_execution_id = _optional_uuid(body.get("server_execution_id"), "server_execution_id")
+        effect_id = _optional_uuid(body.get("effect_id"), "effect_id")
+        linkage_attributes: dict[str, Any] = {}
+        if request_record_id is not None:
+            try:
+                request_known = store.mcp_request_exists(run_uuid, request_record_id)
+            except Exception as exc:
+                logger.warning(
+                    "component linkage lookup failed for %s: %s",
+                    run_uuid,
+                    type(exc).__name__,
+                )
+                raise HTTPException(503, "component evidence unavailable") from exc
+            if not request_known:
+                # Producer evidence is more important than a stale linkage ID;
+                # keep the event and record that the link could not be applied.
+                linkage_attributes["unlinked_mcp_request_record_id"] = request_record_id
+                request_record_id = None
+        logical_action_id = body.get("logical_action_id")
+        if logical_action_id is not None:
+            if not isinstance(logical_action_id, str) or not logical_action_id.strip():
+                raise HTTPException(422, "logical_action_id must be a non-empty string")
+            logical_action_id = logical_action_id.strip()
+            try:
+                action_known = store.logical_action_exists(run_uuid, logical_action_id)
+            except Exception as exc:
+                logger.warning(
+                    "component action linkage lookup failed for %s: %s",
+                    run_uuid,
+                    type(exc).__name__,
+                )
+                raise HTTPException(503, "component evidence unavailable") from exc
+            if not action_known:
+                linkage_attributes["unlinked_logical_action_id"] = logical_action_id
+                logical_action_id = None
+        if attempt_id is not None:
+            try:
+                attempt_known = store.attempt_exists(run_uuid, attempt_id)
+            except Exception as exc:
+                logger.warning(
+                    "component attempt linkage lookup failed for %s: %s",
+                    run_uuid,
+                    type(exc).__name__,
+                )
+                raise HTTPException(503, "component evidence unavailable") from exc
+            if not attempt_known:
+                linkage_attributes["unlinked_attempt_id"] = attempt_id
+                attempt_id = None
+        jsonrpc_request_id = body.get("jsonrpc_request_id")
+        if jsonrpc_request_id is not None and (
+            isinstance(jsonrpc_request_id, bool) or not isinstance(jsonrpc_request_id, (str, int))
+        ):
+            raise HTTPException(422, "jsonrpc_request_id must be a string or number")
+
+        attempt_origin = str(body.get("attempt_origin") or "UNKNOWN")
+        if attempt_origin not in ALLOWED_ATTEMPT_ORIGINS:
+            raise HTTPException(422, "invalid attempt_origin")
+        has_link = bool(attempt_id or request_record_id)
+        link_method = str(body.get("link_method") or ("EXPLICIT" if has_link else "UNKNOWN"))
+        if link_method not in ALLOWED_EVENT_LINK_METHODS:
+            raise HTTPException(422, "invalid link_method")
+        confidence = str(body.get("confidence") or ("HIGH" if has_link else "MEDIUM"))
+        if confidence not in ALLOWED_EVENT_CONFIDENCES:
+            raise HTTPException(422, "invalid confidence")
         try:
-            RunStore().append_event(
-                run_id,
+            appended = store.append_component_event(
+                run_uuid,
                 event_type=event_type,
                 source_component=source,
-                attempt_origin=str(body.get("attempt_origin") or "AGENT"),
-                link_method="EXPLICIT",
-                confidence="HIGH",
-                logical_action_id=body.get("logical_action_id"),
-                attempt_id=body.get("attempt_id"),
-                mcp_request_record_id=body.get("mcp_request_record_id"),
-                jsonrpc_request_id=body.get("jsonrpc_request_id"),
+                client_event_id=client_event_id,
+                occurred_at=occurred_at,
+                attempt_origin=attempt_origin,
+                link_method=link_method,
+                confidence=confidence,
+                logical_action_id=logical_action_id,
+                attempt_id=attempt_id,
+                mcp_request_record_id=request_record_id,
+                jsonrpc_request_id=jsonrpc_request_id,
+                server_execution_id=server_execution_id,
+                effect_id=effect_id,
                 protocol_revision=str(body.get("protocol_revision") or "2026-07-28"),
-                attributes={**(attributes or {}), "provenance": "component_reported"},
+                attributes={
+                    **(attributes or {}),
+                    **linkage_attributes,
+                    "provenance": "component_reported",
+                },
             )
         except Exception as exc:
             logger.warning(
-                "component evidence append failed for %s: %s", run_id, type(exc).__name__
+                "component evidence append failed for %s: %s", run_uuid, type(exc).__name__
             )
             raise HTTPException(503, "component evidence unavailable") from exc
-        return JSONResponse({"accepted": True})
+        return JSONResponse(
+            {
+                "accepted": True,
+                "duplicate": bool(appended.get("duplicate")),
+                "event_id": appended["event_id"],
+                "sequence_no": appended["sequence_no"],
+            }
+        )
 
     @app.get("/api/v1/projects")
     def list_projects(_: None = Depends(require_bearer)) -> list[dict[str, Any]]:
@@ -842,20 +1065,25 @@ def build_app(
                 RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
                 raise HTTPException(503, "run database isolation is unavailable") from exc
         component_evidence: dict[str, str] | None = None
-        if os.environ.get("ASL_COMPONENT_EVIDENCE", "false").lower() == "true":
-            component_token = secrets.token_urlsafe(32)
-            payment_token = secrets.token_urlsafe(32)
-            component_tokens[run["run_id"]] = {
-                "mcp_server": component_token,
-                "payment_simulator": payment_token,
-            }
+        if env_flag("ASL_COMPONENT_EVIDENCE"):
             component_base = (
                 os.environ.get("ASL_COMPONENT_EVIDENCE_BASE_URL") or str(request.base_url)
             ).rstrip("/")
+            try:
+                issued = _issue_component_capabilities(
+                    RunStore(), run["run_id"], base_url=component_base
+                )
+                _register_payment_evidence_channel(
+                    run["run_id"],
+                    evidence_url=issued["url"],
+                    token=issued["payment_token"],
+                )
+            except Exception as exc:
+                logger.exception("failed to establish component evidence for %s", run["run_id"])
+                RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
+                raise HTTPException(503, "component evidence channel is unavailable") from exc
             component_evidence = {
-                "url": f"{component_base}/internal/run-events/{run['run_id']}",
-                "token": component_token,
-                "payment_token": payment_token,
+                key: value for key, value in issued.items() if key != "payment_token"
             }
         target_pin = _target_pin(target["endpoint"], target["environment_profile"])
         selected_worker = runner or (
@@ -930,27 +1158,34 @@ def build_app(
                 assert endpoint_host is not None
                 pinned_host = endpoint_host
             with pin_dns(pinned_host, pinned_addresses):
-                async with asyncio.timeout(max_duration_seconds):
-                    await worker(
-                        store,
-                        run_id=run_id,
-                        mcp_url=endpoint,
-                        initial_state=initial_state,
-                        expected_effect_count=expected_effect_count,
-                        idempotency_key=idempotency_key,
-                        attempts=attempts,
-                        attempt_origin=attempt_origin,
-                        same_idempotency_key=same_idempotency_key,
-                        parent_attempt_links=parent_attempt_links,
-                        concurrent=concurrent,
-                        crash_after_backend_success=crash_after_backend_success,
-                        protocol_profile=protocol_profile,
-                        fault_plan=fault_plan,
-                        proxy_fault=proxy_fault,
-                        component_evidence=component_evidence,
-                        observation=observation,
-                        cost_budget_usd=cost_budget_usd,
-                    )
+                evidence_channel = set_oracle_evidence_channel(
+                    component_evidence.get("url") if component_evidence else None,
+                    component_evidence.get("oracle_token") if component_evidence else None,
+                )
+                try:
+                    async with asyncio.timeout(max_duration_seconds):
+                        await worker(
+                            store,
+                            run_id=run_id,
+                            mcp_url=endpoint,
+                            initial_state=initial_state,
+                            expected_effect_count=expected_effect_count,
+                            idempotency_key=idempotency_key,
+                            attempts=attempts,
+                            attempt_origin=attempt_origin,
+                            same_idempotency_key=same_idempotency_key,
+                            parent_attempt_links=parent_attempt_links,
+                            concurrent=concurrent,
+                            crash_after_backend_success=crash_after_backend_success,
+                            protocol_profile=protocol_profile,
+                            fault_plan=fault_plan,
+                            proxy_fault=proxy_fault,
+                            component_evidence=component_evidence,
+                            observation=observation,
+                            cost_budget_usd=cost_budget_usd,
+                        )
+                finally:
+                    reset_oracle_evidence_channel(evidence_channel)
             # The worker's count/amount verdict is not the full contract
             # verdict. Recompute once from recorded evidence and persist the
             # contract result when it disagrees, leaving a correction event.
@@ -998,7 +1233,6 @@ def build_app(
             store.finalize_run(run_id, state="ERROR", result="ERROR")
         finally:
             run_proxies.pop(run_id, None)
-            component_tokens.pop(run_id, None)
 
     @app.get("/api/v1/runs/{run_id}")
     def get_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
@@ -1250,20 +1484,25 @@ def build_app(
                     url=url_for_database(provider_sandbox_url, created_database),
                 )
         component_evidence: dict[str, str] | None = None
-        if os.environ.get("ASL_COMPONENT_EVIDENCE", "false").lower() == "true":
-            component_token = secrets.token_urlsafe(32)
-            payment_token = secrets.token_urlsafe(32)
-            component_tokens[replay["run_id"]] = {
-                "mcp_server": component_token,
-                "payment_simulator": payment_token,
-            }
+        if env_flag("ASL_COMPONENT_EVIDENCE"):
             component_base = (
                 os.environ.get("ASL_COMPONENT_EVIDENCE_BASE_URL") or str(request.base_url)
             ).rstrip("/")
+            try:
+                issued = _issue_component_capabilities(
+                    RunStore(), replay["run_id"], base_url=component_base
+                )
+                _register_payment_evidence_channel(
+                    replay["run_id"],
+                    evidence_url=issued["url"],
+                    token=issued["payment_token"],
+                )
+            except Exception as exc:
+                logger.exception("failed to establish component evidence for %s", replay["run_id"])
+                RunStore().finalize_run(replay["run_id"], state="ERROR", result="ERROR")
+                raise HTTPException(503, "component evidence channel is unavailable") from exc
             component_evidence = {
-                "url": f"{component_base}/internal/run-events/{replay['run_id']}",
-                "token": component_token,
-                "payment_token": payment_token,
+                key: value for key, value in issued.items() if key != "payment_token"
             }
         target_pin = _target_pin(target["endpoint"], target["environment_profile"])
         replay_worker = runner or (

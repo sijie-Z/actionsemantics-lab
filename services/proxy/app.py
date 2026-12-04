@@ -247,7 +247,6 @@ def build_proxy_app(
         body = await request.body()
         METRICS["request_received"] += 1
         METRICS["request_body_sha256"] = hashlib.sha256(body).hexdigest()
-        EVENTS.append("proxy.request.received")
 
         body_doc: dict[str, Any] = {}
         if body:
@@ -265,9 +264,8 @@ def build_proxy_app(
                 require_modern=protocol_profile in {MODERN_VERSION, MODERN_PROFILE},
             )
             if not valid:
-                EVENTS.append("proxy.header_body.mismatch")
+                emit("proxy.header_body.mismatch", reason=reason or "HeaderMismatch")
                 return _jsonrpc_error(body_doc.get("id"), -32020, reason or "HeaderMismatch")
-        EVENTS.append("proxy.headers.validated")
         params = body_doc.get("params")
         tool_name = (
             params.get("name")
@@ -310,7 +308,7 @@ def build_proxy_app(
         )
         METRICS["upstream_body_sha256"] = hashlib.sha256(upstream_request.content).hexdigest()
         METRICS["upstream_started"] += 1
-        EVENTS.append("proxy.upstream.request.started")
+        emit("proxy.upstream.request.started", method=body_doc.get("method"), tool_name=tool_name)
         try:
             upstream = await client.send(upstream_request, stream=True)
         except BaseException:
@@ -396,7 +394,7 @@ def build_proxy_app(
                 async for chunk in upstream.aiter_raw():
                     if METRICS["first_byte"] is None:
                         METRICS["first_byte"] = time.monotonic()
-                        EVENTS.append("proxy.response.first_byte")
+                        emit("proxy.response.first_byte", http_status=upstream.status_code)
                     yield chunk
                 METRICS["completed"] = time.monotonic()
                 emit("proxy.response.completed", http_status=upstream.status_code)

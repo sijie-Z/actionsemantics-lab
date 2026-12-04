@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- P0 correctness batch 3: producer evidence is now durable and
+  producer-owned on the reference path. Run-scoped capabilities are hashed and
+  stored with expiry; ingest accepts the full Server/Backend/Oracle event set
+  and deduplicates producer retries by `client_event_id`. The Payment Simulator
+  writes accepted/committed/cancelled/read-model events into a transactional
+  outbox and delivers them at least once, including restart recovery. The MCP
+  server emits execution/downstream/response/cancellation events, the Oracle
+  service emits snapshot/outcome events, and the provider token is no longer
+  passed through MCP. Provider channel registration fails closed without an
+  internal token and accepts only the exact run ingest path; the target-held
+  MCP capability is rejected 60s after finalization. Outbox delivery no longer
+  abandons rows after 50 attempts, and restart recovery preserves the
+  scenario's disabled/delayed read-model setting. Worker fallbacks are
+  attempt-scoped and report
+  `custom.evidence.producer_missing` instead of silently fabricating a commit.
 - P0 correctness batch 2: one fault compiler now owns vocabulary, layer/trigger
   rules, max_fires, attempt targeting, combinations and proxy/worker routing for
   run creation, replay and dry-run; dry-run reports executable status and

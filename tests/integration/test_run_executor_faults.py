@@ -792,9 +792,52 @@ async def test_component_evidence_originates_from_mcp(
         assert run["state"] == "COMPLETED"
         assert run["result"] == "PASS"
         events = await _events(client, run["run_id"])
+        required = {
+            "server.execution.accepted",
+            "server.downstream.accepted",
+            "server.response.started",
+            "provider.effect.accepted",
+            "provider.effect.committed",
+            "read_model.effect.visible",
+            "oracle.snapshot.completed",
+            "oracle.outcome.classified",
+        }
+        for _ in range(50):
+            if required.issubset({event["event_type"] for event in events}):
+                break
+            await asyncio.sleep(0.1)
+            events = await _events(client, run["run_id"])
+
     accepted = [event for event in events if event["event_type"] == "server.downstream.accepted"]
     assert len(accepted) == 1
     assert accepted[0]["attributes"]["provenance"] == "component_reported"
+    assert accepted[0]["source_component"] == "mcp_server"
     committed = [event for event in events if event["event_type"] == "provider.effect.committed"]
     assert len(committed) == 1
     assert committed[0]["attributes"]["provenance"] == "component_reported"
+    assert committed[0]["source_component"] == "payment_simulator"
+    provider_accepted = [
+        event for event in events if event["event_type"] == "provider.effect.accepted"
+    ]
+    assert len(provider_accepted) == 1
+    assert provider_accepted[0]["attributes"]["provenance"] == "component_reported"
+    execution = [event for event in events if event["event_type"] == "server.execution.accepted"]
+    assert len(execution) == 1
+    assert execution[0]["attributes"]["provenance"] == "component_reported"
+    response_started = [
+        event for event in events if event["event_type"] == "server.response.started"
+    ]
+    assert len(response_started) == 1
+    oracle_snapshots = [
+        event for event in events if event["event_type"] == "oracle.snapshot.completed"
+    ]
+    assert len(oracle_snapshots) >= 2
+    assert all(event["source_component"] == "oracle" for event in oracle_snapshots)
+    oracle_outcomes = [
+        event for event in events if event["event_type"] == "oracle.outcome.classified"
+    ]
+    assert len(oracle_outcomes) >= 2
+    read_model = [event for event in events if event["event_type"] == "read_model.effect.visible"]
+    assert len(read_model) == 1
+    assert read_model[0]["attributes"]["authoritative"] is False
+    assert "custom.evidence.producer_missing" not in {event["event_type"] for event in events}

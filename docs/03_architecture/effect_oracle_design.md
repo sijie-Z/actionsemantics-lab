@@ -170,7 +170,13 @@ URL 策略：
 GET {ASL_ORACLE_HTTP_URL}/snapshot?refund_case_id=<refund_case_id>&run_id=<run_id>&order_id=<order_id>
 Accept: application/json
 Authorization: Bearer <token>    # 仅在配置 token 时
+x-asl-evidence-url: <control evidence URL>       # component mode only
+x-asl-evidence-token: <run-scoped oracle token>  # component mode only
 ```
+
+Producer evidence（Batch 3）：当请求携带 run 级 evidence URL/token 时，Oracle 服务在完成 scoped query 后追加 `oracle.snapshot.completed` 与 `oracle.outcome.classified`，并在响应中返回 `producer_evidence`（`appended`/`duplicate`/`failed` + 事件列表）。这两个事件由执行查询的组件产生：Compose 中是 Oracle 服务；`postgres` 模式下由 worker 内的 `OracleEvidenceAdapter` 包装器产生。证据投递失败不会把有效快照变成错误，也不会更改 `outcome`。
+
+证据 token 只授权 control event append，不授予任何数据库写权限；Oracle DB role 仍是 SELECT-only。token 不进入快照、日志或错误文本。HTTP adapter 通过 `services/oracle/evidence.py` 的 contextvar 读取 channel 并只作为请求头发送，避免把 token 写进 URL。
 
 响应契约（JSON object）：
 

@@ -87,6 +87,7 @@ def _reset_database() -> None:
 def _truncate_and_seed() -> None:
     _run_sql(
         "TRUNCATE business.refund_read_model, business.refund_cases, business.orders, "
+        "provider.evidence_outbox, provider.evidence_channels, "
         "provider.refund_effects, provider.refund_jobs, provider.idempotency_records, "
         "provider.payment_authorizations RESTART IDENTITY CASCADE;"
     )
@@ -116,6 +117,7 @@ def gate1_services(gate1_database: None) -> Iterator[dict[str, Any]]:
         "PAYMENT_IDEMPOTENCY_HMAC_SECRET",
         "local-only-replace-with-32-random-bytes",
     )
+    os.environ["ASL_PAYMENT_EVIDENCE_TOKEN"] = "test-payment-evidence-token"
 
     payment: RunningAsgiApp = start_asgi_app(payment_app)
     os.environ["PAYMENT_SIM_BASE_URL"] = payment.base_url

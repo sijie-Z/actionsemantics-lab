@@ -162,10 +162,28 @@ CREATE TABLE IF NOT EXISTS control.run_events (
     link_method TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (link_method IN ('EXPLICIT','CONTRACT','HEURISTIC','UNKNOWN')),
     confidence TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (confidence IN ('HIGH','MEDIUM','LOW','UNKNOWN')),
     redacted BOOLEAN NOT NULL DEFAULT TRUE,
+    client_event_id TEXT,
     attributes JSONB NOT NULL DEFAULT '{}'::jsonb,
     UNIQUE (run_id, sequence_no)
 );
 CREATE INDEX IF NOT EXISTS ix_run_events_action ON control.run_events(logical_action_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_run_events_client_event
+    ON control.run_events(run_id, source_component, client_event_id)
+    WHERE client_event_id IS NOT NULL;
+
+-- Durable, run-scoped producer capabilities. Tokens are stored only as hashes;
+-- expiry (not process memory) revokes them.
+CREATE TABLE IF NOT EXISTS control.component_capabilities (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
+    producer TEXT NOT NULL CHECK (producer IN ('mcp_server', 'payment_simulator', 'oracle')),
+    token_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    UNIQUE (run_id, producer)
+);
+CREATE INDEX IF NOT EXISTS ix_component_capabilities_expiry
+    ON control.component_capabilities(expires_at);
 
 CREATE TABLE IF NOT EXISTS control.oracle_snapshots (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -301,10 +319,44 @@ CREATE TABLE IF NOT EXISTS provider.refund_jobs (
     accepted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     scheduled_commit_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
-    completed_effect_id UUID
+    completed_effect_id UUID,
+    read_model_due_at TIMESTAMPTZ,
+    read_model_refreshed_at TIMESTAMPTZ,
+    update_read_model BOOLEAN NOT NULL DEFAULT TRUE,
+    read_model_delay_ms INTEGER NOT NULL DEFAULT 0 CHECK (read_model_delay_ms >= 0),
+    asl_attempt_id TEXT,
+    asl_mcp_request_id TEXT,
+    asl_logical_action_id TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_provider_refund_jobs_case ON provider.refund_jobs(refund_case_id, accepted_at);
 CREATE INDEX IF NOT EXISTS ix_provider_refund_job_run ON provider.refund_jobs(run_id, refund_case_id);
+CREATE INDEX IF NOT EXISTS ix_provider_refund_jobs_read_model_due
+    ON provider.refund_jobs(read_model_due_at)
+    WHERE read_model_due_at IS NOT NULL AND read_model_refreshed_at IS NULL;
+
+-- Durable evidence delivery. Rows are inserted in the same transaction as the
+-- job/effect/read-model state they describe and delivered by the outbox flusher.
+CREATE TABLE IF NOT EXISTS provider.evidence_channels (
+    run_id TEXT PRIMARY KEY,
+    evidence_url TEXT NOT NULL,
+    token TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS provider.evidence_outbox (
+    id BIGSERIAL PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    client_event_id TEXT NOT NULL,
+    occurred_at TIMESTAMPTZ NOT NULL,
+    payload JSONB NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    last_error TEXT,
+    delivered_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (run_id, client_event_id)
+);
+CREATE INDEX IF NOT EXISTS ix_evidence_outbox_pending
+    ON provider.evidence_outbox(id) WHERE delivered_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS provider.idempotency_records (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

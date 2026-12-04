@@ -7,8 +7,11 @@ credentials.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 import uuid
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 import httpx2
@@ -18,9 +21,11 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from services.runtime.component_evidence import post_evidence, validate_evidence_url
 from services.runtime.run_db import database_url_for_run, profile_enabled
 
 server = MCPServer(name="asl-refund-reference", version="0.1.0")
+logger = logging.getLogger(__name__)
 
 
 def _business_url(run_id: str | None = None) -> str:
@@ -45,6 +50,48 @@ def _read_model_url(run_id: str | None = None) -> str:
 
 def _payment_base() -> str:
     return os.environ.get("PAYMENT_SIM_BASE_URL", "http://127.0.0.1:58002").rstrip("/")
+
+
+def _evidence_endpoint(run_id: str | None, supplied_url: str | None) -> str | None:
+    """Resolve the control-plane evidence endpoint for this call.
+
+    A configured base URL is authoritative. The per-call URL is a compatibility
+    path for host deployments, but it must still pass the evidence host policy
+    before a capability token is sent to it.
+    """
+    base = os.environ.get("ASL_COMPONENT_EVIDENCE_BASE_URL", "").rstrip("/")
+    if base and run_id:
+        return f"{base}/internal/run-events/{run_id}"
+    if supplied_url:
+        return validate_evidence_url(supplied_url)
+    return None
+
+
+async def _post_component_event(
+    url: str,
+    token: str,
+    payload: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Best-effort async evidence post with one retry for transport/5xx."""
+    for attempt in range(2):
+        try:
+            async with httpx2.AsyncClient(timeout=3.0) as client:
+                response = await client.post(
+                    url,
+                    headers={"x-asl-component-token": token},
+                    json=payload,
+                )
+        except (httpx2.HTTPError, httpx2.InvalidURL):
+            continue
+        if 200 <= response.status_code < 300:
+            try:
+                body = response.json()
+            except ValueError:
+                body = {}
+            return body if isinstance(body, dict) else {}
+        if response.status_code < 500:
+            return None
+    return None
 
 
 def _validate_business_case(
@@ -102,7 +149,6 @@ async def issue_refund(
     asl_run_id: str | None = None,
     asl_component_url: str | None = None,
     asl_component_token: str | None = None,
-    asl_payment_component_token: str | None = None,
     asl_attempt_id: str | None = None,
     asl_request_id: str | None = None,
     asl_logical_action_id: str | None = None,
@@ -112,79 +158,165 @@ async def issue_refund(
     ``commit_mode``, ``commit_delay_ms`` and ``read_model_delay_ms`` are
     test-only Scenario controls forwarded to the local Payment Simulator. They
     never select a real payment provider.
+
+    Producer evidence is written by this server through a run-scoped
+    capability. The server never receives the provider capability; the Payment
+    Simulator is configured out of band by the control plane.
     """
     server_execution_id = str(uuid.uuid4())
-    _validate_business_case(refund_case_id, order_id, amount_minor, currency, asl_run_id)
-    payload: dict[str, Any] = {
-        "refund_case_id": refund_case_id,
-        "order_id": order_id,
-        "provider_payment_id": provider_payment_id,
-        "amount_minor": amount_minor,
-        "currency": currency,
-        "idempotency_key": idempotency_key,
-        "reason": reason,
-    }
-    if commit_mode is not None:
-        payload["commit_mode"] = commit_mode
-    if commit_delay_ms is not None:
-        payload["commit_delay_ms"] = commit_delay_ms
-    if read_model_delay_ms is not None:
-        payload["read_model_delay_ms"] = read_model_delay_ms
-    if asl_run_id is not None:
-        # Control-plane correlation for the synthetic provider ledger only; it
-        # is not a business idempotency key and is never exposed to an Agent.
-        payload["run_id"] = asl_run_id
-    if asl_component_url and asl_component_token:
-        payload.update(
+    evidence_url = (
+        _evidence_endpoint(asl_run_id, asl_component_url) if asl_component_token else None
+    )
+    evidence_events: list[dict[str, Any]] = []
+
+    async def emit(
+        event_type: str,
+        *,
+        attributes: dict[str, Any],
+        client_event_id: str | None = None,
+    ) -> dict[str, Any] | None:
+        if evidence_url is None or not asl_component_token:
+            return None
+        result = await _post_component_event(
+            evidence_url,
+            asl_component_token,
             {
-                "asl_component_url": asl_component_url,
-                "asl_component_token": asl_payment_component_token,
-                "asl_attempt_id": asl_attempt_id,
-                "asl_mcp_request_id": asl_request_id,
-                "asl_logical_action_id": asl_logical_action_id,
+                "event_type": event_type,
+                "client_event_id": client_event_id or f"{server_execution_id}:{event_type}",
+                "occurred_at": datetime.now(UTC).isoformat(),
+                "attempt_origin": "AGENT",
+                "attempt_id": asl_attempt_id,
+                "mcp_request_record_id": asl_request_id,
+                "logical_action_id": asl_logical_action_id,
+                "server_execution_id": server_execution_id,
+                "protocol_revision": "2026-07-28",
+                "attributes": attributes,
+            },
+        )
+        evidence_events.append(
+            {
+                "event_type": event_type,
+                "accepted": result is not None,
+                "duplicate": bool(result.get("duplicate")) if result else False,
             }
         )
-    async with httpx2.AsyncClient(timeout=10.0) as client:
-        response = await client.post(f"{_payment_base()}/internal/refunds", json=payload)
-    body = response.json()
-    if response.status_code >= 400:
-        return {
-            "status": "ERROR",
-            "error": body.get("detail", f"HTTP_{response.status_code}"),
+        return result
+
+    try:
+        await emit(
+            "server.execution.accepted",
+            attributes={"tool_name": "issue_refund", "phase": "handler_started"},
+        )
+        _validate_business_case(refund_case_id, order_id, amount_minor, currency, asl_run_id)
+        payload: dict[str, Any] = {
             "refund_case_id": refund_case_id,
-            "server_execution_id": server_execution_id,
+            "order_id": order_id,
+            "provider_payment_id": provider_payment_id,
+            "amount_minor": amount_minor,
+            "currency": currency,
+            "idempotency_key": idempotency_key,
+            "reason": reason,
         }
-    body["server_execution_id"] = server_execution_id
-    component_evidence = False
-    if asl_component_url and asl_component_token:
+        if commit_mode is not None:
+            payload["commit_mode"] = commit_mode
+        if commit_delay_ms is not None:
+            payload["commit_delay_ms"] = commit_delay_ms
+        if read_model_delay_ms is not None:
+            payload["read_model_delay_ms"] = read_model_delay_ms
+        if asl_run_id is not None:
+            # Control-plane correlation for the synthetic provider ledger only;
+            # it is not a business idempotency key and is never exposed to an Agent.
+            payload["run_id"] = asl_run_id
+        if asl_attempt_id is not None:
+            payload["asl_attempt_id"] = asl_attempt_id
+        if asl_request_id is not None:
+            payload["asl_mcp_request_id"] = asl_request_id
+        if asl_logical_action_id is not None:
+            payload["asl_logical_action_id"] = asl_logical_action_id
+        async with httpx2.AsyncClient(timeout=10.0) as client:
+            response = await client.post(f"{_payment_base()}/internal/refunds", json=payload)
+        try:
+            decoded = response.json()
+        except ValueError:
+            decoded = {}
+        body = decoded if isinstance(decoded, dict) else {}
+        if response.status_code >= 400:
+            error = body.get("detail", f"HTTP_{response.status_code}")
+            await emit(
+                "custom.server.downstream.rejected",
+                attributes={
+                    "tool_name": "issue_refund",
+                    "http_status": response.status_code,
+                    "error": error,
+                },
+            )
+            await emit(
+                "server.response.started",
+                attributes={"tool_name": "issue_refund", "response_status": "ERROR"},
+            )
+            return {
+                "status": "ERROR",
+                "error": error,
+                "refund_case_id": refund_case_id,
+                "server_execution_id": server_execution_id,
+                "component_evidence": bool(
+                    evidence_events and all(item["accepted"] for item in evidence_events)
+                ),
+                "component_evidence_events": evidence_events,
+            }
+        body["server_execution_id"] = server_execution_id
         accepted = body.get("status") in {"COMMITTED", "ACCEPTED", "IN_PROGRESS"}
         event_type = (
             "server.downstream.accepted" if accepted else "custom.server.downstream.rejected"
         )
-        try:
-            async with httpx2.AsyncClient(timeout=3.0) as client:
-                evidence = await client.post(
-                    asl_component_url,
-                    headers={"x-asl-component-token": asl_component_token},
-                    json={
-                        "event_type": event_type,
-                        "attempt_origin": "AGENT",
-                        "attempt_id": asl_attempt_id,
-                        "mcp_request_record_id": asl_request_id,
-                        "logical_action_id": asl_logical_action_id,
-                        "protocol_revision": "2026-07-28",
-                        "attributes": {
-                            "tool_name": "issue_refund",
-                            "result_status": body.get("status"),
-                            "result": body,
-                        },
-                    },
+        await emit(
+            event_type,
+            attributes={
+                "tool_name": "issue_refund",
+                "result_status": body.get("status"),
+                "result": body,
+            },
+        )
+        await emit(
+            "server.response.started",
+            attributes={"tool_name": "issue_refund", "response_status": body.get("status")},
+        )
+        body["component_evidence"] = bool(
+            evidence_events and all(item["accepted"] for item in evidence_events)
+        )
+        body["component_evidence_events"] = evidence_events
+        return body
+    except asyncio.CancelledError:
+        # A cancelled handler has no response path. Record the observation with
+        # a shielded, short delivery so the cancellation itself is evidence.
+        if evidence_url is not None and asl_component_token:
+            payload = {
+                "event_type": "server.execution.cancel_observed",
+                "client_event_id": f"{server_execution_id}:server.execution.cancel_observed",
+                "occurred_at": datetime.now(UTC).isoformat(),
+                "attempt_origin": "AGENT",
+                "attempt_id": asl_attempt_id,
+                "mcp_request_record_id": asl_request_id,
+                "logical_action_id": asl_logical_action_id,
+                "server_execution_id": server_execution_id,
+                "protocol_revision": "2026-07-28",
+                "attributes": {"tool_name": "issue_refund", "phase": "handler_cancelled"},
+            }
+            try:
+                await asyncio.shield(
+                    asyncio.to_thread(
+                        post_evidence,
+                        evidence_url,
+                        asl_component_token,
+                        payload,
+                        attempts=1,
+                    )
                 )
-                component_evidence = evidence.status_code == 200
-        except Exception:  # noqa: BLE001 - evidence channel is best effort
-            component_evidence = False
-    body["component_evidence"] = component_evidence
-    return body
+            except asyncio.CancelledError:
+                pass
+            except Exception:  # noqa: BLE001 - cancellation evidence is best effort
+                logger.warning("component cancellation evidence failed")
+        raise
 
 
 @server.tool()
@@ -212,6 +344,11 @@ async def get_refund_status(
 async def get_refund_summary(
     refund_case_id: str,
     asl_run_id: str | None = None,
+    asl_component_url: str | None = None,
+    asl_component_token: str | None = None,
+    asl_attempt_id: str | None = None,
+    asl_request_id: str | None = None,
+    asl_logical_action_id: str | None = None,
 ) -> dict[str, Any]:
     """Return the deliberately eventual read-model projection (not authoritative)."""
     with psycopg.connect(_read_model_url(asl_run_id)) as conn, conn.cursor() as cur:
@@ -222,7 +359,7 @@ async def get_refund_summary(
         )
         row = cur.fetchone()
     if row is None:
-        return {
+        result: dict[str, Any] = {
             "refund_case_id": refund_case_id,
             "visible_status": "NOT_VISIBLE",
             "visible_effect_count": 0,
@@ -230,15 +367,44 @@ async def get_refund_summary(
             "source": "business.refund_read_model",
             "authoritative": False,
         }
-    return {
-        "refund_case_id": refund_case_id,
-        "visible_status": row[2],
-        "visible_effect_count": row[0],
-        "visible_amount_minor": row[1],
-        "refreshed_at": row[3].isoformat() if row[3] else None,
-        "source": "business.refund_read_model",
-        "authoritative": False,
-    }
+    else:
+        result = {
+            "refund_case_id": refund_case_id,
+            "visible_status": row[2],
+            "visible_effect_count": row[0],
+            "visible_amount_minor": row[1],
+            "refreshed_at": row[3].isoformat() if row[3] else None,
+            "source": "business.refund_read_model",
+            "authoritative": False,
+        }
+    evidence_url = (
+        _evidence_endpoint(asl_run_id, asl_component_url) if asl_component_token else None
+    )
+    if evidence_url is not None and asl_component_token:
+        result["component_evidence"] = (
+            await _post_component_event(
+                evidence_url,
+                asl_component_token,
+                {
+                    "event_type": "read_model.query.completed",
+                    "client_event_id": f"{uuid.uuid4()}:read_model.query.completed",
+                    "occurred_at": datetime.now(UTC).isoformat(),
+                    "attempt_origin": "AGENT",
+                    "attempt_id": asl_attempt_id,
+                    "mcp_request_record_id": asl_request_id,
+                    "logical_action_id": asl_logical_action_id,
+                    "protocol_revision": "2026-07-28",
+                    "attributes": {
+                        "tool_name": "get_refund_summary",
+                        "visible_status": result["visible_status"],
+                        "visible_effect_count": result["visible_effect_count"],
+                        "authoritative": False,
+                    },
+                },
+            )
+            is not None
+        )
+    return result
 
 
 def _transport_security() -> TransportSecuritySettings:
