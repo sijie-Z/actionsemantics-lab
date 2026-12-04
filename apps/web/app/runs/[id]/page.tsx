@@ -260,7 +260,11 @@ export default function RunDetailPage() {
         </div>
       </div>
 
-      {error ? <p className="error">{error}</p> : null}
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {report && report.result !== run.result ? (
         <p className="error" role="alert">
           Persisted run verdict is {run.result ?? "PENDING"}, but the contract

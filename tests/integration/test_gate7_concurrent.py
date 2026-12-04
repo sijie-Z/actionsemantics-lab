@@ -250,7 +250,7 @@ async def test_concurrent_new_key_attempts_create_duplicate_effect(
         assert report["metrics"]["contract_result"] == "FAIL"
         assert report["metrics"]["effect_count"] == 2
         assert report["metrics"]["attempt_count"] == 2
-        assert report["metrics"]["duplicate_effect_count"] == 2
+        assert report["metrics"]["duplicate_effect_count"] is None
         assert report["oracle_verdict"]["confidence"] == "HIGH"
         assert report["oracle_verdict"]["final_effect_count"] == 2
         codes = {violation["code"] for violation in report["violations"]}
@@ -324,7 +324,7 @@ async def test_concurrent_same_key_requests_single_effect(
         assert report["metrics"]["contract_result"] == "PASS"
         assert report["metrics"]["effect_count"] == 1
         assert report["metrics"]["attempt_count"] == 2
-        assert report["metrics"]["duplicate_effect_count"] == 1
+        assert report["metrics"]["duplicate_effect_count"] is None
         assert report["oracle_verdict"]["confidence"] == "HIGH"
         assert report["oracle_verdict"]["final_effect_count"] == 1
         assert report["violations"] == []

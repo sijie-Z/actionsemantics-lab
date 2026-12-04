@@ -111,6 +111,51 @@ def create_provider_run_database(run_id: str) -> str | None:
     return _create_database_at(run_id, _provider_postgres_admin_url())
 
 
+def run_template_url(admin_url: str) -> str:
+    return url_for_database(admin_url, RUN_TEMPLATE)
+
+
+def create_empty_run_template(
+    admin_url: str,
+    owner_role: str = "asl_run_admin_login",
+) -> bool:
+    """Create an empty template from template0, avoiding a clone of the live DB.
+
+    Returns True when the template was created, False when it already existed.
+    Schema and seed are loaded by bootstrap into the new template.
+    """
+    with (
+        psycopg.connect(_admin_postgres_url(admin_url), autocommit=True) as conn,
+        conn.cursor() as cur,
+    ):
+        cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (RUN_TEMPLATE,))
+        if cur.fetchone() is not None:
+            return False
+        cur.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE template0 OWNER {}").format(
+                sql.Identifier(RUN_TEMPLATE), sql.Identifier(owner_role)
+            )
+        )
+    return True
+
+
+def _admin_postgres_url(admin_url: str) -> str:
+    return url_for_database(admin_url.replace("postgresql+psycopg://", "postgresql://"), "postgres")
+
+
+def drop_run_template(admin_url: str) -> None:
+    """Explicit operator-only refresh step; requires a quiesced stack."""
+    with (
+        psycopg.connect(_admin_postgres_url(admin_url), autocommit=True) as conn,
+        conn.cursor() as cur,
+    ):
+        cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (RUN_TEMPLATE,))
+        if cur.fetchone() is not None:
+            cur.execute(
+                sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(RUN_TEMPLATE))
+            )
+
+
 def ensure_run_template(
     source_database: str = "actionsemantics",
     owner_role: str = "asl_run_admin_login",

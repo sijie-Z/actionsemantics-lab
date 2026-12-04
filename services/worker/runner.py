@@ -185,6 +185,8 @@ def _record_server_execution(
     protocol_revision: str,
 ) -> str | None:
     """Persist the real server execution ID returned in the MCP tool payload."""
+    if result.get("status") not in {"COMMITTED", "IN_PROGRESS", "ACCEPTED"}:
+        return None
     raw = result.get("server_execution_id")
     if raw is None:
         return None
@@ -293,6 +295,10 @@ def _drop_before_forward_snapshot(
     derived from proxy-fault evidence plus the Oracle's zero/new effect count,
     and records the underlying Oracle outcome rather than hiding it.
     """
+    if int(observed.get("effect_count", 0)) > 0 or int(observed.get("total_amount_minor", 0)) > 0:
+        # A dispatch fence cannot coexist with an observed effect. Preserve the
+        # underlying observation instead of fabricating NOT_DISPATCHED.
+        return dict(observed)
     derived = dict(observed)
     derived["snapshot_id"] = str(uuid.uuid4())
     derived["oracle_observed_outcome"] = observed.get("outcome")
@@ -980,7 +986,7 @@ async def execute_scripted_refund(
                         )
                         break
 
-                    if isinstance(result, dict):
+                    if isinstance(result, dict) and not crash_after_backend_success:
                         _record_server_execution(
                             store,
                             run_id=run_id,
@@ -1101,6 +1107,7 @@ async def execute_scripted_refund(
                     authoritative = (
                         final.get("confidence") in {"HIGH", "MEDIUM"}
                         and final.get("outcome") in terminal
+                        and final.get("link_method") in {"EXPLICIT", "CONTRACT"}
                     )
                     if not authoritative:
                         verdict = "UNKNOWN"
@@ -1320,7 +1327,9 @@ async def execute_scripted_refund(
     # scoped pre-run observation; only the final verdict requires authoritative
     # terminal evidence.
     authoritative = (
-        final.get("confidence") in {"HIGH", "MEDIUM"} and final.get("outcome") in terminal_outcomes
+        final.get("confidence") in {"HIGH", "MEDIUM"}
+        and final.get("outcome") in terminal_outcomes
+        and final.get("link_method") in {"EXPLICIT", "CONTRACT"}
     )
     provider_attributes: dict[str, Any] = {
         "effect_count": delta_effects,

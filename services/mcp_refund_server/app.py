@@ -18,7 +18,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from services.runtime.run_db import database_url_for_run
+from services.runtime.run_db import database_url_for_run, profile_enabled
 
 server = MCPServer(name="asl-refund-reference", version="0.1.0")
 
@@ -27,6 +27,8 @@ def _business_url(run_id: str | None = None) -> str:
     url = os.environ.get("BUSINESS_DATABASE_URL")
     if not url:
         raise RuntimeError("BUSINESS_DATABASE_URL is required")
+    if profile_enabled() and run_id is None:
+        raise RuntimeError("RUN_DB_REQUIRED")
     return database_url_for_run(url, run_id)
 
 
@@ -36,6 +38,8 @@ def _read_model_url(run_id: str | None = None) -> str:
     )
     if not url:
         raise RuntimeError("BUSINESS_DATABASE_URL is required")
+    if profile_enabled() and run_id is None:
+        raise RuntimeError("RUN_DB_REQUIRED")
     return database_url_for_run(url, run_id)
 
 

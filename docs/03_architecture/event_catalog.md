@@ -47,6 +47,7 @@
 
 - Fault IDs are namespaced: `PM-F-*` (protocol matrix), `SC-F-*` (scenario catalog), `FC-*` (concrete scenario instance). A bare `F-###` is not a valid fault ID.
 - `fault_plan.trigger` must reference a canonical event above or a namespaced custom event `custom.<owner>.<event>` registered by a fixture.
+- `custom.run.result_reconciled` is emitted by the orchestrator when the contract report disagrees with the worker's count/amount verdict; `run.finalized` remains the worker event and the correction is append-only.
 - `at_ms` is a delay after the matching trigger event; `delay_ms` is the induced delay applied by the fault. They are not interchangeable.
 - A fault must define its event match cardinality when more than one matching event can occur. Use `params.attempt_numbers`, `params.attempt_no`, or an explicit `max_fires`; do not let an event-gated fault fire an undocumented number of times.
 - Event `occurred_at` is the producer's time; `observed_at` is when the collector received it. Store both. Cross-process clocks are not assumed perfectly synchronized; use monotonic durations within each process and show clock uncertainty where relevant.

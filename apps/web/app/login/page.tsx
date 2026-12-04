@@ -53,7 +53,11 @@ export default function LoginPage() {
               {busy ? "Signing in…" : "Sign in"}
             </button>
           </div>
-          {error ? <p className="error">{error}</p> : null}
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
         </form>
       </div>
     </div>

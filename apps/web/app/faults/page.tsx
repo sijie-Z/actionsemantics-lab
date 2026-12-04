@@ -107,7 +107,11 @@ export default function FaultsPage() {
         lifecycle sequence.
       </p>
 
-      {error ? <p className="error">{error}</p> : null}
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <section className="panel">
         <form onSubmit={dryRun}>

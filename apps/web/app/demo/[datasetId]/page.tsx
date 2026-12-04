@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import {
+  DEMO_DATASETS,
   getDemoDataset,
   type DemoDataset,
   type DemoEvent,
@@ -100,8 +102,7 @@ export default async function DemoPage({
       <section className="panel" aria-label="Demo dataset index">
         <h2>Dataset index</h2>
         <p className="muted">
-          Bundled pre-recorded datasets. This build contains one synthetic
-          refund failure; no live API or target is contacted.
+          Bundled pre-recorded datasets. No live API or target is contacted.
         </p>
         <table>
           <thead>
@@ -114,17 +115,25 @@ export default async function DemoPage({
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td className="mono">refund-fail-v1</td>
-              <td>
-                <span className={badge(report.result)}>{report.result}</span>
-              </td>
-              <td className="mono">{report.protocol_profile}</td>
-              <td className="mono">{report.seed}</td>
-              <td>
-                <a href="#timeline">Open replay</a>
-              </td>
-            </tr>
+            {DEMO_DATASETS.map((candidate) => (
+              <tr key={candidate.id}>
+                <td className="mono">{candidate.id}</td>
+                <td>
+                  <span className={badge(candidate.report.result)}>
+                    {candidate.report.result}
+                  </span>
+                </td>
+                <td className="mono">{candidate.report.protocol_profile}</td>
+                <td className="mono">{candidate.report.seed}</td>
+                <td>
+                  {candidate.id === dataset.id ? (
+                    <span className="muted">Current</span>
+                  ) : (
+                    <Link href={`/demo/${candidate.id}`}>Open replay</Link>
+                  )}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </section>

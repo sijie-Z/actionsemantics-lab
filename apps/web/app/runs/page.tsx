@@ -54,7 +54,11 @@ export default function RunsPage() {
         Every row is a scripted experiment. Open a run to inspect the
         Agent/MCP/Backend timeline and the independent Oracle verdict.
       </p>
-      {error ? <p className="error">{error}</p> : null}
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <div className="panel">
         {!loaded ? (
           <p className="muted">Loading runs…</p>

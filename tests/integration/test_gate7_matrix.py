@@ -241,6 +241,7 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str, 
             0,
         ),
     ]
+    assert {row["project_id"] for row in rows} == {project_a}
     assert sum(row["total"] for row in rows) == 9
 
     project_b = _new_project(repo, "b")
@@ -294,6 +295,12 @@ async def test_matrix_api_bearer_and_project_payload(
     async with httpx2.AsyncClient(base_url=api_url, timeout=10.0) as client:
         unauthenticated = await client.get("/api/v1/matrix")
         assert unauthenticated.status_code == 401
+        bad_query = await client.get(
+            "/api/v1/matrix",
+            headers={"Authorization": f"Bearer {TOKEN}"},
+            params={"project_id": "not-a-uuid"},
+        )
+        assert bad_query.status_code == 400
 
         response = await client.get(
             "/api/v1/matrix",
@@ -306,6 +313,7 @@ async def test_matrix_api_bearer_and_project_payload(
         assert payload["total_runs"] == 1
         assert payload["rows"] == [
             {
+                "project_id": project_id,
                 "protocol_profile": "mcp-http-2026-07-28",
                 "agent_adapter": "scripted",
                 "model_provider": "none",

@@ -23,7 +23,7 @@ synthetic refund environment.
 **Status:** `v0.1.0` released (2026-12-04).  
 **Development pack:** 1.0.8 (2026-12-03). `develop` contains post-RC work
 (worker crash recovery, real-stack Playwright CI, Reliability Matrix).
-The final `v0.1.0` is tagged only after the remaining release criteria are met.
+`v0.1.0` is tagged; post-release audit work and remaining architectural gaps are tracked in issue #33.
 
 ![Real-stack run](_GATE_EVIDENCE/raw/ui-real-stack-postrc.png)
 
@@ -179,7 +179,7 @@ Security invariants:
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Release checklist](docs/09_delivery/RELEASE_CHECKLIST.md)
 - [Supply chain](docs/09_delivery/SUPPLY_CHAIN.md)
-- [v0.1.0-rc.1 release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md)
+- [v0.1.0 release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md)
 - [Post-RC iteration evidence](_GATE_EVIDENCE/post_rc_iteration.md)
 - [Changelog](CHANGELOG.md)
 

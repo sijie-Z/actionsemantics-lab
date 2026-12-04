@@ -35,7 +35,13 @@ const RULES: Rule[] = [
   { method: "POST", pattern: new RegExp(`^/runs/${UUID_SOURCE}/replay$`, "i") },
 ];
 
-const QUERY_KEYS = new Set(["project_id", "state", "after_sequence", "format"]);
+const QUERY_KEYS = new Set([
+  "project_id",
+  "state",
+  "after_sequence",
+  "limit",
+  "format",
+]);
 
 export function normalizePath(segments: string[]): string {
   if (

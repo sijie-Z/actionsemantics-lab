@@ -506,6 +506,13 @@ paths:
           type: integer
           minimum: 0
           default: 0
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          default: 1000
       responses:
         '200':
           description: Events
@@ -631,6 +638,7 @@ components:
     MatrixRow:
       type: object
       required:
+      - project_id
       - protocol_profile
       - agent_adapter
       - model_provider
@@ -646,6 +654,9 @@ components:
       - error
       - other
       properties:
+        project_id:
+          type: string
+          format: uuid
         protocol_profile:
           type: string
         agent_adapter:

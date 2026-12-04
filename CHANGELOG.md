@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Audit batch 4: template0 bootstrap, sweeper/timer/run-DB fixes, proxy
+  capability + DNS pins, report/verdict corrections, matrix project dimension
+  and demo/a11y fixes.
 - Isolation UX/docs: run config records database/provider-isolation metadata,
   the run page shows it, real-stack asserts it, and README documents Compose
   profiles/retention.

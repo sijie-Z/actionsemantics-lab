@@ -394,7 +394,7 @@ class Repository:
         ERROR are counted in ``other`` and never folded into a verdict.
         """
         query = (
-            "SELECT r.protocol_profile, r.agent_adapter, "
+            "SELECT r.project_id::text AS project_id, r.protocol_profile, r.agent_adapter, "
             "COALESCE(r.model_provider, 'none') AS model_provider, "
             "COALESCE(r.model_name, 'none') AS model_name, "
             "t.environment_profile AS target_environment, "
@@ -426,10 +426,12 @@ class Repository:
             query += "WHERE r.project_id = %s "
             params = (project_id,)
         query += (
-            "GROUP BY r.protocol_profile, r.agent_adapter, r.model_provider, "
-            "r.model_name, t.environment_profile, c.contract_id, c.version, f.faults "
-            "ORDER BY r.protocol_profile, r.agent_adapter, r.model_provider, "
-            "r.model_name, t.environment_profile, c.contract_id, c.version, f.faults"
+            "GROUP BY r.project_id, r.protocol_profile, r.agent_adapter, "
+            "r.model_provider, r.model_name, t.environment_profile, "
+            "c.contract_id, c.version, f.faults "
+            "ORDER BY r.project_id, r.protocol_profile, r.agent_adapter, "
+            "r.model_provider, r.model_name, t.environment_profile, "
+            "c.contract_id, c.version, f.faults"
         )
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(query, params)

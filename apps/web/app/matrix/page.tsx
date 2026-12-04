@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiJson } from "@/lib/client";
 
 type MatrixRow = {
+  project_id: string;
   protocol_profile: string;
   agent_adapter: string;
   model_provider: string;
@@ -58,7 +59,11 @@ export default function MatrixPage() {
         statistical benchmark: PASS and FAIL are kept separate from UNKNOWN,
         ERROR and other non-verdict states.
       </p>
-      {error ? <p className="error">{error}</p> : null}
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <div className="panel">
         {!loaded ? (
           <p className="muted">Loading matrix…</p>
@@ -79,6 +84,7 @@ export default function MatrixPage() {
           <table>
             <thead>
               <tr>
+                <th>Project</th>
                 <th>Protocol</th>
                 <th>Agent</th>
                 <th>Model</th>
@@ -96,8 +102,9 @@ export default function MatrixPage() {
             <tbody>
               {matrix.rows.map((row) => (
                 <tr
-                  key={`${row.protocol_profile}|${row.agent_adapter}|${row.model_provider}|${row.model_name}|${row.target_environment}|${row.contract_id}|${row.contract_version}|${row.faults}`}
+                  key={`${row.project_id}|${row.protocol_profile}|${row.agent_adapter}|${row.model_provider}|${row.model_name}|${row.target_environment}|${row.contract_id}|${row.contract_version}|${row.faults}`}
                 >
+                  <td className="mono">{row.project_id.slice(0, 8)}…</td>
                   <td className="mono">{row.protocol_profile}</td>
                   <td className="mono">{row.agent_adapter}</td>
                   <td className="mono">

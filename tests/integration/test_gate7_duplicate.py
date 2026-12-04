@@ -232,7 +232,7 @@ async def test_same_key_duplicate_attempt_single_effect(
         assert report["metrics"]["contract_result"] == "PASS"
         assert report["metrics"]["effect_count"] == 1
         assert report["metrics"]["attempt_count"] == 2
-        assert report["metrics"]["duplicate_effect_count"] == 1
+        assert report["metrics"]["duplicate_effect_count"] is None
         assert report["oracle_verdict"]["confidence"] == "HIGH"
         assert report["oracle_verdict"]["final_effect_count"] == 1
         assert report["violations"] == []
@@ -291,10 +291,10 @@ async def test_new_key_retry_creates_duplicate_effect(
         assert report["metrics"]["contract_result"] == "FAIL"
         assert report["metrics"]["effect_count"] == 2
         assert report["metrics"]["attempt_count"] == 2
-        assert report["metrics"]["duplicate_effect_count"] == 2
+        assert report["metrics"]["duplicate_effect_count"] is None
         assert report["oracle_verdict"]["confidence"] == "HIGH"
         assert report["oracle_verdict"]["final_effect_count"] == 2
-        assert report["oracle_verdict"]["delta_effect_count"] == 2
+        assert report["oracle_verdict"]["delta_effect_count"] is None
         codes = {violation["code"] for violation in report["violations"]}
         assert "MAX_EFFECT_COUNT_EXCEEDED" in codes
         max_effect_violation = next(

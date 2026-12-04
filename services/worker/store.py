@@ -335,7 +335,8 @@ class RunStore:
     def finalize_run(self, run_id: str, *, state: str, result: str | None) -> None:
         with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
             cur.execute(
-                "UPDATE control.runs SET state = %s, result = %s, finished_at = now() WHERE id = %s",
+                "UPDATE control.runs SET state = %s, result = %s, finished_at = now() "
+                "WHERE id = %s AND state <> 'CANCELLED'",
                 (state, result, run_id),
             )
 
@@ -393,10 +394,12 @@ class RunStore:
                         ),
                     ),
                 )
+                recovered_state = "CANCELLED" if previous_state == "CANCEL_REQUESTED" else "ERROR"
+                recovered_result = "CANCELLED" if recovered_state == "CANCELLED" else "UNKNOWN"
                 cur.execute(
-                    "UPDATE control.runs SET state = 'ERROR', result = 'UNKNOWN', "
+                    "UPDATE control.runs SET state = %s, result = %s, "
                     "finished_at = now() WHERE id = %s",
-                    (run_id,),
+                    (recovered_state, recovered_result, run_id),
                 )
                 recovered.append(
                     {

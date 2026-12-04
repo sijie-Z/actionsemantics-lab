@@ -90,6 +90,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
         baseline is not None
         and final is not None
         and final_json.get("confidence") != "UNKNOWN"
+        and baseline_json.get("confidence") in {"HIGH", "MEDIUM"}
         and final_effects is not None
         and baseline_effects is not None
         and final_amount is not None
@@ -106,9 +107,10 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
     }
     contract = validate_contract(raw_contract)
     contract = _scope_contract_for_run(contract, run)
-    agent_claim = {"PASS": "succeeded", "FAIL": "failed"}.get(result)
-    verdict = evaluate_contract(contract, final_json, agent_claim=agent_claim)
-    if result not in {"ERROR", "CANCELLED"}:
+    # The product path does not record a canonical agent final-claim event.
+    # Do not fabricate one from the persisted run result.
+    verdict = evaluate_contract(contract, final_json, agent_claim=None)
+    if result not in {"ERROR", "CANCELLED", "UNKNOWN"}:
         if verdict["result"] == "FAIL" or result == "FAIL":
             result = "FAIL"
         elif verdict["result"] == "UNKNOWN" or result == "UNKNOWN":
@@ -143,8 +145,8 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
             # Effects observed for a logical action that received more than one
             # attempt. Same-key retries remain 1; new-key retries become 2.
             "duplicate_effect_count": (
-                max(0, int(final_effects) - int(baseline_effects))
-                if attempt_count > 1 and final_effects is not None and baseline_effects is not None
+                max(0, int(delta_effects))
+                if attempt_count > 1 and delta_effects is not None
                 else None
             ),
         },

@@ -22,7 +22,12 @@ from fastapi import FastAPI, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from services.runtime.run_db import database_url_for_run, profile_enabled, url_for_database
+from services.runtime.run_db import (
+    RUN_TEMPLATE,
+    database_url_for_run,
+    profile_enabled,
+    url_for_database,
+)
 
 PAYMENT_SCOPE = "refund"
 logger = logging.getLogger(__name__)
@@ -93,6 +98,8 @@ def health() -> dict[str, str]:
 
 @app.post("/internal/refunds", response_model=RefundResponse, status_code=201)
 def create_refund(request: RefundRequest) -> RefundResponse:
+    if profile_enabled() and not request.run_id:
+        raise HTTPException(status_code=422, detail="RUN_DB_REQUIRED")
     payload = {
         "refund_case_id": request.refund_case_id,
         "order_id": request.order_id,
@@ -299,7 +306,10 @@ def _candidate_database_urls() -> list[str]:
     urls = [primary]
     try:
         with psycopg.connect(primary) as conn, conn.cursor() as cur:
-            cur.execute("SELECT datname FROM pg_database WHERE datname LIKE 'asl_run_%'")
+            cur.execute(
+                "SELECT datname FROM pg_database WHERE datname LIKE 'asl_run_%' AND datname <> %s",
+                (RUN_TEMPLATE,),
+            )
             urls.extend(url_for_database(primary, row[0]) for row in cur.fetchall())
     except Exception as exc:  # noqa: BLE001 - sweeper degrades to primary only
         logger.warning("run_database_discovery_failed error_class=%s", type(exc).__name__)
@@ -484,7 +494,7 @@ def _commit_effect(
             timer = threading.Timer(
                 read_model_delay_ms / 1000.0,
                 _refresh_read_model,
-                args=(refund_case_id,),
+                args=(refund_case_id, run_id),
             )
             timer.daemon = True
             timer.start()
