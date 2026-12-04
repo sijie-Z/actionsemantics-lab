@@ -351,14 +351,11 @@ class Repository:
             assert row is not None
             return row
 
-    def update_run_config_snapshot(
-        self, run_id: str, config_snapshot: dict[str, Any]
-    ) -> None:
+    def update_run_config_snapshot(self, run_id: str, config_snapshot: dict[str, Any]) -> None:
         """Persist non-secret isolation metadata before the queued run starts."""
         with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
             cur.execute(
-                "UPDATE control.runs SET config_snapshot = %s "
-                "WHERE id = %s AND state = 'QUEUED'",
+                "UPDATE control.runs SET config_snapshot = %s WHERE id = %s AND state = 'QUEUED'",
                 (Jsonb(config_snapshot), run_id),
             )
 

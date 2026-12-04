@@ -734,6 +734,12 @@ def build_app(
             try:
                 create_run_database(run["run_id"])
                 create_provider_run_database(run["run_id"])
+                config_snapshot["isolation"] = {
+                    "profile": "database",
+                    "database": run_database_name(run["run_id"]),
+                    "provider_instance": bool(os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL")),
+                }
+                repo.update_run_config_snapshot(run["run_id"], config_snapshot)
             except Exception as exc:
                 logger.exception("failed to create run database for %s", run["run_id"])
                 RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
@@ -1044,9 +1050,7 @@ def build_app(
             replay_snapshot["isolation"] = {
                 "profile": "database",
                 "database": created_database,
-                "provider_instance": bool(
-                    os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL")
-                ),
+                "provider_instance": bool(os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL")),
             }
             repo.update_run_config_snapshot(replay["run_id"], replay_snapshot)
             sandbox_url = os.environ.get("SANDBOX_DATABASE_URL")

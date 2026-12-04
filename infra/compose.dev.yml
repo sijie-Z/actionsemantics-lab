@@ -187,8 +187,6 @@ services:
       - "127.0.0.1:${ASL_WEB_PUBLISH_PORT:-3000}:3000"
     environment:
       ASL_CONTROL_API_TOKEN: ${ASL_CONTROL_API_TOKEN:-local-only-generate-a-random-32-byte-secret}
-      ASL_RUN_DB_PROFILE: database
-      RUN_DATABASE_ADMIN_URL: postgresql+psycopg://asl_run_admin_login:local-run-admin-only-change-me@postgres:5432/actionsemantics
       ASL_UI_BOOTSTRAP_TOKEN: ${ASL_UI_BOOTSTRAP_TOKEN:-local-only-generate-a-different-random-32-byte-secret}
       ASL_SESSION_SECRET: ${ASL_SESSION_SECRET:-local-only-generate-another-random-32-byte-secret}
       CONTROL_API_BASE_URL: http://api:8080
