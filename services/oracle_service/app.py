@@ -16,6 +16,7 @@ from __future__ import annotations
 import hmac
 import logging
 import os
+import time
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -36,6 +37,12 @@ SERVICE_VERSION = "0.1.0"
 UNAUTHORIZED_MESSAGE = "missing or invalid bearer token"
 UNAVAILABLE_CODE = "ORACLE_UNAVAILABLE"
 UNAVAILABLE_MESSAGE = "oracle snapshot unavailable"
+
+# Evidence delivery happens inside GET /snapshot, and the worker's HTTP
+# adapter waits 5s for that response. Keep the two evidence posts well below
+# that budget: a slow control API must degrade to "failed" (the worker then
+# appends a labelled fallback), never turn a valid snapshot into a timeout.
+EVIDENCE_BUDGET_SECONDS = 2.0
 
 AdapterFactory = Callable[[], OracleAdapter]
 
@@ -101,6 +108,7 @@ def _emit_oracle_evidence(
         ),
     ]
     results: list[dict[str, Any]] = []
+    deadline = time.monotonic() + EVIDENCE_BUDGET_SECONDS
     for event_type, attributes in events:
         payload = {
             "event_type": event_type,
@@ -112,8 +120,24 @@ def _emit_oracle_evidence(
             "confidence": confidence,
             "attributes": attributes,
         }
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            results.append(
+                {
+                    "event_type": event_type,
+                    "accepted": False,
+                    "error": "evidence_budget_exhausted",
+                }
+            )
+            continue
         try:
-            body = post_evidence(evidence_url, evidence_token, payload, attempts=2)
+            body = post_evidence(
+                evidence_url,
+                evidence_token,
+                payload,
+                timeout_seconds=min(1.0, max(0.1, remaining)),
+                attempts=1,
+            )
         except EvidenceDeliveryError as exc:
             results.append({"event_type": event_type, "accepted": False, "error": str(exc)[:100]})
             continue

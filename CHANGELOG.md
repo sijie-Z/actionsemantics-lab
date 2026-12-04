@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Real-stack corrections for batch 3: the Payment Simulator's parameterized
+  run-database discovery escaped the `LIKE` wildcard (`%%`) so psycopg no longer
+  raises `ProgrammingError` and the outbox sweeper reaches isolated run
+  databases; each run job now executes on its own event loop in a worker thread
+  so the Oracle service can deliver its producer evidence back to the API
+  without deadlocking the loop that is waiting for the snapshot; Oracle evidence
+  delivery has a 2s overall budget below the 5s snapshot timeout, and a missed
+  delivery degrades to the worker's labelled fallback.
 - P0 correctness batch 3: producer evidence is now durable and
   producer-owned on the reference path. Run-scoped capabilities are hashed and
   stored with expiry; ingest accepts the full Server/Backend/Oracle event set

@@ -1090,7 +1090,7 @@ def build_app(
             execute_llm_refund if adapter == "llm" else execute_scripted_refund
         )
         background_tasks.add_task(
-            _run_job,
+            _run_job_in_worker_thread,
             selected_worker,
             run["run_id"],
             mcp_url,
@@ -1233,6 +1233,18 @@ def build_app(
             store.finalize_run(run_id, state="ERROR", result="ERROR")
         finally:
             run_proxies.pop(run_id, None)
+
+    def _run_job_in_worker_thread(*args: Any, **kwargs: Any) -> None:
+        """Run one job on its own event loop inside a threadpool thread.
+
+        Starlette runs a synchronous background task in its threadpool. The
+        job calls the synchronous Oracle adapter; keeping the job on the API
+        event loop stalls the loop while the Oracle service reports its own
+        producer evidence back to this API, so the snapshot times out and the
+        run can no longer reach PASS. A dedicated loop also keeps long MCP
+        calls from starving timeline polling for other runs.
+        """
+        asyncio.run(_run_job(*args, **kwargs))
 
     @app.get("/api/v1/runs/{run_id}")
     def get_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
@@ -1509,7 +1521,7 @@ def build_app(
             execute_llm_refund if replay_adapter == "llm" else execute_scripted_refund
         )
         background_tasks.add_task(
-            _run_job,
+            _run_job_in_worker_thread,
             replay_worker,
             replay["run_id"],
             target["endpoint"],

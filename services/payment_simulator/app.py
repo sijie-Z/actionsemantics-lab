@@ -523,7 +523,10 @@ def _candidate_database_urls() -> list[str]:
     try:
         with psycopg.connect(primary) as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT datname FROM pg_database WHERE datname LIKE 'asl_run_%' AND datname <> %s",
+                # ``%%`` escapes the literal LIKE wildcard for psycopg's
+                # placeholder parser; a bare ``%`` raises ProgrammingError as
+                # soon as the query also carries bound parameters.
+                "SELECT datname FROM pg_database WHERE datname LIKE 'asl_run_%%' AND datname <> %s",
                 (RUN_TEMPLATE,),
             )
             urls.extend(url_for_database(primary, row[0]) for row in cur.fetchall())

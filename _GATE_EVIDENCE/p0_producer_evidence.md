@@ -145,6 +145,35 @@ Focused evidence:
   snapshot link/confidence), and snapshot survival when evidence delivery
   fails.
 
+## Real-stack corrections (2026-12-05)
+
+The first CI real-stack run exposed two integration defects that unit and
+in-process integration tests could not see:
+
+- `services/payment_simulator/app.py::_candidate_database_urls` used
+  `LIKE 'asl_run_%'` inside a query that also carried a bound parameter.
+  psycopg parses a bare `%` as a placeholder marker and raised
+  `ProgrammingError`, so the sweeper only scanned the primary database and
+  provider outbox rows written to isolated run databases were never delivered.
+  The pattern is now `asl_run_%%`; `test_per_run_database_clone_is_isolated`
+  asserts that an isolated run database appears in the candidate list.
+- The API ran each scenario job on its own event loop. The Oracle service
+  delivers its two producer events synchronously inside `GET /snapshot`; those
+  posts come back to the same API event loop, which was blocked waiting for the
+  snapshot. The baseline and final snapshots therefore hit the 5s client
+  read timeout and the run could not reach PASS. Background jobs now run on a
+  dedicated loop in a threadpool thread (`_run_job_in_worker_thread`), so the
+  API can serve the Oracle callback while the job waits. Oracle evidence
+  delivery additionally has a 2s overall budget (1s per post, one attempt);
+  expiry of that budget is reported as `evidence_budget_exhausted` and the
+  worker appends its labelled fallback instead of extending the snapshot call
+  past the caller's timeout.
+
+Verification: `tests/integration/test_run_db_isolation.py`,
+`test_oracle_service.py` and `test_provider_evidence_outbox.py` — 22 passed;
+full suite 254 passed in 162.42s; ruff check/format, mypy (96 files), web lint,
+build and 20 web unit tests pass.
+
 ## Honest limits
 
 - The standalone Compose Proxy still has no per-run identity, fault delivery or
