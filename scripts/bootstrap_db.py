@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import psycopg
 from alembic import command
-from urllib.parse import urlsplit
 from alembic.config import Config
 
-from services.runtime.run_db import ensure_run_template, profile_enabled
-
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from services.runtime.run_db import ensure_run_template, profile_enabled
 
 
 def main() -> None:
