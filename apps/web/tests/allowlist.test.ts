@@ -62,9 +62,9 @@ test("path segments cannot traverse", () => {
 
 test("query parameters are filtered", () => {
   const query = allowedQuery(
-    new URL("http://localhost/api?project_id=p&evil=1&state=RUNNING"),
+    new URL("http://localhost/api?project_id=p&evil=1&state=RUNNING&limit=50"),
   );
-  assert.deepEqual([...query.keys()], ["project_id", "state"]);
+  assert.deepEqual([...query.keys()], ["project_id", "state", "limit"]);
   assert.equal(query.get("evil"), null);
 });
 

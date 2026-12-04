@@ -7,6 +7,7 @@ import hmac
 import json
 import logging
 import os
+import secrets
 import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -44,10 +45,15 @@ from services.proxy.app import build_proxy_app
 from services.runtime.run_db import (
     create_provider_run_database,
     create_run_database,
+    profile_enabled,
     run_database_name,
     url_for_database,
 )
-from services.sandbox.reset import provision_sandbox
+from services.sandbox.reset import (
+    ensure_sandbox_scope,
+    provision_sandbox,
+    sandbox_identifiers,
+)
 from services.security.dns_pin import pin_dns
 from services.security.target_policy import validate_target_endpoint
 from services.worker.llm_runner import execute_llm_refund
@@ -174,11 +180,27 @@ def _require_uuid_path(value: str) -> None:
         raise HTTPException(404, "resource not found") from exc
 
 
+def _require_uuid_query(value: str | None, name: str = "project_id") -> None:
+    if value is None:
+        return
+    try:
+        uuid.UUID(value)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(400, f"invalid {name}") from exc
+
+
 def _validate_target(endpoint: str, environment_profile: str) -> None:
     try:
         validate_target_endpoint(endpoint, environment_profile)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+def _target_pin(endpoint: str, environment_profile: str) -> tuple[str, list[str]]:
+    addresses = validate_target_endpoint(endpoint, environment_profile)
+    host = urlsplit(endpoint).hostname
+    assert host is not None
+    return host, addresses
 
 
 DUPLICATE_SAME_KEY_FAULTS = {
@@ -286,7 +308,12 @@ def build_app(
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if os.environ.get("ASL_RECOVER_ORPHANED_RUNS", "true").lower() != "false":
             try:
-                recovered = await asyncio.to_thread(RunStore().recover_orphaned_runs)
+                stale_after = (
+                    0
+                    if os.environ.get("ASL_RECOVER_ALL_ON_STARTUP", "false").lower() == "true"
+                    else None
+                )
+                recovered = await asyncio.to_thread(RunStore().recover_orphaned_runs, stale_after)
             except Exception as exc:  # noqa: BLE001 - startup must survive an absent database
                 logger.warning("orphaned-run recovery skipped: %s", exc)
             else:
@@ -300,7 +327,7 @@ def build_app(
         if not authorization or not authorization.startswith("Bearer "):
             raise HTTPException(401, "missing or invalid bearer token")
         supplied = authorization.removeprefix("Bearer ").strip()
-        if not hmac.compare_digest(supplied, control_token):
+        if not hmac.compare_digest(supplied.encode("utf-8"), control_token.encode("utf-8")):
             raise HTTPException(401, "missing or invalid bearer token")
 
     app = FastAPI(
@@ -313,6 +340,21 @@ def build_app(
     )
     run_proxies: dict[str, dict[str, Any]] = {}
     proxy_store = RunStore()
+
+    @app.middleware("http")
+    async def _limit_body(request: Request, call_next: Callable[[Request], Any]) -> Response:
+        length = request.headers.get("content-length")
+        if length is not None:
+            try:
+                too_large = int(length) > 1024 * 1024
+            except ValueError:
+                too_large = True
+            if too_large:
+                return JSONResponse(
+                    {"code": "PAYLOAD_TOO_LARGE", "message": "request body too large"},
+                    status_code=413,
+                )
+        return await call_next(request)
 
     @app.exception_handler(HTTPException)
     async def _http_error(_request: Request, exc: HTTPException) -> JSONResponse:
@@ -346,11 +388,26 @@ def build_app(
         entry = run_proxies.get(run_id)
         if entry is None:
             raise HTTPException(404, "run proxy not found")
+        supplied = request.query_params.get("asl_proxy_token", "")
+        if not hmac.compare_digest(
+            supplied.encode("utf-8"), str(entry.get("secret", "")).encode("utf-8")
+        ):
+            raise HTTPException(403, "invalid run proxy capability")
         body = await request.body()
+        if len(body) > 2 * 1024 * 1024:
+            raise HTTPException(413, "run proxy request body too large")
         headers = {
             key: value
             for key, value in request.headers.items()
-            if key.lower() not in {"host", "content-length", "connection"}
+            if key.lower()
+            not in {
+                "host",
+                "content-length",
+                "connection",
+                "authorization",
+                "cookie",
+                "x-asl-csrf",
+            }
         }
         transport = httpx2.ASGITransport(app=entry["app"])
         async with httpx2.AsyncClient(transport=transport, base_url="http://run-proxy") as client:
@@ -381,6 +438,7 @@ def build_app(
         project_id: str | None = Query(default=None),
         _: None = Depends(require_bearer),
     ) -> list[dict[str, Any]]:
+        _require_uuid_query(project_id)
         return repo.list_targets(project_id)
 
     @app.post("/api/v1/targets", status_code=201)
@@ -412,13 +470,18 @@ def build_app(
         target = repo.get_target(target_id)
         if target is None:
             raise HTTPException(404, "target not found")
-        _validate_target(target["endpoint"], target["environment_profile"])
+        pinned_host, pinned_addresses = _target_pin(
+            target["endpoint"], target["environment_profile"]
+        )
         try:
-            async with Client(target["endpoint"], mode="auto", read_timeout_seconds=10.0) as client:
-                server_info = _model_json(client.server_info)
-                capabilities = _model_json(client.server_capabilities)
-                protocol_version = client.protocol_version
-                instructions = client.instructions
+            with pin_dns(pinned_host, pinned_addresses):
+                async with Client(
+                    target["endpoint"], mode="auto", read_timeout_seconds=10.0
+                ) as client:
+                    server_info = _model_json(client.server_info)
+                    capabilities = _model_json(client.server_capabilities)
+                    protocol_version = client.protocol_version
+                    instructions = client.instructions
         except Exception as exc:  # any connect/protocol failure is a probe result
             repo.record_target_probe(
                 target_id,
@@ -585,6 +648,7 @@ def build_app(
         state: str | None = Query(default=None),
         _: None = Depends(require_bearer),
     ) -> list[dict[str, Any]]:
+        _require_uuid_query(project_id)
         return repo.list_runs(project_id=project_id, state=state)
 
     @app.get("/api/v1/matrix")
@@ -592,6 +656,7 @@ def build_app(
         project_id: str | None = Query(default=None),
         _: None = Depends(require_bearer),
     ) -> dict[str, Any]:
+        _require_uuid_query(project_id)
         rows = repo.reliability_matrix(project_id)
         return {"rows": rows, "total_runs": sum(int(row["total"]) for row in rows)}
 
@@ -642,6 +707,8 @@ def build_app(
         proxy_faults = [
             fault for fault in fault_plan if str(fault.get("type")) in PROXY_FAULT_TYPES
         ]
+        if any(str(fault.get("layer")) != "proxy" for fault in proxy_faults):
+            raise HTTPException(422, "proxy-layer fault type requires layer=proxy")
         if len(proxy_faults) > 1:
             raise HTTPException(422, "only one proxy-layer fault is executable per run")
         worker_fault_plan = [
@@ -724,16 +791,36 @@ def build_app(
                 protocol_profile=scenario["protocol_profile"],
                 event_sink=proxy_event_sink,
             )
+            proxy_secret = secrets.token_urlsafe(32)
             run_proxies[run["run_id"]] = {
                 "app": proxy_app,
+                "secret": proxy_secret,
                 "fault_id": str(proxy_fault.get("id")),
                 "fault_type": str(proxy_fault.get("type")),
             }
-            mcp_url = f"{str(request.base_url).rstrip('/')}/internal/run-proxy/{run['run_id']}/mcp"
+            internal_base = (
+                os.environ.get("ASL_INTERNAL_BASE_URL") or str(request.base_url)
+            ).rstrip("/")
+            mcp_url = (
+                f"{internal_base}/internal/run-proxy/{run['run_id']}/mcp"
+                f"?asl_proxy_token={proxy_secret}"
+            )
         if run_database_name(run["run_id"]) is not None:
             try:
-                create_run_database(run["run_id"])
+                database = create_run_database(run["run_id"])
                 create_provider_run_database(run["run_id"])
+                sandbox_url = os.environ.get("SANDBOX_DATABASE_URL")
+                if sandbox_url:
+                    ensure_sandbox_scope(
+                        initial_state=scenario_doc["initial_state"],
+                        url=url_for_database(sandbox_url, database),
+                    )
+                provider_sandbox_url = os.environ.get("PROVIDER_SANDBOX_DATABASE_URL")
+                if provider_sandbox_url and os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL"):
+                    ensure_sandbox_scope(
+                        initial_state=scenario_doc["initial_state"],
+                        url=url_for_database(provider_sandbox_url, database),
+                    )
                 config_snapshot["isolation"] = {
                     "profile": "database",
                     "database": run_database_name(run["run_id"]),
@@ -744,6 +831,7 @@ def build_app(
                 logger.exception("failed to create run database for %s", run["run_id"])
                 RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
                 raise HTTPException(503, "run database isolation is unavailable") from exc
+        target_pin = _target_pin(target["endpoint"], target["environment_profile"])
         selected_worker = runner or (
             execute_llm_refund if adapter == "llm" else execute_scripted_refund
         )
@@ -765,6 +853,7 @@ def build_app(
             fault_plan=worker_fault_plan,
             proxy_fault=(proxy_faults[0] if proxy_faults else None),
             target_environment_profile=target["environment_profile"],
+            target_pin=target_pin,
             observation=observation,
             max_duration_seconds=body.max_duration_seconds,
             cost_budget_usd=body.cost_budget_usd,
@@ -793,6 +882,7 @@ def build_app(
         fault_plan: list[dict[str, Any]] | None = None,
         proxy_fault: dict[str, Any] | None = None,
         target_environment_profile: str = "local",
+        target_pin: tuple[str, list[str]] | None = None,
         observation: dict[str, Any] | None = None,
         max_duration_seconds: int = 180,
         cost_budget_usd: float | None = None,
@@ -802,9 +892,15 @@ def build_app(
             # Re-run the DNS/allowlist check at worker start and pin the
             # validated addresses for the whole worker call, so a second DNS
             # answer cannot redirect the connection.
-            pinned_addresses = validate_target_endpoint(endpoint, target_environment_profile)
-            pinned_host = urlsplit(endpoint).hostname
-            assert pinned_host is not None
+            if proxy_fault is not None:
+                if target_pin is None:
+                    raise RuntimeError("proxy run is missing its pinned target")
+                pinned_host, pinned_addresses = target_pin
+            else:
+                pinned_addresses = validate_target_endpoint(endpoint, target_environment_profile)
+                endpoint_host = urlsplit(endpoint).hostname
+                assert endpoint_host is not None
+                pinned_host = endpoint_host
             with pin_dns(pinned_host, pinned_addresses):
                 async with asyncio.timeout(max_duration_seconds):
                     await worker(
@@ -826,6 +922,33 @@ def build_app(
                         observation=observation,
                         cost_budget_usd=cost_budget_usd,
                     )
+            # The worker's count/amount verdict is not the full contract
+            # verdict. Recompute once from recorded evidence and persist the
+            # contract result when it disagrees, leaving a correction event.
+            try:
+                report = await asyncio.to_thread(build_report, repo, run_id)
+                current = repo.get_run(run_id) or {}
+                if (
+                    current.get("state") == "COMPLETED"
+                    and current.get("result") in {"PASS", "FAIL"}
+                    and report["result"] in {"PASS", "FAIL"}
+                    and report["result"] != current.get("result")
+                ):
+                    store.append_event(
+                        run_id,
+                        event_type="custom.run.result_reconciled",
+                        source_component="orchestrator",
+                        attempt_origin="UNKNOWN",
+                        link_method="CONTRACT",
+                        confidence="HIGH",
+                        attributes={
+                            "previous_result": current.get("result"),
+                            "contract_result": report["result"],
+                        },
+                    )
+                    store.finalize_run(run_id, state="COMPLETED", result=report["result"])
+            except Exception:  # reconciliation must not crash the worker
+                logger.exception("run report reconciliation failed for %s", run_id)
         except TimeoutError:
             store.append_event(
                 run_id,
@@ -839,6 +962,8 @@ def build_app(
             store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
         except Exception:  # noqa: BLE001 - a crashed worker must leave ERROR, never success
             store.finalize_run(run_id, state="ERROR", result="ERROR")
+        finally:
+            run_proxies.pop(run_id, None)
 
     @app.get("/api/v1/runs/{run_id}")
     def get_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
@@ -979,7 +1104,10 @@ def build_app(
         initial_state = scenario_doc["initial_state"]
         sandbox_suffix = uuid.uuid4().hex[:12]
         try:
-            fresh_state = provision_sandbox(initial_state, sandbox_suffix)
+            if profile_enabled():
+                fresh_state = sandbox_identifiers(initial_state, sandbox_suffix)
+            else:
+                fresh_state = provision_sandbox(initial_state, sandbox_suffix)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(409, f"sandbox provisioning unavailable: {exc}") from exc
         expected = int(
@@ -990,6 +1118,12 @@ def build_app(
         attempt_plan = _duplicate_attempt_plan(scenario_doc)
         fault_plan = list(scenario_doc.get("fault_plan") or [])
         observation = dict(scenario_doc.get("observation") or {})
+        if any(str(fault.get("type")) in PROXY_FAULT_TYPES for fault in fault_plan):
+            raise HTTPException(
+                422,
+                "replay of proxy-layer faults is not supported by the direct replay path; "
+                "create a new run to execute the proxy",
+            )
         replay_agent = dict(scenario_doc.get("agent_profile") or {})
         replay_adapter = str(replay_agent.get("adapter", "scripted"))
         replay_llm: LLMConfig | None = None
@@ -1067,6 +1201,7 @@ def build_app(
                     sandbox_suffix,
                     url=url_for_database(provider_sandbox_url, created_database),
                 )
+        target_pin = _target_pin(target["endpoint"], target["environment_profile"])
         replay_worker = runner or (
             execute_llm_refund if replay_adapter == "llm" else execute_scripted_refund
         )
@@ -1087,6 +1222,7 @@ def build_app(
             protocol_profile=scenario["protocol_profile"],
             fault_plan=fault_plan,
             target_environment_profile=target["environment_profile"],
+            target_pin=target_pin,
             observation=observation,
             max_duration_seconds=180,
         )

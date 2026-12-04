@@ -71,5 +71,17 @@ for (const dataset of DEMO_DATASETS) {
     for (let index = 1; index < sequences.length; index += 1) {
       assert.ok(sequences[index] > sequences[index - 1]);
     }
+    assert.equal(
+      dataset.report.correlation_summary.linked_events,
+      dataset.events.filter((event) => event.link_method !== "UNKNOWN").length,
+    );
+    assert.equal(
+      dataset.report.correlation_summary.unknown_links,
+      dataset.events.filter((event) => event.link_method === "UNKNOWN").length,
+    );
+    assert.equal(
+      dataset.report.limitations.some((line) => line.includes("FAIL verdict")),
+      dataset.report.result === "FAIL",
+    );
   });
 }

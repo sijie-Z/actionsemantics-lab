@@ -366,6 +366,11 @@ pre {
   .lanes {
     grid-template-columns: 1fr;
   }
+  .panel table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
   .topbar {
     align-items: flex-start;
     flex-direction: column;

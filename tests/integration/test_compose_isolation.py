@@ -20,6 +20,7 @@ def test_provider_instance_overlay_points_provider_consumers_to_separate_db() ->
     assert set(services["postgres_provider"]["networks"]) == {
         "asl-local",
         "asl-oracle",
+        "asl-payment",
     }
     payment_db = services["payment_simulator"]["environment"]["PAYMENT_DATABASE_URL"]
     assert "postgres_provider" in payment_db

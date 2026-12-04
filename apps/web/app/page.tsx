@@ -355,7 +355,11 @@ export default function WorkspacePage() {
         </button>
       </div>
 
-      {error ? <p className="error">{error}</p> : null}
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <div className="grid">
         <section className="panel">

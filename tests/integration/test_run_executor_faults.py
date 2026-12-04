@@ -560,3 +560,32 @@ async def test_changed_payload_retry_uses_same_key_and_gets_domain_error(
     assert any(
         "IDEMPOTENCY_KEY_PAYLOAD_MISMATCH" in str(event.get("attributes")) for event in events
     )
+
+
+async def test_proxy_fault_type_with_wrong_layer_is_rejected(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    wrong_layer = {
+        "id": "FC-WRONG-LAYER",
+        "layer": "agent",
+        "type": "drop_before_forward",
+        "trigger": "proxy.request.received",
+    }
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[wrong_layer],
+            expected_effect_count=0,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        rejected = await client.post(
+            "/api/v1/runs", headers=_headers(), json={"scenario_id": scenario_id}
+        )
+    assert rejected.status_code == 422
+    assert "layer=proxy" in rejected.json()["message"]

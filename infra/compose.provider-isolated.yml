@@ -19,7 +19,7 @@ services:
       retries: 20
     security_opt:
       - no-new-privileges:true
-    networks: [asl-local, asl-oracle]
+    networks: [asl-local, asl-oracle, asl-payment]
 
   migrate_provider:
     image: actionsemantics-lab/python:local

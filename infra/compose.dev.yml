@@ -20,7 +20,7 @@ services:
       retries: 20
     security_opt:
       - no-new-privileges:true
-    networks: [asl-local, asl-dev, asl-oracle]
+    networks: [asl-local, asl-dev, asl-oracle, asl-payment]
 
   migrate:
     image: actionsemantics-lab/python:local
@@ -64,7 +64,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    networks: [asl-local]
+    networks: [asl-payment]
 
   mcp:
     image: actionsemantics-lab/python:local
@@ -91,7 +91,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    networks: [asl-local]
+    networks: [asl-local, asl-payment]
 
   proxy:
     image: actionsemantics-lab/python:local
@@ -158,6 +158,8 @@ services:
       ASL_CONTROL_API_TOKEN: ${ASL_CONTROL_API_TOKEN:-local-only-generate-a-random-32-byte-secret}
       ASL_RUN_DB_PROFILE: database
       RUN_DATABASE_ADMIN_URL: postgresql+psycopg://asl_run_admin_login:local-run-admin-only-change-me@postgres:5432/actionsemantics
+      ASL_RECOVER_ALL_ON_STARTUP: "true"
+      ASL_INTERNAL_BASE_URL: http://127.0.0.1:8080
       ASL_ALLOWED_TARGET_HOSTS: mcp,proxy,localhost,127.0.0.1
       ASL_HTTPS: "0"
       ASL_PUBLIC_DEMO: "false"
@@ -215,6 +217,9 @@ networks:
   # Only API + oracle_service (+ postgres) attach to asl-oracle; targets cannot
   # reach the Oracle service even though they share postgres on asl-local.
   asl-oracle:
+    internal: true
+  # Payment Simulator is reachable only by the MCP server and PostgreSQL.
+  asl-payment:
     internal: true
   # Loopback-published web/postgres only. Application services stay on asl-local.
   asl-dev:

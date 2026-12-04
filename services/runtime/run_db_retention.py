@@ -19,7 +19,12 @@ from typing import Any
 import psycopg
 from psycopg import sql
 
-from services.runtime.run_db import RUN_TEMPLATE, database_name_for_run, url_for_database
+from services.runtime.run_db import (
+    RUN_TEMPLATE,
+    database_name_for_run,
+    profile_enabled,
+    url_for_database,
+)
 
 TERMINAL_RUN_STATES = frozenset({"COMPLETED", "FAILED", "ERROR", "CANCELLED", "UNKNOWN"})
 
@@ -154,6 +159,16 @@ def run_retention(
     admin_targets: list[tuple[str, str]] | None = None,
 ) -> dict[str, Any]:
     targets = admin_targets if admin_targets is not None else configured_admin_targets()
+    if not targets and profile_enabled():
+        return {
+            "older_than_days": older_than_days,
+            "dry_run": dry_run,
+            "candidates": [],
+            "retained": [],
+            "orphaned": [],
+            "dropped": [],
+            "errors": [{"instance": "*", "error": "no_admin_targets"}],
+        }
     plan = select_retention_plan(
         control_url,
         older_than_days=older_than_days,

@@ -17,7 +17,7 @@ from typing import Any
 import psycopg
 
 from services.oracle.base import unknown_snapshot
-from services.runtime.run_db import database_url_for_run
+from services.runtime.run_db import database_url_for_run, profile_enabled
 
 
 def _oracle_url(run_id: str | None = None) -> str:
@@ -53,6 +53,15 @@ class OracleReader:
         fence; a mismatch returns UNKNOWN rather than reading another order's
         effects.
         """
+        if profile_enabled() and run_id is None:
+            return unknown_snapshot(
+                refund_case_id,
+                run_id=None,
+                order_id=order_id,
+                evidence_source="oracle.run_scope",
+                query_version=self.query_version,
+                error_code="RUN_DB_REQUIRED",
+            )
         with psycopg.connect(_oracle_url(run_id)) as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT refund_case_id, order_id FROM business.refund_cases "

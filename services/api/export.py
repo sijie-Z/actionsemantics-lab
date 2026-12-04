@@ -26,6 +26,7 @@ def _render_control_replay(
     create the same persisted Scenario and asserts the same terminal result.
     """
     test_name = "test_control_replay_" + str(run["run_id"]).replace("-", "_")
+    max_seconds = int((run.get("config_snapshot") or {}).get("max_duration_seconds", 180)) + 30
     return f'''"""Generated Control-API regression test for ActionSemantics run {run["run_id"]}.
 
 Scenario row: {scenario["id"]}
@@ -77,7 +78,7 @@ def {test_name}() -> None:
     )
     assert status == 202, (status, started)
     run_id = started["run_id"]
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + {max(30, max_seconds)}
     last: dict = {{}}
     while time.monotonic() < deadline:
         status, last = _request("GET", f"/api/v1/runs/{{run_id}}")
@@ -86,7 +87,9 @@ def {test_name}() -> None:
             break
         time.sleep(0.1)
     assert last.get("state") in TERMINAL, last
-    assert last.get("result") == EXPECTED_RESULT, last
+    status, report = _request("GET", f"/api/v1/runs/{{run_id}}/report")
+    assert status == 200, (status, report)
+    assert report.get("result") == EXPECTED_RESULT, report
 '''
 
 
