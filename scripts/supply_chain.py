@@ -256,11 +256,33 @@ def _report(sbom: dict[str, Any], web: dict[str, list[str]]) -> str:
     return "\n".join(lines)
 
 
+def _disallowed_licenses(sbom: dict[str, Any], web: dict[str, list[str]]) -> list[str]:
+    found: list[str] = []
+    for component in sbom.get("components", []):
+        license_name = (
+            (component.get("licenses") or [{}])[0].get("license", {}).get("id")
+            or (component.get("licenses") or [{}])[0].get("license", {}).get("name")
+            or "UNKNOWN"
+        )
+        if _license_bucket(license_name) == "DISALLOWED":
+            found.append(f"{component.get('name')}@{component.get('version')}: {license_name}")
+    for license_name in web:
+        if _license_bucket(license_name) == "DISALLOWED":
+            found.append(f"node license group {license_name}")
+    return sorted(found)
+
+
 def main() -> int:
     check = "--check" in sys.argv
     SBOM_DIR.mkdir(parents=True, exist_ok=True)
     sbom = _python_sbom()
     web = _node_licenses()
+    disallowed = _disallowed_licenses(sbom, web)
+    if disallowed:
+        print("Disallowed licenses found; release must stop:")
+        for item in disallowed:
+            print(f"- {item}")
+        return 1
     py_text = json.dumps(sbom, indent=2, sort_keys=False) + "\n"
     web_text = json.dumps(web, indent=2) + "\n"
     report = _report(sbom, web)

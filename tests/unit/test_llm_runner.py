@@ -39,6 +39,9 @@ class FakeStore:
     def start_run(self, run_id: str) -> None:
         self.started.append(run_id)
 
+    def cancel_requested(self, run_id: str) -> bool:
+        return False
+
     def create_logical_action(
         self,
         run_id: str,
@@ -167,15 +170,19 @@ async def test_successful_decision_delegates_and_records_model_metadata(
             self.index += 1
             if self.index == 1:
                 return {
+                    "outcome": "NOT_DISPATCHED",
                     "evidence_source": "provider.refund_effects",
                     "confidence": "HIGH",
+                    "link_method": "CONTRACT",
                     "effect_count": 0,
                     "total_amount_minor": 0,
                     "effects": [],
                 }
             return {
+                "outcome": "COMMITTED",
                 "evidence_source": "provider.refund_effects",
                 "confidence": "HIGH",
+                "link_method": "CONTRACT",
                 "effect_count": 1,
                 "total_amount_minor": 5000,
                 "effects": [{"effect_id": "effect-1"}],

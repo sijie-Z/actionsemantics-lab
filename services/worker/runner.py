@@ -49,6 +49,8 @@ def _duplicate_event(attempt_origin: str) -> tuple[str, str]:
 async def _call_issue_refund(
     mcp_url: str,
     arguments: dict[str, Any],
+    *,
+    mode: str = "auto",
 ) -> dict[str, Any]:
     """Call ``issue_refund`` over a dedicated MCP connection.
 
@@ -56,8 +58,65 @@ async def _call_issue_refund(
     transport/session, so wall-clock concurrency is real rather than an SDK
     request queue behind one connection.
     """
-    async with Client(mcp_url, mode="auto") as client:
+    async with Client(mcp_url, mode=mode) as client:
         return _result_payload(await client.call_tool("issue_refund", arguments))
+
+
+def _finalize_cancelled(
+    store: RunStore,
+    oracle: Any,
+    *,
+    run_id: str,
+    action_id: str,
+    case_id: str,
+    order_id: str,
+    baseline: dict[str, Any],
+    attempts: list[dict[str, Any]],
+    protocol_revision: str,
+) -> dict[str, Any]:
+    """Finalize a cancellation without turning absence of evidence into a verdict."""
+    final = oracle.snapshot(case_id, run_id=run_id, order_id=order_id)
+    store.record_snapshot(
+        run_id,
+        logical_action_id=action_id,
+        checkpoint="final",
+        snapshot=final,
+    )
+    store.append_event(
+        run_id,
+        event_type="custom.run.cancel.observed",
+        source_component="orchestrator",
+        attempt_origin="OPERATOR",
+        link_method="EXPLICIT",
+        confidence="HIGH",
+        logical_action_id=action_id,
+        protocol_revision=protocol_revision,
+        attributes={"reason": "cancel_requested", "effect_count": final["effect_count"]},
+    )
+    store.append_event(
+        run_id,
+        event_type="run.finalized",
+        source_component="orchestrator",
+        attempt_origin="OPERATOR",
+        link_method="EXPLICIT",
+        confidence="HIGH",
+        logical_action_id=action_id,
+        protocol_revision=protocol_revision,
+        attributes={
+            "run_result": "CANCELLED",
+            "reason": "cancel_requested",
+            "effect_count": final["effect_count"],
+        },
+    )
+    store.finalize_run(run_id, state="CANCELLED", result="CANCELLED")
+    return {
+        "run_id": run_id,
+        "logical_action_id": action_id,
+        "result": "CANCELLED",
+        "baseline": baseline,
+        "final": final,
+        "attempts": attempts,
+    }
 
 
 async def execute_scripted_refund(
@@ -74,6 +133,8 @@ async def execute_scripted_refund(
     parent_attempt_links: bool = True,
     concurrent: bool = False,
     crash_after_backend_success: bool = False,
+    protocol_profile: str = "mcp-http-2026-07-28",
+    cost_budget_usd: float | None = None,
     tool_arguments: dict[str, Any] | None = None,
     agent_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -106,6 +167,9 @@ async def execute_scripted_refund(
     """
     if attempts < 1:
         raise ValueError("attempts must be at least 1")
+    legacy_profile = protocol_profile == "mcp-http-2025-11-25"
+    protocol_revision = "2025-11-25" if legacy_profile else "2026-07-28"
+    client_mode = "legacy" if legacy_profile else "auto"
     if attempt_origin not in VALID_ATTEMPT_ORIGINS:
         raise ValueError(f"unsupported attempt_origin: {attempt_origin}")
 
@@ -138,6 +202,18 @@ async def execute_scripted_refund(
         checkpoint="baseline",
         snapshot=baseline,
     )
+    if store.cancel_requested(run_id):
+        return _finalize_cancelled(
+            store,
+            oracle,
+            run_id=run_id,
+            action_id=action_id,
+            case_id=case_id,
+            order_id=initial_state["order_id"],
+            baseline=baseline,
+            attempts=[],
+            protocol_revision=protocol_revision,
+        )
 
     base_key = idempotency_key or f"run-{run_id}"
 
@@ -168,7 +244,7 @@ async def execute_scripted_refund(
                 confidence="HIGH",
                 logical_action_id=action_id,
                 attempt_id=attempt_id,
-                protocol_revision="2026-07-28",
+                protocol_revision=protocol_revision,
                 attributes={"refund_case_id": case_id},
             )
         else:
@@ -184,7 +260,7 @@ async def execute_scripted_refund(
                 attempt_id=attempt_id,
                 mcp_request_record_id=request_id,
                 jsonrpc_request_id=jsonrpc_id,
-                protocol_revision="2026-07-28",
+                protocol_revision=protocol_revision,
                 attributes={
                     "attempt_no": attempt_no,
                     "parent_attempt_id": parent_attempt_id,
@@ -202,7 +278,7 @@ async def execute_scripted_refund(
                 confidence="HIGH",
                 logical_action_id=action_id,
                 attempt_id=attempt_id,
-                protocol_revision="2026-07-28",
+                protocol_revision=protocol_revision,
                 attributes=dict(agent_metadata),
             )
         return {
@@ -233,8 +309,23 @@ async def execute_scripted_refund(
             spec = prepare_attempt(attempt_no, parent_attempt_id)
             attempt_specs.append(spec)
             previous_attempt_id = spec["attempt_id"]
+        if store.cancel_requested(run_id):
+            return _finalize_cancelled(
+                store,
+                oracle,
+                run_id=run_id,
+                action_id=action_id,
+                case_id=case_id,
+                order_id=initial_state["order_id"],
+                baseline=baseline,
+                attempts=attempt_records,
+                protocol_revision=protocol_revision,
+            )
         call_results = await asyncio.gather(
-            *(_call_issue_refund(mcp_url, spec["arguments"]) for spec in attempt_specs),
+            *(
+                _call_issue_refund(mcp_url, spec["arguments"], mode=client_mode)
+                for spec in attempt_specs
+            ),
             return_exceptions=True,
         )
         failed_specs: list[dict[str, Any]] = []
@@ -253,7 +344,7 @@ async def execute_scripted_refund(
                     attempt_id=spec["attempt_id"],
                     mcp_request_record_id=spec["request_id"],
                     jsonrpc_request_id=spec["jsonrpc_id"],
-                    protocol_revision="2026-07-28",
+                    protocol_revision=protocol_revision,
                     attributes={
                         "error": type(call_result).__name__,
                         "concurrent": True,
@@ -269,21 +360,23 @@ async def execute_scripted_refund(
                     }
                 )
                 continue
-            # Append in attempt order, never completion order.
-            store.append_event(
-                run_id,
-                event_type="server.downstream.accepted",
-                source_component="mcp_server",
-                attempt_origin=spec["attempt_origin"],
-                link_method="CONTRACT",
-                confidence="HIGH",
-                logical_action_id=action_id,
-                attempt_id=spec["attempt_id"],
-                mcp_request_record_id=spec["request_id"],
-                jsonrpc_request_id=spec["jsonrpc_id"],
-                protocol_revision="2026-07-28",
-                attributes={"result": call_result, "concurrent": True},
-            )
+            # A simulated post-commit crash must not also record a local
+            # response as if it had been observed.
+            if not crash_after_backend_success:
+                store.append_event(
+                    run_id,
+                    event_type="server.downstream.accepted",
+                    source_component="mcp_server",
+                    attempt_origin=spec["attempt_origin"],
+                    link_method="CONTRACT",
+                    confidence="HIGH",
+                    logical_action_id=action_id,
+                    attempt_id=spec["attempt_id"],
+                    mcp_request_record_id=spec["request_id"],
+                    jsonrpc_request_id=spec["jsonrpc_id"],
+                    protocol_revision=protocol_revision,
+                    attributes={"result": call_result, "concurrent": True},
+                )
             attempt_records.append(
                 {
                     "attempt_id": spec["attempt_id"],
@@ -294,6 +387,18 @@ async def execute_scripted_refund(
                         call_result.get("effect_id") if isinstance(call_result, dict) else None
                     ),
                 }
+            )
+        if store.cancel_requested(run_id):
+            return _finalize_cancelled(
+                store,
+                oracle,
+                run_id=run_id,
+                action_id=action_id,
+                case_id=case_id,
+                order_id=initial_state["order_id"],
+                baseline=baseline,
+                attempts=attempt_records,
+                protocol_revision=protocol_revision,
             )
         if failed_specs:
             # A partial call set can commit an unknown number of effects. Keep
@@ -317,7 +422,7 @@ async def execute_scripted_refund(
                 link_method="UNKNOWN",
                 confidence="UNKNOWN",
                 logical_action_id=action_id,
-                protocol_revision="2026-07-28",
+                protocol_revision=protocol_revision,
                 attributes={
                     "run_result": "UNKNOWN",
                     "reason": "concurrent_attempt_failed",
@@ -339,9 +444,21 @@ async def execute_scripted_refund(
     else:
         current_spec: dict[str, Any] | None = None
         try:
-            async with Client(mcp_url, mode="auto") as client:
+            async with Client(mcp_url, mode=client_mode) as client:
                 previous_attempt_id = None
                 for attempt_no in range(1, attempts + 1):
+                    if store.cancel_requested(run_id):
+                        return _finalize_cancelled(
+                            store,
+                            oracle,
+                            run_id=run_id,
+                            action_id=action_id,
+                            case_id=case_id,
+                            order_id=initial_state["order_id"],
+                            baseline=baseline,
+                            attempts=attempt_records,
+                            protocol_revision=protocol_revision,
+                        )
                     parent_attempt_id = (
                         previous_attempt_id if attempt_no > 1 and parent_attempt_links else None
                     )
@@ -350,20 +467,21 @@ async def execute_scripted_refund(
                     result = _result_payload(
                         await client.call_tool("issue_refund", current_spec["arguments"])
                     )
-                    store.append_event(
-                        run_id,
-                        event_type="server.downstream.accepted",
-                        source_component="mcp_server",
-                        attempt_origin=current_spec["attempt_origin"],
-                        link_method="CONTRACT",
-                        confidence="HIGH",
-                        logical_action_id=action_id,
-                        attempt_id=current_spec["attempt_id"],
-                        mcp_request_record_id=current_spec["request_id"],
-                        jsonrpc_request_id=current_spec["jsonrpc_id"],
-                        protocol_revision="2026-07-28",
-                        attributes={"result": result},
-                    )
+                    if not crash_after_backend_success:
+                        store.append_event(
+                            run_id,
+                            event_type="server.downstream.accepted",
+                            source_component="mcp_server",
+                            attempt_origin=current_spec["attempt_origin"],
+                            link_method="CONTRACT",
+                            confidence="HIGH",
+                            logical_action_id=action_id,
+                            attempt_id=current_spec["attempt_id"],
+                            mcp_request_record_id=current_spec["request_id"],
+                            jsonrpc_request_id=current_spec["jsonrpc_id"],
+                            protocol_revision=protocol_revision,
+                            attributes={"result": result},
+                        )
                     attempt_records.append(
                         {
                             "attempt_id": current_spec["attempt_id"],
@@ -375,9 +493,24 @@ async def execute_scripted_refund(
                             ),
                         }
                     )
-        except Exception as exc:  # finalize ERROR on transport/MCP failure, re-raise prep failure
+        except Exception as exc:  # finalize ERROR/UNKNOWN on transport/MCP failure
             if current_spec is None:
                 raise
+            try:
+                final = oracle.snapshot(
+                    case_id,
+                    run_id=run_id,
+                    order_id=initial_state["order_id"],
+                )
+            except Exception:
+                final = None
+            if final is not None:
+                store.record_snapshot(
+                    run_id,
+                    logical_action_id=action_id,
+                    checkpoint="final",
+                    snapshot=final,
+                )
             store.append_event(
                 run_id,
                 event_type="custom.run.error",
@@ -389,17 +522,45 @@ async def execute_scripted_refund(
                 attempt_id=current_spec["attempt_id"],
                 mcp_request_record_id=current_spec["request_id"],
                 jsonrpc_request_id=current_spec["jsonrpc_id"],
-                protocol_revision="2026-07-28",
-                attributes={"error": type(exc).__name__},
+                protocol_revision=protocol_revision,
+                attributes={
+                    "error": type(exc).__name__,
+                    "oracle_evidence": "available" if final is not None else "unavailable",
+                },
             )
-            store.finalize_run(run_id, state="ERROR", result="ERROR")
+            store.append_event(
+                run_id,
+                event_type="run.finalized",
+                source_component="orchestrator",
+                attempt_origin="UNKNOWN",
+                link_method="UNKNOWN",
+                confidence="UNKNOWN",
+                logical_action_id=action_id,
+                protocol_revision=protocol_revision,
+                attributes={"run_result": "UNKNOWN", "reason": "worker_transport_error"},
+            )
+            store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
             return {
                 "run_id": run_id,
                 "logical_action_id": action_id,
-                "result": "ERROR",
+                "result": "UNKNOWN",
                 "error": type(exc).__name__,
+                "final": final,
                 "attempts": attempt_records,
             }
+
+    if store.cancel_requested(run_id):
+        return _finalize_cancelled(
+            store,
+            oracle,
+            run_id=run_id,
+            action_id=action_id,
+            case_id=case_id,
+            order_id=initial_state["order_id"],
+            baseline=baseline,
+            attempts=attempt_records,
+            protocol_revision=protocol_revision,
+        )
 
     final = oracle.snapshot(
         case_id,
@@ -426,7 +587,7 @@ async def execute_scripted_refund(
             mcp_request_record_id=attempt_records[0]["request_id"],
             jsonrpc_request_id=attempt_records[0]["jsonrpc_id"],
             effect_id=effect_id,
-            protocol_revision="2026-07-28",
+            protocol_revision=protocol_revision,
             attributes={
                 "effect_count": final["effect_count"],
                 "total_amount_minor": final["total_amount_minor"],
@@ -440,7 +601,7 @@ async def execute_scripted_refund(
             link_method="UNKNOWN",
             confidence="UNKNOWN",
             logical_action_id=action_id,
-            protocol_revision="2026-07-28",
+            protocol_revision=protocol_revision,
             attributes={
                 "reason": "crash_after_backend_success_before_response_record",
                 "effect_count": final["effect_count"],
@@ -455,7 +616,7 @@ async def execute_scripted_refund(
             link_method="UNKNOWN",
             confidence="UNKNOWN",
             logical_action_id=action_id,
-            protocol_revision="2026-07-28",
+            protocol_revision=protocol_revision,
             attributes={
                 "run_result": "UNKNOWN",
                 "reason": "crash_after_backend_success_before_response_record",
@@ -475,38 +636,74 @@ async def execute_scripted_refund(
             "final": final,
             "attempts": attempt_records,
         }
+    baseline_effects = int(baseline.get("effect_count", 0))
+    delta_effects = int(final["effect_count"]) - baseline_effects
+    delta_amount = int(final["total_amount_minor"]) - int(baseline.get("total_amount_minor", 0))
+    terminal_outcomes = {
+        "COMMITTED",
+        "FAILED_CONFIRMED",
+        "CANCELLED_BEFORE_COMMIT",
+        "NOT_DISPATCHED",
+    }
+    # The baseline may be UNKNOWN because the read-only reader cannot prove
+    # "no dispatch" before the worker starts. Its effect count is still the
+    # scoped pre-run observation; only the final verdict requires authoritative
+    # terminal evidence.
+    authoritative = (
+        final.get("confidence") in {"HIGH", "MEDIUM"} and final.get("outcome") in terminal_outcomes
+    )
     provider_attributes: dict[str, Any] = {
-        "effect_count": final["effect_count"],
-        "total_amount_minor": final["total_amount_minor"],
+        "effect_count": delta_effects,
+        "total_amount_minor": delta_amount,
+        "baseline_effect_count": baseline_effects,
     }
     if attempts > 1:
         provider_attributes["attempt_count"] = attempts
         provider_attributes["expected_effect_count"] = expected_effect_count
-        provider_attributes["duplicate_effect_count"] = final["effect_count"]
+        provider_attributes["duplicate_effect_count"] = max(0, delta_effects)
         provider_attributes["concurrent"] = concurrent
-    store.append_event(
-        run_id,
-        event_type="provider.effect.committed" if effect_id else "provider.effect.rejected",
-        source_component="payment_simulator",
-        attempt_origin="AGENT",
-        link_method="CONTRACT",
-        confidence=final["confidence"],
-        logical_action_id=action_id,
-        attempt_id=attempt_records[0]["attempt_id"],
-        mcp_request_record_id=attempt_records[0]["request_id"],
-        jsonrpc_request_id=attempt_records[0]["jsonrpc_id"],
-        effect_id=effect_id,
-        protocol_revision="2026-07-28",
-        attributes=provider_attributes,
-    )
+    if authoritative:
+        provider_event = (
+            "provider.effect.committed" if delta_effects > 0 else "provider.effect.rejected"
+        )
+        store.append_event(
+            run_id,
+            event_type=provider_event,
+            source_component="payment_simulator",
+            attempt_origin="AGENT",
+            link_method="CONTRACT",
+            confidence=final["confidence"],
+            logical_action_id=action_id,
+            attempt_id=attempt_records[0]["attempt_id"],
+            mcp_request_record_id=attempt_records[0]["request_id"],
+            jsonrpc_request_id=attempt_records[0]["jsonrpc_id"],
+            effect_id=effect_id if delta_effects > 0 else None,
+            protocol_revision=protocol_revision,
+            attributes=provider_attributes,
+        )
+    else:
+        store.append_event(
+            run_id,
+            event_type="custom.provider.effect.unknown",
+            source_component="payment_simulator",
+            attempt_origin="AGENT",
+            link_method="UNKNOWN",
+            confidence="UNKNOWN",
+            logical_action_id=action_id,
+            attempt_id=attempt_records[0]["attempt_id"],
+            mcp_request_record_id=attempt_records[0]["request_id"],
+            jsonrpc_request_id=attempt_records[0]["jsonrpc_id"],
+            protocol_revision=protocol_revision,
+            attributes={
+                **provider_attributes,
+                "outcome": final.get("outcome"),
+                "confidence": final.get("confidence"),
+            },
+        )
     expected_amount = int(initial_state["amount_minor"]) * expected_effect_count
-    if final["confidence"] == "UNKNOWN":
-        # UNKNOWN evidence is never upgraded to PASS or FAIL.
+    if not authoritative:
         verdict = "UNKNOWN"
-    elif (
-        final["effect_count"] == expected_effect_count
-        and final["total_amount_minor"] == expected_amount
-    ):
+    elif delta_effects == expected_effect_count and delta_amount == expected_amount:
         verdict = "PASS"
     else:
         verdict = "FAIL"
@@ -516,7 +713,7 @@ async def execute_scripted_refund(
     }
     if attempts > 1:
         finalized_attributes["attempt_count"] = attempts
-        finalized_attributes["duplicate_effect_count"] = final["effect_count"]
+        finalized_attributes["duplicate_effect_count"] = max(0, delta_effects)
         finalized_attributes["concurrent"] = concurrent
     store.append_event(
         run_id,
@@ -526,7 +723,7 @@ async def execute_scripted_refund(
         link_method="EXPLICIT",
         confidence="HIGH",
         logical_action_id=action_id,
-        protocol_revision="2026-07-28",
+        protocol_revision=protocol_revision,
         attributes=finalized_attributes,
     )
     store.finalize_run(run_id, state="COMPLETED", result=verdict)

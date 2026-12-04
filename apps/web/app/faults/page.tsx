@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ApiError, apiJson } from "@/lib/client";
 
@@ -53,6 +53,10 @@ export default function FaultsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    setResult(null);
+  }, [planText, seed, eventsText]);
+
   async function dryRun(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -79,10 +83,11 @@ export default function FaultsPage() {
       });
       setResult(data);
     } catch (err) {
+      setResult(null);
       if (err instanceof ApiError) {
-        setError(`${err.code} (${err.status})`);
+        setError(err.message || err.code);
       } else if (err instanceof SyntaxError) {
-        setError("Fault plan is not valid JSON.");
+        setError(err.message || "Fault plan is not valid JSON.");
       } else {
         setError("Dry run failed.");
       }

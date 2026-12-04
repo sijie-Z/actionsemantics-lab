@@ -55,3 +55,5 @@
 ## Required event envelope
 
 Every serialized event contains: `event_id`, `run_id`, `sequence_no`, `event_type`, `occurred_at`, `observed_at`, `source_component`, `link_method`, `confidence`, `redacted`, `attempt_origin`, and `attributes`. Optional linkage fields include `parent_attempt_id` for SDK-internal retries. Nullable values are explicit `null`; secrets and full raw request bodies are not stored.
+
+| `run.recovered` | Orchestrator | Control | Startup reconciliation marked an orphaned run terminal; UNKNOWN evidence, never PASS/FAIL |

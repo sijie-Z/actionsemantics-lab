@@ -34,6 +34,9 @@ class RecordedStore:
     def start_run(self, run_id: str) -> None:
         return None
 
+    def cancel_requested(self, run_id: str) -> bool:
+        return False
+
     def create_logical_action(
         self,
         run_id: str,
@@ -131,7 +134,12 @@ async def test_concurrent_partial_failure_finalizes_error_unknown(
     store = RecordedStore()
     calls: list[dict[str, Any]] = []
 
-    async def fake_call(mcp_url: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    async def fake_call(
+        mcp_url: str,
+        arguments: dict[str, Any],
+        *,
+        mode: str = "auto",
+    ) -> dict[str, Any]:
         # Both attempt/request rows must already exist when either call starts.
         calls.append(
             {

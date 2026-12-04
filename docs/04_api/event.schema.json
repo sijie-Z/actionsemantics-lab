@@ -71,7 +71,8 @@
             "read_model.effect.visible",
             "oracle.snapshot.completed",
             "oracle.outcome.classified",
-            "run.finalized"
+            "run.finalized",
+            "run.recovered"
           ]
         },
         {

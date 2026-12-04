@@ -294,6 +294,8 @@ def build_app(
     async def create_project(
         body: ProjectCreate, _: None = Depends(require_bearer)
     ) -> JSONResponse:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         project = repo.create_project(body.name, body.description)
         return JSONResponse(
             jsonable_encoder(project),
@@ -310,6 +312,8 @@ def build_app(
 
     @app.post("/api/v1/targets", status_code=201)
     async def create_target(body: TargetCreate, _: None = Depends(require_bearer)) -> JSONResponse:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         if repo.get_project(str(body.project_id)) is None:
             raise HTTPException(404, "project not found")
         _validate_target(body.endpoint, body.environment_profile)
@@ -369,6 +373,8 @@ def build_app(
     async def create_contract(
         body: ContractCreate, _: None = Depends(require_bearer)
     ) -> JSONResponse:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         if repo.get_project(str(body.project_id)) is None:
             raise HTTPException(404, "project not found")
         try:
@@ -396,6 +402,8 @@ def build_app(
     async def create_scenario(
         body: ScenarioCreate, _: None = Depends(require_bearer)
     ) -> JSONResponse:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         project_id = str(body.project_id)
         target = repo.get_target(str(body.target_id))
         if target is None or target["project_id"] != project_id:
@@ -560,6 +568,8 @@ def build_app(
         model_version: str | None = None
         model_parameters: dict[str, Any] | None = None
         if llm_config is not None:
+            if body.cost_budget_usd is not None and body.cost_budget_usd <= 0:
+                raise HTTPException(422, "cost_budget_usd must be positive for an LLM run")
             model_provider = MODEL_PROVIDER
             model_name = llm_config.model
             declared_version = agent.get("model_version")
@@ -602,6 +612,9 @@ def build_app(
             parent_attempt_links=attempt_plan["parent_attempt_links"],
             concurrent=attempt_plan["concurrent"],
             crash_after_backend_success=attempt_plan["crash_after_backend_success"],
+            protocol_profile=scenario["protocol_profile"],
+            max_duration_seconds=body.max_duration_seconds,
+            cost_budget_usd=body.cost_budget_usd,
         )
         return JSONResponse(
             run,
@@ -623,23 +636,40 @@ def build_app(
         parent_attempt_links: bool = True,
         concurrent: bool = False,
         crash_after_backend_success: bool = False,
+        protocol_profile: str = "mcp-http-2026-07-28",
+        max_duration_seconds: int = 180,
+        cost_budget_usd: float | None = None,
     ) -> None:
         store = RunStore()
         try:
-            await worker(
-                store,
-                run_id=run_id,
-                mcp_url=endpoint,
-                initial_state=initial_state,
-                expected_effect_count=expected_effect_count,
-                idempotency_key=idempotency_key,
-                attempts=attempts,
-                attempt_origin=attempt_origin,
-                same_idempotency_key=same_idempotency_key,
-                parent_attempt_links=parent_attempt_links,
-                concurrent=concurrent,
-                crash_after_backend_success=crash_after_backend_success,
+            async with asyncio.timeout(max_duration_seconds):
+                await worker(
+                    store,
+                    run_id=run_id,
+                    mcp_url=endpoint,
+                    initial_state=initial_state,
+                    expected_effect_count=expected_effect_count,
+                    idempotency_key=idempotency_key,
+                    attempts=attempts,
+                    attempt_origin=attempt_origin,
+                    same_idempotency_key=same_idempotency_key,
+                    parent_attempt_links=parent_attempt_links,
+                    concurrent=concurrent,
+                    crash_after_backend_success=crash_after_backend_success,
+                    protocol_profile=protocol_profile,
+                    cost_budget_usd=cost_budget_usd,
+                )
+        except TimeoutError:
+            store.append_event(
+                run_id,
+                event_type="custom.run.timeout",
+                source_component="orchestrator",
+                attempt_origin="UNKNOWN",
+                link_method="UNKNOWN",
+                confidence="UNKNOWN",
+                attributes={"max_duration_seconds": max_duration_seconds},
             )
+            store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
         except Exception:  # noqa: BLE001 - a crashed worker must leave ERROR, never success
             store.finalize_run(run_id, state="ERROR", result="ERROR")
 
@@ -652,6 +682,8 @@ def build_app(
 
     @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
     async def cancel_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, str]:
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
         run = repo.get_run(run_id)
         if run is None:
             raise HTTPException(404, "run not found")
@@ -826,6 +858,8 @@ def build_app(
             parent_attempt_links=attempt_plan["parent_attempt_links"],
             concurrent=attempt_plan["concurrent"],
             crash_after_backend_success=attempt_plan["crash_after_backend_success"],
+            protocol_profile=scenario["protocol_profile"],
+            max_duration_seconds=180,
         )
         return JSONResponse(
             replay,

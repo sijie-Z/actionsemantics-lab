@@ -53,7 +53,12 @@ type Report = {
 function badge(value: string | null): string {
   if (!value) return "badge";
   if (value === "PASS" || value === "COMPLETED") return "badge ok";
-  if (value === "UNKNOWN" || value === "RUNNING" || value === "QUEUED")
+  if (
+    value === "UNKNOWN" ||
+    value === "RUNNING" ||
+    value === "QUEUED" ||
+    value === "PENDING"
+  )
     return "badge warn";
   if (value === "FAIL" || value === "ERROR" || value === "FAILED")
     return "badge bad";
@@ -158,6 +163,7 @@ export default function RunDetailPage() {
     "CANCELLED",
     "UNKNOWN",
   ].includes(run.state);
+  const cancelRequested = run.state === "CANCEL_REQUESTED";
 
   return (
     <>
@@ -166,7 +172,9 @@ export default function RunDetailPage() {
           <p className="muted mono">{run.run_id}</p>
           <h1>
             Run{" "}
-            <span className={badge(run.result)}>{run.result ?? "UNKNOWN"}</span>
+            <span className={badge(run.result)}>
+              {run.result ?? (terminal ? "UNKNOWN" : "PENDING")}
+            </span>
           </h1>
           <p className="subtitle">
             State: <span className={badge(run.state)}>{run.state}</span> ·
@@ -185,9 +193,9 @@ export default function RunDetailPage() {
           <button
             className="danger"
             onClick={() => void cancel()}
-            disabled={busy || terminal}
+            disabled={busy || terminal || cancelRequested}
           >
-            Cancel
+            {cancelRequested ? "Cancel requested" : "Cancel"}
           </button>
           <button
             className="secondary"
@@ -200,6 +208,13 @@ export default function RunDetailPage() {
       </div>
 
       {error ? <p className="error">{error}</p> : null}
+      {report && report.result !== run.result ? (
+        <p className="error" role="alert">
+          Persisted run verdict is {run.result ?? "PENDING"}, but the contract
+          report evaluates to {report.result}. Treat the contract report as
+          authoritative and investigate before trusting the run verdict.
+        </p>
+      ) : null}
 
       <div className="grid">
         <section className="panel">

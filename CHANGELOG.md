@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Post-v0.1.0 audit batch 1: real-stack evidence integrity, real cancellation,
+  BFF 401 handling, UUID allowlist, error messages, login rate limiting,
+  delta/authoritative verdicts, payment order/capacity safety, public-demo
+  write guards, LLM transport hardening, protocol profile propagation,
+  duration/cost enforcement and UI stale-state fixes. Remaining architectural
+  findings are tracked in issue #33.
+
 ## v0.1.0 — 2026-12-04
 
 First stable local-first proof-of-concept release; promotes the RC plus all post-RC P1 work.

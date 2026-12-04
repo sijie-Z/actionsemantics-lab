@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { ApiError, apiJson, logout } from "@/lib/client";
@@ -122,6 +122,7 @@ export default function WorkspacePage() {
   const [scenario, setScenario] = useState<ScenarioCreated | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const projectRequest = useRef(0);
 
   const [projectName, setProjectName] = useState("");
   const [targetName, setTargetName] = useState("local-refund");
@@ -152,19 +153,22 @@ export default function WorkspacePage() {
   }, []);
 
   const loadProjectData = useCallback(async (id: string) => {
-    if (!id) {
-      setTargets([]);
-      setRuns([]);
-      return;
-    }
+    const request = projectRequest.current + 1;
+    projectRequest.current = request;
+    setTargets([]);
+    setRuns([]);
+    if (!id) return;
     try {
       const [targetData, runData] = await Promise.all([
         apiJson<Target[]>(`/targets?project_id=${encodeURIComponent(id)}`),
         apiJson<Run[]>(`/runs?project_id=${encodeURIComponent(id)}`),
       ]);
+      if (request !== projectRequest.current) return;
       setTargets(targetData);
       setRuns(runData);
+      setError(null);
     } catch {
+      if (request !== projectRequest.current) return;
       setError("Could not load targets or runs.");
     }
   }, []);
@@ -184,9 +188,7 @@ export default function WorkspacePage() {
       await action();
     } catch (err) {
       setError(
-        err instanceof ApiError
-          ? `${err.code} (${err.status})`
-          : "Request failed.",
+        err instanceof ApiError ? err.message || err.code : "Request failed.",
       );
     } finally {
       setBusy(false);
