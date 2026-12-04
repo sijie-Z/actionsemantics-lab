@@ -18,14 +18,16 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from services.runtime.run_db import database_url_for_run
+
 server = MCPServer(name="asl-refund-reference", version="0.1.0")
 
 
-def _business_url() -> str:
+def _business_url(run_id: str | None = None) -> str:
     url = os.environ.get("BUSINESS_DATABASE_URL")
     if not url:
         raise RuntimeError("BUSINESS_DATABASE_URL is required")
-    return url.replace("postgresql+psycopg://", "postgresql://")
+    return database_url_for_run(url, run_id)
 
 
 def _payment_base() -> str:
@@ -37,8 +39,9 @@ def _validate_business_case(
     order_id: str,
     amount_minor: int,
     currency: str,
+    run_id: str | None = None,
 ) -> None:
-    with psycopg.connect(_business_url()) as conn, conn.cursor() as cur:
+    with psycopg.connect(_business_url(run_id)) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT rc.order_id, rc.requested_amount_minor, rc.currency, "
             "o.currency, o.total_minor, o.status, rc.state "
@@ -92,7 +95,7 @@ async def issue_refund(
     never select a real payment provider.
     """
     server_execution_id = str(uuid.uuid4())
-    _validate_business_case(refund_case_id, order_id, amount_minor, currency)
+    _validate_business_case(refund_case_id, order_id, amount_minor, currency, asl_run_id)
     payload: dict[str, Any] = {
         "refund_case_id": refund_case_id,
         "order_id": order_id,
@@ -127,10 +130,17 @@ async def issue_refund(
 
 
 @server.tool()
-async def get_refund_status(refund_case_id: str) -> dict[str, Any]:
+async def get_refund_status(
+    refund_case_id: str,
+    asl_run_id: str | None = None,
+) -> dict[str, Any]:
     """Return the authoritative durable-job status from the Payment Simulator."""
+    params = {"run_id": asl_run_id} if asl_run_id else None
     async with httpx2.AsyncClient(timeout=10.0) as client:
-        response = await client.get(f"{_payment_base()}/internal/refunds/{refund_case_id}/jobs")
+        response = await client.get(
+            f"{_payment_base()}/internal/refunds/{refund_case_id}/jobs",
+            params=params,
+        )
     if response.status_code >= 400:
         return {
             "refund_case_id": refund_case_id,
@@ -141,9 +151,12 @@ async def get_refund_status(refund_case_id: str) -> dict[str, Any]:
 
 
 @server.tool()
-async def get_refund_summary(refund_case_id: str) -> dict[str, Any]:
+async def get_refund_summary(
+    refund_case_id: str,
+    asl_run_id: str | None = None,
+) -> dict[str, Any]:
     """Return the deliberately eventual read-model projection (not authoritative)."""
-    with psycopg.connect(_business_url()) as conn, conn.cursor() as cur:
+    with psycopg.connect(_business_url(asl_run_id)) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT visible_effect_count, visible_amount_minor, visible_status, refreshed_at "
             "FROM business.refund_read_model WHERE refund_case_id = %s",

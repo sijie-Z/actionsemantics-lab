@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Optional per-run database isolation: Compose clones a template database per
+  run and MCP/Payment/Oracle route by run id; default shared profile remains.
 - Theme polish: dark color-scheme, focus-visible outlines and reduced-motion
   handling for UI controls.
 - Static demo now has a dataset index plus FAIL/PASS/UNKNOWN frozen

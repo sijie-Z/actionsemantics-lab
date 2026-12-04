@@ -22,15 +22,17 @@ from fastapi import FastAPI, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from services.runtime.run_db import database_url_for_run, profile_enabled, url_for_database
+
 PAYMENT_SCOPE = "refund"
 logger = logging.getLogger(__name__)
 
 
-def _db_url() -> str:
+def _db_url(run_id: str | None = None) -> str:
     url = os.environ.get("PAYMENT_DATABASE_URL")
     if not url:
         raise RuntimeError("PAYMENT_DATABASE_URL is required")
-    return url.replace("postgresql+psycopg://", "postgresql://")
+    return database_url_for_run(url, run_id)
 
 
 def _secret() -> bytes:
@@ -101,7 +103,7 @@ def create_refund(request: RefundRequest) -> RefundResponse:
     payload_hash = _payload_hash(payload)
     key_digest = _digest(request.idempotency_key)
 
-    with psycopg.connect(_db_url()) as conn:
+    with psycopg.connect(_db_url(request.run_id)) as conn:
         with conn.transaction():
             with conn.cursor() as cur:
                 # Serialize capacity/idempotency decisions per payment without
@@ -290,52 +292,74 @@ def create_refund(request: RefundRequest) -> RefundResponse:
     )
 
 
+def _candidate_database_urls() -> list[str]:
+    primary = _db_url(None)
+    if not profile_enabled():
+        return [primary]
+    urls = [primary]
+    try:
+        with psycopg.connect(primary) as conn, conn.cursor() as cur:
+            cur.execute("SELECT datname FROM pg_database WHERE datname LIKE 'asl_run_%'")
+            urls.extend(url_for_database(primary, row[0]) for row in cur.fetchall())
+    except Exception as exc:  # noqa: BLE001 - sweeper degrades to primary only
+        logger.warning("run_database_discovery_failed error_class=%s", type(exc).__name__)
+    return urls
+
+
 def _recover_due_jobs(limit: int = 50) -> int:
-    """Commit detached jobs whose scheduled commit is due.
+    """Commit due detached jobs across the primary and isolated run databases.
 
     The in-process timer is not durable across a restart; this sweeper is the
     restart recovery path. It selects candidates first, closes the read
     transaction, then lets ``_commit_effect`` take the per-job row lock.
     """
-    with psycopg.connect(_db_url()) as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT provider_operation_id, refund_case_id, order_id, provider_payment_id, "
-            "amount_minor, currency, idempotency_key_digest, payload_hash, run_id "
-            "FROM provider.refund_jobs "
-            "WHERE state = 'ACCEPTED' AND scheduled_commit_at IS NOT NULL "
-            "AND scheduled_commit_at <= now() "
-            "ORDER BY scheduled_commit_at LIMIT %s",
-            (max(1, min(limit, 500)),),
-        )
-        rows = cur.fetchall()
     committed = 0
-    for row in rows:
-        (
-            operation_id,
-            refund_case_id,
-            order_id,
-            provider_payment_id,
-            amount_minor,
-            currency,
-            key_digest,
-            payload_hash,
-            run_id,
-        ) = row
-        effect_id = _commit_effect(
-            operation_id,
-            refund_case_id,
-            order_id,
-            provider_payment_id,
-            amount_minor,
-            currency,
-            key_digest,
-            payload_hash,
-            True,
-            0,
-            run_id,
-        )
-        if effect_id is not None:
-            committed += 1
+    for database_url in _candidate_database_urls():
+        try:
+            with psycopg.connect(database_url) as conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT provider_operation_id, refund_case_id, order_id, provider_payment_id, "
+                    "amount_minor, currency, idempotency_key_digest, payload_hash, run_id "
+                    "FROM provider.refund_jobs "
+                    "WHERE state = 'ACCEPTED' AND scheduled_commit_at IS NOT NULL "
+                    "AND scheduled_commit_at <= now() "
+                    "ORDER BY scheduled_commit_at LIMIT %s",
+                    (max(1, min(limit, 500)),),
+                )
+                rows = cur.fetchall()
+        except Exception as exc:  # noqa: BLE001 - one isolated DB must not stop others
+            logger.warning(
+                "payment_recovery_database_failed error_class=%s",
+                type(exc).__name__,
+            )
+            continue
+        for row in rows:
+            (
+                operation_id,
+                refund_case_id,
+                order_id,
+                provider_payment_id,
+                amount_minor,
+                currency,
+                key_digest,
+                payload_hash,
+                run_id,
+            ) = row
+            effect_id = _commit_effect(
+                operation_id,
+                refund_case_id,
+                order_id,
+                provider_payment_id,
+                amount_minor,
+                currency,
+                key_digest,
+                payload_hash,
+                True,
+                0,
+                run_id,
+            )
+            if effect_id is not None:
+                committed += 1
     return committed
 
 
@@ -371,8 +395,8 @@ def _stop_commit_sweeper() -> None:
     _sweeper_stop.set()
 
 
-def _refresh_read_model(refund_case_id: str) -> None:
-    with psycopg.connect(_db_url()) as conn, conn.transaction(), conn.cursor() as cur:
+def _refresh_read_model(refund_case_id: str, run_id: str | None = None) -> None:
+    with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "SELECT count(*), COALESCE(SUM(amount_minor), 0) FROM provider.refund_effects "
             "WHERE refund_case_id = %s",
@@ -406,7 +430,7 @@ def _commit_effect(
     read_model_delay_ms: int,
     run_id: str | None = None,
 ) -> str | None:
-    with psycopg.connect(_db_url()) as conn, conn.transaction(), conn.cursor() as cur:
+    with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "SELECT state FROM provider.refund_jobs WHERE provider_operation_id = %s FOR UPDATE",
             (operation_id,),
@@ -465,13 +489,13 @@ def _commit_effect(
             timer.daemon = True
             timer.start()
         else:
-            _refresh_read_model(refund_case_id)
+            _refresh_read_model(refund_case_id, run_id)
     return str(effect_id)
 
 
 @app.post("/internal/refunds/{operation_id}/cancel")
-def cancel_refund(operation_id: str) -> dict[str, Any]:
-    with psycopg.connect(_db_url()) as conn, conn.transaction(), conn.cursor() as cur:
+def cancel_refund(operation_id: str, run_id: str | None = None) -> dict[str, Any]:
+    with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "SELECT state, idempotency_key_digest FROM provider.refund_jobs "
             "WHERE provider_operation_id = %s FOR UPDATE",
@@ -501,8 +525,8 @@ def cancel_refund(operation_id: str) -> dict[str, Any]:
 
 
 @app.get("/internal/refunds/{refund_case_id}/jobs")
-def list_jobs(refund_case_id: str) -> dict[str, Any]:
-    with psycopg.connect(_db_url()) as conn, conn.cursor() as cur:
+def list_jobs(refund_case_id: str, run_id: str | None = None) -> dict[str, Any]:
+    with psycopg.connect(_db_url(run_id)) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT provider_operation_id, amount_minor, currency, state, accepted_at, "
             "scheduled_commit_at, completed_at, completed_effect_id "

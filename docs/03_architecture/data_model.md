@@ -128,6 +128,6 @@ on ambiguous external outcome:
 
 ## 8. Provider 与 MCP Server 的持久化边界
 
-MVP 在同一 PostgreSQL 实例中使用 `business` 与 `provider` 两个 Schema、独立服务进程、独立 DB Login、独立事务。MCP Server 不做本地 key 去重（2x2 baseline 固定关闭）；Payment Simulator 负责 `provider.refund_jobs`、`provider.idempotency_records` 和 `provider.refund_effects`。Oracle 只读 `provider.refund_jobs`、`provider.refund_effects` 和明确允许的 read-model view，不读幂等记录。
+MVP 在同一 PostgreSQL 实例中使用 `business` 与 `provider` 两个 Schema、独立服务进程、独立 DB Login、独立事务。可选 `ASL_RUN_DB_PROFILE=database` 为每个 run 克隆独立数据库；仍是同一实例，不是独立故障域。MCP Server 不做本地 key 去重（2x2 baseline 固定关闭）；Payment Simulator 负责 `provider.refund_jobs`、`provider.idempotency_records` 和 `provider.refund_effects`。Oracle 只读 `provider.refund_jobs`、`provider.refund_effects` 和明确允许的 read-model view，不读幂等记录。
 
 这足以在应用/服务事务边界间模拟“provider 已提交、MCP Server 尚未记录响应”的窗口，但不是独立 PostgreSQL 实例或独立故障域。不要声称验证了跨数据库物理故障；更强 profile 留给 P2。
