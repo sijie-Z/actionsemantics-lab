@@ -22,14 +22,18 @@ Eligibility is intentionally narrow:
   or `UNKNOWN`);
 - `finished_at` is older than the cutoff;
 - the database name exactly matches `asl_run_<32 hex>`;
-- only databases present on configured admin targets are considered.
+- only databases present on configured admin targets are considered;
+- databases with no matching control run are reported as `orphaned`, never
+  dropped automatically.
 
 `asl_run_template`, active runs and non-run databases are rejected. Drops use
 `WITH (FORCE)` only after selection. Control evidence (events, snapshots,
 reports) is never deleted by this command.
 
 Both the primary and provider-instance admin URLs are scanned when configured;
-per-database failures are returned in JSON and do not stop the rest of the run.
+per-instance and per-database failures are returned in JSON and do not stop the
+rest of the run. The template is recreated by bootstrap after migrations so new
+runs cannot clone an old schema.
 
 ## Verification
 

@@ -31,7 +31,7 @@ def main() -> None:
     if profile_enabled():
         os.environ["RUN_DATABASE_ADMIN_URL"] = bootstrap_url
         source_database = urlsplit(bootstrap_url).path.lstrip("/")
-        ensure_run_template(source_database)
+        ensure_run_template(source_database, refresh=True)
         print("per-run database template created")
     print("database migrated, roles applied and Gate 1 seed loaded")
 
