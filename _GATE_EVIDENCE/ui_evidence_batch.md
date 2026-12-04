@@ -1,0 +1,56 @@
+# UI evidence batch + DNS revalidation
+
+**Branch:** `feature/ui-batch`
+**Issue:** #33
+
+## UI
+
+- Run detail timeline now has lane/event-type/link-method filters, UTC
+  timestamps, clickable event detail (append-only attributes), a bounded
+  per-lane render cap with "show more", and report metrics/hashes plus the
+  scenario fault schedule/observation window.
+- Event cards are real buttons with keyboard focus/pressed styling.
+- Real-stack browser check adds negative auth coverage: a wrong bootstrap token
+  stays on `/login` with an error and no storage, and an unauthenticated run URL
+  redirects to `/login`.
+
+## DNS hardening
+
+- The worker re-runs `validate_target_endpoint` at worker start (allowlist,
+  scheme, resolved-address checks), narrowing the DNS-rebinding window between
+  API creation and connection.
+- This is **not** a connection-time IP pin. MCP's `Client` does not expose a
+  custom Host/transport hook for all paths; the remaining pin limitation is
+  recorded in issue #33.
+
+## Verification
+
+```text
+uv run pytest -q
+176 passed in 134.69s
+
+uv run ruff check .
+All checks passed!
+
+uv run mypy services tests
+Success: no issues found in 73 source files
+
+pnpm --filter @asl/web exec tsc --noEmit
+exit 0
+
+pnpm --filter @asl/web test
+exit 0
+
+pnpm --filter @asl/web build
+exit 0
+
+pnpm lint
+exit 0
+```
+
+## Still open
+
+- True connection-time DNS pinning.
+- ESLint/jsx-a11y (M12), broader UNKNOWN browser fixture, timeline
+  virtualization beyond the bounded per-lane cap, and remaining M/L items.
+MD

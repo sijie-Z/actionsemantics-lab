@@ -15,6 +15,16 @@ type Run = {
   started_at: string | null;
   finished_at: string | null;
   error_code: string | null;
+  config_snapshot?: {
+    fault_plan?: { id?: string; type?: string; layer?: string }[];
+    observation?: {
+      oracle_checkpoints_ms?: number[];
+      final_deadline_ms?: number;
+      unknown_if_deadline_exceeded?: boolean;
+    };
+    proxy?: { fault_id?: string; fault_type?: string };
+    attempt_plan?: Record<string, unknown>;
+  };
 };
 
 type Event = {
@@ -38,6 +48,15 @@ type Timeline = {
 type Report = {
   result: string;
   run_state: string;
+  scenario_hash?: string;
+  contract_hash?: string;
+  metrics?: {
+    event_count?: number;
+    effect_count?: number;
+    duration_ms?: number | null;
+    attempt_count?: number;
+    duplicate_effect_count?: number | null;
+  };
   oracle_verdict: {
     outcome: string;
     confidence: string;
@@ -74,6 +93,13 @@ export default function RunDetailPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [laneFilter, setLaneFilter] = useState<
+    "all" | "agent" | "mcp" | "backend"
+  >("all");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [linkFilter, setLinkFilter] = useState("all");
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState(100);
 
   const load = useCallback(async () => {
     if (!runId) return;
@@ -164,6 +190,28 @@ export default function RunDetailPage() {
     "UNKNOWN",
   ].includes(run.state);
   const cancelRequested = run.state === "CANCEL_REQUESTED";
+  const lanes = timeline?.lanes ?? [];
+  const filteredLanes = lanes
+    .filter((lane) => laneFilter === "all" || lane.lane === laneFilter)
+    .map((lane) => ({
+      ...lane,
+      events: lane.events.filter(
+        (event) =>
+          (typeFilter.trim() === "" ||
+            event.event_type
+              .toLowerCase()
+              .includes(typeFilter.toLowerCase())) &&
+          (linkFilter === "all" || event.link_method === linkFilter),
+      ),
+    }));
+  const totalFilteredEvents = filteredLanes.reduce(
+    (sum, lane) => sum + lane.events.length,
+    0,
+  );
+  const shownEvents = filteredLanes.reduce(
+    (sum, lane) => sum + Math.min(lane.events.length, visibleLimit),
+    0,
+  );
 
   return (
     <>
@@ -314,8 +362,68 @@ export default function RunDetailPage() {
                 <th>Error</th>
                 <td>{run.error_code ?? "—"}</td>
               </tr>
+              {report?.metrics ? (
+                <>
+                  <tr>
+                    <th>Attempts</th>
+                    <td>{report.metrics.attempt_count ?? "—"}</td>
+                  </tr>
+                  <tr>
+                    <th>Duration</th>
+                    <td>
+                      {report.metrics.duration_ms === null ||
+                      report.metrics.duration_ms === undefined
+                        ? "—"
+                        : `${report.metrics.duration_ms} ms`}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Duplicate effects</th>
+                    <td>{report.metrics.duplicate_effect_count ?? "—"}</td>
+                  </tr>
+                </>
+              ) : null}
+              {report?.scenario_hash ? (
+                <tr>
+                  <th>Scenario hash</th>
+                  <td className="mono" style={{ wordBreak: "break-all" }}>
+                    {report.scenario_hash}
+                  </td>
+                </tr>
+              ) : null}
+              {report?.contract_hash ? (
+                <tr>
+                  <th>Contract hash</th>
+                  <td className="mono" style={{ wordBreak: "break-all" }}>
+                    {report.contract_hash}
+                  </td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
+          {run.config_snapshot?.fault_plan?.length ? (
+            <>
+              <h2 style={{ marginTop: 18 }}>Fault schedule</h2>
+              <ul>
+                {run.config_snapshot.fault_plan.map((fault, index) => (
+                  <li key={fault.id ?? index} className="mono">
+                    {fault.id ?? "fault"} · {fault.layer ?? "—"} ·{" "}
+                    {fault.type ?? "—"}
+                  </li>
+                ))}
+              </ul>
+              {run.config_snapshot.observation ? (
+                <p className="muted">
+                  Observation: checkpoints{" "}
+                  {run.config_snapshot.observation.oracle_checkpoints_ms?.join(
+                    ", ",
+                  ) ?? "—"}{" "}
+                  ms · deadline{" "}
+                  {run.config_snapshot.observation.final_deadline_ms ?? "—"} ms
+                </p>
+              ) : null}
+            </>
+          ) : null}
           {report?.violations?.length ? (
             <>
               <h2 style={{ marginTop: 18 }}>Violations</h2>
@@ -340,31 +448,120 @@ export default function RunDetailPage() {
           Agent, MCP and Backend events are separate. Unknown links stay
           labeled, never inferred into PASS.
         </p>
+        <div className="row" style={{ marginBottom: 12 }}>
+          <div>
+            <label htmlFor="lane-filter">Lane</label>
+            <select
+              id="lane-filter"
+              value={laneFilter}
+              onChange={(event) =>
+                setLaneFilter(
+                  event.target.value as "all" | "agent" | "mcp" | "backend",
+                )
+              }
+            >
+              <option value="all">All lanes</option>
+              <option value="agent">Agent</option>
+              <option value="mcp">MCP</option>
+              <option value="backend">Backend</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="event-type-filter">Event type contains</label>
+            <input
+              id="event-type-filter"
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+              placeholder="e.g. provider.effect"
+            />
+          </div>
+          <div>
+            <label htmlFor="link-filter">Link method</label>
+            <select
+              id="link-filter"
+              value={linkFilter}
+              onChange={(event) => setLinkFilter(event.target.value)}
+            >
+              <option value="all">All links</option>
+              <option value="EXPLICIT">EXPLICIT</option>
+              <option value="CONTRACT">CONTRACT</option>
+              <option value="HEURISTIC">HEURISTIC</option>
+              <option value="UNKNOWN">UNKNOWN</option>
+            </select>
+          </div>
+        </div>
+        <p className="muted">
+          Showing {shownEvents} of {totalFilteredEvents} matching event(s).
+          {totalFilteredEvents > shownEvents
+            ? ` Each lane is capped at ${visibleLimit}; raise the cap to load more.`
+            : ""}
+        </p>
         <div className="lanes">
-          {(timeline?.lanes ?? []).map((lane) => (
+          {filteredLanes.map((lane) => (
             <div className="lane" key={lane.lane}>
               <h3>{lane.lane}</h3>
               {lane.events.length === 0 ? (
                 <p className="muted">No events.</p>
               ) : (
-                lane.events.map((event) => (
-                  <div className="event" key={event.event_id}>
+                lane.events.slice(0, visibleLimit).map((event) => (
+                  <button
+                    className="event"
+                    key={event.event_id}
+                    type="button"
+                    aria-pressed={selectedEvent?.event_id === event.event_id}
+                    onClick={() => setSelectedEvent(event)}
+                  >
                     <div className="type">{event.event_type}</div>
                     <div className="meta">
                       #{event.sequence_no} · {event.source_component} ·{" "}
                       {event.link_method}/{event.confidence}
+                    </div>
+                    <div className="meta mono">
+                      {event.occurred_at.replace("T", " ").slice(0, 23)} UTC
                     </div>
                     {event.effect_id ? (
                       <div className="meta mono">
                         effect {event.effect_id.slice(0, 8)}…
                       </div>
                     ) : null}
-                  </div>
+                  </button>
                 ))
               )}
             </div>
           ))}
         </div>
+        {totalFilteredEvents > shownEvents ? (
+          <div className="row" style={{ marginTop: 12 }}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setVisibleLimit((value) => value + 100)}
+            >
+              Show 100 more per lane
+            </button>
+          </div>
+        ) : null}
+        {selectedEvent ? (
+          <div className="panel" role="region" aria-label="Event detail">
+            <div className="row">
+              <h3>
+                Event {selectedEvent.sequence_no}: {selectedEvent.event_type}
+              </h3>
+              <div className="spacer" />
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setSelectedEvent(null)}
+              >
+                Close detail
+              </button>
+            </div>
+            <p className="muted mono">
+              {selectedEvent.event_id} · {selectedEvent.occurred_at}
+            </p>
+            <pre>{JSON.stringify(selectedEvent.attributes, null, 2)}</pre>
+          </div>
+        ) : null}
       </section>
 
       <section className="panel">

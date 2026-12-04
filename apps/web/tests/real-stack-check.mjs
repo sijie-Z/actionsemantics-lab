@@ -148,6 +148,30 @@ try {
   assert.match(body, /COMMITTED/);
   const headlineBadge = await page.locator("h1 .badge").innerText();
   assert.equal(headlineBadge.trim(), "PASS");
+
+  // Negative auth path: a wrong bootstrap token must stay on /login with a
+  // visible error, and an unauthenticated run URL must redirect to /login.
+  const badContext = await browser.newContext();
+  const badPage = await badContext.newPage();
+  try {
+    await badPage.goto(`${base}/login`, { waitUntil: "networkidle" });
+    await badPage.fill("#bootstrap", "definitely-wrong-bootstrap-token");
+    await badPage.click('button[type="submit"]');
+    await badPage.waitForSelector("text=Login failed", { timeout: 15000 });
+    assert.match(badPage.url(), /\/login$/);
+    const badStorage = await badPage.evaluate(() => ({
+      local: Object.keys(localStorage),
+      session: Object.keys(sessionStorage),
+    }));
+    assert.deepEqual(badStorage.local, []);
+    assert.deepEqual(badStorage.session, []);
+    await badPage.goto(`${base}/runs/22222222-2222-4222-8222-222222222222`, {
+      waitUntil: "networkidle",
+    });
+    assert.match(badPage.url(), /\/login/);
+  } finally {
+    await badContext.close();
+  }
   console.log(
     JSON.stringify(
       {
