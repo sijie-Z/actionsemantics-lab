@@ -50,6 +50,11 @@
 - **UI state:** matrix/runs only show empty state after a successful load;
   workspace clears stale project data and ignores stale responses; fault dry-run
   clears stale results on edits/failure.
+- **Workspace scenario builder:** fault-plan JSON, target selector and
+  scripted/llm adapter selector are now exposed; protocol profile follows the
+  selected target. Demo/live timeline lane mappings are aligned and unmapped
+  demo sources fail loudly.
+- **Compose env names:** web origin/host variables now match `.env.example`.
 
 ## Audit findings still open
 

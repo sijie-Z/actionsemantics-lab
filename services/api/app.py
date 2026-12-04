@@ -747,9 +747,9 @@ def build_app(
         lanes: dict[str, list[dict[str, Any]]] = {"agent": [], "mcp": [], "backend": []}
         for event in events:
             source = event["source_component"]
-            if source in {"agent", "client", "client_sdk"}:
+            if source in {"agent", "client", "client_sdk", "test_driver"}:
                 lanes["agent"].append(event)
-            elif source in {"proxy", "mcp_server", "test_driver"}:
+            elif source in {"proxy", "mcp_server"}:
                 lanes["mcp"].append(event)
             else:
                 lanes["backend"].append(event)
