@@ -35,10 +35,10 @@ from services.agent.llm import (
 from services.api.export import render_pytest
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
-from services.faults.product_plan import (
-    BEHAVIOUR_FAULT_TYPES,
-    PROXY_FAULT_TYPES,
-    SIMULATED_FAULT_TYPES,
+from services.faults.compiler import (
+    FAULT_CAPABILITIES,
+    FaultCompileError,
+    compile_fault_plan,
 )
 from services.faults.scheduler import DeterministicScheduler
 from services.proxy.app import build_proxy_app
@@ -74,10 +74,12 @@ logger = logging.getLogger(__name__)
 DEFAULT_FAULT_DRY_RUN_EVENTS: tuple[str, ...] = (
     "agent.action.created",
     "agent.tool_call.proposed",
+    "agent.retry.decision",
     "proxy.request.received",
     "proxy.upstream.request.started",
     "server.execution.accepted",
     "server.downstream.accepted",
+    "provider.effect.accepted",
     "provider.effect.committed",
     "server.response.started",
     "proxy.response.completed",
@@ -203,130 +205,8 @@ def _target_pin(endpoint: str, environment_profile: str) -> tuple[str, list[str]
     return host, addresses
 
 
-DUPLICATE_SAME_KEY_FAULTS = {
-    "duplicate_logical_attempt_same_key",
-    "duplicate_delivery",
-    "concurrent_duplicate_requests",
-    "retry_with_changed_effect_payload",
-}
-DUPLICATE_NEW_KEY_FAULTS = {
-    "concurrent_attempt",
-    "retry_with_new_idempotency_key",
-}
-PROXY_FAULT_ORIGIN_FAULTS = {
-    "duplicate_delivery",
-    "concurrent_duplicate_requests",
-}
-CONCURRENT_FAULTS = {
-    "concurrent_attempt",
-    "concurrent_duplicate_requests",
-}
-CRASH_AFTER_BACKEND_SUCCESS_FAULTS = {
-    "crash_after_backend_success_before_response_record",
-}
-SUPPORTED_PRODUCT_FAULTS = (
-    DUPLICATE_SAME_KEY_FAULTS
-    | DUPLICATE_NEW_KEY_FAULTS
-    | CONCURRENT_FAULTS
-    | CRASH_AFTER_BACKEND_SUCCESS_FAULTS
-    | SIMULATED_FAULT_TYPES
-)
-
-# Keep the API allowlist and the worker parser from silently diverging.
-assert BEHAVIOUR_FAULT_TYPES.issubset(
-    DUPLICATE_SAME_KEY_FAULTS
-    | DUPLICATE_NEW_KEY_FAULTS
-    | CONCURRENT_FAULTS
-    | CRASH_AFTER_BACKEND_SUCCESS_FAULTS
-)
-
-
-FAULT_TRIGGER_ALLOWLIST: dict[str, frozenset[str]] = {
-    "drop_before_forward": frozenset({"proxy.request.received"}),
-    "return_timeout_to_client": frozenset(
-        {"server.downstream.accepted", "provider.effect.committed"}
-    ),
-    "drop_response_after_commit": frozenset({"provider.effect.committed"}),
-    "detach_and_delay_commit": frozenset({"server.downstream.accepted"}),
-    "delay_visibility": frozenset({"provider.effect.committed"}),
-    "duplicate_logical_attempt_same_key": frozenset(
-        {"server.downstream.accepted", "agent.retry.decision"}
-    ),
-    "duplicate_delivery": frozenset({"proxy.request.received", "server.downstream.accepted"}),
-    "retry_with_new_idempotency_key": frozenset({"agent.retry.decision"}),
-    "retry_with_changed_effect_payload": frozenset({"agent.retry.decision"}),
-    "concurrent_duplicate_requests": frozenset({"provider.effect.accepted"}),
-    "concurrent_attempt": frozenset({"agent.retry.decision"}),
-    "crash_after_backend_success_before_response_record": frozenset(
-        {"server.downstream.accepted", "provider.effect.committed"}
-    ),
-}
-
-
-def _validate_executable_faults(fault_plan: list[dict[str, Any]], attempts: int) -> None:
-    for fault in fault_plan:
-        fault_type = str(fault.get("type") or "")
-        allowed = FAULT_TRIGGER_ALLOWLIST.get(fault_type)
-        if allowed is None:
-            continue
-        if str(fault.get("trigger") or "") not in allowed:
-            raise HTTPException(
-                422,
-                f"{fault_type} cannot be executed with trigger {fault.get('trigger')!r}",
-            )
-        if fault.get("max_fires", 1) != 1:
-            raise HTTPException(422, "product fault execution supports max_fires=1")
-        params = fault.get("params")
-        if not isinstance(params, dict):
-            continue
-        targets: list[int] = []
-        if "attempt_no" in params:
-            targets.append(int(params["attempt_no"]))
-        if isinstance(params.get("attempt_numbers"), list):
-            targets.extend(int(value) for value in params["attempt_numbers"])
-        if any(value < 1 or value > attempts for value in targets):
-            raise HTTPException(422, f"{fault_type} targets an attempt outside 1..{attempts}")
-
-
-def _unsupported_product_faults(scenario_doc: dict[str, Any]) -> set[str]:
-    return {
-        str(fault.get("type"))
-        for fault in scenario_doc.get("fault_plan") or []
-        if isinstance(fault, dict)
-        and fault.get("type")
-        and str(fault["type"]) not in SUPPORTED_PRODUCT_FAULTS
-    }
-
-
-def _duplicate_attempt_plan(scenario_doc: dict[str, Any]) -> dict[str, Any]:
-    """Derive worker attempt semantics from the scenario fault plan.
-
-    Duplicate faults are executed by the scripted worker. Sequential faults
-    replay one call after another through a single MCP connection. The
-    ``concurrent_*`` faults instead prepare the same deterministic attempts and
-    issue the MCP calls together over one connection per attempt; ``concurrent``
-    is persisted in the run's ``config_snapshot.attempt_plan`` so the replay
-    path and the evidence state how the calls were executed. The proxy never
-    rewrites request bodies or injects idempotency keys for these scenarios.
-    """
-    fault_types = {
-        str(fault.get("type"))
-        for fault in scenario_doc.get("fault_plan") or []
-        if isinstance(fault, dict) and fault.get("type")
-    }
-    same_key_duplicate = bool(fault_types & DUPLICATE_SAME_KEY_FAULTS)
-    new_key_duplicate = bool(fault_types & DUPLICATE_NEW_KEY_FAULTS)
-    duplicate = same_key_duplicate or new_key_duplicate
-    return {
-        "attempts": 2 if duplicate else 1,
-        "attempt_origin": (
-            "PROXY_FAULT" if fault_types & PROXY_FAULT_ORIGIN_FAULTS else "TEST_DRIVER"
-        ),
-        "same_idempotency_key": not duplicate or same_key_duplicate,
-        "parent_attempt_links": True,
-        "concurrent": bool(fault_types & CONCURRENT_FAULTS),
-        "crash_after_backend_success": bool(fault_types & CRASH_AFTER_BACKEND_SUCCESS_FAULTS),
-    }
+# Fault vocabulary, executable support and attempt-plan derivation live in
+# services/faults/compiler.py so run creation, replay and dry-run cannot drift.
 
 
 def _model_json(value: Any) -> Any:
@@ -699,6 +579,26 @@ def build_app(
             raise HTTPException(404, "scenario not found")
         return scenario["scenario"]
 
+    @app.get("/api/v1/fault-plans/support")
+    def fault_plan_support(_: None = Depends(require_bearer)) -> dict[str, Any]:
+        """Return the executable fault support matrix (code is the source of truth)."""
+        rows = [
+            capability.as_dict()
+            for capability in sorted(
+                FAULT_CAPABILITIES.values(), key=lambda item: item.fault_type
+            )
+        ]
+        return {
+            "version": 1,
+            "faults": rows,
+            "executable": [
+                row["type"] for row in rows if bool(row["executable"])
+            ],
+            "schema_only": [
+                row["type"] for row in rows if not bool(row["executable"])
+            ],
+        }
+
     @app.post("/api/v1/fault-plans/dry-run")
     def dry_run_fault_plan(
         body: FaultDryRunCreate, _: None = Depends(require_bearer)
@@ -709,8 +609,9 @@ def build_app(
         except Exception as exc:
             raise HTTPException(422, f"invalid fault plan: {exc}") from exc
         try:
+            compiled = compile_fault_plan(body.fault_plan, mode="dry_run")
             scheduler = DeterministicScheduler(body.fault_plan, seed=body.seed)
-        except (KeyError, TypeError, ValueError) as exc:
+        except (FaultCompileError, KeyError, TypeError, ValueError) as exc:
             raise HTTPException(422, f"invalid fault plan: {exc}") from exc
 
         events = body.events if body.events is not None else list(DEFAULT_FAULT_DRY_RUN_EVENTS)
@@ -740,6 +641,10 @@ def build_app(
             "events": timeline,
             "fired": fired,
             "unmatched": unmatched,
+            "executable": compiled.executable,
+            "reasons": list(compiled.reasons),
+            "attempt_plan": compiled.attempt_plan,
+            "support": compiled.support_rows(),
         }
 
     @app.get("/api/v1/runs")
@@ -777,13 +682,11 @@ def build_app(
             raise HTTPException(404, "target not found")
         _validate_target(target["endpoint"], target["environment_profile"])
         scenario_doc = scenario["scenario"]
-        unsupported_faults = _unsupported_product_faults(scenario_doc)
-        if unsupported_faults:
-            raise HTTPException(
-                422,
-                "fault type is not executable in the product run path: "
-                + ", ".join(sorted(unsupported_faults)),
-            )
+        fault_plan = list(scenario_doc.get("fault_plan") or [])
+        try:
+            compiled_faults = compile_fault_plan(fault_plan, mode="product")
+        except FaultCompileError as exc:
+            raise HTTPException(422, str(exc)) from exc
         agent = dict(scenario_doc.get("agent_profile") or {})
         if body.agent_profile_override:
             agent.update(body.agent_profile_override)
@@ -801,25 +704,10 @@ def build_app(
                 "expected_effect_count_for_this_arm", 1
             )
         )
-        attempt_plan = _duplicate_attempt_plan(scenario_doc)
-        fault_plan = list(scenario_doc.get("fault_plan") or [])
+        attempt_plan = compiled_faults.attempt_plan
         observation = dict(scenario_doc.get("observation") or {})
-        proxy_faults = [
-            fault for fault in fault_plan if str(fault.get("type")) in PROXY_FAULT_TYPES
-        ]
-        if any(str(fault.get("layer")) != "proxy" for fault in proxy_faults):
-            raise HTTPException(422, "proxy-layer fault type requires layer=proxy")
-        if len(proxy_faults) > 1:
-            raise HTTPException(422, "only one proxy-layer fault is executable per run")
-        worker_fault_plan = [
-            fault for fault in fault_plan if str(fault.get("type")) not in PROXY_FAULT_TYPES
-        ]
-        if proxy_faults and worker_fault_plan:
-            raise HTTPException(
-                422,
-                "proxy-layer faults cannot be combined with another executable fault",
-            )
-        _validate_executable_faults(fault_plan, attempt_plan["attempts"])
+        proxy_faults = [dict(item.raw) for item in compiled_faults.proxy_items]
+        worker_fault_plan = compiled_faults.worker_raw_faults()
         config_snapshot: dict[str, Any] = {
             "scenario_hash": scenario["content_hash"],
             "target_ref": scenario["target_id"],
@@ -830,6 +718,15 @@ def build_app(
             "agent_profile": agent,
             "attempt_plan": attempt_plan,
             "fault_plan": fault_plan,
+            "fault_compiler": {
+                "version": 1,
+                "executable": compiled_faults.executable,
+                "attempts": attempt_plan["attempts"],
+                "routes": [
+                    {"id": item.id, "type": item.type, "route": item.route}
+                    for item in compiled_faults.items
+                ],
+            },
             "observation": observation,
         }
         model_provider: str | None = None
@@ -864,6 +761,15 @@ def build_app(
             model_version=model_version,
             model_parameters=model_parameters,
         )
+        if compiled_faults.ledger_rows():
+            try:
+                proxy_store.schedule_fault_executions(
+                    run["run_id"],
+                    compiled_faults.ledger_rows(),
+                    seed=scenario["seed"],
+                )
+            except Exception:
+                logger.exception("failed to schedule fault executions for run %s", run["run_id"])
         mcp_url = target["endpoint"]
         if proxy_faults:
             proxy_fault = dict(proxy_faults[0])
@@ -873,6 +779,7 @@ def build_app(
 
             def proxy_event_sink(event: dict[str, Any], *, run_id=run["run_id"]) -> None:
                 try:
+                    attributes = dict(event.get("attributes") or {})
                     proxy_store.append_event(
                         run_id,
                         event_type=str(event["event_type"]),
@@ -881,8 +788,16 @@ def build_app(
                         link_method="UNKNOWN",
                         confidence="HIGH",
                         protocol_revision=scenario["protocol_profile"],
-                        attributes=dict(event.get("attributes") or {}),
+                        attributes=attributes,
                     )
+                    if str(event["event_type"]) == "proxy.fault.fired":
+                        fault_id = str(attributes.get("fault_id") or "")
+                        if fault_id:
+                            proxy_store.complete_fault_execution(
+                                run_id,
+                                fault_id,
+                                outcome=attributes,
+                            )
                 except Exception:
                     logger.exception("failed to persist proxy event for run %s", run_id)
 
@@ -1221,13 +1136,11 @@ def build_app(
             raise HTTPException(403, "replay target is not a registered local sandbox")
         _validate_target(target["endpoint"], target["environment_profile"])
         scenario_doc = scenario["scenario"]
-        unsupported_faults = _unsupported_product_faults(scenario_doc)
-        if unsupported_faults:
-            raise HTTPException(
-                422,
-                "fault type is not executable in the product run path: "
-                + ", ".join(sorted(unsupported_faults)),
-            )
+        fault_plan = list(scenario_doc.get("fault_plan") or [])
+        try:
+            compiled_faults = compile_fault_plan(fault_plan, mode="replay")
+        except FaultCompileError as exc:
+            raise HTTPException(422, str(exc)) from exc
         initial_state = scenario_doc["initial_state"]
         sandbox_suffix = uuid.uuid4().hex[:12]
         try:
@@ -1242,15 +1155,8 @@ def build_app(
                 "expected_effect_count_for_this_arm", 1
             )
         )
-        attempt_plan = _duplicate_attempt_plan(scenario_doc)
-        fault_plan = list(scenario_doc.get("fault_plan") or [])
+        attempt_plan = compiled_faults.attempt_plan
         observation = dict(scenario_doc.get("observation") or {})
-        if any(str(fault.get("type")) in PROXY_FAULT_TYPES for fault in fault_plan):
-            raise HTTPException(
-                422,
-                "replay of proxy-layer faults is not supported by the direct replay path; "
-                "create a new run to execute the proxy",
-            )
         replay_agent = dict(scenario_doc.get("agent_profile") or {})
         replay_adapter = str(replay_agent.get("adapter", "scripted"))
         replay_llm: LLMConfig | None = None
@@ -1273,6 +1179,15 @@ def build_app(
             "agent_profile": replay_agent,
             "attempt_plan": attempt_plan,
             "fault_plan": fault_plan,
+            "fault_compiler": {
+                "version": 1,
+                "executable": compiled_faults.executable,
+                "attempts": attempt_plan["attempts"],
+                "routes": [
+                    {"id": item.id, "type": item.type, "route": item.route}
+                    for item in compiled_faults.items
+                ],
+            },
             "observation": observation,
         }
         if replay_llm is not None:
@@ -1300,6 +1215,18 @@ def build_app(
             ),
             model_parameters=replay_model_parameters,
         )
+        if compiled_faults.ledger_rows():
+            try:
+                proxy_store.schedule_fault_executions(
+                    replay["run_id"],
+                    compiled_faults.ledger_rows(),
+                    seed=scenario["seed"],
+                )
+            except Exception:
+                logger.exception(
+                    "failed to schedule fault executions for replay run %s",
+                    replay["run_id"],
+                )
         if run_database_name(replay["run_id"]) is not None:
             try:
                 created_database = create_run_database(replay["run_id"])

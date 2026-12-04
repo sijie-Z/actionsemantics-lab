@@ -22,8 +22,8 @@
 | `ProviderRefundJob` | provider_operation_id, refund_case_id, provider_payment_id, amount_minor, state, scheduled_commit_at, completed_effect_id | Payment Simulator 接受后的持久化操作；status API 的权威来源 |
 | `ProviderIdempotencyRecord` | provider_scope, idempotency_key_digest, payload_hash, state, effect_id, response_json | Reference Payment Simulator 对稳定业务 key 去重；原始 key 不持久化 |
 | `OracleSnapshot` | id, run_id, checkpoint, observed_at, snapshot_json, confidence；snapshot_json 含 `coverage` 和 `visibility` | 独立读状态记录 |
-| `FaultPlan` | id, scenario_id, seed, scheduled_faults | 计划故障 |
-| `FaultExecution` | id, fault_plan_id, fault_id, scheduled_at, fired_at, result | 实际故障执行结果 |
+| `FaultPlan` | scenario_json.fault_plan, scenario.seed | 计划故障；无独立 `control.fault_plans` 表 |
+| `FaultExecution` | id, run_id, fault_id, injection_layer, fault_type, scheduled_at, fired_at, completed_at, seed, status, outcome_json | 每 run 每 fault 一行；`UNIQUE(run_id, fault_id)` 是注入幂等边界，状态 `SCHEDULED -> FIRED -> COMPLETED` 或 `SCHEDULED -> SKIPPED` |
 | `Artifact` | id, run_id, kind, storage_key, sha256, redaction_state | 报告/轨迹/回放文件 |
 
 ## 2. Run 状态机

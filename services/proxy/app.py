@@ -218,6 +218,8 @@ def build_proxy_app(
         "drop_response_after_commit",
     }:
         raise ValueError(f"unsupported proxy fault: {fault.get('type')}")
+    max_fires = max(1, int(fault.get("max_fires", 1))) if fault is not None else 1
+    fault_fires = 0
 
     def emit(event_type: str, **attributes: Any) -> None:
         EVENTS.append(event_type)
@@ -226,6 +228,7 @@ def build_proxy_app(
         event_sink({"event_type": event_type, "attributes": attributes})
 
     async def handle_mcp(request: Request) -> Response:
+        nonlocal fault_fires
         # Reject duplicate security-relevant headers instead of validating the
         # first and forwarding the last.
         for header_name in (
@@ -280,13 +283,21 @@ def build_proxy_app(
         )
         emit("proxy.headers.validated", method=body_doc.get("method"), tool_name=tool_name)
 
-        active_fault = fault if _fault_matches(fault, body_doc) else None
+        active_fault = (
+            fault
+            if _fault_matches(fault, body_doc) and fault_fires < max_fires
+            else None
+        )
         if active_fault is not None and active_fault["type"] == "drop_before_forward":
+            fault_fires += 1
             emit(
                 "proxy.fault.fired",
                 fault_id=str(active_fault.get("id")),
                 fault_type=str(active_fault.get("type")),
                 execution_origin="PROXY",
+                route="proxy",
+                fire_index=fault_fires,
+                trigger_observed=True,
                 mcp_call_skipped=True,
             )
             METRICS["response_status"] = 503
@@ -312,46 +323,75 @@ def build_proxy_app(
         METRICS["response_content_type"] = upstream.headers.get("content-type")
 
         if active_fault is not None and active_fault["type"] == "return_timeout_to_client":
-            at_ms = int(active_fault.get("at_ms", 0))
-            await asyncio.sleep(at_ms / 1000.0)
-            emit(
-                "client.timeout.observed",
-                fault_id=str(active_fault.get("id")),
-                fault_type=str(active_fault.get("type")),
-                execution_origin="PROXY",
-                local_response_lost=True,
-            )
-            emit(
-                "proxy.fault.fired",
-                fault_id=str(active_fault.get("id")),
-                fault_type=str(active_fault.get("type")),
-                execution_origin="PROXY",
-                local_response_lost=True,
-            )
-            asyncio.create_task(_drain(upstream, client))
-            return JSONResponse({"error": "FAULT_CLIENT_TIMEOUT"}, status_code=504)
+            # The trigger is server acceptance/commit. An upstream 5xx is not
+            # evidence that the server accepted the call, so do not inject.
+            if upstream.status_code < 500:
+                fault_fires += 1
+                at_ms = int(active_fault.get("at_ms", 0))
+                await asyncio.sleep(at_ms / 1000.0)
+                emit(
+                    "client.timeout.observed",
+                    fault_id=str(active_fault.get("id")),
+                    fault_type=str(active_fault.get("type")),
+                    execution_origin="PROXY",
+                    route="proxy",
+                    fire_index=fault_fires,
+                    trigger_observed=True,
+                    local_response_lost=True,
+                )
+                emit(
+                    "proxy.fault.fired",
+                    fault_id=str(active_fault.get("id")),
+                    fault_type=str(active_fault.get("type")),
+                    execution_origin="PROXY",
+                    route="proxy",
+                    fire_index=fault_fires,
+                    trigger_observed=True,
+                    local_response_lost=True,
+                )
+                asyncio.create_task(_drain(upstream, client))
+                return JSONResponse({"error": "FAULT_CLIENT_TIMEOUT"}, status_code=504)
+            active_fault = None
 
         if active_fault is not None and active_fault["type"] == "drop_response_after_commit":
             await upstream.aread()
             METRICS["completed"] = time.monotonic()
             emit("proxy.response.completed", http_status=upstream.status_code)
-            emit(
-                "proxy.response.dropped",
-                fault_id=str(active_fault.get("id")),
-                fault_type=str(active_fault.get("type")),
-                execution_origin="PROXY",
-                local_response_lost=True,
-            )
-            emit(
-                "proxy.fault.fired",
-                fault_id=str(active_fault.get("id")),
-                fault_type=str(active_fault.get("type")),
-                execution_origin="PROXY",
-                local_response_lost=True,
+            if upstream.status_code < 500:
+                fault_fires += 1
+                emit(
+                    "proxy.response.dropped",
+                    fault_id=str(active_fault.get("id")),
+                    fault_type=str(active_fault.get("type")),
+                    execution_origin="PROXY",
+                    route="proxy",
+                    fire_index=fault_fires,
+                    trigger_observed=True,
+                    local_response_lost=True,
+                )
+                emit(
+                    "proxy.fault.fired",
+                    fault_id=str(active_fault.get("id")),
+                    fault_type=str(active_fault.get("type")),
+                    execution_origin="PROXY",
+                    route="proxy",
+                    fire_index=fault_fires,
+                    trigger_observed=True,
+                    local_response_lost=True,
+                )
+                await upstream.aclose()
+                await client.aclose()
+                return JSONResponse({"error": "FAULT_RESPONSE_LOST"}, status_code=504)
+            # The upstream rejected the call, so no commit trigger was observed.
+            # Forward the already-buffered response unchanged.
+            response = Response(
+                content=upstream.content,
+                status_code=upstream.status_code,
+                headers=_forward_response_headers(upstream),
             )
             await upstream.aclose()
             await client.aclose()
-            return JSONResponse({"error": "FAULT_RESPONSE_LOST"}, status_code=504)
+            return response
 
         async def stream_body() -> AsyncIterator[bytes]:
             try:

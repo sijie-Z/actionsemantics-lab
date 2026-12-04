@@ -19,17 +19,23 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
 
 ## P0 — architecture/product gaps still visible to a user
 
-1. **Fault plan execution is a controlled subset, not the PRD fault matrix.**
-   - `fault_plan.trigger`/`max_fires` are validated; retry/duplicate faults
-     now gate on an observed `server.downstream.accepted` rather than firing
-     unconditionally, and retry `at_ms` is honored. A live scheduler still does
-     not drive proxy/target timing.
-   - `close_client_sse`, full catalog S-004 blind-retry, S-005/S-006
-     cancellation, and several proxy/server/read-model faults are rejected or
-     not executable through the product run path.
-   - `POST /fault-plans/dry-run` can describe faults that a real run rejects.
-   - Refs: FR-020/021/025/029; `services/faults/product_plan.py`,
-     `services/worker/runner.py`, `services/proxy/app.py`.
+1. **Fault plans compile through one validator; execution remains a controlled subset.**
+   - PARTIAL (Batch 2, 2026-12-05). `services/faults/compiler.py` is the single
+     source for fault vocabulary, required layer, trigger allowlist, `max_fires`,
+     attempt targeting, combination rules and proxy/worker routing. Run creation,
+     replay and dry-run all use it. `GET /api/v1/fault-plans/support` exposes the
+     19-type matrix; dry-run now returns `executable`, per-fault `support` rows
+     and reasons instead of implying a non-executable plan will run.
+   - `control.fault_executions` is now used: one unique row per
+     `(run_id, fault_id)`, with an atomic `SCHEDULED -> FIRED` claim,
+     `SKIPPED` on an unobserved trigger, and one `proxy.fault.scheduled` event
+     per inserted row. Duplicate worker/proxy delivery cannot inject twice.
+   - Remaining: a live event-driven scheduler; S-004's full two-attempt
+     blind-retry combination; S-005/S-006 `close_client_sse`; standalone proxy
+     per-run fault configuration.
+   - Refs: FR-020/021/025/029; `services/faults/compiler.py`,
+     `services/worker/runner.py`, `services/proxy/app.py`,
+     `docs/03_architecture/fault_capability_matrix.md`.
 
 2. **Causal evidence is now producer-backed in component mode, with fallbacks.**
    - With `ASL_COMPONENT_EVIDENCE=1`, the MCP server and Payment Simulator append

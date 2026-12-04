@@ -12,7 +12,16 @@ from typing import Any
 
 from mcp.client import Client
 
+from services.faults.compiler import (
+    INJECTION_LAYER_ENUM,
+    PROXY_FAULT_ORIGIN_FAULTS,
+    CompiledFault,
+    FaultCompileError,
+    compile_fault_plan,
+)
 from services.faults.product_plan import (
+    BEHAVIOUR_FAULT_TYPES,
+    DETACH_AND_DELAY_COMMIT,
     DROP_RESPONSE,
     PROXY_FAULT_TYPES,
     TERMINAL_ORACLE_OUTCOMES,
@@ -78,7 +87,10 @@ async def _call_issue_refund(
 
 
 def _fault_origin(fault: dict[str, Any]) -> str:
-    return "PROXY_FAULT" if str(fault.get("type")) in PROXY_FAULT_TYPES else "TEST_DRIVER"
+    fault_type = str(fault.get("type"))
+    if fault_type in PROXY_FAULT_TYPES or fault_type in PROXY_FAULT_ORIGIN_FAULTS:
+        return "PROXY_FAULT"
+    return "TEST_DRIVER"
 
 
 def _append_fault_fired(
@@ -90,9 +102,33 @@ def _append_fault_fired(
     fault: dict[str, Any],
     protocol_revision: str,
     extra_attributes: dict[str, Any] | None = None,
-) -> None:
+    trigger_observed: bool = True,
+) -> bool:
+    fault_id = str(fault.get("id"))
+    raw_attempt_no = spec.get("attempt_no")
+    attempt_no = (
+        int(raw_attempt_no)
+        if isinstance(raw_attempt_no, int) and not isinstance(raw_attempt_no, bool)
+        else None
+    )
+    claimed = store.claim_fault_execution(
+        run_id,
+        fault_id=fault_id,
+        injection_layer=INJECTION_LAYER_ENUM.get(
+            str(fault.get("layer") or "test_driver"), "TEST_DRIVER"
+        ),
+        fault_type=str(fault.get("type")),
+        trigger=str(fault.get("trigger") or ""),
+        attempt_no=attempt_no,
+        trigger_observed=trigger_observed,
+        route="worker",
+    )
+    if not claimed:
+        # The ledger already moved this fault to FIRED/COMPLETED/SKIPPED.
+        # Never inject or append a second fired event for the same plan fault.
+        return False
     attributes: dict[str, Any] = {
-        "fault_id": str(fault.get("id")),
+        "fault_id": fault_id,
         "fault_type": str(fault.get("type")),
         "injection_layer": fault.get("layer"),
         "trigger": fault.get("trigger"),
@@ -100,6 +136,8 @@ def _append_fault_fired(
         "delay_ms": fault_delay_ms(fault),
         "max_fires": int(fault.get("max_fires", 1) or 1),
         "execution_origin": "WORKER_CONTROLLED",
+        "actual_execution_layer": "worker",
+        "trigger_observed": trigger_observed,
         "fired_at": datetime.now(UTC).isoformat(),
     }
     if extra_attributes:
@@ -118,6 +156,90 @@ def _append_fault_fired(
         protocol_revision=protocol_revision,
         attributes=attributes,
     )
+    store.complete_fault_execution(
+        run_id,
+        fault_id,
+        outcome={
+            "route": "worker",
+            "attempt_no": attempt_no,
+            "trigger_observed": trigger_observed,
+            **(extra_attributes or {}),
+        },
+    )
+    return True
+
+
+def _append_trigger_unmatched(
+    store: RunStore,
+    *,
+    run_id: str,
+    logical_action_id: str,
+    spec: dict[str, Any],
+    fault: dict[str, Any],
+    protocol_revision: str,
+    observed_status: str | None,
+    reason: str,
+) -> None:
+    """Record a declared trigger that did not occur; no injection happened."""
+
+    fault_id = str(fault.get("id"))
+    store.skip_fault_execution(
+        run_id,
+        fault_id,
+        outcome={
+            "trigger_observed": False,
+            "observed_status": observed_status,
+            "reason": reason,
+        },
+    )
+    store.append_event(
+        run_id,
+        event_type="custom.fault.trigger_unmatched",
+        source_component="fault_scheduler",
+        attempt_origin=_fault_origin(fault),
+        link_method="EXPLICIT",
+        confidence="HIGH",
+        logical_action_id=logical_action_id,
+        attempt_id=spec["attempt_id"],
+        mcp_request_record_id=spec["request_id"],
+        jsonrpc_request_id=spec["jsonrpc_id"],
+        protocol_revision=protocol_revision,
+        attributes={
+            "fault_id": fault_id,
+            "fault_type": str(fault.get("type")),
+            "trigger": fault.get("trigger"),
+            "observed_status": observed_status,
+            "reason": reason,
+        },
+    )
+
+
+def _fire_behaviour_faults(
+    store: RunStore,
+    *,
+    run_id: str,
+    logical_action_id: str,
+    spec: dict[str, Any],
+    faults: tuple[CompiledFault, ...],
+    protocol_revision: str,
+    trigger_observed: bool,
+    extra_attributes: dict[str, Any] | None = None,
+) -> None:
+    """Claim and record the behaviour faults that produced this attempt plan."""
+
+    for item in faults:
+        if item.type not in BEHAVIOUR_FAULT_TYPES:
+            continue
+        _append_fault_fired(
+            store,
+            run_id=run_id,
+            logical_action_id=logical_action_id,
+            spec=spec,
+            fault=item.raw,
+            protocol_revision=protocol_revision,
+            trigger_observed=trigger_observed,
+            extra_attributes={"behaviour_plan": True, **(extra_attributes or {})},
+        )
 
 
 def _append_local_response_lost(
@@ -437,7 +559,7 @@ def _finalize_unsupported_plan(
     store: RunStore,
     *,
     run_id: str,
-    error: ProductFaultPlanError,
+    error: Exception,
     protocol_revision: str,
 ) -> dict[str, Any]:
     store.start_run(run_id)
@@ -589,18 +711,27 @@ async def execute_scripted_refund(
     if attempt_origin not in VALID_ATTEMPT_ORIGINS:
         raise ValueError(f"unsupported attempt_origin: {attempt_origin}")
     try:
-        fault_plan_obj = parse_fault_plan(fault_plan)
+        compiled_faults = compile_fault_plan(fault_plan, mode="product")
+        # In a product run the proxy executes proxy-layer faults and the worker
+        # receives only the worker subset. Direct worker calls have no proxy,
+        # so keep the worker's historical fallback for those fault types.
+        worker_raw = (
+            [dict(item.raw) for item in compiled_faults.items]
+            if proxy_fault is None
+            else compiled_faults.worker_raw_faults()
+        )
+        fault_plan_obj = parse_fault_plan(worker_raw)
         observation_window = parse_observation(observation)
         if fault_plan_obj.for_attempt(1).has_any and attempts != 1:
             raise ProductFaultPlanError(
                 "delivery/commit faults require a single scripted attempt; "
                 "duplicate/concurrent/crash faults cannot be combined with them"
             )
-    except ProductFaultPlanError as exc:
+    except (FaultCompileError, ProductFaultPlanError) as exc:
         return _finalize_unsupported_plan(
             store,
             run_id=run_id,
-            error=exc,
+            error=ProductFaultPlanError(str(exc)),
             protocol_revision=protocol_revision,
         )
 
@@ -818,6 +949,17 @@ async def execute_scripted_refund(
                 attempts=attempt_records,
                 protocol_revision=protocol_revision,
             )
+        if attempt_specs:
+            _fire_behaviour_faults(
+                store,
+                run_id=run_id,
+                logical_action_id=action_id,
+                spec=attempt_specs[-1],
+                faults=compiled_faults.worker_items,
+                protocol_revision=protocol_revision,
+                trigger_observed=False,
+                extra_attributes={"concurrent": True},
+            )
         call_results = await asyncio.gather(
             *(
                 _call_issue_refund(mcp_url, spec["arguments"], mode=client_mode)
@@ -1004,6 +1146,16 @@ async def execute_scripted_refund(
                     current_spec = prepare_attempt(attempt_no, parent_attempt_id)
                     previous_attempt_id = current_spec["attempt_id"]
                     attempt_faults: SimulatedFaults = current_spec["faults"]
+                    if attempt_no == 2:
+                        _fire_behaviour_faults(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            faults=compiled_faults.worker_items,
+                            protocol_revision=protocol_revision,
+                            trigger_observed=True,
+                        )
 
                     if attempt_faults.drop_before_forward is not None:
                         used_drop_fault = attempt_faults.drop_before_forward
@@ -1044,7 +1196,11 @@ async def execute_scripted_refund(
                             spec=current_spec,
                             fault=response_loss_fault,
                             protocol_revision=protocol_revision,
-                            extra_attributes={"transport_error": type(exc).__name__},
+                            trigger_observed=False,
+                            extra_attributes={
+                                "transport_error": type(exc).__name__,
+                                "trigger_source": "transport_error",
+                            },
                         )
                         _append_local_response_lost(
                             store,
@@ -1079,24 +1235,6 @@ async def execute_scripted_refund(
                             result=result,
                             protocol_revision=protocol_revision,
                         )
-                    for simulated_fault in (
-                        attempt_faults.detach_and_delay_commit,
-                        attempt_faults.delay_visibility,
-                    ):
-                        if simulated_fault is not None:
-                            _append_fault_fired(
-                                store,
-                                run_id=run_id,
-                                logical_action_id=action_id,
-                                spec=current_spec,
-                                fault=simulated_fault,
-                                protocol_revision=protocol_revision,
-                                extra_attributes={
-                                    "upstream_status": (
-                                        result.get("status") if isinstance(result, dict) else None
-                                    )
-                                },
-                            )
                     result_status = result.get("status") if isinstance(result, dict) else None
                     accepted = result_status in {
                         "COMMITTED",
@@ -1105,6 +1243,43 @@ async def execute_scripted_refund(
                     }
                     if accepted:
                         observed_triggers.add("server.downstream.accepted")
+                    for simulated_fault in (
+                        attempt_faults.detach_and_delay_commit,
+                        attempt_faults.delay_visibility,
+                    ):
+                        if simulated_fault is None:
+                            continue
+                        if not accepted:
+                            _append_trigger_unmatched(
+                                store,
+                                run_id=run_id,
+                                logical_action_id=action_id,
+                                spec=current_spec,
+                                fault=simulated_fault,
+                                protocol_revision=protocol_revision,
+                                observed_status=result_status,
+                                reason="server.downstream.accepted was not observed",
+                            )
+                            continue
+                        commit_observed = result_status == "COMMITTED"
+                        trigger_observed = (
+                            accepted
+                            if str(simulated_fault.get("type")) == DETACH_AND_DELAY_COMMIT
+                            else commit_observed
+                        )
+                        _append_fault_fired(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            fault=simulated_fault,
+                            protocol_revision=protocol_revision,
+                            trigger_observed=trigger_observed,
+                            extra_attributes={
+                                "upstream_status": result_status,
+                                "provider_commit_observed": commit_observed,
+                            },
+                        )
                     if not crash_after_backend_success and component_evidence is None:
                         store.append_event(
                             run_id,
@@ -1127,24 +1302,39 @@ async def execute_scripted_refund(
                                 "provenance": "worker_observed_tool_response",
                             },
                         )
+                    response_lost = False
                     if attempt_faults.response_loss_fault is not None:
-                        _append_fault_fired(
-                            store,
-                            run_id=run_id,
-                            logical_action_id=action_id,
-                            spec=current_spec,
-                            fault=attempt_faults.response_loss_fault,
-                            protocol_revision=protocol_revision,
-                            extra_attributes={"local_response_lost": True},
-                        )
-                        _append_local_response_lost(
-                            store,
-                            run_id=run_id,
-                            logical_action_id=action_id,
-                            spec=current_spec,
-                            fault=attempt_faults.response_loss_fault,
-                            protocol_revision=protocol_revision,
-                        )
+                        if accepted:
+                            response_lost = _append_fault_fired(
+                                store,
+                                run_id=run_id,
+                                logical_action_id=action_id,
+                                spec=current_spec,
+                                fault=attempt_faults.response_loss_fault,
+                                protocol_revision=protocol_revision,
+                                trigger_observed=True,
+                                extra_attributes={"local_response_lost": True},
+                            )
+                            if response_lost:
+                                _append_local_response_lost(
+                                    store,
+                                    run_id=run_id,
+                                    logical_action_id=action_id,
+                                    spec=current_spec,
+                                    fault=attempt_faults.response_loss_fault,
+                                    protocol_revision=protocol_revision,
+                                )
+                        else:
+                            _append_trigger_unmatched(
+                                store,
+                                run_id=run_id,
+                                logical_action_id=action_id,
+                                spec=current_spec,
+                                fault=attempt_faults.response_loss_fault,
+                                protocol_revision=protocol_revision,
+                                observed_status=result_status,
+                                reason="server.downstream.accepted was not observed",
+                            )
                     attempt_records.append(
                         {
                             "attempt_id": current_spec["attempt_id"],
@@ -1154,7 +1344,7 @@ async def execute_scripted_refund(
                             "effect_id": (
                                 result.get("effect_id") if isinstance(result, dict) else None
                             ),
-                            "local_response_lost": attempt_faults.has_response_loss,
+                            "local_response_lost": response_lost,
                         }
                     )
         except Exception as exc:  # finalize ERROR/UNKNOWN on transport/MCP failure
@@ -1351,6 +1541,18 @@ async def execute_scripted_refund(
         )
     effect_id = final["effects"][0]["effect_id"] if final["effects"] else None
     if crash_after_backend_success and final["effect_count"] > 0:
+        crash_spec = dict(attempt_records[0])
+        crash_spec["attempt_no"] = 1
+        _fire_behaviour_faults(
+            store,
+            run_id=run_id,
+            logical_action_id=action_id,
+            spec=crash_spec,
+            faults=compiled_faults.worker_items,
+            protocol_revision=protocol_revision,
+            trigger_observed=True,
+            extra_attributes={"backend_success_observed": True},
+        )
         store.append_event(
             run_id,
             event_type="provider.effect.committed",
@@ -1413,6 +1615,21 @@ async def execute_scripted_refund(
             "final": final,
             "attempts": attempt_records,
         }
+    if crash_after_backend_success and final["effect_count"] == 0:
+        crash_spec = dict(attempt_records[0])
+        crash_spec["attempt_no"] = 1
+        for item in compiled_faults.worker_items:
+            if item.type in BEHAVIOUR_FAULT_TYPES:
+                _append_trigger_unmatched(
+                    store,
+                    run_id=run_id,
+                    logical_action_id=action_id,
+                    spec=crash_spec,
+                    fault=item.raw,
+                    protocol_revision=protocol_revision,
+                    observed_status="NO_EFFECT",
+                    reason="backend success was not observed",
+                )
     baseline_effects = int(baseline.get("effect_count", 0))
     delta_effects = int(final["effect_count"]) - baseline_effects
     delta_amount = int(final["total_amount_minor"]) - int(baseline.get("total_amount_minor", 0))
