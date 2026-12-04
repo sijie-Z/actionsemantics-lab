@@ -75,7 +75,7 @@ stateDiagram-v2
 - `provider.refund_effects`: effect_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, provider_idempotency_key_digest, provider_idempotency_key_version, run_id, committed_at, provider_operation_id。
 - `business.refund_read_model`: refund_case_id, visible_effect_count, visible_amount_minor, visible_status, refreshed_at；这是可能滞后的 eventual projection，不是 authoritative source。
 
-MCP Server 与 Payment Simulator 使用不同服务身份、进程和事务边界。MVP 2x2 baseline 故意关闭 MCP Server 本地去重，由 Agent adapter 决定是否向 Payment Simulator 传递稳定 key；Provider Simulator 在收到 key 时使用 `provider.idempotency_records` 去重。Oracle 读取 `provider.refund_jobs` 的允许状态列和 `provider.refund_effects` 的允许效果列，不读取 Agent、Proxy 或 `provider.idempotency_records`；列级授权也排除 HMAC digest 和 payload hash。
+MCP Server 与 Payment Simulator 使用不同服务身份、进程和事务边界。MVP 2x2 baseline 故意关闭 MCP Server 本地去重，由 Agent adapter 决定是否向 Payment Simulator 传递稳定 key；Provider Simulator 在收到 key 时使用 `provider.idempotency_records` 去重。Oracle 读取 `provider.refund_jobs` 的允许状态列和 `provider.refund_effects` 的允许效果列，不读取 Agent、Proxy 或 `provider.idempotency_records`；列级授权也排除 HMAC digest 和 payload hash。`oracle_service` 单独位于 `asl-oracle` 网络，目标服务不能访问。
 
 ## 5. Provider 参考幂等写入伪流程
 

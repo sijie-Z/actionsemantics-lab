@@ -20,7 +20,7 @@ services:
       retries: 20
     security_opt:
       - no-new-privileges:true
-    networks: [asl-local, asl-dev]
+    networks: [asl-local, asl-dev, asl-oracle]
 
   migrate:
     image: actionsemantics-lab/python:local
@@ -133,7 +133,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    networks: [asl-local]
+    networks: [asl-oracle]
 
   api:
     image: actionsemantics-lab/python:local
@@ -167,7 +167,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    networks: [asl-local]
+    networks: [asl-local, asl-oracle]
 
   web:
     build:
@@ -204,6 +204,10 @@ volumes:
 
 networks:
   asl-local:
+    internal: true
+  # Only API + oracle_service (+ postgres) attach to asl-oracle; targets cannot
+  # reach the Oracle service even though they share postgres on asl-local.
+  asl-oracle:
     internal: true
   # Loopback-published web/postgres only. Application services stay on asl-local.
   asl-dev:

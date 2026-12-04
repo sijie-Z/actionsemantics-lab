@@ -10,10 +10,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import os
 import threading
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 import psycopg
@@ -22,6 +23,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 PAYMENT_SCOPE = "refund"
+logger = logging.getLogger(__name__)
 
 
 def _db_url() -> str:
@@ -217,8 +219,8 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                     "INSERT INTO provider.refund_jobs "
                     "(provider_operation_id, refund_case_id, order_id, provider_payment_id, "
                     " amount_minor, currency, idempotency_key_digest, idempotency_key_version, "
-                    " payload_hash, run_id, state) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'ACCEPTED')",
+                    " payload_hash, run_id, state, scheduled_commit_at) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'ACCEPTED', %s)",
                     (
                         operation_id,
                         request.refund_case_id,
@@ -230,6 +232,11 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                         1 if key_digest else None,
                         payload_hash,
                         request.run_id,
+                        (
+                            datetime.now(UTC) + timedelta(milliseconds=request.commit_delay_ms)
+                            if request.commit_mode == "detached"
+                            else None
+                        ),
                     ),
                 )
 
@@ -281,6 +288,87 @@ def create_refund(request: RefundRequest) -> RefundResponse:
         effect_id=effect_id,
         accepted_at=datetime.now(UTC),
     )
+
+
+def _recover_due_jobs(limit: int = 50) -> int:
+    """Commit detached jobs whose scheduled commit is due.
+
+    The in-process timer is not durable across a restart; this sweeper is the
+    restart recovery path. It selects candidates first, closes the read
+    transaction, then lets ``_commit_effect`` take the per-job row lock.
+    """
+    with psycopg.connect(_db_url()) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT provider_operation_id, refund_case_id, order_id, provider_payment_id, "
+            "amount_minor, currency, idempotency_key_digest, payload_hash, run_id "
+            "FROM provider.refund_jobs "
+            "WHERE state = 'ACCEPTED' AND scheduled_commit_at IS NOT NULL "
+            "AND scheduled_commit_at <= now() "
+            "ORDER BY scheduled_commit_at LIMIT %s",
+            (max(1, min(limit, 500)),),
+        )
+        rows = cur.fetchall()
+    committed = 0
+    for row in rows:
+        (
+            operation_id,
+            refund_case_id,
+            order_id,
+            provider_payment_id,
+            amount_minor,
+            currency,
+            key_digest,
+            payload_hash,
+            run_id,
+        ) = row
+        effect_id = _commit_effect(
+            operation_id,
+            refund_case_id,
+            order_id,
+            provider_payment_id,
+            amount_minor,
+            currency,
+            key_digest,
+            payload_hash,
+            True,
+            0,
+            run_id,
+        )
+        if effect_id is not None:
+            committed += 1
+    return committed
+
+
+_sweeper_stop = threading.Event()
+_sweeper_started = False
+
+
+def _sweeper_loop() -> None:
+    while not _sweeper_stop.is_set():
+        try:
+            _recover_due_jobs()
+        except Exception as exc:  # noqa: BLE001 - sweeper must survive transient DB errors
+            # The service still exposes its stable API; the next tick retries.
+            logger.warning("payment_commit_sweep_failed error_class=%s", type(exc).__name__)
+        _sweeper_stop.wait(1.0)
+
+
+@app.on_event("startup")
+def _start_commit_sweeper() -> None:
+    global _sweeper_started
+    if os.environ.get("PAYMENT_RECOVERY_ENABLED", "true").lower() == "false":
+        return
+    if _sweeper_started:
+        return
+    _sweeper_stop.clear()
+    thread = threading.Thread(target=_sweeper_loop, name="payment-commit-sweeper", daemon=True)
+    thread.start()
+    _sweeper_started = True
+
+
+@app.on_event("shutdown")
+def _stop_commit_sweeper() -> None:
+    _sweeper_stop.set()
 
 
 def _refresh_read_model(refund_case_id: str) -> None:

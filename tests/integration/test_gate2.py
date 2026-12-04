@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ from mcp.client import Client
 
 from services.faults.scheduler import DeterministicScheduler
 from services.oracle.reader import OracleReader
+from services.sandbox.reset import provision_sandbox
 
 pytestmark = pytest.mark.integration
 
@@ -318,3 +320,48 @@ async def test_decoy_top_level_param_cannot_satisfy_mcp_param_header(
     assert response.status_code == 400
     assert response.json()["error"]["code"] == -32020
     assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
+
+
+async def test_detached_commit_recovers_after_restart(gate1_services: dict[str, Any]) -> None:
+    """A due detached job is committed by the sweeper, not only its Timer."""
+    from services.payment_simulator.app import _recover_due_jobs
+
+    fresh = provision_sandbox(
+        {"currency": "USD", "amount_minor": 5000},
+        uuid.uuid4().hex[:12],
+    )
+    payload = {
+        **fresh,
+        "idempotency_key": "gate2-restart-recovery",
+        "commit_mode": "detached",
+        "commit_delay_ms": 30000,
+        "run_id": "run-restart-recovery",
+    }
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        created = await client.post(
+            f"{gate1_services['payment_url']}/internal/refunds", json=payload
+        )
+    assert created.status_code == 201
+    operation_id = created.json()["provider_operation_id"]
+    payment_url = os.environ.get(
+        "PAYMENT_DATABASE_URL",
+        "postgresql://asl_payment_login:local-payment-only-change-me@"
+        f"{os.environ.get('ASL_PG_HOST', '127.0.0.1')}:"
+        f"{os.environ.get('ASL_PG_PORT', '55432')}/actionsemantics",
+    )
+    payment_url = payment_url.replace("postgresql+psycopg://", "postgresql://")
+    with psycopg.connect(payment_url) as conn, conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "UPDATE provider.refund_jobs SET scheduled_commit_at = now() - interval '1 second' "
+            "WHERE provider_operation_id = %s",
+            (operation_id,),
+        )
+    assert _recover_due_jobs(limit=10) >= 1
+    assert await _wait_for(
+        lambda: (
+            OracleReader().snapshot(fresh["refund_case_id"], run_id="run-restart-recovery")[
+                "effect_count"
+            ]
+            == 1
+        )
+    )
