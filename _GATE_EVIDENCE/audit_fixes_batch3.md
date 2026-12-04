@@ -22,6 +22,10 @@
   handlers, so FastAPI runs them in its threadpool instead of blocking the
   asyncio event loop. Async-only routes (internal proxy, MCP probe, lifespan and
   background worker) remain async.
+- **H4 replay report consistency:** replay reports rewrite `field_equals`
+  invariants for the run's fresh sandbox identifiers before evaluation. A valid
+  replay no longer turns FAIL merely because its case/order/payment IDs differ
+  from the stored contract's original scope.
 - **Unique-version races:** contract creation uses
   `ON CONFLICT (...) DO NOTHING` and re-reads the immutable row; scenario
   creation retries `max(version)+1` on `UniqueViolation`, returning 409 after
@@ -31,7 +35,7 @@
 
 ```text
 uv run pytest -q
-176 passed in 107.04s
+176 passed in 114.27s
 
 uv run ruff check .
 All checks passed!

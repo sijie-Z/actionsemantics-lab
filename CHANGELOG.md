@@ -4,7 +4,8 @@
 
 - Security/reliability batch 3: Oracle auth fails closed, Oracle service has a
   dedicated network, detached commits recover after restart, event listing is
-  bounded, DB routes run in the threadpool, and unique-version races return 409.
+  bounded, DB routes run in the threadpool, unique-version races return 409,
+  and replay reports scope identity invariants to the fresh sandbox.
 - Pytest export: fault-plan scenarios now export a Control-API replay test instead
   of being rejected; no-fault runs keep the target-only MCP export.
 - Proxy-originated product fault evidence: proxy-layer faults are executed by a

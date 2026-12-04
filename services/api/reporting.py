@@ -10,6 +10,7 @@ from typing import Any
 
 from packages.contracts.evaluator import evaluate_contract
 from packages.contracts.loader import validate_contract
+from packages.contracts.models import EffectContract
 from services.api.repository import Repository
 
 REPORT_LIMITATIONS = [
@@ -38,6 +39,28 @@ def _snapshot(snapshots: list[dict[str, Any]], checkpoint: str) -> dict[str, Any
         if snapshot["checkpoint"] == checkpoint:
             return snapshot
     return None
+
+
+def _scope_contract_for_run(contract: EffectContract, run: dict[str, Any]) -> EffectContract:
+    """Rewrite identity-field invariants for a replay's fresh sandbox.
+
+    Replay intentionally creates new case/order/payment identifiers; the stored
+    contract still names the original scope. Without this rewrite the report
+    evaluator would compare a fresh Oracle snapshot against stale identity
+    values and turn a valid replay into FAIL.
+    """
+    sandbox = (run.get("config_snapshot") or {}).get("sandbox")
+    if not isinstance(sandbox, dict):
+        return contract
+    scoped = contract.model_copy(deep=True)
+    for invariant in scoped.invariants:
+        if (
+            invariant.type == "field_equals"
+            and invariant.field in sandbox
+            and isinstance(sandbox[invariant.field], str)
+        ):
+            invariant.value = sandbox[invariant.field]
+    return scoped
 
 
 def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
@@ -82,6 +105,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
         key: value for key, value in contract_record["contract"].items() if value is not None
     }
     contract = validate_contract(raw_contract)
+    contract = _scope_contract_for_run(contract, run)
     agent_claim = {"PASS": "succeeded", "FAIL": "failed"}.get(result)
     verdict = evaluate_contract(contract, final_json, agent_claim=agent_claim)
     if result not in {"ERROR", "CANCELLED"}:
