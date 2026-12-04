@@ -218,9 +218,7 @@ async def test_same_key_duplicate_attempt_single_effect(
         assert len({row[0] for row in requests}) == 2
         assert {row[0] for row in requests} == _event_request_ids(events)
 
-        scheduled = [
-            event for event in events if event["event_type"] == "proxy.fault.scheduled"
-        ]
+        scheduled = [event for event in events if event["event_type"] == "proxy.fault.scheduled"]
         fired = [event for event in events if event["event_type"] == "proxy.fault.fired"]
         assert len(scheduled) == 1
         assert scheduled[0]["attributes"]["route"] == "worker"

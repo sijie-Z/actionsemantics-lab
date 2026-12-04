@@ -36,10 +36,7 @@ def _rows(run_id: str) -> list[tuple[str, str, int, Any, Any, dict[str, Any]]]:
             (run_id,),
         )
         rows = cur.fetchall()
-    return [
-        (str(row[0]), str(row[1]), int(row[2]), row[3], row[4], dict(row[5]))
-        for row in rows
-    ]
+    return [(str(row[0]), str(row[1]), int(row[2]), row[3], row[4], dict(row[5])) for row in rows]
 
 
 def test_schedule_and_claim_are_idempotent() -> None:

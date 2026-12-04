@@ -584,19 +584,13 @@ def build_app(
         """Return the executable fault support matrix (code is the source of truth)."""
         rows = [
             capability.as_dict()
-            for capability in sorted(
-                FAULT_CAPABILITIES.values(), key=lambda item: item.fault_type
-            )
+            for capability in sorted(FAULT_CAPABILITIES.values(), key=lambda item: item.fault_type)
         ]
         return {
             "version": 1,
             "faults": rows,
-            "executable": [
-                row["type"] for row in rows if bool(row["executable"])
-            ],
-            "schema_only": [
-                row["type"] for row in rows if not bool(row["executable"])
-            ],
+            "executable": [row["type"] for row in rows if bool(row["executable"])],
+            "schema_only": [row["type"] for row in rows if not bool(row["executable"])],
         }
 
     @app.post("/api/v1/fault-plans/dry-run")

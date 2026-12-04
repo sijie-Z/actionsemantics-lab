@@ -39,9 +39,7 @@ def test_capability_matrix_matches_schema_vocabulary() -> None:
 
 def test_executable_subset_matches_product_fault_types() -> None:
     executable = {
-        fault_type
-        for fault_type, capability in FAULT_CAPABILITIES.items()
-        if capability.executable
+        fault_type for fault_type, capability in FAULT_CAPABILITIES.items() if capability.executable
     }
 
     assert executable == set(SUPPORTED_PRODUCT_FAULTS)
@@ -50,9 +48,7 @@ def test_executable_subset_matches_product_fault_types() -> None:
 @pytest.mark.parametrize(
     "fault_type",
     sorted(
-        fault_type
-        for fault_type, capability in FAULT_CAPABILITIES.items()
-        if capability.executable
+        fault_type for fault_type, capability in FAULT_CAPABILITIES.items() if capability.executable
     ),
 )
 def test_each_executable_fault_compiles_alone(fault_type: str) -> None:

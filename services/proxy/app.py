@@ -284,9 +284,7 @@ def build_proxy_app(
         emit("proxy.headers.validated", method=body_doc.get("method"), tool_name=tool_name)
 
         active_fault = (
-            fault
-            if _fault_matches(fault, body_doc) and fault_fires < max_fires
-            else None
+            fault if _fault_matches(fault, body_doc) and fault_fires < max_fires else None
         )
         if active_fault is not None and active_fault["type"] == "drop_before_forward":
             fault_fires += 1

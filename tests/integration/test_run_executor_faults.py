@@ -245,9 +245,7 @@ async def test_drop_before_forward_executes_from_scenario_fault_plan(
 
         events = await _events(client, run["run_id"])
         fault_events = [event for event in events if event["event_type"] == "proxy.fault.fired"]
-        scheduled = [
-            event for event in events if event["event_type"] == "proxy.fault.scheduled"
-        ]
+        scheduled = [event for event in events if event["event_type"] == "proxy.fault.scheduled"]
         assert len(fault_events) == 1
         assert len(scheduled) == 1
         assert scheduled[0]["attributes"]["fault_id"] == DROP_FAULT["id"]
@@ -743,9 +741,7 @@ async def test_replay_applies_the_same_fault_compiler(
             },
         )
         run_id = _insert_terminal_run(scenario_id)
-        rejected = await client.post(
-            f"/api/v1/runs/{run_id}/replay", headers=_headers(), json={}
-        )
+        rejected = await client.post(f"/api/v1/runs/{run_id}/replay", headers=_headers(), json={})
 
     assert rejected.status_code == 422
     assert "max_fires=1" in rejected.json()["message"]
@@ -768,9 +764,7 @@ async def test_replay_rejects_proxy_faults_before_sandbox_provisioning(
             },
         )
         run_id = _insert_terminal_run(scenario_id)
-        rejected = await client.post(
-            f"/api/v1/runs/{run_id}/replay", headers=_headers(), json={}
-        )
+        rejected = await client.post(f"/api/v1/runs/{run_id}/replay", headers=_headers(), json={})
 
     assert rejected.status_code == 422
     assert "replay of proxy-layer faults" in rejected.json()["message"]
