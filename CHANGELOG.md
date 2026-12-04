@@ -6,8 +6,9 @@
   regenerated for the added dev dependencies.
 - UI evidence: run timeline filters/detail/timestamps/bounded load-more, report
   metrics/hashes and fault schedule, plus negative-auth browser checks.
-- DNS: worker-start target revalidation narrows the rebinding window (not a
-  connection-time IP pin).
+- DNS: worker target resolution is validated at run start and pinned for the
+  worker call via a process-local resolver map, preventing a second DNS answer
+  from redirecting that call.
 - Security/reliability batch 3: Oracle auth fails closed, Oracle service has a
   dedicated network, detached commits recover after restart, event listing is
   bounded, DB routes run in the threadpool, unique-version races return 409,

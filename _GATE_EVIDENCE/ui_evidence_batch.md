@@ -16,12 +16,12 @@
 
 ## DNS hardening
 
-- The worker re-runs `validate_target_endpoint` at worker start (allowlist,
-  scheme, resolved-address checks), narrowing the DNS-rebinding window between
-  API creation and connection.
-- This is **not** a connection-time IP pin. MCP's `Client` does not expose a
-  custom Host/transport hook for all paths; the remaining pin limitation is
-  recorded in issue #33.
+- The worker re-runs `validate_target_endpoint` at worker start and pins the
+  validated addresses for the whole worker call through a process-local
+  `socket.getaddrinfo` map (`services/security/dns_pin.py`). A second DNS answer
+  cannot redirect that call; the pin is removed on exit.
+- Remaining limitation: this is process-local resolver pinning for worker
+  target calls, not a per-connection remote attestation or TLS pin.
 
 ## Verification
 
@@ -50,7 +50,6 @@ exit 0
 
 ## Still open
 
-- True connection-time DNS pinning.
 - ESLint/jsx-a11y (M12), broader UNKNOWN browser fixture, timeline
   virtualization beyond the bounded per-lane cap, and remaining M/L items.
 MD
