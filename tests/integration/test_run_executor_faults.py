@@ -203,6 +203,14 @@ async def test_drop_before_forward_executes_from_scenario_fault_plan(
         assert not any(event["event_type"] == "server.execution.accepted" for event in events)
         assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
 
+        exported = await client.get(
+            f"/api/v1/runs/{run['run_id']}/report?format=pytest", headers=_headers()
+        )
+        assert exported.status_code == 200, exported.text
+        source = exported.text
+        assert "ASL_CONTROL_API_URL" in source
+        compile(source, "exported_control_replay.py", "exec")
+
         snapshots = _snapshot_rows(run["run_id"])
         final = next(item for item in snapshots if item["checkpoint"] == "final")
         assert final["outcome"] == "NOT_DISPATCHED"

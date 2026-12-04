@@ -52,8 +52,10 @@ def test_recover_orphaned_running_run(gate1_services: dict[str, Any]) -> None:
 
     recovered = store.recover_orphaned_runs(stale_after_seconds=60)
 
-    assert [item["run_id"] for item in recovered] == [run_id]
-    assert recovered[0]["previous_state"] == "RUNNING"
+    # Other tests may leave older orphaned runs in the shared integration
+    # database; this test owns only its freshly-created stale run.
+    assert run_id in {item["run_id"] for item in recovered}
+    assert {item["run_id"]: item["previous_state"] for item in recovered}[run_id] == "RUNNING"
     state, result, finished_at = _run_state(run_id)
     assert state == "ERROR"
     assert result == "UNKNOWN"
