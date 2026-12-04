@@ -392,12 +392,14 @@ async def test_response_loss_uses_final_oracle_delta(
             for event in events
         )
         assert any(event["event_type"] == canonical_event for event in events)
-        assert any(event["event_type"] == "custom.response.lost" for event in events)
         assert any(
-            event["event_type"] == "server.execution.accepted"
-            and event["server_execution_id"] is not None
+            event["event_type"] == "proxy.fault.fired"
+            and event["attributes"].get("execution_origin") == "PROXY"
             for event in events
         )
+        # The client never retained the tool response, so a worker-synthesized
+        # server execution event would be false evidence.
+        assert not any(event["event_type"] == "server.execution.accepted" for event in events)
         assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 1
 
 
@@ -508,18 +510,11 @@ async def test_unsupported_fault_combination_finalizes_error_unknown(
                 "unknown_if_deadline_exceeded": True,
             },
         )
-        run = await _start_run(client, scenario_id)
-        assert run["state"] == "ERROR"
-        assert run["result"] == "UNKNOWN"
-
-        events = await _events(client, run["run_id"])
-        assert any(event["event_type"] == "custom.run.unsupported_fault_plan" for event in events)
-        assert any(
-            event["event_type"] == "run.finalized"
-            and event["attributes"]["run_result"] == "UNKNOWN"
-            for event in events
+        rejected = await client.post(
+            "/api/v1/runs", headers=_headers(), json={"scenario_id": scenario_id}
         )
-        assert not any(event["event_type"] == "proxy.fault.fired" for event in events)
+        assert rejected.status_code == 422
+        assert "cannot be combined" in rejected.json()["message"]
         assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
 
 

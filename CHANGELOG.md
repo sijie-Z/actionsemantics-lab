@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Proxy-originated product fault evidence: proxy-layer faults are executed by a
+  run-scoped proxy that emits its own events; worker syntheses are no longer the
+  source for those fault events. Standalone streaming/attempt linkage remain
+  open.
 - Run-scoped Oracle evidence: provider jobs/effects carry `run_id` and the
   Oracle filters by run when requested; legacy case-wide reads remain available.
 - Changed-payload same-key retry is executable and records the provider's

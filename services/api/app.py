@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
+import httpx2
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
@@ -34,9 +35,11 @@ from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
 from services.faults.product_plan import (
     BEHAVIOUR_FAULT_TYPES,
+    PROXY_FAULT_TYPES,
     SIMULATED_FAULT_TYPES,
 )
 from services.faults.scheduler import DeterministicScheduler
+from services.proxy.app import build_proxy_app
 from services.sandbox.reset import provision_sandbox
 from services.security.target_policy import validate_target_endpoint
 from services.worker.llm_runner import execute_llm_refund
@@ -300,6 +303,8 @@ def build_app(
         openapi_url=None,
         lifespan=lifespan,
     )
+    run_proxies: dict[str, dict[str, Any]] = {}
+    proxy_store = RunStore()
 
     @app.exception_handler(HTTPException)
     async def _http_error(_request: Request, exc: HTTPException) -> JSONResponse:
@@ -322,6 +327,31 @@ def build_app(
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok", "version": "0.1.0"}
+
+    @app.post("/internal/run-proxy/{run_id}/mcp")
+    async def internal_run_proxy(run_id: str, request: Request) -> Response:
+        """Dispatch a worker call through a run-scoped in-process proxy.
+
+        The unguessable active run id is the capability; the route exists only
+        for local control-plane runs and is removed from the map when touched.
+        """
+        entry = run_proxies.get(run_id)
+        if entry is None:
+            raise HTTPException(404, "run proxy not found")
+        body = await request.body()
+        headers = {
+            key: value
+            for key, value in request.headers.items()
+            if key.lower() not in {"host", "content-length", "connection"}
+        }
+        transport = httpx2.ASGITransport(app=entry["app"])
+        async with httpx2.AsyncClient(transport=transport, base_url="http://run-proxy") as client:
+            upstream = await client.post("/mcp", content=body, headers=headers)
+        return Response(
+            content=upstream.content,
+            status_code=upstream.status_code,
+            media_type=upstream.headers.get("content-type"),
+        )
 
     @app.get("/api/v1/projects")
     async def list_projects(_: None = Depends(require_bearer)) -> list[dict[str, Any]]:
@@ -564,6 +594,7 @@ def build_app(
     async def create_run(
         body: RunCreate,
         background_tasks: BackgroundTasks,
+        request: Request,
         _: None = Depends(require_bearer),
     ) -> JSONResponse:
         if public_demo:
@@ -603,6 +634,19 @@ def build_app(
         attempt_plan = _duplicate_attempt_plan(scenario_doc)
         fault_plan = list(scenario_doc.get("fault_plan") or [])
         observation = dict(scenario_doc.get("observation") or {})
+        proxy_faults = [
+            fault for fault in fault_plan if str(fault.get("type")) in PROXY_FAULT_TYPES
+        ]
+        if len(proxy_faults) > 1:
+            raise HTTPException(422, "only one proxy-layer fault is executable per run")
+        worker_fault_plan = [
+            fault for fault in fault_plan if str(fault.get("type")) not in PROXY_FAULT_TYPES
+        ]
+        if proxy_faults and worker_fault_plan:
+            raise HTTPException(
+                422,
+                "proxy-layer faults cannot be combined with another executable fault",
+            )
         config_snapshot: dict[str, Any] = {
             "scenario_hash": scenario["content_hash"],
             "target_ref": scenario["target_id"],
@@ -647,6 +691,40 @@ def build_app(
             model_version=model_version,
             model_parameters=model_parameters,
         )
+        mcp_url = target["endpoint"]
+        if proxy_faults:
+            proxy_fault = dict(proxy_faults[0])
+            proxy_params = dict(proxy_fault.get("params") or {})
+            proxy_params.setdefault("method", "tools/call")
+            proxy_fault["params"] = proxy_params
+
+            def proxy_event_sink(event: dict[str, Any], *, run_id=run["run_id"]) -> None:
+                try:
+                    proxy_store.append_event(
+                        run_id,
+                        event_type=str(event["event_type"]),
+                        source_component="proxy",
+                        attempt_origin="PROXY_FAULT",
+                        link_method="UNKNOWN",
+                        confidence="HIGH",
+                        protocol_revision=scenario["protocol_profile"],
+                        attributes=dict(event.get("attributes") or {}),
+                    )
+                except Exception:
+                    logger.exception("failed to persist proxy event for run %s", run_id)
+
+            proxy_app = build_proxy_app(
+                target["endpoint"],
+                fault=proxy_fault,
+                protocol_profile=scenario["protocol_profile"],
+                event_sink=proxy_event_sink,
+            )
+            run_proxies[run["run_id"]] = {
+                "app": proxy_app,
+                "fault_id": str(proxy_fault.get("id")),
+                "fault_type": str(proxy_fault.get("type")),
+            }
+            mcp_url = f"{str(request.base_url).rstrip('/')}/internal/run-proxy/{run['run_id']}/mcp"
         selected_worker = runner or (
             execute_llm_refund if adapter == "llm" else execute_scripted_refund
         )
@@ -654,7 +732,7 @@ def build_app(
             _run_job,
             selected_worker,
             run["run_id"],
-            target["endpoint"],
+            mcp_url,
             scenario_doc["initial_state"],
             expected,
             f"run-{run['run_id']}",
@@ -665,7 +743,8 @@ def build_app(
             concurrent=attempt_plan["concurrent"],
             crash_after_backend_success=attempt_plan["crash_after_backend_success"],
             protocol_profile=scenario["protocol_profile"],
-            fault_plan=fault_plan,
+            fault_plan=worker_fault_plan,
+            proxy_fault=(proxy_faults[0] if proxy_faults else None),
             observation=observation,
             max_duration_seconds=body.max_duration_seconds,
             cost_budget_usd=body.cost_budget_usd,
@@ -692,6 +771,7 @@ def build_app(
         crash_after_backend_success: bool = False,
         protocol_profile: str = "mcp-http-2026-07-28",
         fault_plan: list[dict[str, Any]] | None = None,
+        proxy_fault: dict[str, Any] | None = None,
         observation: dict[str, Any] | None = None,
         max_duration_seconds: int = 180,
         cost_budget_usd: float | None = None,
@@ -714,6 +794,7 @@ def build_app(
                     crash_after_backend_success=crash_after_backend_success,
                     protocol_profile=protocol_profile,
                     fault_plan=fault_plan,
+                    proxy_fault=proxy_fault,
                     observation=observation,
                     cost_budget_usd=cost_budget_usd,
                 )

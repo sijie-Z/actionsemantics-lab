@@ -533,6 +533,7 @@ async def execute_scripted_refund(
     crash_after_backend_success: bool = False,
     protocol_profile: str = "mcp-http-2026-07-28",
     fault_plan: list[dict[str, Any]] | None = None,
+    proxy_fault: dict[str, Any] | None = None,
     observation: dict[str, Any] | None = None,
     cost_budget_usd: float | None = None,
     tool_arguments: dict[str, Any] | None = None,
@@ -1054,6 +1055,89 @@ async def execute_scripted_refund(
         except Exception as exc:  # finalize ERROR/UNKNOWN on transport/MCP failure
             if current_spec is None:
                 raise
+            if proxy_fault is not None:
+                # A run-scoped control-plane proxy produced the failure and has
+                # already recorded proxy-originated evidence. The worker uses
+                # the final Oracle snapshot and the scenario expectation instead
+                # of discarding the result as a generic transport error.
+                try:
+                    observed = oracle.snapshot(
+                        case_id,
+                        run_id=run_id,
+                        order_id=initial_state["order_id"],
+                    )
+                except Exception:  # noqa: BLE001 - proxy evidence remains, finalization safe
+                    observed = None
+                fault_type = str(proxy_fault.get("type"))
+                if observed is not None and fault_type == "drop_before_forward":
+                    final = _drop_before_forward_snapshot(observed, fault=proxy_fault)
+                else:
+                    final = observed  # type: ignore[assignment]
+                if final is not None:
+                    store.record_snapshot(
+                        run_id,
+                        logical_action_id=action_id,
+                        checkpoint="final",
+                        snapshot=final,
+                    )
+                if final is None:
+                    verdict = "UNKNOWN"
+                else:
+                    delta_effects = int(final["effect_count"]) - int(
+                        baseline.get("effect_count", 0)
+                    )
+                    delta_amount = int(final["total_amount_minor"]) - int(
+                        baseline.get("total_amount_minor", 0)
+                    )
+                    terminal = {
+                        "COMMITTED",
+                        "FAILED_CONFIRMED",
+                        "CANCELLED_BEFORE_COMMIT",
+                        "NOT_DISPATCHED",
+                    }
+                    # As in the normal path, the baseline may be UNKNOWN because
+                    # absence of a dispatch fence is not provable; only the
+                    # final terminal Oracle evidence is required for the verdict.
+                    authoritative = (
+                        final.get("confidence") in {"HIGH", "MEDIUM"}
+                        and final.get("outcome") in terminal
+                    )
+                    if not authoritative:
+                        verdict = "UNKNOWN"
+                    elif (
+                        delta_effects == expected_effect_count
+                        and delta_amount
+                        == int(initial_state["amount_minor"]) * expected_effect_count
+                    ):
+                        verdict = "PASS"
+                    else:
+                        verdict = "FAIL"
+                store.append_event(
+                    run_id,
+                    event_type="run.finalized",
+                    source_component="orchestrator",
+                    attempt_origin="UNKNOWN",
+                    link_method="UNKNOWN",
+                    confidence="UNKNOWN",
+                    logical_action_id=action_id,
+                    protocol_revision=protocol_revision,
+                    attributes={
+                        "run_result": verdict,
+                        "reason": "proxy_fault",
+                        "fault_id": str(proxy_fault.get("id")),
+                        "fault_type": fault_type,
+                        "error": type(exc).__name__,
+                    },
+                )
+                store.finalize_run(run_id, state="COMPLETED", result=verdict)
+                return {
+                    "run_id": run_id,
+                    "logical_action_id": action_id,
+                    "result": verdict,
+                    "error": type(exc).__name__,
+                    "final": final,
+                    "attempts": attempt_records,
+                }
             try:
                 final = oracle.snapshot(
                     case_id,
