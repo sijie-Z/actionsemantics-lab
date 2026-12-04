@@ -127,6 +127,9 @@ Must not:
 - Supports delayed read-model visibility in a separate projection table.
 - Never calls real payment providers.
 - A future stronger profile may run the provider simulator on a separate PostgreSQL instance to test database-level failure-domain separation.
+- Run database retention: `python scripts/run_db_retention.py --days 14`
+  (dry run) or `--apply`; only terminal runs older than the cutoff are eligible,
+  and control evidence is retained.
 - Optional provider-instance overlay: `infra/compose.provider-isolated.yml` puts
   provider jobs/effects/read-model on a separate PostgreSQL instance; the Oracle
   reads business identity from the main instance and provider evidence from the
