@@ -11,6 +11,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 import httpx2
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
@@ -41,6 +42,7 @@ from services.faults.product_plan import (
 from services.faults.scheduler import DeterministicScheduler
 from services.proxy.app import build_proxy_app
 from services.sandbox.reset import provision_sandbox
+from services.security.dns_pin import pin_dns
 from services.security.target_policy import validate_target_endpoint
 from services.worker.llm_runner import execute_llm_refund
 from services.worker.runner import execute_scripted_refund
@@ -777,30 +779,33 @@ def build_app(
     ) -> None:
         store = RunStore()
         try:
-            # Re-run the DNS/allowlist check at worker start. This narrows the
-            # rebinding window between API creation and the actual connection;
-            # it is not a connection-time IP pin (documented limitation).
-            validate_target_endpoint(endpoint, target_environment_profile)
-            async with asyncio.timeout(max_duration_seconds):
-                await worker(
-                    store,
-                    run_id=run_id,
-                    mcp_url=endpoint,
-                    initial_state=initial_state,
-                    expected_effect_count=expected_effect_count,
-                    idempotency_key=idempotency_key,
-                    attempts=attempts,
-                    attempt_origin=attempt_origin,
-                    same_idempotency_key=same_idempotency_key,
-                    parent_attempt_links=parent_attempt_links,
-                    concurrent=concurrent,
-                    crash_after_backend_success=crash_after_backend_success,
-                    protocol_profile=protocol_profile,
-                    fault_plan=fault_plan,
-                    proxy_fault=proxy_fault,
-                    observation=observation,
-                    cost_budget_usd=cost_budget_usd,
-                )
+            # Re-run the DNS/allowlist check at worker start and pin the
+            # validated addresses for the whole worker call, so a second DNS
+            # answer cannot redirect the connection.
+            pinned_addresses = validate_target_endpoint(endpoint, target_environment_profile)
+            pinned_host = urlsplit(endpoint).hostname
+            assert pinned_host is not None
+            with pin_dns(pinned_host, pinned_addresses):
+                async with asyncio.timeout(max_duration_seconds):
+                    await worker(
+                        store,
+                        run_id=run_id,
+                        mcp_url=endpoint,
+                        initial_state=initial_state,
+                        expected_effect_count=expected_effect_count,
+                        idempotency_key=idempotency_key,
+                        attempts=attempts,
+                        attempt_origin=attempt_origin,
+                        same_idempotency_key=same_idempotency_key,
+                        parent_attempt_links=parent_attempt_links,
+                        concurrent=concurrent,
+                        crash_after_backend_success=crash_after_backend_success,
+                        protocol_profile=protocol_profile,
+                        fault_plan=fault_plan,
+                        proxy_fault=proxy_fault,
+                        observation=observation,
+                        cost_budget_usd=cost_budget_usd,
+                    )
         except TimeoutError:
             store.append_event(
                 run_id,
