@@ -165,14 +165,14 @@ export default function FaultsPage() {
             </span>
           </div>
 
-          <label>Fingerprint</label>
+          <h3>Fingerprint</h3>
           <p className="mono" style={{ wordBreak: "break-all" }}>
             {result.fingerprint}
           </p>
 
           <div className="grid">
             <div>
-              <label>Fired fault IDs</label>
+              <h3>Fired fault IDs</h3>
               {result.fired.length === 0 ? (
                 <p className="muted">No configured fault fired.</p>
               ) : (
@@ -186,7 +186,7 @@ export default function FaultsPage() {
               )}
             </div>
             <div>
-              <label>Unmatched fault IDs</label>
+              <h3>Unmatched fault IDs</h3>
               {result.unmatched.length === 0 ? (
                 <p className="muted">
                   Every configured fault matched an event.
