@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Theme polish: dark color-scheme, focus-visible outlines and reduced-motion
+  handling for UI controls.
 - Static demo now has a dataset index plus FAIL/PASS/UNKNOWN frozen
   datasets; reliability matrix adds model and target-environment dimensions.
 - UI L-series: logout control, specific login errors, stricter session parsing,
