@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Audit batch 5: no-evidence report honesty, fault trigger/attempt validation,
+  provenance labels, run-page request sequencing, logout response check,
+  full-suite CI lane and docs/supply-chain cleanup.
 - Audit batch 4: template0 bootstrap, sweeper/timer/run-DB fixes, proxy
   capability + DNS pins, report/verdict corrections, matrix project dimension
   and demo/a11y fixes.

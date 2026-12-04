@@ -41,6 +41,9 @@ def _record_preflight_failure(
         run_id,
         business_identity={"refund_case_id": initial_state["refund_case_id"]},
     )
+    if store.cancel_requested(run_id):
+        run_state = "CANCELLED"
+        error_code = "cancelled"
     attributes: dict[str, Any] = {"adapter": "llm", "error_code": error_code}
     if metadata is not None:
         attributes.update(metadata)

@@ -160,6 +160,9 @@ export default function WorkspacePage() {
     projectRequest.current = request;
     setTargets([]);
     setRuns([]);
+    setContract(null);
+    setScenario(null);
+    setError(null);
     if (!id) return;
     try {
       const [targetData, runData] = await Promise.all([

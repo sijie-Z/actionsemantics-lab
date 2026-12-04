@@ -149,7 +149,9 @@ const unknownReport = {
     outcome: "IN_FLIGHT",
     confidence: "UNKNOWN",
     final_effect_count: 0,
+    final_amount_minor: null,
     delta_effect_count: null,
+    delta_amount_minor: null,
     link_method: "UNKNOWN",
   },
 };

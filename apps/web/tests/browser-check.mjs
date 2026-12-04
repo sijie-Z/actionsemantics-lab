@@ -117,9 +117,18 @@ try {
   });
   const unknownBadge = await page.locator("h1 .badge").innerText();
   assert.equal(unknownBadge.trim(), "UNKNOWN");
-  const unknownBody = await page.locator("body").innerText();
-  assert.match(unknownBody, /custom.provider.effect.unknown/);
-  assert.doesNotMatch(unknownBody, /h1[^]*?PASS/);
+  const oracleText = await page
+    .locator("section.panel:has(h2:text('Oracle verdict'))")
+    .innerText();
+  assert.match(oracleText, /IN_FLIGHT/);
+  assert.doesNotMatch(oracleText, /(PASS|FAIL|COMMITTED)/);
+  assert.equal(await page.locator(".lane").count(), 3);
+  const backendLane = page
+    .locator(".lane")
+    .filter({ hasText: "custom.provider.effect.unknown" });
+  assert.equal(await backendLane.count(), 1);
+  assert.match(await backendLane.locator("h3").innerText(), /backend/i);
+  assert.equal(await page.locator(".error").count(), 0);
   await page.screenshot({
     path: path.join(outputDir, "ui-run-unknown.png"),
     fullPage: true,

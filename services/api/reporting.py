@@ -20,12 +20,12 @@ REPORT_LIMITATIONS = [
 ]
 
 
-def _iso(value: Any) -> str:
+def _iso(value: Any) -> str | None:
     if isinstance(value, datetime):
         return value.astimezone(UTC).isoformat()
     if isinstance(value, str):
         return value
-    return datetime.now(UTC).isoformat()
+    return None
 
 
 def _hash(value: str | None) -> str:
@@ -136,7 +136,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
         "finished_at": finished_at,
         "metrics": {
             "event_count": len(events),
-            "effect_count": final_effects if final_effects is not None else 0,
+            "effect_count": final_effects,
             "duration_ms": duration_ms,
             "baseline_effect_count": baseline_effects,
             "final_effect_count": final_effects,
@@ -153,9 +153,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
         "oracle_verdict": {
             "outcome": final_snapshot_json.get("outcome", "UNKNOWN"),
             "confidence": final_snapshot_json.get("confidence", "UNKNOWN"),
-            "evidence_source": final_snapshot_json.get(
-                "evidence_source", "provider.refund_effects"
-            ),
+            "evidence_source": final_snapshot_json.get("evidence_source"),
             "observed_at": _iso(final.get("observed_at") if final else None),
             "currency": final_snapshot_json.get("currency"),
             "link_method": final_snapshot_json.get("link_method", "UNKNOWN"),

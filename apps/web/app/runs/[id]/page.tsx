@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
@@ -105,16 +105,32 @@ export default function RunDetailPage() {
   const [linkFilter, setLinkFilter] = useState("all");
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(100);
+  const requestSeq = useRef(0);
+  const activeRequest = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
     if (!runId) return;
+    const seq = ++requestSeq.current;
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const stale = () => seq !== requestSeq.current;
     try {
-      const [runData, eventData, timelineData] = await Promise.all([
-        apiJson<Run>(`/runs/${runId}`),
-        apiJson<Event[]>(`/runs/${runId}/events`),
-        apiJson<Timeline>(`/runs/${runId}/timeline`),
-      ]);
+      const runData = await apiJson<Run>(`/runs/${runId}`, {
+        signal: controller.signal,
+      });
+      if (stale()) return;
       setRun(runData);
+      setError(null);
+      const [eventData, timelineData] = await Promise.all([
+        apiJson<Event[]>(`/runs/${runId}/events`, {
+          signal: controller.signal,
+        }),
+        apiJson<Timeline>(`/runs/${runId}/timeline`, {
+          signal: controller.signal,
+        }),
+      ]);
+      if (stale()) return;
       setEvents(eventData);
       setTimeline(timelineData);
       if (
@@ -122,11 +138,29 @@ export default function RunDetailPage() {
           runData.state,
         )
       ) {
-        setReport(await apiJson<Report>(`/runs/${runId}/report`));
+        try {
+          const reportData = await apiJson<Report>(`/runs/${runId}/report`, {
+            signal: controller.signal,
+          });
+          if (!stale()) setReport(reportData);
+        } catch (reportErr) {
+          if (stale()) return;
+          if (!(
+            reportErr instanceof DOMException && reportErr.name === "AbortError"
+          ))
+            setError(
+              "Run loaded, but the contract report is temporarily unavailable.",
+            );
+        }
+      } else {
+        setReport(null);
       }
     } catch (err) {
+      if (stale()) return;
+      if (err instanceof DOMException && err.name === "AbortError") return;
       if (err instanceof ApiError && err.status === 404)
         setError("Run not found.");
+      else if (err instanceof Error && err.message) setError(err.message);
       else setError("Could not load run evidence.");
     }
   }, [runId]);
@@ -173,8 +207,10 @@ export default function RunDetailPage() {
         },
       );
       window.location.href = `/runs/${replayRun.run_id}`;
-    } catch {
-      setError("Replay failed.");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message ? err.message : "Replay failed.",
+      );
       setBusy(false);
     }
   }
@@ -183,6 +219,14 @@ export default function RunDetailPage() {
     return (
       <div className="panel">
         <p className="muted">{error ?? "Loading run…"}</p>
+        {error ? (
+          <div className="row">
+            <button type="button" onClick={() => void load()}>
+              Retry
+            </button>
+            <Link href="/runs">← Back to runs</Link>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -253,7 +297,7 @@ export default function RunDetailPage() {
           <button
             className="secondary"
             onClick={() => void replay()}
-            disabled={busy}
+            disabled={busy || !terminal}
           >
             Replay
           </button>

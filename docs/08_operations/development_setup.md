@@ -84,7 +84,7 @@ For host-run development, use the host-loopback profile from `.env.example` and
 | `BUSINESS_DATABASE_URL` | MCP Server 本地业务状态 DB | Yes | Yes |
 | `PAYMENT_DATABASE_URL` | Payment Simulator / provider-effect writer | Yes | Yes |
 | `ORACLE_DATABASE_URL` | Oracle read-only DB connection | Yes | Yes |
-| `MCP_TARGET_ALLOWLIST` | Exact allowed target origins (`scheme://host:port`); server additionally resolves and pins approved IPs | Yes | No |
+| `ASL_ALLOWED_TARGET_HOSTS` | Exact allowed target origins (`scheme://host:port`); server additionally resolves and pins approved IPs | Yes | No |
 | `PAYMENT_IDEMPOTENCY_HMAC_SECRET` | Payment Simulator only; minimum 32 random bytes, local disposable value in `.env.example` | Yes | Yes |
 | `ASL_ALLOWED_ORIGINS` | Exact browser origins permitted to call state-changing local BFF routes | Yes | No |
 | `ASL_ALLOWED_HOSTS` | Exact Host allowlist (comma-separated) for DNS-rebinding defense | Yes | No |
@@ -101,7 +101,7 @@ For host-run development, use the host-loopback profile from `.env.example` and
 | `ASL_TEST_MODE` | Enables reference server fault hooks; default `false`, enable only for the controlled fixture | Yes for local tests | No |
 | `ASL_PUBLIC_DEMO` | Read-only demo mode | No | No |
 
-No secrets belong in scenario YAML, frontend local storage, event payloads or exported reports. Generate fresh, distinct `PAYMENT_IDEMPOTENCY_HMAC_SECRET`, `ASL_CONTROL_API_TOKEN`, `ASL_UI_BOOTSTRAP_TOKEN`, and `ASL_SESSION_SECRET` values. The Control API bearer token must remain server-side; the browser talks only to the same-origin Next.js BFF. The BFF must enforce exact `Origin`, `ASL_ALLOWED_HOSTS`, `Sec-Fetch-Site`, session and CSRF checks. `MCP_TARGET_ALLOWLIST` contains only MCP targets; the Payment Simulator is not a target. Never load the entire `.env` into the Agent or Proxy process; inject only the variables each service needs.
+No secrets belong in scenario YAML, frontend local storage, event payloads or exported reports. Generate fresh, distinct `PAYMENT_IDEMPOTENCY_HMAC_SECRET`, `ASL_CONTROL_API_TOKEN`, `ASL_UI_BOOTSTRAP_TOKEN`, and `ASL_SESSION_SECRET` values. The Control API bearer token must remain server-side; the browser talks only to the same-origin Next.js BFF. The BFF must enforce exact `Origin`, `ASL_ALLOWED_HOSTS`, `Sec-Fetch-Site`, session and CSRF checks. `ASL_ALLOWED_TARGET_HOSTS` contains only MCP targets; the Payment Simulator is not a target. Never load the entire `.env` into the Agent or Proxy process; inject only the variables each service needs.
 
 ## 5. Safe local test workflow
 

@@ -241,6 +241,53 @@ assert BEHAVIOUR_FAULT_TYPES.issubset(
 )
 
 
+FAULT_TRIGGER_ALLOWLIST: dict[str, frozenset[str]] = {
+    "drop_before_forward": frozenset({"proxy.request.received"}),
+    "return_timeout_to_client": frozenset(
+        {"server.downstream.accepted", "provider.effect.committed"}
+    ),
+    "drop_response_after_commit": frozenset({"provider.effect.committed"}),
+    "detach_and_delay_commit": frozenset({"server.downstream.accepted"}),
+    "delay_visibility": frozenset({"provider.effect.committed"}),
+    "duplicate_logical_attempt_same_key": frozenset(
+        {"server.downstream.accepted", "agent.retry.decision"}
+    ),
+    "duplicate_delivery": frozenset({"proxy.request.received", "server.downstream.accepted"}),
+    "retry_with_new_idempotency_key": frozenset({"agent.retry.decision"}),
+    "retry_with_changed_effect_payload": frozenset({"agent.retry.decision"}),
+    "concurrent_duplicate_requests": frozenset({"provider.effect.accepted"}),
+    "concurrent_attempt": frozenset({"agent.retry.decision"}),
+    "crash_after_backend_success_before_response_record": frozenset(
+        {"server.downstream.accepted", "provider.effect.committed"}
+    ),
+}
+
+
+def _validate_executable_faults(fault_plan: list[dict[str, Any]], attempts: int) -> None:
+    for fault in fault_plan:
+        fault_type = str(fault.get("type") or "")
+        allowed = FAULT_TRIGGER_ALLOWLIST.get(fault_type)
+        if allowed is None:
+            continue
+        if str(fault.get("trigger") or "") not in allowed:
+            raise HTTPException(
+                422,
+                f"{fault_type} cannot be executed with trigger {fault.get('trigger')!r}",
+            )
+        if fault.get("max_fires", 1) != 1:
+            raise HTTPException(422, "product fault execution supports max_fires=1")
+        params = fault.get("params")
+        if not isinstance(params, dict):
+            continue
+        targets: list[int] = []
+        if "attempt_no" in params:
+            targets.append(int(params["attempt_no"]))
+        if isinstance(params.get("attempt_numbers"), list):
+            targets.extend(int(value) for value in params["attempt_numbers"])
+        if any(value < 1 or value > attempts for value in targets):
+            raise HTTPException(422, f"{fault_type} targets an attempt outside 1..{attempts}")
+
+
 def _unsupported_product_faults(scenario_doc: dict[str, Any]) -> set[str]:
     return {
         str(fault.get("type"))
@@ -719,6 +766,7 @@ def build_app(
                 422,
                 "proxy-layer faults cannot be combined with another executable fault",
             )
+        _validate_executable_faults(fault_plan, attempt_plan["attempts"])
         config_snapshot: dict[str, Any] = {
             "scenario_hash": scenario["content_hash"],
             "target_ref": scenario["target_id"],

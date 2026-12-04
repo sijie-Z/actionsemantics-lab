@@ -17,7 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -178,7 +178,11 @@ def _license_bucket(license_name: str) -> str:
     upper = license_name.upper()
     if "AGPL" in upper or "SSPL" in upper or "BUSL" in upper or "COMMONS-CLAUSE" in upper:
         return "DISALLOWED"
-    if re.search(r"(?<!L)GPL-[23]", upper):
+    if (
+        re.search(r"(?<!L)GPL(?:[- ]?V?[23])", upper)
+        or re.search(r"(?<!L)GPL$", upper)
+        or "GNU GENERAL PUBLIC LICENSE" in upper
+    ):
         return "DISALLOWED"
     tokens = [
         token.strip() for token in re.split(r"\s+(?:AND|OR|WITH)\s+|[()]", upper) if token.strip()

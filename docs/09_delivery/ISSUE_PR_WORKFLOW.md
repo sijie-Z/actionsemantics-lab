@@ -10,7 +10,7 @@ This repository follows Git Flow plus the Supervisor × Executor delivery loop. 
 | Which Gate owns which Epic? | `docs/05_plan/GATE_MAP.md` |
 | What are the exact tasks? | `docs/05_plan/task_backlog.yaml` |
 | What is currently proven? | `docs/IMPLEMENTATION_STATUS.md` + `_GATE_EVIDENCE/` |
-| What is security-critical? | `AGENTS.md`, `docs/08_operations/local_authentication.md`, `docs/03_architecture/security_model.md` |
+| What is security-critical? | `AGENTS.md`, `docs/08_operations/local_authentication.md`, `docs/03_architecture/security_threat_model.md` |
 
 If these disagree, stop and write an ADR/decision; do not silently pick one.
 
@@ -68,11 +68,16 @@ No self-report is accepted. Exit code 0 alone is not proof: the supervisor re-ru
 | `lint` | Ruff lint + formatting |
 | `typecheck` | Mypy over `services`, `tests`, `packages` |
 | `test` | Unit + protocol tests (no DB) |
-| `integration` | PostgreSQL 17.6 service + Alembic + roles/seed + full integration suite |
+| `integration` | PostgreSQL 17.6 service + Alembic + roles/seed + full `pytest -q` |
 | `contract` | Static spec validation + MANIFEST integrity |
-| `node` | Prettier/pnpm lock consistency |
+| `compose` | Base and provider-instance Compose config validation |
+| `supply-chain` | SBOM/license snapshot + tracked-file secret scan |
+| `node` | Prettier/ESLint, web build/tests and BFF e2e |
+| `real-stack` | Full two-instance Compose stack + Playwright run |
 
-Required checks for merge (once a remote exists): all six jobs, plus secret scanning, dependency review, CodeQL and the AI reviewer. A red or missing bot check blocks merge.
+Required checks for merge: all nine `ci.yml` jobs. CodeQL uses GitHub default setup
+and is checked separately. Dependency review and an AI reviewer are **not currently
+configured**, so they must not be claimed as blocking gates.
 
 Local equivalents:
 

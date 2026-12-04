@@ -107,8 +107,9 @@ docker compose --env-file .env -f infra/compose.dev.yml -f infra/compose.provide
 Run databases are retained by default. Cleanup is explicit and dry-run-first:
 
 ```bash
-python scripts/run_db_retention.py --days 14          # dry run
-python scripts/run_db_retention.py --days 14 --apply  # drop eligible terminal runs
+# Provide DATABASE_URL and the run-admin URLs from the deployment environment.
+uv run python scripts/run_db_retention.py --days 14          # dry run
+uv run python scripts/run_db_retention.py --days 14 --apply  # drop eligible terminal runs
 ```
 
 Only terminal runs older than the cutoff with exact `asl_run_<32hex>` database
