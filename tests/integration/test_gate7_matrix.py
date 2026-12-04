@@ -90,6 +90,24 @@ def _seed_run(
         config_snapshot={},
     )
     run_id = str(run["run_id"])
+    if result == "PASS":
+        # PASS requires an authoritative final snapshot; the matrix fixture
+        # still exercises grouping rather than contract evaluation.
+        store.record_snapshot(
+            run_id,
+            logical_action_id=f"la-matrix-{suffix}",
+            checkpoint="final",
+            snapshot={
+                "outcome": "COMMITTED",
+                "confidence": "HIGH",
+                "link_method": "CONTRACT",
+                "effect_count": 1,
+                "total_amount_minor": 5000,
+                "evidence_source": "test.matrix_fixture",
+                "query_version": "test-v1",
+                "observed_at": "2026-12-05T00:00:00+00:00",
+            },
+        )
     if result is not None:
         store.finalize_run(run_id, state="COMPLETED", result=result)
     return run_id

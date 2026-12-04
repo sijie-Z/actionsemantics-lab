@@ -931,6 +931,11 @@ components:
           - ERROR
           - CANCELLED
           - null
+        verdict_version:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
         protocol_profile:
           type: string
           enum:

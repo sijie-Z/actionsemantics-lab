@@ -292,6 +292,12 @@ class HttpOracleAdapter:
             and not isinstance(read_model_count, bool)
             and read_model_count >= 0
             else None,
+            "coverage": payload.get("coverage")
+            if isinstance(payload.get("coverage"), dict)
+            else None,
+            "visibility": payload.get("visibility")
+            if isinstance(payload.get("visibility"), dict)
+            else None,
             "adapter": HttpOracleAdapter.adapter_name,
         }
         remote_hash = payload.get("snapshot_hash")

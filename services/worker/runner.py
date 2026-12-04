@@ -295,9 +295,17 @@ def _drop_before_forward_snapshot(
     derived from proxy-fault evidence plus the Oracle's zero/new effect count,
     and records the underlying Oracle outcome rather than hiding it.
     """
-    if int(observed.get("effect_count", 0)) > 0 or int(observed.get("total_amount_minor", 0)) > 0:
-        # A dispatch fence cannot coexist with an observed effect. Preserve the
-        # underlying observation instead of fabricating NOT_DISPATCHED.
+    coverage = observed.get("coverage")
+    coverage_incomplete = isinstance(coverage, dict) and coverage.get("complete") is False
+    if (
+        int(observed.get("effect_count", 0)) > 0
+        or int(observed.get("total_amount_minor", 0)) > 0
+        or observed.get("error_code") is not None
+        or coverage_incomplete
+    ):
+        # A dispatch fence cannot coexist with an observed effect, incomplete
+        # run attribution, or an Oracle error. Preserve the underlying
+        # observation instead of fabricating NOT_DISPATCHED.
         return dict(observed)
     derived = dict(observed)
     derived["snapshot_id"] = str(uuid.uuid4())

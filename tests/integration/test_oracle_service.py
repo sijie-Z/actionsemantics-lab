@@ -97,7 +97,7 @@ def test_snapshot_returns_scoped_snapshot(oracle_http: RunningAsgiApp) -> None:
         "run_id": "run-oracle-http-1",
         "order_id": "ORDER-G1-001",
     }
-    assert snapshot["query_version"] == "oracle-refund-v1"
+    assert snapshot["query_version"] == "oracle-refund-v2"
     assert snapshot["outcome"] == "UNKNOWN"
     assert snapshot["effect_count"] == 0
     assert snapshot["refund_case_exists"] is True

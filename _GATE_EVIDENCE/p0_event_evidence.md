@@ -22,7 +22,8 @@ attempt-targeted multi-fault timing are not executed by a live scheduler.
 
 - The API exposes `POST /internal/run-events/{run_id}` with per-run,
   per-producer capabilities (`mcp_server`, `payment_simulator`).
-- With `ASL_COMPONENT_EVIDENCE=1`:
+- With `ASL_COMPONENT_EVIDENCE=true` (the code checks the literal string; `1`
+  is not accepted):
   - the MCP server appends `server.downstream.accepted` (or
     `custom.server.downstream.rejected`) after the downstream response;
   - the Payment Simulator appends `provider.effect.committed` for inline

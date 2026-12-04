@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- P0 correctness batch 1: run-scoped Oracle coverage fails closed on unscoped
+  effects/jobs, produces `PENDING_VISIBILITY` and read-model visibility
+  evidence, and forbids drop-before-forward PASS over incomplete coverage.
+  Verdicts move to append-only `control.run_verdicts` with versioned
+  reconciliation/recovery, and PASS requires an authoritative final snapshot in
+  both the application and a database trigger.
 - P0 slice: event-gated retries and per-producer component evidence for the
   MCP server and Payment Simulator, with worker duplicate suppression.
 - Audit batch 5: no-evidence report honesty, fault trigger/attempt validation,

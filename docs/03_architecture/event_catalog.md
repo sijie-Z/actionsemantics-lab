@@ -45,6 +45,7 @@
 | `custom.provider.effect.accepted` | Payment Simulator | Backend | Provider accepted a detached operation; commit not yet proven |
 | `custom.provider.effect.rejected` | Payment Simulator | Backend | Provider rejected the operation |
 | `custom.fault.trigger_unmatched` | Fault Scheduler | Control | A retry/duplicate fault trigger was never observed, so the retry was not executed |
+| `custom.run.verdict_downgraded` | Orchestrator | Control | A requested PASS lacked an authoritative final Oracle snapshot and was recorded as UNKNOWN |
 | `run.finalized` | Orchestrator | Control | Run terminal result; must not equate COMPLETED with PASS |
 
 ## Fault trigger rules
@@ -52,6 +53,8 @@
 - Fault IDs are namespaced: `PM-F-*` (protocol matrix), `SC-F-*` (scenario catalog), `FC-*` (concrete scenario instance). A bare `F-###` is not a valid fault ID.
 - `fault_plan.trigger` must reference a canonical event above or a namespaced custom event `custom.<owner>.<event>` registered by a fixture.
 - `custom.run.result_reconciled` is emitted by the orchestrator when the contract report disagrees with the worker's count/amount verdict; `run.finalized` remains the worker event and the correction is append-only.
+- `custom.run.verdict_downgraded` is emitted when a writer requests PASS without an authoritative final Oracle snapshot; the effective result is UNKNOWN and a new verdict version records the correction.
+- `control.run_verdicts` is append-only. `control.runs.result` is the projection of the latest verdict version; do not treat an older version as current.
 - `at_ms` is a delay after the matching trigger event; `delay_ms` is the induced delay applied by the fault. They are not interchangeable.
 - A fault must define its event match cardinality when more than one matching event can occur. Use `params.attempt_numbers`, `params.attempt_no`, or an explicit `max_fires`; do not let an event-gated fault fire an undocumented number of times.
 - Event `occurred_at` is the producer's time; `observed_at` is when the collector received it. Store both. Cross-process clocks are not assumed perfectly synchronized; use monotonic durations within each process and show clock uncertainty where relevant.

@@ -127,6 +127,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
     report = {
         "run_id": run_id,
         "result": result,
+        "verdict_version": run.get("verdict_version"),
         "run_state": run["state"],
         "protocol_profile": run["protocol_profile"],
         "scenario_hash": _hash(scenario.get("content_hash")),
@@ -155,8 +156,18 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
             "confidence": final_snapshot_json.get("confidence", "UNKNOWN"),
             "evidence_source": final_snapshot_json.get("evidence_source"),
             "observed_at": _iso(final.get("observed_at") if final else None),
+            "query_version": final_snapshot_json.get("query_version"),
+            "snapshot_hash": (
+                _hash(final.get("snapshot_hash")) if final and final.get("snapshot_hash") else None
+            ),
             "currency": final_snapshot_json.get("currency"),
             "link_method": final_snapshot_json.get("link_method", "UNKNOWN"),
+            "coverage": final_snapshot_json.get("coverage")
+            if isinstance(final_snapshot_json.get("coverage"), dict)
+            else None,
+            "visibility": final_snapshot_json.get("visibility")
+            if isinstance(final_snapshot_json.get("visibility"), dict)
+            else None,
             "baseline_effect_count": baseline_effects,
             "baseline_amount_minor": baseline_amount,
             "final_effect_count": final_effects,

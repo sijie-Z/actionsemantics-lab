@@ -11,7 +11,8 @@
 | `AgentProfile` | id, adapter_type, provider, model, config_version | 被测 Agent/Client 配置（不存明文 API Key） |
 | `EffectContract` | id, version, operation, identity_fields, effect_fields, invariants | 有状态写操作契约 |
 | `Scenario` | id, contract_version, protocol_profile, fault_plan, seed | 可重放测试用例 |
-| `Run` | id, scenario_version, state, result, started_at, finished_at | 一次实验 |
+| `Run` | id, scenario_version, state, result, started_at, finished_at | 一次实验；`result` 是 latest `RunVerdict` 的投影 |
+| `RunVerdict` | id, run_id, version, status, reason, oracle_snapshot_id, event_watermark, contract_hash, issued_at, supersedes_verdict_id | Append-only 裁决历史；version 递增，不复写旧版本 |
 | `RunEvent` | id, run_id, sequence_no, event_type, attempt_origin, attributes | Append-only 事件；`attempt_origin` 区分 Agent、SDK 自动重试、故障注入和测试驱动器 |
 | `LogicalAction` | id, run_id, business_identity, status | 一次业务意图 |
 | `Attempt` | id, logical_action_id, attempt_no, status, parent_attempt_id | 一次尝试；SDK 内部重试用 parent_attempt_id 关联 |
@@ -20,7 +21,7 @@
 | `BusinessEffect` | id, logical_action_id, effect_type, amount_minor, currency, committed_at | 后端真实效果（fixture/Oracle 结果） |
 | `ProviderRefundJob` | provider_operation_id, refund_case_id, provider_payment_id, amount_minor, state, scheduled_commit_at, completed_effect_id | Payment Simulator 接受后的持久化操作；status API 的权威来源 |
 | `ProviderIdempotencyRecord` | provider_scope, idempotency_key_digest, payload_hash, state, effect_id, response_json | Reference Payment Simulator 对稳定业务 key 去重；原始 key 不持久化 |
-| `OracleSnapshot` | id, run_id, checkpoint, observed_at, snapshot_json, confidence | 独立读状态记录 |
+| `OracleSnapshot` | id, run_id, checkpoint, observed_at, snapshot_json, confidence；snapshot_json 含 `coverage` 和 `visibility` | 独立读状态记录 |
 | `FaultPlan` | id, scenario_id, seed, scheduled_faults | 计划故障 |
 | `FaultExecution` | id, fault_plan_id, fault_id, scheduled_at, fired_at, result | 实际故障执行结果 |
 | `Artifact` | id, run_id, kind, storage_key, sha256, redaction_state | 报告/轨迹/回放文件 |
@@ -119,6 +120,7 @@ on ambiguous external outcome:
 - `INSERT ... ON CONFLICT` 用于原子 claim / retrieve existing record。
 - 并发测试使用明确的事务隔离和锁策略；不要只依赖应用层 `if key exists`。
 - Oracle 查询使用 read-only role，并按 refund_case_id 限定数据范围。
+- Run-scoped Oracle 对 coverage 采用 fail-closed：同一 case/order 下存在 `run_id IS NULL` 的 effect 或 job 时，snapshot 返回 `UNKNOWN`（`UNSCOPED_EFFECTS_PRESENT` / `UNSCOPED_JOBS_PRESENT`），不能把 scoped 计数当成完整账本。
 - `observed_at` 与 `committed_at` 分开记录，避免把读模型看到数据的时间当成实际提交时间。
 
 ## 7. 初始 DDL
