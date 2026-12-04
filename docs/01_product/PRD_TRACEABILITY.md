@@ -100,7 +100,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | NFR | Status | Note |
 |---|---|---|
 | NFR-001 loopback/internal default | DONE | target allowlist; Compose localhost binding |
-| NFR-002 Oracle isolation | PARTIAL | role-level isolation and negative tests; API/worker holds Oracle URL |
+| NFR-002 Oracle isolation | DONE (Compose) | only standalone `oracle_service` receives Oracle DB URL; API/worker use scoped HTTP adapter with token/allowlist. Host-run local profile may still use direct DB adapter |
 | NFR-003 log redaction | PARTIAL | runtime token/log scans clean; no structured redaction middleware |
 | NFR-004 synthetic payment only | DONE | Payment Simulator only |
 | NFR-005 seeded reproducibility | DONE | seed + scheduler fingerprint; wall-clock report pending |

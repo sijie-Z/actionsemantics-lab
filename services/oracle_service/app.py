@@ -1,0 +1,143 @@
+"""Local-only HTTP wrapper around the read-only PostgreSQL Oracle (NFR-002).
+
+The API/worker container talks to this service over the internal Compose
+network. Only this process receives ``ORACLE_DATABASE_URL``; the database
+credential never appears in the API/worker environment, an HTTP response or a
+log line.
+
+Endpoints:
+- ``GET /health``: unauthenticated liveness probe;
+- ``GET /snapshot``: scoped read-only snapshot, optionally protected by a
+  bearer token from ``ASL_ORACLE_SERVICE_TOKEN``.
+"""
+
+from __future__ import annotations
+
+import hmac
+import logging
+import os
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+
+from services.oracle.base import OracleAdapter
+from services.oracle.reader import PostgresOracleAdapter
+
+logger = logging.getLogger(__name__)
+
+SERVICE_NAME = "oracle"
+SERVICE_VERSION = "0.1.0"
+UNAUTHORIZED_MESSAGE = "missing or invalid bearer token"
+UNAVAILABLE_CODE = "ORACLE_UNAVAILABLE"
+UNAVAILABLE_MESSAGE = "oracle snapshot unavailable"
+
+AdapterFactory = Callable[[], OracleAdapter]
+
+
+def _resolve_service_token(service_token: str | None) -> str | None:
+    """Return the configured token; ``None`` means authentication is disabled."""
+    if service_token is None:
+        service_token = os.environ.get("ASL_ORACLE_SERVICE_TOKEN", "")
+    return service_token.strip() or None
+
+
+def build_oracle_app(
+    *,
+    service_token: str | None = None,
+    adapter_factory: AdapterFactory | None = None,
+) -> FastAPI:
+    """Build the Oracle HTTP app.
+
+    ``service_token`` defaults to ``ASL_ORACLE_SERVICE_TOKEN``. An empty or
+    blank value disables bearer auth for loopback-only development. Tests may
+    inject an adapter factory without changing the database environment.
+    """
+    expected_token = _resolve_service_token(service_token)
+    make_adapter: AdapterFactory = adapter_factory or PostgresOracleAdapter
+
+    app = FastAPI(
+        title="ActionSemantics Lab Oracle Service",
+        version=SERVICE_VERSION,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+
+    async def require_bearer(authorization: str | None = Header(default=None)) -> None:
+        if expected_token is None:
+            return
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(401, UNAUTHORIZED_MESSAGE)
+        supplied = authorization.removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(supplied.encode("utf-8"), expected_token.encode("utf-8")):
+            raise HTTPException(401, UNAUTHORIZED_MESSAGE)
+
+    @app.exception_handler(HTTPException)
+    async def _http_error(_request: Request, exc: HTTPException) -> JSONResponse:
+        headers = dict(exc.headers or {})
+        if exc.status_code == 401:
+            headers.setdefault("WWW-Authenticate", "Bearer")
+        code = "UNAUTHORIZED" if exc.status_code == 401 else str(exc.status_code)
+        return JSONResponse(
+            {"code": code, "message": str(exc.detail)},
+            status_code=exc.status_code,
+            headers=headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(_request: Request, _exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            {"code": "VALIDATION_ERROR", "message": "request validation failed"},
+            status_code=422,
+        )
+
+    @app.middleware("http")
+    async def _unexpected_error(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        try:
+            return await call_next(request)
+        except Exception as exc:  # noqa: BLE001 - stable 503, never leak exception text
+            logger.error(
+                "oracle_service_unexpected_error error_class=%s path=%s",
+                type(exc).__name__,
+                request.url.path,
+            )
+            return JSONResponse(
+                {"code": UNAVAILABLE_CODE, "message": UNAVAILABLE_MESSAGE},
+                status_code=503,
+            )
+
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok", "service": SERVICE_NAME}
+
+    @app.get("/snapshot")
+    def snapshot_endpoint(
+        refund_case_id: str = Query(min_length=1, max_length=200),
+        run_id: str | None = Query(default=None, max_length=200),
+        order_id: str | None = Query(default=None, max_length=200),
+        _: None = Depends(require_bearer),
+    ) -> JSONResponse:
+        try:
+            payload: dict[str, Any] = make_adapter().snapshot(
+                refund_case_id,
+                run_id=run_id,
+                order_id=order_id,
+            )
+        except Exception as exc:  # noqa: BLE001 - return stable evidence-safe 503
+            logger.error("oracle_snapshot_failed error_class=%s", type(exc).__name__)
+            return JSONResponse(
+                {"code": UNAVAILABLE_CODE, "message": UNAVAILABLE_MESSAGE},
+                status_code=503,
+            )
+        return JSONResponse(payload)
+
+    return app
+
+
+app = build_oracle_app()

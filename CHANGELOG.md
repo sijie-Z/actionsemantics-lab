@@ -4,6 +4,12 @@
 
 First stable local-first proof-of-concept release; promotes the RC plus all post-RC P1 work.
 
+### Post-release safety
+
+- Oracle isolation in Compose: a standalone `oracle_service` owns the read-only
+  Oracle credential; the API/worker use the scoped HTTP adapter over the
+  internal network.
+
 - Worker crash/restart recovery: startup reconciliation marks orphaned runs
   `ERROR`/`UNKNOWN` with an append-only `run.recovered` event; no auto-retry.
 - Real-stack Playwright browser check added to CI, with cross-platform Chromium
