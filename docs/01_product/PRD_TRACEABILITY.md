@@ -30,7 +30,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR | Gate | Task | Status | Evidence / gap |
 |---|---|---|---|---|
 | FR-020 Seeded deterministic schedule | 2 | ASL-0301 | DONE | scheduler fingerprint 10/10 |
-| FR-021 Fault layer separation | 2 | ASL-0301 | PARTIAL | proxy/reference/backend services exist; unified scheduler process not yet |
+| FR-021 Fault layer separation | 2 | ASL-0301 | PARTIAL | worker-controlled product faults + Proxy reference faults exist; Proxy-originated evidence/unified scheduler process still open |
 | FR-022 Before dispatch/drop | 2 | ASL-0302 | DONE | zero effects test |
 | FR-023 Gateway cancellation | 2 | ASL-0305 | PARTIAL | provider cancel + Gate 0 SSE cancel; combined chain open |
 | FR-024 Post-commit response loss | 2 | ASL-0303 | DONE | 1 effect, caller 504 |

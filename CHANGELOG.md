@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Scenario fault/observation executor: product runs now execute a controlled
+  drop/response-loss/detached-commit/read-lag subset, poll checkpoints and
+  deadlines, return server_execution_id, and keep nonterminal evidence UNKNOWN.
+  Faults remain worker-controlled; Proxy-originated evidence is still open.
 - Post-v0.1.0 audit batch 2: project secret-assignment detection and a Pytest
   export guard for unreproducible fault-plan scenarios.
 - Post-v0.1.0 audit batch 1: real-stack evidence integrity, real cancellation,
