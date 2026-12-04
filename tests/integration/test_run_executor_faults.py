@@ -157,6 +157,54 @@ def _snapshot_rows(run_id: str) -> list[dict[str, Any]]:
     return [{"checkpoint": row[0], "outcome": row[1], "snapshot": row[2]} for row in rows]
 
 
+def _fault_execution_rows(run_id: str) -> list[dict[str, Any]]:
+    with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT fault_id, fault_type, injection_layer, status, seed, "
+            " fired_at, completed_at, outcome_json "
+            "FROM control.fault_executions WHERE run_id = %s ORDER BY fault_id",
+            (run_id,),
+        )
+        rows = cur.fetchall()
+    return [
+        {
+            "fault_id": row[0],
+            "fault_type": row[1],
+            "injection_layer": row[2],
+            "status": row[3],
+            "seed": row[4],
+            "fired_at": row[5],
+            "completed_at": row[6],
+            "outcome": row[7],
+        }
+        for row in rows
+    ]
+
+
+def _insert_terminal_run(scenario_id: str) -> str:
+    """Create a terminal run row so replay validation can be exercised."""
+
+    with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT project_id, protocol_profile, seed FROM control.scenarios WHERE id = %s",
+            (scenario_id,),
+        )
+        row = cur.fetchone()
+        assert row is not None
+        project_id, protocol_profile, seed = row
+        cur.execute(
+            "INSERT INTO control.runs "
+            "(project_id, scenario_id, state, result, protocol_profile, "
+            " agent_adapter, seed, started_at, finished_at) "
+            "VALUES (%s, %s, 'COMPLETED', 'FAIL', %s, 'scripted', %s, now(), now()) "
+            "RETURNING id",
+            (project_id, scenario_id, protocol_profile, seed),
+        )
+        run_row = cur.fetchone()
+        assert run_row is not None
+        return str(run_row[0])
+
+
 async def _wait_oracle_outcome(case_id: str, outcome: str, timeout: float = 5.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -197,9 +245,26 @@ async def test_drop_before_forward_executes_from_scenario_fault_plan(
 
         events = await _events(client, run["run_id"])
         fault_events = [event for event in events if event["event_type"] == "proxy.fault.fired"]
+        scheduled = [event for event in events if event["event_type"] == "proxy.fault.scheduled"]
         assert len(fault_events) == 1
+        assert len(scheduled) == 1
+        assert scheduled[0]["attributes"]["fault_id"] == DROP_FAULT["id"]
+        assert scheduled[0]["attributes"]["route"] == "proxy"
         assert fault_events[0]["attributes"]["fault_id"] == DROP_FAULT["id"]
         assert fault_events[0]["attributes"]["mcp_call_skipped"] is True
+
+        executions = _fault_execution_rows(run["run_id"])
+        assert len(executions) == 1
+        execution = executions[0]
+        assert execution["fault_id"] == DROP_FAULT["id"]
+        assert execution["fault_type"] == "drop_before_forward"
+        assert execution["injection_layer"] == "PROXY"
+        assert execution["status"] == "COMPLETED"
+        assert execution["seed"] == 7102026
+        assert execution["fired_at"] is not None
+        assert execution["completed_at"] is not None
+        assert execution["outcome"]["route"] == "proxy"
+        assert execution["outcome"]["trigger_observed"] is True
         assert not any(event["event_type"] == "server.execution.accepted" for event in events)
         assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
 
@@ -324,6 +389,22 @@ async def test_detached_late_commit_and_read_lag_are_observed_before_deadline(
             if event["event_type"] == "proxy.fault.fired"
         }
         assert fired_ids == {"SC-F-004A", "SC-F-004C"}
+        scheduled_ids = {
+            event["attributes"]["fault_id"]
+            for event in events
+            if event["event_type"] == "proxy.fault.scheduled"
+        }
+        assert scheduled_ids == fired_ids
+        executions = {row["fault_id"]: row for row in _fault_execution_rows(run["run_id"])}
+        assert set(executions) == {"SC-F-004A", "SC-F-004C"}
+        assert all(row["status"] == "COMPLETED" for row in executions.values())
+        assert executions["SC-F-004A"]["injection_layer"] == "PAYMENT_SIMULATOR"
+        assert executions["SC-F-004C"]["injection_layer"] == "READ_MODEL"
+        assert executions["SC-F-004A"]["outcome"]["trigger_observed"] is True
+        # Read-lag is armed before the commit; the direct response is ACCEPTED,
+        # so provider.effect.committed is not observed at injection time.
+        assert executions["SC-F-004C"]["outcome"]["trigger_observed"] is False
+        assert executions["SC-F-004C"]["outcome"]["provider_commit_observed"] is False
         execution_events = [
             event for event in events if event["event_type"] == "server.execution.accepted"
         ]
@@ -634,6 +715,59 @@ async def test_proxy_fault_type_with_wrong_layer_is_rejected(
         )
     assert rejected.status_code == 422
     assert "layer=proxy" in rejected.json()["message"]
+
+
+async def test_replay_applies_the_same_fault_compiler(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    twice = {
+        "id": "FC-REPLAY-TWICE",
+        "layer": "proxy",
+        "type": "drop_before_forward",
+        "trigger": "proxy.request.received",
+        "max_fires": 2,
+    }
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[twice],
+            expected_effect_count=0,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        run_id = _insert_terminal_run(scenario_id)
+        rejected = await client.post(f"/api/v1/runs/{run_id}/replay", headers=_headers(), json={})
+
+    assert rejected.status_code == 422
+    assert "max_fires=1" in rejected.json()["message"]
+
+
+async def test_replay_rejects_proxy_faults_before_sandbox_provisioning(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[DROP_FAULT],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        run_id = _insert_terminal_run(scenario_id)
+        rejected = await client.post(f"/api/v1/runs/{run_id}/replay", headers=_headers(), json={})
+
+    assert rejected.status_code == 422
+    assert "replay of proxy-layer faults" in rejected.json()["message"]
 
 
 async def test_component_evidence_originates_from_mcp(

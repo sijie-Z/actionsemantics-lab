@@ -25,8 +25,8 @@
 | `proxy.response.first_byte` | Proxy | MCP | First response bytes forwarded |
 | `proxy.response.completed` | Proxy | MCP | Response stream completed |
 | `proxy.response.dropped` | Proxy | MCP | Response intentionally suppressed by fault plan |
-| `proxy.fault.scheduled` | Fault Scheduler | MCP | Fault gate and plan version captured |
-| `proxy.fault.fired` | Fault Scheduler | MCP | Actual injection time and outcome captured |
+| `proxy.fault.scheduled` | Fault Scheduler / Control API | MCP | One event per inserted `control.fault_executions` row; carries fault id/type, injection layer, route, trigger, max_fires and seed |
+| `proxy.fault.fired` | Fault Scheduler / Proxy | MCP | Actual injection after the ledger claim; carries `route`, `fire_index` and `trigger_observed` |
 | `server.execution.accepted` | Reference MCP Server | Server | Handler began; not proof of business commit |
 | `server.execution.cancel_observed` | Reference MCP Server | Server | Handler observed cancellation; not proof of rollback |
 | `server.downstream.accepted` | Reference MCP Server | Server | Downstream operation accepted; exact semantics documented by fixture. With `ASL_COMPONENT_EVIDENCE=1` it is written by the MCP server through the per-run evidence capability; otherwise the worker records it with `provenance=worker_observed_tool_response`. |
@@ -44,7 +44,7 @@
 | `custom.server.downstream.rejected` | Reference MCP Server | Server | Tool response reported a non-accepted status; not a commit |
 | `custom.provider.effect.accepted` | Payment Simulator | Backend | Provider accepted a detached operation; commit not yet proven |
 | `custom.provider.effect.rejected` | Payment Simulator | Backend | Provider rejected the operation |
-| `custom.fault.trigger_unmatched` | Fault Scheduler | Control | A retry/duplicate fault trigger was never observed, so the retry was not executed |
+| `custom.fault.trigger_unmatched` | Fault Scheduler | Control | A declared trigger was not observed; no injection happened and the ledger row is SKIPPED |
 | `custom.run.verdict_downgraded` | Orchestrator | Control | A requested PASS lacked an authoritative final Oracle snapshot and was recorded as UNKNOWN |
 | `run.finalized` | Orchestrator | Control | Run terminal result; must not equate COMPLETED with PASS |
 
@@ -62,6 +62,9 @@
 - Component evidence is appended through `POST /internal/run-events/{run_id}` with a per-run capability token. Accepted event types are limited to `server.downstream.accepted`, `custom.server.downstream.rejected`, `provider.effect.committed`, `custom.provider.effect.accepted` and `custom.provider.effect.rejected`; the API maps the event type to its allowed producer.
 - Retry/duplicate faults whose trigger is `server.downstream.accepted` only execute attempt 2+ when that event was observed; otherwise `custom.fault.trigger_unmatched` is appended and the run is observed without the retry.
 - `custom.fault.trigger_unmatched` records a declared trigger that never occurred; it is not a fault injection.
+- Every executable fault has one `control.fault_executions` row per run. The unique `(run_id, fault_id)` index is the injection idempotency boundary: `SCHEDULED -> FIRED -> COMPLETED`, or `SCHEDULED -> SKIPPED` when the trigger was not observed. A second worker or proxy claim returns no row and must not inject again.
+- `proxy.fault.scheduled` is appended once when the ledger row is inserted (normally at run creation). `proxy.fault.fired` is appended only after a successful claim; its `trigger_observed` attribute is `false` when the injection is armed before the trigger but the trigger was not directly observed (for example, read-model delay armed on an `ACCEPTED` detached commit).
+- The fault capability matrix in `docs/03_architecture/fault_capability_matrix.md` is the readable view of `services/faults/compiler.py`; `GET /api/v1/fault-plans/support` exposes the same data.
 
 ## Required event envelope
 

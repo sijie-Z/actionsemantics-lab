@@ -39,6 +39,15 @@ class FakeStore:
     def start_run(self, run_id: str) -> None:
         self.started.append(run_id)
 
+    def claim_fault_execution(self, *args: Any, **kwargs: Any) -> bool:
+        return True
+
+    def complete_fault_execution(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+    def skip_fault_execution(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
     def cancel_requested(self, run_id: str) -> bool:
         return False
 

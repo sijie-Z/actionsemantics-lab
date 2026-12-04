@@ -78,6 +78,8 @@ Proxy 是受控测试环境中的协议观察与故障注入组件，不是通�
 - `proxy.fault.scheduled`
 - `proxy.fault.fired`
 
+故障注入以 `control.fault_executions` 为幂等账本：控制 API 插入 `SCHEDULED` 行时追加一次 `proxy.fault.scheduled`；Proxy/Worker 只有在原子 `SCHEDULED -> FIRED` 认领成功后才追加 `proxy.fault.fired`。Proxy 遵守 `max_fires`，只在上游非 5xx 响应上注入，并在事件中记录 `trigger_observed`。完整矩阵见 `docs/03_architecture/fault_capability_matrix.md`。
+
 服务端事件必须由 Server 自己产生，不能由 Proxy 猜测：
 
 - `server.execution.accepted`

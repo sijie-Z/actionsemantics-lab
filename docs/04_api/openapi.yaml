@@ -339,6 +339,19 @@ paths:
                 $ref: '#/components/schemas/MatrixResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /fault-plans/support:
+    get:
+      operationId: getFaultPlanSupport
+      summary: Executable fault support matrix
+      responses:
+        '200':
+          description: Schema vocabulary with executable routing and constraints
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaultSupportMatrix'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /fault-plans/dry-run:
     post:
       operationId: dryRunFaultPlan
@@ -753,6 +766,10 @@ components:
       - events
       - fired
       - unmatched
+      - executable
+      - reasons
+      - attempt_plan
+      - support
       properties:
         seed:
           type: integer
@@ -767,6 +784,111 @@ components:
           items:
             type: string
         unmatched:
+          type: array
+          items:
+            type: string
+        executable:
+          type: boolean
+          description: True only when a product run would accept this plan unchanged.
+        reasons:
+          type: array
+          items:
+            type: string
+        attempt_plan:
+          $ref: '#/components/schemas/FaultAttemptPlan'
+        support:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaultSupportRow'
+    FaultAttemptPlan:
+      type: object
+      required:
+      - attempts
+      - attempt_origin
+      - same_idempotency_key
+      - parent_attempt_links
+      - concurrent
+      - crash_after_backend_success
+      properties:
+        attempts:
+          type: integer
+          minimum: 1
+        attempt_origin:
+          type: string
+        same_idempotency_key:
+          type: boolean
+        parent_attempt_links:
+          type: boolean
+        concurrent:
+          type: boolean
+        crash_after_backend_success:
+          type: boolean
+    FaultSupportRow:
+      type: object
+      required:
+      - id
+      - type
+      - executable
+      - route
+      - required_layer
+      - allowed_triggers
+      - reason
+      - declared_layer
+      - trigger
+      - max_fires
+      - attempt_targets
+      - reasons
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        executable:
+          type: boolean
+        route:
+          type: [string, 'null']
+          enum: [proxy, worker, null]
+        required_layer:
+          type: [string, 'null']
+        allowed_triggers:
+          type: array
+          items:
+            type: string
+        reason:
+          type: [string, 'null']
+        declared_layer:
+          type: string
+        trigger:
+          type: string
+        max_fires:
+          type: integer
+        attempt_targets:
+          type: array
+          items:
+            type: integer
+        reasons:
+          type: array
+          items:
+            type: string
+    FaultSupportMatrix:
+      type: object
+      required:
+      - version
+      - faults
+      - executable
+      - schema_only
+      properties:
+        version:
+          type: integer
+        faults:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaultSupportRow'
+        executable:
+          type: array
+          items:
+            type: string
+        schema_only:
           type: array
           items:
             type: string

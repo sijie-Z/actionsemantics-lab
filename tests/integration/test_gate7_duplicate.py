@@ -218,6 +218,14 @@ async def test_same_key_duplicate_attempt_single_effect(
         assert len({row[0] for row in requests}) == 2
         assert {row[0] for row in requests} == _event_request_ids(events)
 
+        scheduled = [event for event in events if event["event_type"] == "proxy.fault.scheduled"]
+        fired = [event for event in events if event["event_type"] == "proxy.fault.fired"]
+        assert len(scheduled) == 1
+        assert scheduled[0]["attributes"]["route"] == "worker"
+        assert len(fired) == 1
+        assert fired[0]["attributes"]["behaviour_plan"] is True
+        assert fired[0]["attempt_id"] == attempts[1][0]
+
         snapshot = OracleReader().snapshot("CASE-G1-001")
         assert snapshot["effect_count"] == 1
         assert snapshot["total_amount_minor"] == 5000

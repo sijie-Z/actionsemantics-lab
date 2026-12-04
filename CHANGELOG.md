@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- P0 correctness batch 2: one fault compiler now owns vocabulary, layer/trigger
+  rules, max_fires, attempt targeting, combinations and proxy/worker routing for
+  run creation, replay and dry-run; dry-run reports executable status and
+  per-fault reasons, and `GET /fault-plans/support` exposes the 19-type matrix.
+  `control.fault_executions` gains a unique run/fault ledger with atomic
+  SCHEDULED->FIRED claims, SKIPPED trigger evidence and one scheduled event per
+  fault, preventing duplicate injections.
 - P0 correctness batch 1: run-scoped Oracle coverage fails closed on unscoped
   effects/jobs, produces `PENDING_VISIBILITY` and read-model visibility
   evidence, and forbids drop-before-forward PASS over incomplete coverage.

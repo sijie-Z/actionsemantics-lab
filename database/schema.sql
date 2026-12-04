@@ -210,6 +210,12 @@ CREATE TABLE IF NOT EXISTS control.fault_executions (
     status TEXT NOT NULL CHECK (status IN ('SCHEDULED','FIRED','SKIPPED','FAILED','COMPLETED')),
     outcome_json JSONB NOT NULL DEFAULT '{}'::jsonb
 );
+-- One ledger row per fault per run. The unique index is the fire-idempotency
+-- claim: only one worker/proxy may move SCHEDULED -> FIRED.
+CREATE UNIQUE INDEX IF NOT EXISTS ux_fault_executions_run_fault
+    ON control.fault_executions(run_id, fault_id);
+CREATE INDEX IF NOT EXISTS ix_fault_executions_run_status
+    ON control.fault_executions(run_id, status);
 
 CREATE TABLE IF NOT EXISTS control.artifacts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

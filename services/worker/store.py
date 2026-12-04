@@ -381,6 +381,161 @@ class RunStore:
                     )
         return snapshot_id
 
+    def schedule_fault_executions(
+        self,
+        run_id: str,
+        faults: list[dict[str, Any]],
+        *,
+        seed: int,
+    ) -> list[str]:
+        """Insert one SCHEDULED ledger row per executable fault.
+
+        The unique ``(run_id, fault_id)`` index makes this idempotent. A
+        ``proxy.fault.scheduled`` event is appended only for rows this call
+        actually inserted, so replaying a worker job cannot duplicate the
+        schedule evidence.
+        """
+
+        inserted: list[dict[str, Any]] = []
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            for fault in faults:
+                cur.execute(
+                    "INSERT INTO control.fault_executions "
+                    "(run_id, fault_id, injection_layer, fault_type, scheduled_at, "
+                    " seed, status, outcome_json) "
+                    "VALUES (%s, %s, %s, %s, now(), %s, 'SCHEDULED', %s) "
+                    "ON CONFLICT (run_id, fault_id) DO NOTHING "
+                    "RETURNING id",
+                    (
+                        run_id,
+                        str(fault["fault_id"]),
+                        str(fault["injection_layer"]),
+                        str(fault["fault_type"]),
+                        seed,
+                        Jsonb(
+                            {
+                                "route": fault.get("route"),
+                                "trigger": fault.get("trigger"),
+                                "max_fires": fault.get("max_fires", 1),
+                            }
+                        ),
+                    ),
+                )
+                if cur.fetchone() is not None:
+                    inserted.append(fault)
+
+        for fault in inserted:
+            self.append_event(
+                run_id,
+                event_type="proxy.fault.scheduled",
+                source_component="fault_scheduler",
+                attempt_origin=(
+                    str(fault.get("attempt_origin"))
+                    if fault.get("attempt_origin")
+                    else ("PROXY_FAULT" if fault.get("route") == "proxy" else "TEST_DRIVER")
+                ),
+                link_method="EXPLICIT",
+                confidence="HIGH",
+                attributes={
+                    "fault_id": str(fault["fault_id"]),
+                    "fault_type": str(fault["fault_type"]),
+                    "injection_layer": fault.get("injection_layer"),
+                    "route": fault.get("route"),
+                    "trigger": fault.get("trigger"),
+                    "max_fires": fault.get("max_fires", 1),
+                    "seed": seed,
+                },
+            )
+        return [str(fault["fault_id"]) for fault in inserted]
+
+    def claim_fault_execution(
+        self,
+        run_id: str,
+        *,
+        fault_id: str,
+        injection_layer: str,
+        fault_type: str,
+        trigger: str,
+        attempt_no: int | None,
+        trigger_observed: bool,
+        route: str = "worker",
+    ) -> bool:
+        """Atomically move a fault from SCHEDULED to FIRED.
+
+        Returns ``False`` when the fault already fired or completed. The
+        worker must not inject or append a second fired event in that case.
+        Direct worker calls without a prior schedule insert the row here.
+        """
+
+        outcome = {
+            "route": route,
+            "trigger": trigger,
+            "attempt_no": attempt_no,
+            "trigger_observed": trigger_observed,
+        }
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO control.fault_executions "
+                "(run_id, fault_id, injection_layer, fault_type, scheduled_at, fired_at, "
+                " seed, status, outcome_json) "
+                "VALUES (%s, %s, %s, %s, now(), now(), "
+                " COALESCE((SELECT seed FROM control.runs WHERE id = %s), 0), "
+                " 'FIRED', %s) "
+                "ON CONFLICT (run_id, fault_id) DO UPDATE "
+                "SET status = 'FIRED', "
+                " fired_at = COALESCE(control.fault_executions.fired_at, now()), "
+                " outcome_json = control.fault_executions.outcome_json || EXCLUDED.outcome_json "
+                "WHERE control.fault_executions.status = 'SCHEDULED' "
+                "RETURNING id",
+                (
+                    run_id,
+                    fault_id,
+                    injection_layer,
+                    fault_type,
+                    run_id,
+                    Jsonb(outcome),
+                ),
+            )
+            return cur.fetchone() is not None
+
+    def complete_fault_execution(
+        self,
+        run_id: str,
+        fault_id: str,
+        *,
+        outcome: dict[str, Any],
+    ) -> None:
+        """Mark a fired fault complete and merge its outcome evidence."""
+
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "UPDATE control.fault_executions "
+                "SET status = 'COMPLETED', completed_at = now(), "
+                " fired_at = COALESCE(fired_at, now()), "
+                " outcome_json = outcome_json || %s "
+                "WHERE run_id = %s AND fault_id = %s",
+                (Jsonb(outcome), run_id, fault_id),
+            )
+
+    def skip_fault_execution(
+        self,
+        run_id: str,
+        fault_id: str,
+        *,
+        outcome: dict[str, Any],
+    ) -> None:
+        """Mark a scheduled fault skipped because its trigger was not observed."""
+
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "UPDATE control.fault_executions "
+                "SET status = 'SKIPPED', completed_at = now(), "
+                " outcome_json = outcome_json || %s "
+                "WHERE run_id = %s AND fault_id = %s "
+                "AND status = 'SCHEDULED'",
+                (Jsonb(outcome), run_id, fault_id),
+            )
+
     def finalize_run(
         self,
         run_id: str,
