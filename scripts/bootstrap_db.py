@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import psycopg
 from alembic import command
 from alembic.config import Config
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from services.runtime.run_db import ensure_run_template, profile_enabled
 
 
 def main() -> None:
@@ -22,6 +28,11 @@ def main() -> None:
     with psycopg.connect(bootstrap_url, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute((ROOT / "database/roles.sql").read_text(encoding="utf-8"))
         cur.execute((ROOT / "database/seed/seed_gate1.sql").read_text(encoding="utf-8"))
+    if profile_enabled():
+        os.environ["RUN_DATABASE_ADMIN_URL"] = bootstrap_url
+        source_database = urlsplit(bootstrap_url).path.lstrip("/")
+        ensure_run_template(source_database)
+        print("per-run database template created")
     print("database migrated, roles applied and Gate 1 seed loaded")
 
 

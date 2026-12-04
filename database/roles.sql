@@ -16,6 +16,8 @@ DO $$ BEGIN CREATE ROLE asl_payment_writer NOLOGIN; EXCEPTION WHEN duplicate_obj
 DO $$ BEGIN CREATE ROLE asl_oracle_ro NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE asl_sandbox_writer NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE asl_sandbox_login LOGIN PASSWORD 'local-sandbox-only-change-me'; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- Creates only empty database clones from the fixed template; no application data access.
+DO $$ BEGIN CREATE ROLE asl_run_admin_login LOGIN PASSWORD 'local-run-admin-only-change-me' CREATEDB; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Re-running this local bootstrap deliberately resets these disposable local passwords to
 -- the values in .env.example. For shared/staging deployments, provision login roles and
@@ -57,6 +59,7 @@ ALTER ROLE asl_control_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSR
 ALTER ROLE asl_business_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 ALTER ROLE asl_payment_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 ALTER ROLE asl_oracle_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE asl_run_admin_login LOGIN NOSUPERUSER CREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 REVOKE asl_payment_writer FROM asl_control_login, asl_business_login, asl_oracle_login;
 REVOKE asl_control_rw FROM asl_business_login, asl_payment_login, asl_oracle_login;
 REVOKE asl_business_writer FROM asl_control_login, asl_payment_login, asl_oracle_login;

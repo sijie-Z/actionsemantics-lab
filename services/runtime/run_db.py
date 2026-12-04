@@ -1,0 +1,100 @@
+"""Optional per-run PostgreSQL database profile.
+
+The default MVP shares one database. When ``ASL_RUN_DB_PROFILE=database`` is
+enabled, each control-plane run gets a database cloned from
+``asl_run_template``. The template is created after migrations and seed by
+``scripts/bootstrap_db.py``; target services derive the database name from the
+run id and keep using the same local roles.
+
+This is physical database isolation on one local PostgreSQL instance: data is
+not shared between runs, but the instance remains a single failure domain.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from urllib.parse import urlsplit, urlunsplit
+
+import psycopg
+from psycopg import sql
+
+RUN_DB_PROFILE = "database"
+RUN_DB_PREFIX = "asl_run_"
+RUN_TEMPLATE = "asl_run_template"
+RUN_ID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+    re.IGNORECASE,
+)
+
+
+def profile_enabled() -> bool:
+    return os.environ.get("ASL_RUN_DB_PROFILE", "shared").strip().lower() == RUN_DB_PROFILE
+
+
+def run_database_name(run_id: str | None) -> str | None:
+    """Return the isolated database name only for a real UUID run id."""
+    if not profile_enabled() or not run_id or not RUN_ID_RE.match(run_id):
+        return None
+    return RUN_DB_PREFIX + run_id.replace("-", "").lower()
+
+
+def url_for_database(base_url: str, database: str | None) -> str:
+    """Replace the database path in a PostgreSQL URL without changing auth."""
+    if database is None:
+        return base_url.replace("postgresql+psycopg://", "postgresql://")
+    parsed = urlsplit(base_url.replace("postgresql+psycopg://", "postgresql://"))
+    return urlunsplit(parsed._replace(path="/" + database))
+
+
+def database_url_for_run(base_url: str, run_id: str | None) -> str:
+    return url_for_database(base_url, run_database_name(run_id))
+
+
+def _admin_url() -> str:
+    value = os.environ.get("RUN_DATABASE_ADMIN_URL")
+    if not value:
+        raise RuntimeError("RUN_DATABASE_ADMIN_URL is required for run database isolation")
+    return value.replace("postgresql+psycopg://", "postgresql://")
+
+
+def _postgres_admin_url() -> str:
+    return url_for_database(_admin_url(), "postgres")
+
+
+def create_run_database(run_id: str) -> str:
+    """Clone the template for one run; the caller must own the run id."""
+    database = run_database_name(run_id)
+    if database is None:
+        raise ValueError("run database isolation is disabled or run id is invalid")
+    with psycopg.connect(_postgres_admin_url(), autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (database,))
+        if cur.fetchone() is not None:
+            raise RuntimeError(f"run database already exists: {database}")
+        cur.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
+                sql.Identifier(database), sql.Identifier(RUN_TEMPLATE)
+            )
+        )
+    return database
+
+
+def ensure_run_template(
+    source_database: str = "actionsemantics",
+    owner_role: str = "asl_run_admin_login",
+) -> None:
+    """Create the template after migrations/seed (local development helper)."""
+    with psycopg.connect(_postgres_admin_url(), autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (RUN_TEMPLATE,))
+        if cur.fetchone() is not None:
+            return
+        cur.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
+                sql.Identifier(RUN_TEMPLATE), sql.Identifier(source_database)
+            )
+        )
+        cur.execute(
+            sql.SQL("ALTER DATABASE {} OWNER TO {}").format(
+                sql.Identifier(RUN_TEMPLATE), sql.Identifier(owner_role)
+            )
+        )

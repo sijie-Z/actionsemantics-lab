@@ -17,13 +17,14 @@ from typing import Any
 import psycopg
 
 from services.oracle.base import unknown_snapshot
+from services.runtime.run_db import database_url_for_run
 
 
-def _oracle_url() -> str:
+def _oracle_url(run_id: str | None = None) -> str:
     url = os.environ.get("ORACLE_DATABASE_URL")
     if not url:
         raise RuntimeError("ORACLE_DATABASE_URL is required")
-    return url.replace("postgresql+psycopg://", "postgresql://")
+    return database_url_for_run(url, run_id)
 
 
 class OracleReader:
@@ -45,7 +46,7 @@ class OracleReader:
         fence; a mismatch returns UNKNOWN rather than reading another order's
         effects.
         """
-        with psycopg.connect(_oracle_url()) as conn, conn.cursor() as cur:
+        with psycopg.connect(_oracle_url(run_id)) as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT refund_case_id, order_id FROM business.refund_cases "
                 "WHERE refund_case_id = %s",

@@ -16,6 +16,7 @@ from services.api.app import build_app
 from services.mcp_refund_server.app import app as mcp_app
 from services.payment_simulator.app import app as payment_app
 from services.proxy.app import build_proxy_app
+from services.runtime.run_db import ensure_run_template, profile_enabled
 from tests.protocol.uvicorn_runner import RunningAsgiApp, start_asgi_app, stop_asgi_app
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,6 +72,16 @@ def _reset_database() -> None:
     command.upgrade(config, "head")
     _run_sql((ROOT / "database/roles.sql").read_text(encoding="utf-8"))
     _run_sql((ROOT / "database/seed/seed_gate1.sql").read_text(encoding="utf-8"))
+    if profile_enabled():
+        with (
+            psycopg.connect(
+                BOOTSTRAP_URL.replace("/actionsemantics", "/postgres"), autocommit=True
+            ) as conn,
+            conn.cursor() as cur,
+        ):
+            cur.execute("DROP DATABASE IF EXISTS asl_run_template WITH (FORCE)")
+        os.environ["RUN_DATABASE_ADMIN_URL"] = BOOTSTRAP_URL
+        ensure_run_template(PG_DB)
 
 
 def _truncate_and_seed() -> None:

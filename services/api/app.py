@@ -41,6 +41,7 @@ from services.faults.product_plan import (
 )
 from services.faults.scheduler import DeterministicScheduler
 from services.proxy.app import build_proxy_app
+from services.runtime.run_db import create_run_database, run_database_name, url_for_database
 from services.sandbox.reset import provision_sandbox
 from services.security.dns_pin import pin_dns
 from services.security.target_policy import validate_target_endpoint
@@ -724,6 +725,13 @@ def build_app(
                 "fault_type": str(proxy_fault.get("type")),
             }
             mcp_url = f"{str(request.base_url).rstrip('/')}/internal/run-proxy/{run['run_id']}/mcp"
+        if run_database_name(run["run_id"]) is not None:
+            try:
+                create_run_database(run["run_id"])
+            except Exception as exc:
+                logger.exception("failed to create run database for %s", run["run_id"])
+                RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
+                raise HTTPException(503, "run database isolation is unavailable") from exc
         selected_worker = runner or (
             execute_llm_refund if adapter == "llm" else execute_scripted_refund
         )
@@ -957,11 +965,9 @@ def build_app(
                 + ", ".join(sorted(unsupported_faults)),
             )
         initial_state = scenario_doc["initial_state"]
+        sandbox_suffix = uuid.uuid4().hex[:12]
         try:
-            fresh_state = provision_sandbox(
-                initial_state,
-                uuid.uuid4().hex[:12],
-            )
+            fresh_state = provision_sandbox(initial_state, sandbox_suffix)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(409, f"sandbox provisioning unavailable: {exc}") from exc
         expected = int(
@@ -1021,6 +1027,24 @@ def build_app(
             ),
             model_parameters=replay_model_parameters,
         )
+        if run_database_name(replay["run_id"]) is not None:
+            try:
+                created_database = create_run_database(replay["run_id"])
+            except Exception as exc:
+                logger.exception("failed to create replay run database for %s", replay["run_id"])
+                RunStore().finalize_run(replay["run_id"], state="ERROR", result="ERROR")
+                raise HTTPException(503, "run database isolation is unavailable") from exc
+            replay_snapshot["isolation"] = {
+                "profile": "database",
+                "database": created_database,
+            }
+            sandbox_url = os.environ.get("SANDBOX_DATABASE_URL")
+            if sandbox_url:
+                provision_sandbox(
+                    initial_state,
+                    sandbox_suffix,
+                    url=url_for_database(sandbox_url, created_database),
+                )
         replay_worker = runner or (
             execute_llm_refund if replay_adapter == "llm" else execute_scripted_refund
         )
