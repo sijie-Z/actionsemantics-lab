@@ -50,6 +50,22 @@ The BFF must not accept an arbitrary upstream URL, path traversal, arbitrary Hos
 
 The FastAPI API uses an HTTP Bearer scheme named `LocalControlBearer` for all paths except `/health`. `/health` must return only non-sensitive liveness/readiness/version metadata. The API bearer token is independent of the UI bootstrap token and session signing key.
 
+## Payment Simulator internal auth
+
+- Every Payment Simulator `/internal/*` route (refund create, cancel, job status,
+  evidence-channel registration) requires
+  `Authorization: Bearer <ASL_PAYMENT_INTERNAL_TOKEN>`.
+- A blank server-side token fails closed with 503
+  `PAYMENT_AUTH_NOT_CONFIGURED`; missing, wrong or non-Bearer credentials return
+  401 with `WWW-Authenticate: Bearer`.
+- The MCP server and Control API send the token. It is a static shared secret:
+  there is no per-service identity, rotation, revocation list or mTLS.
+- The evidence-channel route keeps its required second factor
+  `x-asl-internal-token` (`ASL_PAYMENT_EVIDENCE_TOKEN`; 503 when either the
+  bearer or this token is unconfigured) and rejects any path other than
+  `/internal/run-events/{run_id}`.
+- Never log either token or include it in evidence/reports.
+
 ## HTML report and untrusted content
 
 Reports contain tool outputs and agent traces, which are untrusted data. The report renderer must HTML-escape untrusted values and set a restrictive `Content-Security-Policy` plus `X-Frame-Options`/`frame-ancestors`. Report downloads should use `Content-Disposition: attachment` where practical. If CSP is deferred, record it as a known limitation in the report's `limitations` array.

@@ -91,6 +91,12 @@ A gate is **VERIFIED** only when:
 
 “Code generated”, “tests written”, or “executor says done” is **NOT VERIFIED**.
 
+`_GATE_EVIDENCE/GATE_EVIDENCE.json` is the machine-checked provenance layer:
+each gate records its commit, commands, exit codes, artifact paths and SHA-256,
+and `scripts/validate_specs.py` rejects a `PASS` without `supervisor_verified`
+and clean commands. The manifest proves current artifact bytes and recorded
+commands; it does **not** replace the independent supervisor re-run above.
+
 ## 8. Seven runtime verification items (from the handoff brief)
 
 These are mandatory runtime gates, not documentation claims:

@@ -42,6 +42,10 @@ def _headers() -> dict[str, str]:
     return {"Authorization": f"Bearer {TOKEN}"}
 
 
+def _internal_headers() -> dict[str, str]:
+    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_INTERNAL_TOKEN', '')}"}
+
+
 def _capability_fixture() -> tuple[str, str]:
     store = RunStore()
     fixture = store.create_fixture_run()
@@ -68,7 +72,7 @@ def _register_channel(
     api_url: str,
     token: str,
 ) -> None:
-    headers = {}
+    headers = _internal_headers()
     internal_token = os.environ.get("ASL_PAYMENT_EVIDENCE_TOKEN", "").strip()
     if internal_token:
         headers["x-asl-internal-token"] = internal_token
@@ -140,17 +144,25 @@ def test_channel_registration_requires_internal_token_and_ingest_path(
         "token": payment_token,
     }
     missing = httpx2.put(endpoint, json=payload, timeout=10.0)
-    assert missing.status_code == 403
+    assert missing.status_code == 401
+
+    wrong_bearer = httpx2.put(
+        endpoint,
+        headers={"Authorization": "Bearer not-the-internal-token"},
+        json=payload,
+        timeout=10.0,
+    )
+    assert wrong_bearer.status_code == 401
 
     monkeypatch.delenv("ASL_PAYMENT_EVIDENCE_TOKEN", raising=False)
-    unconfigured = httpx2.put(endpoint, json=payload, timeout=10.0)
+    unconfigured = httpx2.put(endpoint, headers=_internal_headers(), json=payload, timeout=10.0)
     assert unconfigured.status_code == 503
     monkeypatch.setenv("ASL_PAYMENT_EVIDENCE_TOKEN", "test-payment-evidence-token")
 
     internal_token = os.environ["ASL_PAYMENT_EVIDENCE_TOKEN"]
     wrong_path = httpx2.put(
         endpoint,
-        headers={"x-asl-internal-token": internal_token},
+        headers={**_internal_headers(), "x-asl-internal-token": internal_token},
         json={
             "evidence_url": f"{api_url}/internal/not-the-ingest-route/{run_id}",
             "token": payment_token,
@@ -161,7 +173,7 @@ def test_channel_registration_requires_internal_token_and_ingest_path(
 
     wrong_run = httpx2.put(
         endpoint,
-        headers={"x-asl-internal-token": internal_token},
+        headers={**_internal_headers(), "x-asl-internal-token": internal_token},
         json={
             "evidence_url": f"{api_url}/internal/run-events/{uuid.uuid4()}",
             "token": payment_token,
@@ -180,6 +192,7 @@ async def test_no_channel_means_disabled_and_no_outbox_rows(
     async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
         created = await client.post(
             f"{gate1_services['payment_url']}/internal/refunds",
+            headers=_internal_headers(),
             json=_refund_body(run_id, key=f"key-{uuid.uuid4()}"),
         )
     assert created.status_code == 201, created.text
@@ -239,6 +252,7 @@ async def test_inline_commit_outbox_delivers_all_provider_events(
     async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
         created = await client.post(
             f"{gate1_services['payment_url']}/internal/refunds",
+            headers=_internal_headers(),
             json=_refund_body(run_id, key=f"key-{uuid.uuid4()}"),
         )
         assert created.status_code == 201, created.text
@@ -291,10 +305,12 @@ async def test_idempotent_replay_does_not_duplicate_provider_evidence(
     async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
         first = await client.post(
             f"{gate1_services['payment_url']}/internal/refunds",
+            headers=_internal_headers(),
             json=_refund_body(run_id, key=key),
         )
         second = await client.post(
             f"{gate1_services['payment_url']}/internal/refunds",
+            headers=_internal_headers(),
             json=_refund_body(run_id, key=key),
         )
     assert first.status_code == 201, first.text
@@ -318,12 +334,14 @@ async def test_cancel_before_commit_emits_durable_provider_event(
     async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
         created = await client.post(
             f"{gate1_services['payment_url']}/internal/refunds",
+            headers=_internal_headers(),
             json=_refund_body(run_id, key=f"key-{uuid.uuid4()}", detached=True),
         )
         assert created.status_code == 201, created.text
         operation_id = created.json()["provider_operation_id"]
         cancelled = await client.post(
             f"{gate1_services['payment_url']}/internal/refunds/{operation_id}/cancel",
+            headers=_internal_headers(),
             params={"run_id": run_id},
         )
         assert cancelled.status_code == 200, cancelled.text
@@ -356,7 +374,9 @@ def test_restart_recovery_respects_disabled_read_model(
             (operation_id, run_id),
         )
 
-    assert _recover_due_jobs() >= 1
+    # The simulator's own sweeper may win this race; the state assertion below
+    # is the deterministic check that restart recovery committed the job.
+    _recover_due_jobs()
     with psycopg.connect(_payment_dsn()) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT state, read_model_due_at, read_model_refreshed_at "
@@ -391,8 +411,17 @@ def test_restart_recovery_commit_writes_and_delivers_provider_evidence(
             (operation_id, run_id, str(uuid.uuid4()), str(uuid.uuid4())),
         )
 
-    committed = _recover_due_jobs()
-    assert committed >= 1
+    _recover_due_jobs()
+    # The simulator's own sweeper may win this race; the durable job state and
+    # outbox rows below are the deterministic checks.
+    with psycopg.connect(_payment_dsn()) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT state FROM provider.refund_jobs WHERE provider_operation_id = %s",
+            (operation_id,),
+        )
+        job_row = cur.fetchone()
+    assert job_row is not None
+    assert job_row[0] == "COMMITTED"
     assert _recover_due_jobs() == 0
     outbox = _outbox_rows(run_id)
     assert any(
@@ -419,6 +448,7 @@ async def test_outbox_retries_after_delivery_failure_then_succeeds(
     async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
         created = await client.post(
             f"{gate1_services['payment_url']}/internal/refunds",
+            headers=_internal_headers(),
             json=_refund_body(run_id, key=f"key-{uuid.uuid4()}"),
         )
         assert created.status_code == 201, created.text

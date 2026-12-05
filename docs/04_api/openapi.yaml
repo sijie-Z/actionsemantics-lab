@@ -586,6 +586,13 @@ paths:
                   type: string
                   format: uuid
                   description: Must be an approved test target
+                seed:
+                  type: integer
+                  minimum: 0
+                  maximum: 2147483647
+                  description: >-
+                    Only valid with modified_seed; omitted means the source
+                    seed plus one. same_seed restores the source run seed.
       responses:
         '202':
           description: Replay queued
@@ -595,6 +602,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            Source run is not replayable: incomplete snapshot, scenario or
+            LLM-configuration drift, or a strategy/attempt-plan mismatch.
+        '422':
+          description: Invalid replay body or the restored fault plan no longer compiles.
   /runs/{run_id}/report:
     get:
       summary: Download report metadata or HTML
@@ -1097,6 +1110,13 @@ components:
         model_parameters:
           type: object
           additionalProperties: true
+        config_snapshot:
+          type: object
+          additionalProperties: true
+          description: >-
+            Non-secret run configuration. Replays additionally contain
+            replay_manifest with source, resolved configuration, restored and
+            overridden fields, and a canonical SHA-256 digest.
         started_at:
           type:
           - string

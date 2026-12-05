@@ -8,14 +8,14 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
 
 - Gate 0–2 protocol/proxy/refund reference path; Gate 5 CRUD/run/report/UI;
   Compose stack; BFF auth; Oracle service isolation.
-- Gate 6 CI has nine jobs, including a two-instance real-stack Playwright run.
-  Gate 6 itself is the Security and packaging checklist; the nine jobs are the
-  CI pipeline, not a second Gate definition.
+- CI delivery currently uses nine GitHub Actions jobs, including a two-instance
+  real-stack Playwright run. Job count is delivery evidence only: Gate 6 is the
+  Security and packaging checklist and is not defined by the number of CI jobs.
 - Gate 7 competitor parity was run narrowly; no broad novelty claim.
 - Per-run DB clone profile, separate provider PostgreSQL instance, Oracle
   business/provider split, run retention CLI, DNS pinning, proxy capability,
   report/verdict reconciliation, demo datasets and basic UI/a11y fixes are in
-  the tree (PRs through #55).
+  the tree (PRs through #60).
 
 ## P0 — architecture/product gaps still visible to a user
 
@@ -96,10 +96,14 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      `services/runtime/run_db_retention.py`. Managed HA is outside the
      single-node self-hosted MVP boundary; do not claim multi-node availability.
 
-7. **Payment boundary is network-isolated but unauthenticated.**
-   - The Payment Simulator has no bearer auth; a process on `asl-payment`
-     (MCP) can call `/internal/refunds` directly. The network split limits
-     exposure but is not a cryptographic boundary.
+7. **Payment boundary uses one shared static bearer, not per-caller identity.**
+   - Every Payment Simulator `/internal/*` route requires
+     `Authorization: Bearer <ASL_PAYMENT_INTERNAL_TOKEN>`; blank fails closed
+     with 503 and missing/wrong credentials return 401. The API and MCP server
+     share the same static token, so any holder can call create, cancel, jobs
+     and channel registration. There is no rotation, revocation list, per-service
+     identity or mTLS; the network split remains a second, non-cryptographic
+     boundary.
    - Local default credentials remain fixed placeholders; roles.sql resets them
      on bootstrap.
    - Refs: NFR-001/007; `services/payment_simulator/app.py`, `database/roles.sql`.
@@ -128,11 +132,21 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      switch; run detail now sequences, other forms do not.
    - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`.
 
-10. **Replay semantics are incomplete.**
-    - Replay uses scenario seed/profile and a hard-coded timeout; it does not
-      fully rebuild the original run’s agent override/budget/`replay_mode`.
-    - Proxy-fault replay is rejected rather than executed.
-    - Refs: FR-068/FR-072; `services/api/app.py`.
+10. **Replay semantics are now configuration-faithful; network determinism is not claimed.**
+    - FIXED (Batch 5, 2026-12-05). Replay restores the source run’s agent
+      profile/strategy, provider profile, fault plan, attempt plan, observation,
+      max duration, cost budget and adapter/LLM identity. `same_seed` restores
+      the source seed; `modified_seed` uses an explicit seed or source+1.
+    - Proxy-fault replay now executes through the same run-scoped in-process
+      proxy instead of being rejected.
+    - Each replay stores a canonical `replay_manifest` with source, resolved
+      configuration, restored/overridden fields and a SHA-256 digest. Scenario
+      content or LLM configuration drift returns 409.
+    - Remaining: replay still provisions a fresh sandbox and does not replay a
+      historical HTTP request byte-for-byte; the manifest proves configuration
+      bytes, not external-service determinism, and makes no exactly-once claim.
+    - Refs: FR-068/FR-072; `services/api/app.py`,
+      `services/api/replay_manifest.py`.
 
 11. **Pytest export is honest but limited.**
     - No-fault export is target-only and ignores absolute contract maxima/tool
@@ -149,17 +163,23 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
       `services/api/repository.py`.
 
 13. **Docs/evidence still overstate acceptance in places.**
-    - Gate 0 status table says a supervisor re-run passed, but the supervisor
-      artifact is not attached; the status table is executor-claimed.
+    - Gate 0 remains `UNVERIFIED` in `_GATE_EVIDENCE/GATE_EVIDENCE.json`: the
+      supervisor re-run artifact is not attached, so the status table is
+      executor-claimed. Gates 1–7 are `PARTIAL` for the same reason.
+    - The gate evidence manifest records commit, command, exit code, artifact and
+      SHA-256 per gate, but hashes prove current bytes only, not authorship or
+      environment reproducibility.
     - Historical `_GATE_EVIDENCE/raw/github_ci.txt` covers PR #2 only; later
-      CI outputs are not stored per PR.
+      CI outputs are tracked in issue #33, not stored per PR.
     - Dependency review and an AI reviewer are named as gates in older docs but
       are not configured.
-    - Several historical test counts (152/172/173/176/178/179/181/182/183) are
-      point-in-time and not distinguishable without commit/date context.
+    - Historical test counts
+      (152/164/172/173/176/178/179/181/182/183/184/195/234/254/281) are
+      point-in-time and require their evidence commit/date; unlabeled counts are
+      not current release claims.
     - Refs: `docs/IMPLEMENTATION_STATUS.md`,
       `docs/09_delivery/CI_EVIDENCE.md`,
-      `_GATE_EVIDENCE/raw/`.
+      `_GATE_EVIDENCE/GATE_EVIDENCE.json`, `_GATE_EVIDENCE/raw/`.
 
 14. **Test coverage gaps remain.**
     - No real paid LLM call in CI (deliberate; mocked only).

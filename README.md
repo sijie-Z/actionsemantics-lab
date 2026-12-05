@@ -97,7 +97,9 @@ the Agent/MCP/Backend timeline and an independent Oracle verdict.
 ### Isolation profiles
 
 Compose already enables per-run database clones (`ASL_RUN_DB_PROFILE=database`)
-on one PostgreSQL instance. To place the provider ledger and read model on a
+on one PostgreSQL instance. Every PostgreSQL process remains a local single-node
+instance: there is no managed HA, failover, replication or backup/restore profile.
+To place the provider ledger and read model on a
 separate PostgreSQL instance:
 
 ```bash
@@ -191,6 +193,7 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 ## Known limitations
 
 - Local single-user workbench; no multi-tenant identity/RLS.
+- All PostgreSQL processes are local single-node instances; no managed HA, failover, replication or backup/restore profile is provided.
 - Host-run development may still use the direct DB Oracle adapter; Docker Compose isolates it in a standalone `oracle_service`.
 - CSP uses inline Next bootstrap; nonce/hash CSP is deferred.
 - LIMBO has no public harness; IdempotencyBench real-model pilot has not run.

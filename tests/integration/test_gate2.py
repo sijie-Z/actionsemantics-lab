@@ -28,6 +28,11 @@ BUSINESS_URL = (
     "/actionsemantics"
 )
 
+
+def _payment_headers() -> dict[str, str]:
+    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_INTERNAL_TOKEN', '')}"}
+
+
 REFUND_001 = {
     "refund_case_id": "CASE-G1-001",
     "order_id": "ORDER-G1-001",
@@ -198,7 +203,9 @@ async def test_detached_late_commit_and_read_lag(gate1_services: dict[str, Any])
     }
     async with httpx2.AsyncClient(timeout=10.0) as client:
         response = await client.post(
-            f"{gate1_services['payment_url']}/internal/refunds", json=payload
+            f"{gate1_services['payment_url']}/internal/refunds",
+            headers=_payment_headers(),
+            json=payload,
         )
     assert response.status_code == 201
     assert response.json()["status"] == "ACCEPTED"
@@ -228,12 +235,15 @@ async def test_cancel_before_commit(gate1_services: dict[str, Any]) -> None:
     }
     async with httpx2.AsyncClient(timeout=10.0) as client:
         created = await client.post(
-            f"{gate1_services['payment_url']}/internal/refunds", json=payload
+            f"{gate1_services['payment_url']}/internal/refunds",
+            headers=_payment_headers(),
+            json=payload,
         )
         assert created.status_code == 201
         operation_id = created.json()["provider_operation_id"]
         cancelled = await client.post(
-            f"{gate1_services['payment_url']}/internal/refunds/{operation_id}/cancel"
+            f"{gate1_services['payment_url']}/internal/refunds/{operation_id}/cancel",
+            headers=_payment_headers(),
         )
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "CANCELLED_BEFORE_COMMIT"
@@ -339,7 +349,9 @@ async def test_detached_commit_recovers_after_restart(gate1_services: dict[str, 
     }
     async with httpx2.AsyncClient(timeout=10.0) as client:
         created = await client.post(
-            f"{gate1_services['payment_url']}/internal/refunds", json=payload
+            f"{gate1_services['payment_url']}/internal/refunds",
+            headers=_payment_headers(),
+            json=payload,
         )
     assert created.status_code == 201
     operation_id = created.json()["provider_operation_id"]

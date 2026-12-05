@@ -130,7 +130,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - BFF Origin/Fetch-Metadata/CSRF/Host/cookie/CSP: **DONE** (CSP allows inline Next bootstrap; nonce/hash later).
 - Full Compose stack: **DONE** locally, including an isolated clean-volume stack and real-stack browser run.
 - Non-root, no Docker socket, loopback ports, token/log scans: **DONE**.
-- **GitHub-hosted CI: DONE** — private repo, issue #1, PR #2 merged at `2f12d2d`; all 9 Actions jobs green on PR and develop. Repository is public; branch protection is enabled on `develop` and `main` with the 9 CI checks as required contexts.
+- **GitHub-hosted CI: DONE as delivery evidence** — PR #2 merged at `2f12d2d`; its stored raw artifact (`_GATE_EVIDENCE/raw/github_ci.txt`) records seven successful jobs. The workflow later grew to eight and nine jobs; later runs are tracked in issue #33 and have no per-PR raw artifact in this pack. Branch protection uses nine required checks. Job count is CI delivery evidence, not the Gate 6 acceptance checklist.
 - Compose isolates Oracle in `oracle_service`; only that container receives `ORACLE_DATABASE_URL`. Host-run development can still use the direct PostgreSQL adapter.
 
 
