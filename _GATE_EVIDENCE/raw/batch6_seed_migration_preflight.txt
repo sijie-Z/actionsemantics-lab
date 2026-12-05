@@ -1,0 +1,7 @@
+constraints:
+   ('control.runs', 'ck_runs_seed_jcs', "CHECK (((seed >= 0) AND (seed <= '9007199254740991'::bigint)))")
+   ('control.scenarios', 'ck_scenarios_seed_jcs', "CHECK (((seed >= 0) AND (seed <= '9007199254740991'::bigint)))")
+preflight raised: control.scenarios contains a seed outside 0..9007199254740991; inspect and correct those rows before applying this migration
+CONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE
+transaction rolled back
+after rollback: [('ck_scenarios_seed_jcs', "CHECK (((seed >= 0) AND (seed <= '9007199254740991'::bigint)))")]

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Migration 0008 adds named database CHECK constraints
+  (`ck_scenarios_seed_jcs`, `ck_runs_seed_jcs`) bounding
+  `control.scenarios.seed` and `control.runs.seed` to the RFC 8785 JCS safe
+  integer maximum (`2**53 - 1`). The migration fails with a clear message if
+  legacy rows are outside the range instead of rewriting recorded seeds;
+  `database/schema.sql` and the API models now agree.
 - Normal run creation now seals `config_snapshot` with a `snapshot_seal`
   (canonical SHA-256 over every other field) and reseals it when isolation
   metadata is appended. `GET /runs/{id}` verifies whichever seal is present;

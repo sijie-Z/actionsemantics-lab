@@ -29,6 +29,8 @@
 | `FaultExecution` | id, run_id, fault_id, injection_layer, fault_type, scheduled_at, fired_at, completed_at, seed, status, outcome_json | 每 run 每 fault 一行；`UNIQUE(run_id, fault_id)` 是注入幂等边界，状态 `SCHEDULED -> FIRED -> COMPLETED` 或 `SCHEDULED -> SKIPPED` |
 | `Artifact` | id, run_id, kind, storage_key, sha256, redaction_state | 报告/轨迹/回放文件 |
 
+`Scenario.seed` 和 `Run.seed` 受 RFC 8785 JCS 安全整数上界（`0..2^53-1`）约束：API 模型、OpenAPI/`scenario.schema.json` 与数据库 CHECK（`ck_scenarios_seed_jcs`、`ck_runs_seed_jcs`）执行同一上界；`fault_executions.seed` 由 run seed 派生。
+
 ## 2. Run 状态机
 
 ```mermaid

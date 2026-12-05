@@ -1140,6 +1140,54 @@ async def test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed(
         assert (await _wait_run(client, explicit.json()["run_id"]))["seed"] == 7
 
 
+async def test_database_rejects_seeds_above_the_jcs_safe_maximum(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        maximum = 2**53 - 1
+        insert_scenario = (
+            "INSERT INTO control.scenarios "
+            "(project_id, target_id, contract_id, name, protocol_profile, seed, "
+            " scenario_json, content_hash) "
+            "SELECT project_id, target_id, contract_id, %s, protocol_profile, %s, "
+            "scenario_json, content_hash FROM control.scenarios WHERE id = %s"
+        )
+        with psycopg.connect(CONTROL_URL, autocommit=True) as conn, conn.cursor() as cur:
+            with pytest.raises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    insert_scenario,
+                    (f"seed-over-max-{uuid.uuid4().hex[:8]}", maximum + 1, scenario_id),
+                )
+            cur.execute(
+                insert_scenario,
+                (f"seed-at-max-{uuid.uuid4().hex[:8]}", maximum, scenario_id),
+            )
+
+        source = await _start_run(client, scenario_id)
+        with psycopg.connect(CONTROL_URL, autocommit=True) as conn, conn.cursor() as cur:
+            with pytest.raises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "UPDATE control.runs SET seed = %s WHERE id = %s",
+                    (maximum + 1, source["run_id"]),
+                )
+            cur.execute(
+                "UPDATE control.runs SET seed = %s WHERE id = %s",
+                (maximum, source["run_id"]),
+            )
+
+
 async def test_get_run_rejects_a_tampered_replay_snapshot(
     api_factory: Any, gate1_services: dict[str, Any]
 ) -> None:

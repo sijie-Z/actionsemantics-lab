@@ -1,0 +1,108 @@
+.F...................................................................... [ 19%]
+........................................................................ [ 39%]
+........................................................................ [ 59%]
+........................................................................ [ 79%]
+........................................................................ [ 99%]
+.                                                                        [100%]
+================================== FAILURES ===================================
+_________ test_s005_sse_close_before_commit_cancels_the_provider_job __________
+
+api_factory = <function api_factory.<locals>.start at 0x00000278F20E2FC0>
+gate1_services = {'payment_url': 'http://127.0.0.1:58684', 'mcp_url': 'http://127.0.0.1:58688/mcp', 'oracle_url': 'postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@127.0.0.1:55432/actionsemantics'}
+
+    async def test_s005_sse_close_before_commit_cancels_the_provider_job(
+        api_factory: Any, gate1_services: dict[str, Any]
+    ) -> None:
+        api_url = api_factory()
+        async with httpx2.AsyncClient(base_url=api_url, timeout=90.0) as client:
+            scenario_id = await _create_scenario(
+                client,
+                gate1_services["mcp_url"],
+                name="S005",
+                fault_plan=[
+                    {
+                        "id": "SC-F-005",
+                        "layer": "test_driver",
+                        "type": "close_client_sse",
+                        "trigger": "server.downstream.accepted",
+                        "at_ms": 100,
+                    }
+                ],
+                agent_profile={"adapter": "scripted", "strategy": "single_attempt"},
+                provider_profile={
+                    "idempotency_enforcement": "enforce_if_key_present",
+                    "commit_mode": "detached_durable_job",
+                    "read_model_mode": "eventual",
+                },
+                expected_effect_count=0,
+                observation={
+                    "oracle_checkpoints_ms": [0],
+                    "final_deadline_ms": 15000,
+                    "unknown_if_deadline_exceeded": True,
+                },
+            )
+            run = await _start_run(client, scenario_id)
+>           assert run["state"] == "COMPLETED", run
+E           AssertionError: {'run_id': '606b782e-1283-4b71-a404-ab2f94441314', 'state': 'ERROR', 'result': 'UNKNOWN', 'protocol_profile': 'mcp-http-2026-07-28', ...}
+E           assert 'ERROR' == 'COMPLETED'
+E             
+E             - COMPLETED
+E             + ERROR
+
+tests\integration\test_batch4_scenarios.py:352: AssertionError
+---------------------------- Captured stderr call -----------------------------
+WARNI [services.mcp_refund_server.app] component cancellation evidence failed
+------------------------------ Captured log call ------------------------------
+WARNING  services.mcp_refund_server.app:app.py:402 component cancellation evidence failed
+============================== warnings summary ===============================
+services\payment_simulator\app.py:677
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\services\payment_simulator\app.py:677: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+.venv\Lib\site-packages\fastapi\applications.py:5039
+.venv\Lib\site-packages\fastapi\applications.py:5039
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\fastapi\applications.py:5039: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+services\payment_simulator\app.py:690
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\services\payment_simulator\app.py:690: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/integration/test_run_db_retention.py::test_retention_dry_run_and_drop
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-81
+  
+  Traceback (most recent call last):
+    File "D:\Programming\Python 3.12.8\Lib\threading.py", line 1075, in _bootstrap_inner
+      self.run()
+    File "D:\Programming\Python 3.12.8\Lib\threading.py", line 1433, in run
+      self.function(*self.args, **self.kwargs)
+    File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\services\payment_simulator\app.py", line 772, in _commit_effect
+      with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\psycopg\connection.py", line 126, in connect
+      raise last_ex.with_traceback(None)
+  psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 55432 failed: FATAL:  database "asl_run_9f4964c4221840df909386985e19d21e" does not exist
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_batch4_scenarios.py::test_s005_sse_close_before_commit_cancels_the_provider_job
+1 failed, 360 passed, 5 warnings in 513.95s (0:08:33)

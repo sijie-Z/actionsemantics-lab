@@ -143,21 +143,52 @@ covers a sealed source marked `source.sealed: true`, a tampered normal source
 rejected by GET (500) and replay (409), and a legacy unsealed source replaying
 with `source.sealed: false`.
 
+## 8. Seed bounds are enforced at the database layer (3.5)
+
+Migration `0008_seed_jcs_bound` adds `ck_scenarios_seed_jcs` and
+`ck_runs_seed_jcs` to `control.scenarios` and `control.runs`:
+`CHECK (seed >= 0 AND seed <= 9007199254740991)`. `database/schema.sql`
+declares the same named constraints, and `docs/03_architecture/data_model.md`
+records the bound.
+
+- The migration preflight raises a clear exception if legacy rows are outside
+  the range; it does not rewrite recorded seeds, because changing a seed would
+  change the experiment it identifies.
+- The revision drops the old auto-named `<table>_seed_check` and any existing
+  named constraint, then adds the new one. That makes it safe both on a fresh
+  database (0001 executes the current `schema.sql`) and on an upgrade from
+  0007. Downgrade restores the original `seed >= 0` constraint.
+- `test_database_rejects_seeds_above_the_jcs_safe_maximum` inserts a scenario
+  copy with `2**53` (CheckViolation), inserts one at `2**53 - 1`, updates a run
+  to `2**53` (CheckViolation), then accepts `2**53 - 1`.
+- A rolled-back simulation (`.scratch/batch6/verify_seed_migration.py`, raw log
+  `_GATE_EVIDENCE/raw/batch6_seed_migration_preflight.txt`) confirmed the
+  preflight raises on legacy out-of-range data and that the rollback leaves the
+  new constraint in place. A real `downgrade 0007_producer_evidence` followed by
+  `upgrade head` also succeeded and restored the named constraints (raw log
+  `_GATE_EVIDENCE/raw/batch6_seed_migration_roundtrip.txt`).
+
 ## Verification
 
 ```text
-pytest -q → 360 passed in 339.00s (4 warnings)
+pytest -q → 361 passed in 355.78s (4 warnings)
 focused unit files → 77 passed
-replay/LLM/isolation/Gate 5 integration subset → 30 passed
+replay/LLM/isolation/Gate 5 integration subset → 31 passed
 ruff check . → All checks passed
-ruff format --check . → 187 files already formatted
+ruff format --check . → 188 files already formatted
 mypy services tests packages → Success: no issues found in 103 source files
-secret_scan.py → 445 tracked files, no high-confidence patterns
+secret_scan.py → 459 tracked files, no high-confidence patterns
 supply_chain.py --check → snapshot is current
 docker compose -f infra/compose.dev.yml config --quiet → exit 0
 validate_specs.py → ALL STATIC SPECIFICATION CHECKS PASSED
-validate_specs.py --check-manifest → ALL STATIC SPECIFICATION CHECKS PASSED (444 files)
+validate_specs.py --check-manifest → ALL STATIC SPECIFICATION CHECKS PASSED (458 files)
 ```
+
+One earlier full run of the same change set failed only
+`test_s005_sse_close_before_commit_cancels_the_provider_job` with
+`component cancellation evidence failed`; the test passed alone and the full
+rerun passed. The SSE cancellation evidence path is timing-sensitive; the seed
+constraint tests passed in both runs.
 
 An earlier full run also surfaced a pre-existing
 `PytestUnhandledThreadExceptionWarning` from `test_run_db_retention.py`: the
@@ -190,4 +221,5 @@ warnings.
 
 Raw logs: `_GATE_EVIDENCE/raw/batch6_*.txt`; Q5 verification logs are
 `_GATE_EVIDENCE/raw/batch6_q5_*.txt`; source-seal logs are
-`_GATE_EVIDENCE/raw/batch6_source_seal_*.txt`.
+`_GATE_EVIDENCE/raw/batch6_source_seal_*.txt`; seed-bound logs are
+`_GATE_EVIDENCE/raw/batch6_seed_*.txt`.

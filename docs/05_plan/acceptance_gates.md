@@ -66,6 +66,7 @@ Scope: SDK pin, modern/legacy paths, request-scoped SSE cancellation, and a **no
 - [ ] `ignored_fields` (including `reason`, `idempotency_key`, `span_id`) do not change the fingerprint.
 - [ ] Fields that change the real business effect do change the fingerprint.
 - [ ] Amount uses integer minor units / Decimal; float is rejected.
+- [ ] Scenario, dry-run and replay seeds are bounded to the RFC 8785 JCS safe integer maximum in the API, and `control.scenarios.seed` / `control.runs.seed` enforce the same bound at the database layer.
 - [ ] Contract evaluation (ASL-0406) produces PASS/FAIL/UNKNOWN and violations from Oracle snapshots; it never upgrades UNKNOWN to PASS/FAIL.
 
 **Evidence:** `_GATE_EVIDENCE/gate3_contract.md` + fingerprint vectors + contract-evaluator tests.
