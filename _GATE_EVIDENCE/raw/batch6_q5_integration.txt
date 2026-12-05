@@ -1,0 +1,32 @@
+..........................                                               [100%]
+============================== warnings summary ===============================
+services\payment_simulator\app.py:677
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\services\payment_simulator\app.py:677: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+.venv\Lib\site-packages\fastapi\applications.py:5039
+.venv\Lib\site-packages\fastapi\applications.py:5039
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\fastapi\applications.py:5039: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+services\payment_simulator\app.py:690
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\services\payment_simulator\app.py:690: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+26 passed, 4 warnings in 118.38s (0:01:58)

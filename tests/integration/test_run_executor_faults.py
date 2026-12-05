@@ -164,6 +164,24 @@ def _snapshot_rows(run_id: str) -> list[dict[str, Any]]:
     return [{"checkpoint": row[0], "outcome": row[1], "snapshot": row[2]} for row in rows]
 
 
+def _tamper_replay_snapshot(run_id: str, *, target: str) -> None:
+    with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+        cur.execute("SELECT config_snapshot FROM control.runs WHERE id = %s", (run_id,))
+        row = cur.fetchone()
+        assert row is not None
+        snapshot = dict(row[0])
+        if target == "manifest":
+            snapshot["replay_manifest"]["replay"]["seed"] = 999_999
+        elif target == "snapshot":
+            snapshot["sandbox"] = {"tampered": True}
+        else:
+            raise AssertionError(f"unknown tamper target: {target}")
+        cur.execute(
+            "UPDATE control.runs SET config_snapshot = %s WHERE id = %s",
+            (Jsonb(snapshot), run_id),
+        )
+
+
 def _fault_execution_rows(run_id: str) -> list[dict[str, Any]]:
     with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
         cur.execute(
@@ -805,7 +823,7 @@ async def test_replay_applies_the_same_fault_compiler(
 async def test_replay_executes_proxy_faults_with_a_manifest(
     api_factory: Any, gate1_services: dict[str, Any]
 ) -> None:
-    from services.api.replay_manifest import verify_replay_manifest
+    from services.api.replay_manifest import verify_replay_manifest, verify_replay_snapshot
 
     api_url = api_factory()
     async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
@@ -834,7 +852,9 @@ async def test_replay_executes_proxy_faults_with_a_manifest(
         assert manifest["replay"]["fault_plan"][0]["id"] == DROP_FAULT["id"]
         assert "fault_plan" in manifest["restored"]
         assert "target_ref" in manifest["restored"]
+        assert manifest["schema_version"] == 2
         verify_replay_manifest(manifest)
+        verify_replay_snapshot(payload["config_snapshot"])
 
         replay_run = await _wait_run(client, payload["run_id"])
         assert replay_run["state"] == "COMPLETED"
@@ -842,6 +862,7 @@ async def test_replay_executes_proxy_faults_with_a_manifest(
         stored = replay_run["config_snapshot"]["replay_manifest"]
         assert stored["manifest_sha256"] == manifest["manifest_sha256"]
         verify_replay_manifest(stored)
+        verify_replay_snapshot(replay_run["config_snapshot"])
         rows = _fault_execution_rows(payload["run_id"])
         assert rows
         assert rows[0]["fault_id"] == DROP_FAULT["id"]
@@ -903,6 +924,11 @@ async def test_replay_restores_source_config_and_modified_seed(
         assert "seed" in manifest["overridden"]
         assert "seed" not in manifest["restored"]
         assert set(manifest["restored"]).isdisjoint(manifest["overridden"])
+        assert "initial_state" in manifest["restored"]
+        assert "expected_contract" in manifest["restored"]
+        assert "fallbacks" not in manifest
+        assert manifest["replay"]["initial_state"] == _initial_state()
+        assert manifest["replay"]["expected_contract"]["expected_effect_count_for_this_arm"] == 1
         verify_replay_manifest(manifest)
 
         replay_run = await _wait_run(client, payload["run_id"])
@@ -1062,6 +1088,136 @@ async def test_replay_preserves_a_seed_larger_than_32_bits(
         assert modified.json()["seed"] == 3_000_000_001
         modified_run = await _wait_run(client, modified.json()["run_id"])
         assert modified_run["seed"] == 3_000_000_001
+
+
+async def test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+            seed=2**53 - 1,
+        )
+        source = await _start_run(client, scenario_id)
+
+        rejected = await client.post(
+            f"/api/v1/runs/{source['run_id']}/replay",
+            headers=_headers(),
+            json={"replay_mode": "modified_seed"},
+        )
+        assert rejected.status_code == 422, rejected.text
+        assert "explicit seed" in rejected.json()["message"]
+
+        explicit = await client.post(
+            f"/api/v1/runs/{source['run_id']}/replay",
+            headers=_headers(),
+            json={"replay_mode": "modified_seed", "seed": 7},
+        )
+        assert explicit.status_code == 202, explicit.text
+        assert explicit.json()["seed"] == 7
+        assert (await _wait_run(client, explicit.json()["run_id"]))["seed"] == 7
+
+
+async def test_get_run_rejects_a_tampered_replay_snapshot(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        source = await _start_run(client, scenario_id)
+        replays = []
+        for _ in range(2):
+            started = await client.post(
+                f"/api/v1/runs/{source['run_id']}/replay", headers=_headers(), json={}
+            )
+            assert started.status_code == 202, started.text
+            replays.append(started.json())
+
+        for payload, target in zip(replays, ("manifest", "snapshot"), strict=True):
+            _tamper_replay_snapshot(payload["run_id"], target=target)
+            rejected = await client.get(f"/api/v1/runs/{payload['run_id']}", headers=_headers())
+            assert rejected.status_code == 500, (target, rejected.text)
+            assert "integrity check failed" in rejected.json()["message"]
+
+
+async def test_replay_prefers_snapshot_state_and_falls_back_for_legacy_runs(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    api_url = api_factory()
+    marker_state = {**_initial_state(), "refund_case_id": "CASE-SNAPSHOT-MARKER"}
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        source = await _start_run(client, scenario_id)
+        assert source["config_snapshot"]["initial_state"] == _initial_state()
+        assert (
+            source["config_snapshot"]["expected_contract"]["expected_effect_count_for_this_arm"]
+            == 1
+        )
+
+        # New-style source snapshots carry initial_state and expected_contract.
+        started = await client.post(
+            f"/api/v1/runs/{source['run_id']}/replay", headers=_headers(), json={}
+        )
+        assert started.status_code == 202, started.text
+        manifest = started.json()["config_snapshot"]["replay_manifest"]
+        assert manifest["replay"]["initial_state"] == _initial_state()
+        assert "initial_state" in manifest["restored"]
+        assert "fallbacks" not in manifest
+        await _wait_run(client, started.json()["run_id"])
+
+        # A source snapshot that predates these fields falls back to the scenario.
+        legacy_run_id = _insert_terminal_run(scenario_id)
+        legacy = await client.post(
+            f"/api/v1/runs/{legacy_run_id}/replay", headers=_headers(), json={}
+        )
+        assert legacy.status_code == 202, legacy.text
+        legacy_manifest = legacy.json()["config_snapshot"]["replay_manifest"]
+        assert legacy_manifest["fallbacks"] == ["expected_contract", "initial_state"]
+        assert "initial_state" not in legacy_manifest["restored"]
+        assert legacy_manifest["replay"]["initial_state"] == _initial_state()
+        await _wait_run(client, legacy.json()["run_id"])
+
+        # When the snapshot carries a value, it wins over the current scenario.
+        override_run_id = _insert_terminal_run(
+            scenario_id, overrides={"initial_state": marker_state}
+        )
+        overridden = await client.post(
+            f"/api/v1/runs/{override_run_id}/replay", headers=_headers(), json={}
+        )
+        assert overridden.status_code == 202, overridden.text
+        overridden_manifest = overridden.json()["config_snapshot"]["replay_manifest"]
+        assert overridden_manifest["replay"]["initial_state"] == marker_state
+        assert "initial_state" in overridden_manifest["restored"]
+        await _wait_run(client, overridden.json()["run_id"])
 
 
 async def test_component_evidence_originates_from_mcp(

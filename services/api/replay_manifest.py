@@ -5,6 +5,11 @@ which values were overridden, and how the resulting configuration was derived.
 The manifest is canonical JSON plus a SHA-256 digest over every field except the
 digest itself. It is stored with the replay run's ``config_snapshot``; secrets
 and provider credentials are never included.
+
+Schema version 2 also seals the replay snapshot body: the manifest records a
+``snapshot_sha256`` over every sibling field of ``config_snapshot`` except the
+manifest itself. That makes an edit to e.g. ``sandbox`` or ``target_ref``
+detectable on read, not just an edit to the manifest body.
 """
 
 from __future__ import annotations
@@ -13,7 +18,7 @@ import hashlib
 import json
 from typing import Any
 
-REPLAY_MANIFEST_VERSION = 1
+REPLAY_MANIFEST_VERSION = 2
 
 
 def canonical_json(value: Any) -> str:
@@ -31,6 +36,11 @@ def sha256_hex(value: Any) -> str:
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
 
+def _snapshot_body(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """The persisted snapshot without the manifest that seals it."""
+    return {key: value for key, value in snapshot.items() if key != "replay_manifest"}
+
+
 def build_replay_manifest(
     *,
     source_run_id: str,
@@ -42,10 +52,13 @@ def build_replay_manifest(
     resolved: dict[str, Any],
     restored: list[str],
     overridden: list[str],
+    snapshot: dict[str, Any],
+    fallbacks: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Build the replay manifest and attach its digest.
+    """Build the replay manifest and attach its digests.
 
-    ``resolved`` is the exact configuration the replay will execute; callers
+    ``resolved`` is the exact configuration the replay will execute; ``snapshot``
+    is the replay ``config_snapshot`` before the manifest is attached. Callers
     must pass only JSON-serializable, non-secret values.
     """
     overlap = set(restored) & set(overridden)
@@ -69,9 +82,31 @@ def build_replay_manifest(
         },
         "restored": sorted(set(restored)),
         "overridden": sorted(set(overridden)),
+        "snapshot_sha256": sha256_hex(_snapshot_body(snapshot)),
     }
+    if fallbacks:
+        manifest["fallbacks"] = sorted(set(fallbacks))
     manifest["manifest_sha256"] = sha256_hex(manifest)
     return manifest
+
+
+def seal_replay_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of ``snapshot`` with its manifest resealed.
+
+    Used when operational metadata (for example ``isolation``) is appended after
+    the manifest was first built. The replay configuration itself is unchanged.
+    """
+    manifest = snapshot.get("replay_manifest")
+    if not isinstance(manifest, dict):
+        raise TypeError("snapshot has no replay manifest")
+    sealed_manifest = {
+        key: value
+        for key, value in manifest.items()
+        if key not in {"snapshot_sha256", "manifest_sha256"}
+    }
+    sealed_manifest["snapshot_sha256"] = sha256_hex(_snapshot_body(snapshot))
+    sealed_manifest["manifest_sha256"] = sha256_hex(sealed_manifest)
+    return {**snapshot, "replay_manifest": sealed_manifest}
 
 
 def verify_replay_manifest(manifest: dict[str, Any]) -> None:
@@ -82,3 +117,23 @@ def verify_replay_manifest(manifest: dict[str, Any]) -> None:
     body = {key: value for key, value in manifest.items() if key != "manifest_sha256"}
     if sha256_hex(body) != recorded:
         raise ValueError("replay manifest digest does not match its content")
+
+
+def verify_replay_snapshot(snapshot: dict[str, Any]) -> None:
+    """Verify the manifest and, for schema version 2, the sealed snapshot body.
+
+    Manifests created before schema version 2 have no ``snapshot_sha256``; their
+    manifest body is still verified, but sibling snapshot fields were not sealed
+    and remain outside this check.
+    """
+    manifest = snapshot.get("replay_manifest")
+    if not isinstance(manifest, dict):
+        raise TypeError("replay snapshot is missing its manifest")
+    verify_replay_manifest(manifest)
+    recorded = manifest.get("snapshot_sha256")
+    if recorded is None:
+        return
+    if not isinstance(recorded, str) or len(recorded) != 64:
+        raise ValueError("replay manifest has an invalid snapshot sha256 digest")
+    if sha256_hex(_snapshot_body(snapshot)) != recorded:
+        raise ValueError("replay snapshot digest does not match its content")
