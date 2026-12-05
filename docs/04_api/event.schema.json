@@ -76,6 +76,9 @@
             "custom.server.downstream.rejected",
             "custom.provider.effect.accepted",
             "custom.provider.effect.rejected",
+            "custom.status.query.completed",
+            "custom.client.sse.closed",
+            "custom.cancellation.evidence_missing",
             "custom.fault.trigger_unmatched",
             "custom.evidence.producer_missing",
             "custom.run.verdict_downgraded"

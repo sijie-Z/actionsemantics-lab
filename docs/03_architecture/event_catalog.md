@@ -28,7 +28,7 @@
 | `proxy.fault.scheduled` | Fault Scheduler / Control API | MCP | One event per inserted `control.fault_executions` row; carries fault id/type, injection layer, route, trigger, max_fires and seed |
 | `proxy.fault.fired` | Fault Scheduler / Proxy | MCP | Actual injection after the ledger claim; carries `route`, `fire_index` and `trigger_observed` |
 | `server.execution.accepted` | Reference MCP Server | Server | Handler began; not proof of business commit. In component mode the server emits it at handler start; the worker emits a labelled fallback only if no producer event exists and the server did not acknowledge it. |
-| `server.execution.cancel_observed` | Reference MCP Server | Server | Handler observed cancellation; not proof of rollback. Emitted with a shielded post before the cancellation is re-raised. |
+| `server.execution.cancel_observed` | Reference MCP Server | Server | Handler observed cancellation; not proof of rollback. Emitted with a bounded synchronous post before the cancellation is re-raised; when the provider operation is known it carries `provider_cancel_status`, `post_commit` and `cancellation_is_not_rollback`. A failed or timed-out provider cancel leaves the status and `post_commit` null. |
 | `server.downstream.accepted` | Reference MCP Server | Server | Downstream operation accepted; exact semantics documented by fixture. In component mode it is written by the MCP server through the per-run evidence capability; a worker fallback is attempt-scoped and only used when no producer event exists. |
 | `provider.job.cancelled_before_commit` | Payment Simulator | Backend | Durable provider job was cancelled before any effect commit; enqueued in the same transaction as the cancel and delivered by the provider outbox. |
 | `read_model.query.completed` | Read Model Simulator / MCP Server | Backend | Eventual projection query completed; never authoritative for commit or retry safety. The MCP `get_refund_summary` handler emits it when given a component capability. |
@@ -42,6 +42,9 @@
 | `oracle.snapshot.completed` | Effect Oracle | Oracle | Scoped query completed, includes source and hash. Emitted by the Oracle service, or by the in-process adapter wrapper in postgres mode. |
 | `oracle.outcome.classified` | Effect Oracle | Oracle | COMMITTED/FAILED/CANCELLED_BEFORE_COMMIT/UNKNOWN classification with evidence level. Emitted with the snapshot event. |
 | `custom.server.downstream.rejected` | Reference MCP Server | Server | Tool response reported a non-accepted status; not a commit |
+| `custom.status.query.completed` | Reference MCP Server | Backend | Authoritative durable-job status query completed. When emitted by the MCP server it carries a component capability; a worker fallback is labelled `producer_evidence=false`. |
+| `custom.client.sse.closed` | Test Driver | Client | The test driver deliberately closed a request-scoped SSE response after the declared progress trigger. A client action only; it does not prove the server observed cancellation. |
+| `custom.cancellation.evidence_missing` | Orchestrator | Control | A stream close was executed but the server's cancellation observation was missing or did not determine an outcome (null provider status/`post_commit`, or a committed-trigger close without `post_commit=true`); the verdict is UNKNOWN, never PASS/FAIL. |
 | `custom.provider.effect.accepted` | Payment Simulator | Backend | Provider accepted a detached operation; commit not yet proven |
 | `custom.provider.effect.rejected` | Payment Simulator | Backend | Provider rejected the operation |
 | `custom.evidence.producer_missing` | Orchestrator | Control | A required producer event was not observed after the bounded wait; the worker did not fabricate it. |

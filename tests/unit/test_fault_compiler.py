@@ -309,3 +309,253 @@ def test_dry_run_returns_scheduler_shape_for_mixed_plan() -> None:
     assert [item["id"] for item in scheduler_items] == ["FC-DRY-DROP", "FC-DRY-LATE"]
     assert scheduler_items[1]["delay_ms"] == 250
     assert {row["route"] for row in preview.support_rows()} == {"proxy", "worker"}
+
+
+def _s004_plan() -> list[dict[str, Any]]:
+    return [
+        {
+            "id": "SC-F-004A",
+            "layer": "payment_simulator",
+            "type": "detach_and_delay_commit",
+            "trigger": "server.downstream.accepted",
+            "delay_ms": 4000,
+            "params": {"attempt_numbers": [1, 2]},
+        },
+        {
+            "id": "SC-F-004B",
+            "layer": "proxy",
+            "type": "return_timeout_to_client",
+            "trigger": "server.downstream.accepted",
+            "at_ms": 1000,
+            "params": {"attempt_no": 1},
+        },
+        {
+            "id": "SC-F-004C",
+            "layer": "read_model",
+            "type": "delay_visibility",
+            "trigger": "provider.effect.committed",
+            "delay_ms": 5000,
+            "max_fires": 1,
+        },
+    ]
+
+
+def test_blind_retry_compiles_the_two_attempt_detached_commit_plan() -> None:
+    compiled = compile_fault_plan(
+        _s004_plan(),
+        mode="product",
+        strategy="blind_retry_after_timeout",
+        requested_attempts=2,
+    )
+
+    assert compiled.executable is True, compiled.reasons
+    assert compiled.attempt_plan["attempts"] == 2
+    assert compiled.proxy_fault is not None
+    assert compiled.proxy_fault.type == "return_timeout_to_client"
+
+
+def test_proxy_timeout_with_worker_faults_requires_blind_retry_strategy() -> None:
+    with pytest.raises(FaultCompileError) as excinfo:
+        compile_fault_plan(_s004_plan(), mode="product")
+    assert "blind-retry" in str(excinfo.value)
+
+    preview = compile_fault_plan(_s004_plan(), mode="dry_run")
+    assert preview.executable is False
+    assert any("blind-retry" in reason for reason in preview.reasons)
+
+
+def test_close_client_sse_compiles_alone() -> None:
+    plan = [
+        {
+            "id": "SC-F-005B",
+            "layer": "test_driver",
+            "type": "close_client_sse",
+            "trigger": "server.downstream.accepted",
+            "at_ms": 100,
+        }
+    ]
+
+    compiled = compile_fault_plan(plan, mode="product")
+
+    assert compiled.executable is True, compiled.reasons
+    close = next(item for item in compiled.items if item.type == "close_client_sse")
+    assert close.route == "worker"
+    assert close.injection_layer_enum == "TEST_DRIVER"
+
+
+def test_close_client_sse_rejects_companion_faults() -> None:
+    plan = [
+        {
+            "id": "SC-F-005A",
+            "layer": "payment_simulator",
+            "type": "detach_and_delay_commit",
+            "trigger": "server.downstream.accepted",
+            "delay_ms": 4000,
+        },
+        {
+            "id": "SC-F-005B",
+            "layer": "test_driver",
+            "type": "close_client_sse",
+            "trigger": "server.downstream.accepted",
+            "at_ms": 100,
+        },
+    ]
+
+    with pytest.raises(FaultCompileError) as excinfo:
+        compile_fault_plan(plan, mode="product")
+    assert "close_client_sse must be the only fault" in str(excinfo.value)
+
+
+def test_close_client_sse_rejects_a_hold_beyond_the_server_cap() -> None:
+    plan = [
+        {
+            "id": "SC-F-005",
+            "layer": "test_driver",
+            "type": "close_client_sse",
+            "trigger": "server.downstream.accepted",
+            "at_ms": 30_000,
+        }
+    ]
+
+    with pytest.raises(FaultCompileError) as excinfo:
+        compile_fault_plan(plan, mode="product")
+    assert "close_client_sse at_ms must be between 0 and 29000" in str(excinfo.value)
+
+
+def test_multiple_scripted_attempts_require_blind_retry_strategy() -> None:
+    plan = [
+        {
+            "id": "FC-MULTI-DETACH",
+            "layer": "payment_simulator",
+            "type": "detach_and_delay_commit",
+            "trigger": "server.downstream.accepted",
+            "params": {"attempt_numbers": [1, 2]},
+        },
+        {
+            "id": "FC-MULTI-TIMEOUT",
+            "layer": "proxy",
+            "type": "return_timeout_to_client",
+            "trigger": "server.downstream.accepted",
+            "at_ms": 100,
+            "params": {"attempt_no": 1},
+        },
+    ]
+
+    with pytest.raises(FaultCompileError) as excinfo:
+        compile_fault_plan(plan, mode="product", requested_attempts=2)
+    assert "blind-retry" in str(excinfo.value)
+
+    compiled = compile_fault_plan(
+        plan,
+        mode="product",
+        strategy="blind_retry_after_timeout",
+        requested_attempts=2,
+    )
+    assert compiled.executable is True
+    assert compiled.attempt_plan["attempts"] == 2
+
+
+def test_blind_retry_requires_the_proxy_timeout_fault() -> None:
+    plan = [
+        {
+            "id": "FC-NO-TIMEOUT",
+            "layer": "payment_simulator",
+            "type": "detach_and_delay_commit",
+            "trigger": "server.downstream.accepted",
+            "params": {"attempt_numbers": [1, 2]},
+        }
+    ]
+
+    with pytest.raises(FaultCompileError) as excinfo:
+        compile_fault_plan(
+            plan,
+            mode="product",
+            strategy="blind_retry_after_timeout",
+            requested_attempts=2,
+        )
+    assert "return_timeout_to_client" in str(excinfo.value)
+
+    preview = compile_fault_plan(
+        plan,
+        mode="dry_run",
+        strategy="blind_retry_after_timeout",
+        requested_attempts=2,
+    )
+    assert preview.executable is False
+    assert any("return_timeout_to_client" in reason for reason in preview.reasons)
+
+
+def test_blind_retry_rejects_more_than_two_attempts() -> None:
+    preview = compile_fault_plan(
+        _s004_plan(),
+        mode="dry_run",
+        strategy="blind_retry_after_timeout",
+        requested_attempts=3,
+    )
+
+    assert preview.executable is False
+    assert any("exactly 2 attempts" in reason for reason in preview.reasons)
+
+
+def test_dry_run_previews_the_s004_combination_with_the_agent_strategy() -> None:
+    compiled = compile_fault_plan(
+        _s004_plan(),
+        mode="dry_run",
+        strategy="blind_retry_after_timeout",
+        requested_attempts=2,
+    )
+
+    assert compiled.executable is True, compiled.reasons
+    assert compiled.attempt_plan["attempts"] == 2
+
+
+def test_close_client_sse_cannot_join_the_blind_retry_proxy_combination() -> None:
+    plan = [
+        {
+            "id": "FC-CLOSE-TIMEOUT",
+            "layer": "proxy",
+            "type": "return_timeout_to_client",
+            "trigger": "server.downstream.accepted",
+            "at_ms": 100,
+            "params": {"attempt_no": 1},
+        },
+        {
+            "id": "FC-CLOSE-SSE",
+            "layer": "test_driver",
+            "type": "close_client_sse",
+            "trigger": "server.downstream.accepted",
+            "at_ms": 100,
+        },
+    ]
+
+    preview = compile_fault_plan(
+        plan,
+        mode="dry_run",
+        strategy="blind_retry_after_timeout",
+        requested_attempts=2,
+    )
+
+    assert preview.executable is False
+    assert any("can only be combined" in reason for reason in preview.reasons)
+
+
+def test_close_client_sse_rejects_multiple_scripted_attempts() -> None:
+    plan = [
+        {
+            "id": "FC-DUPLICATE",
+            "layer": "agent",
+            "type": "duplicate_logical_attempt_same_key",
+            "trigger": "agent.retry.decision",
+        },
+        {
+            "id": "FC-CLOSE-SSE",
+            "layer": "test_driver",
+            "type": "close_client_sse",
+            "trigger": "server.downstream.accepted",
+            "at_ms": 100,
+        },
+    ]
+
+    with pytest.raises(FaultCompileError) as excinfo:
+        compile_fault_plan(plan, mode="product")
+    assert "close_client_sse requires a single scripted attempt" in str(excinfo.value)

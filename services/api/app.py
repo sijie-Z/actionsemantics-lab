@@ -37,10 +37,12 @@ from services.api.export import render_pytest
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
 from services.faults.compiler import (
+    BLIND_RETRY_STRATEGY,
     FAULT_CAPABILITIES,
     FaultCompileError,
     compile_fault_plan,
 )
+from services.faults.product_plan import CLOSE_CLIENT_SSE
 from services.faults.scheduler import DeterministicScheduler
 from services.oracle.evidence import (
     reset_oracle_evidence_channel,
@@ -107,6 +109,7 @@ COMPONENT_EVENT_SOURCES: dict[str, str] = {
     "custom.server.downstream.rejected": "mcp_server",
     "server.response.started": "mcp_server",
     "read_model.query.completed": "mcp_server",
+    "custom.status.query.completed": "mcp_server",
     "provider.effect.accepted": "payment_simulator",
     "provider.effect.rejected": "payment_simulator",
     "provider.effect.committed": "payment_simulator",
@@ -250,6 +253,7 @@ class FaultDryRunCreate(BaseModel):
     fault_plan: list[dict[str, Any]]
     seed: int = 0
     events: list[str] | None = None
+    agent_profile: dict[str, Any] | None = None
 
 
 class RunCreate(BaseModel):
@@ -313,6 +317,79 @@ def _target_pin(endpoint: str, environment_profile: str) -> tuple[str, list[str]
 
 # Fault vocabulary, executable support and attempt-plan derivation live in
 # services/faults/compiler.py so run creation, replay and dry-run cannot drift.
+
+
+def _agent_strategy(
+    agent: dict[str, Any],
+) -> tuple[str, dict[str, Any], int | None]:
+    """Validate the Agent strategy block and derive requested attempts.
+
+    Only the blind-retry strategy changes run semantics today; every other
+    strategy keeps the historical fault-derived attempt plan.
+    """
+
+    strategy = str(agent.get("strategy") or "single_attempt")
+    raw_config = agent.get("strategy_config")
+    if raw_config is None:
+        strategy_config: dict[str, Any] = {}
+    elif isinstance(raw_config, dict):
+        strategy_config = dict(raw_config)
+    else:
+        raise HTTPException(422, "agent_profile.strategy_config must be an object")
+    requested_attempts: int | None = None
+    if strategy != BLIND_RETRY_STRATEGY:
+        return strategy, strategy_config, requested_attempts
+    raw_max = strategy_config.get("max_attempts", 2)
+    if isinstance(raw_max, bool) or not isinstance(raw_max, int) or not 1 <= raw_max <= 10:
+        raise HTTPException(422, "strategy_config.max_attempts must be an integer in 1..10")
+    requested_attempts = raw_max
+    status_tool = strategy_config.get("status_tool", "get_refund_summary")
+    if status_tool not in {"get_refund_summary", "get_refund_status"}:
+        raise HTTPException(
+            422,
+            "strategy_config.status_tool must be get_refund_summary or get_refund_status",
+        )
+    retry_key_mode = strategy_config.get("retry_key_mode", "stable")
+    if retry_key_mode not in {"omit", "stable", "new_per_attempt"}:
+        raise HTTPException(
+            422,
+            "strategy_config.retry_key_mode must be omit, stable or new_per_attempt",
+        )
+    for key in (
+        "status_query_after_timeout_ms",
+        "retry_after_status_not_found_ms",
+        "post_retry_status_query_after_ms",
+    ):
+        value = strategy_config.get(key)
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 30000:
+            raise HTTPException(422, f"strategy_config.{key} must be an integer in 0..30000")
+    return strategy, strategy_config, requested_attempts
+
+
+def _plan_requires_component_evidence(compiled: Any) -> bool:
+    """Close-client-SSE runs need producer evidence to observe cancellation.
+
+    The server's cancellation observation and the provider's durable
+    ``CANCELLED_BEFORE_COMMIT`` event are producer-emitted. Without the
+    capability channel a stream close would leave only a local client action,
+    which is never proof that the server cancelled the provider job.
+    """
+
+    return any(item.type == CLOSE_CLIENT_SSE for item in compiled.items)
+
+
+def _validate_close_protocol(compiled: Any, protocol_profile: str) -> None:
+    """A request-scoped SSE close only exists on the modern MCP profile."""
+
+    if _plan_requires_component_evidence(compiled) and protocol_profile != "mcp-http-2026-07-28":
+        raise HTTPException(
+            422,
+            "close_client_sse requires protocol profile mcp-http-2026-07-28; "
+            "the legacy profile sends a cancellation notification instead of "
+            "closing a request-scoped SSE response",
+        )
 
 
 def _model_json(value: Any) -> Any:
@@ -826,7 +903,15 @@ def build_app(
         except Exception as exc:
             raise HTTPException(422, f"invalid fault plan: {exc}") from exc
         try:
-            compiled = compile_fault_plan(body.fault_plan, mode="dry_run")
+            dry_run_strategy, _dry_run_config, dry_run_attempts = _agent_strategy(
+                dict(body.agent_profile or {})
+            )
+            compiled = compile_fault_plan(
+                body.fault_plan,
+                mode="dry_run",
+                strategy=dry_run_strategy,
+                requested_attempts=dry_run_attempts,
+            )
             scheduler = DeterministicScheduler(body.fault_plan, seed=body.seed)
         except (FaultCompileError, KeyError, TypeError, ValueError) as exc:
             raise HTTPException(422, f"invalid fault plan: {exc}") from exc
@@ -900,13 +985,21 @@ def build_app(
         _validate_target(target["endpoint"], target["environment_profile"])
         scenario_doc = scenario["scenario"]
         fault_plan = list(scenario_doc.get("fault_plan") or [])
-        try:
-            compiled_faults = compile_fault_plan(fault_plan, mode="product")
-        except FaultCompileError as exc:
-            raise HTTPException(422, str(exc)) from exc
         agent = dict(scenario_doc.get("agent_profile") or {})
         if body.agent_profile_override:
             agent.update(body.agent_profile_override)
+        strategy, strategy_config, requested_attempts = _agent_strategy(agent)
+        try:
+            compiled_faults = compile_fault_plan(
+                fault_plan,
+                mode="product",
+                strategy=strategy,
+                requested_attempts=requested_attempts,
+            )
+        except FaultCompileError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        _validate_close_protocol(compiled_faults, str(scenario["protocol_profile"]))
+        provider_profile = dict(scenario_doc.get("provider_profile") or {})
         adapter = str(agent.get("adapter", "scripted"))
         llm_config: LLMConfig | None = None
         if adapter == "llm":
@@ -924,7 +1017,6 @@ def build_app(
         attempt_plan = compiled_faults.attempt_plan
         observation = dict(scenario_doc.get("observation") or {})
         proxy_faults = [dict(item.raw) for item in compiled_faults.proxy_items]
-        worker_fault_plan = compiled_faults.worker_raw_faults()
         config_snapshot: dict[str, Any] = {
             "scenario_hash": scenario["content_hash"],
             "target_ref": scenario["target_id"],
@@ -933,8 +1025,15 @@ def build_app(
             "cost_budget_usd": body.cost_budget_usd,
             "adapter": adapter,
             "agent_profile": agent,
+            "strategy": strategy,
+            "strategy_config": strategy_config,
+            "provider_profile": provider_profile,
             "attempt_plan": attempt_plan,
             "fault_plan": fault_plan,
+            "component_evidence_required": (
+                env_flag("ASL_COMPONENT_EVIDENCE")
+                or _plan_requires_component_evidence(compiled_faults)
+            ),
             "fault_compiler": {
                 "version": 1,
                 "executable": compiled_faults.executable,
@@ -1065,7 +1164,7 @@ def build_app(
                 RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
                 raise HTTPException(503, "run database isolation is unavailable") from exc
         component_evidence: dict[str, str] | None = None
-        if env_flag("ASL_COMPONENT_EVIDENCE"):
+        if env_flag("ASL_COMPONENT_EVIDENCE") or _plan_requires_component_evidence(compiled_faults):
             component_base = (
                 os.environ.get("ASL_COMPONENT_EVIDENCE_BASE_URL") or str(request.base_url)
             ).rstrip("/")
@@ -1104,12 +1203,15 @@ def build_app(
             concurrent=attempt_plan["concurrent"],
             crash_after_backend_success=attempt_plan["crash_after_backend_success"],
             protocol_profile=scenario["protocol_profile"],
-            fault_plan=worker_fault_plan,
+            fault_plan=fault_plan,
             proxy_fault=(proxy_faults[0] if proxy_faults else None),
             target_environment_profile=target["environment_profile"],
             target_pin=target_pin,
             component_evidence=component_evidence,
             observation=observation,
+            strategy=strategy,
+            strategy_config=strategy_config,
+            provider_profile=provider_profile,
             max_duration_seconds=body.max_duration_seconds,
             cost_budget_usd=body.cost_budget_usd,
         )
@@ -1140,6 +1242,9 @@ def build_app(
         target_pin: tuple[str, list[str]] | None = None,
         component_evidence: dict[str, str] | None = None,
         observation: dict[str, Any] | None = None,
+        strategy: str = "single_attempt",
+        strategy_config: dict[str, Any] | None = None,
+        provider_profile: dict[str, Any] | None = None,
         max_duration_seconds: int = 180,
         cost_budget_usd: float | None = None,
     ) -> None:
@@ -1182,6 +1287,9 @@ def build_app(
                             proxy_fault=proxy_fault,
                             component_evidence=component_evidence,
                             observation=observation,
+                            strategy=strategy,
+                            strategy_config=strategy_config,
+                            provider_profile=provider_profile,
                             cost_budget_usd=cost_budget_usd,
                         )
                 finally:
@@ -1377,10 +1485,20 @@ def build_app(
         _validate_target(target["endpoint"], target["environment_profile"])
         scenario_doc = scenario["scenario"]
         fault_plan = list(scenario_doc.get("fault_plan") or [])
+        replay_agent = dict(scenario_doc.get("agent_profile") or {})
+        replay_strategy, replay_strategy_config, replay_requested_attempts = _agent_strategy(
+            replay_agent
+        )
         try:
-            compiled_faults = compile_fault_plan(fault_plan, mode="replay")
+            compiled_faults = compile_fault_plan(
+                fault_plan,
+                mode="replay",
+                strategy=replay_strategy,
+                requested_attempts=replay_requested_attempts,
+            )
         except FaultCompileError as exc:
             raise HTTPException(422, str(exc)) from exc
+        _validate_close_protocol(compiled_faults, str(scenario["protocol_profile"]))
         initial_state = scenario_doc["initial_state"]
         sandbox_suffix = uuid.uuid4().hex[:12]
         try:
@@ -1397,7 +1515,7 @@ def build_app(
         )
         attempt_plan = compiled_faults.attempt_plan
         observation = dict(scenario_doc.get("observation") or {})
-        replay_agent = dict(scenario_doc.get("agent_profile") or {})
+        replay_provider_profile = dict(scenario_doc.get("provider_profile") or {})
         replay_adapter = str(replay_agent.get("adapter", "scripted"))
         replay_llm: LLMConfig | None = None
         if replay_adapter == "llm":
@@ -1417,8 +1535,15 @@ def build_app(
             "sandbox": fresh_state,
             "adapter": replay_adapter,
             "agent_profile": replay_agent,
+            "strategy": replay_strategy,
+            "strategy_config": replay_strategy_config,
+            "provider_profile": replay_provider_profile,
             "attempt_plan": attempt_plan,
             "fault_plan": fault_plan,
+            "component_evidence_required": (
+                env_flag("ASL_COMPONENT_EVIDENCE")
+                or _plan_requires_component_evidence(compiled_faults)
+            ),
             "fault_compiler": {
                 "version": 1,
                 "executable": compiled_faults.executable,
@@ -1496,7 +1621,7 @@ def build_app(
                     url=url_for_database(provider_sandbox_url, created_database),
                 )
         component_evidence: dict[str, str] | None = None
-        if env_flag("ASL_COMPONENT_EVIDENCE"):
+        if env_flag("ASL_COMPONENT_EVIDENCE") or _plan_requires_component_evidence(compiled_faults):
             component_base = (
                 os.environ.get("ASL_COMPONENT_EVIDENCE_BASE_URL") or str(request.base_url)
             ).rstrip("/")
@@ -1540,6 +1665,9 @@ def build_app(
             target_pin=target_pin,
             component_evidence=component_evidence,
             observation=observation,
+            strategy=replay_strategy,
+            strategy_config=replay_strategy_config,
+            provider_profile=replay_provider_profile,
             max_duration_seconds=180,
         )
         return JSONResponse(

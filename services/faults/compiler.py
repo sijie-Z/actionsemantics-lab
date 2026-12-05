@@ -23,6 +23,7 @@ from typing import Any, Literal
 
 from services.faults.product_plan import (
     BEHAVIOUR_FAULT_TYPES,
+    CLOSE_CLIENT_SSE,
     DELAY_VISIBILITY,
     DETACH_AND_DELAY_COMMIT,
     DROP_BEFORE_FORWARD,
@@ -35,6 +36,9 @@ from services.faults.product_plan import (
 
 CompileMode = Literal["product", "replay", "dry_run"]
 FaultRoute = Literal["proxy", "worker"]
+
+BLIND_RETRY_STRATEGY = "blind_retry_after_timeout"
+BLIND_RETRY_COMPANION_FAULTS = frozenset({DETACH_AND_DELAY_COMMIT, DELAY_VISIBILITY})
 
 SCHEMA_FAULT_TYPES = frozenset(
     {
@@ -123,6 +127,7 @@ FAULT_TRIGGER_ALLOWLIST: dict[str, frozenset[str]] = {
     DROP_BEFORE_FORWARD: frozenset({"proxy.request.received"}),
     RETURN_TIMEOUT: frozenset({"server.downstream.accepted", "provider.effect.committed"}),
     DROP_RESPONSE: frozenset({"provider.effect.committed"}),
+    CLOSE_CLIENT_SSE: frozenset({"server.downstream.accepted", "provider.effect.committed"}),
     DETACH_AND_DELAY_COMMIT: frozenset({"server.downstream.accepted"}),
     DELAY_VISIBILITY: frozenset({"provider.effect.committed"}),
     "duplicate_logical_attempt_same_key": frozenset(
@@ -139,7 +144,6 @@ FAULT_TRIGGER_ALLOWLIST: dict[str, frozenset[str]] = {
 }
 
 _SCHEMA_ONLY_REASONS = {
-    "close_client_sse": "SSE stream close is not executable in the product run path",
     "crash_after_commit": (
         "crash_after_commit is not executable; use "
         "crash_after_backend_success_before_response_record"
@@ -217,6 +221,13 @@ FAULT_CAPABILITIES: dict[str, FaultCapability] = {
         route="worker",
         required_layer="read_model",
         allowed_triggers=FAULT_TRIGGER_ALLOWLIST[DELAY_VISIBILITY],
+    ),
+    CLOSE_CLIENT_SSE: FaultCapability(
+        CLOSE_CLIENT_SSE,
+        executable=True,
+        route="worker",
+        required_layer="test_driver",
+        allowed_triggers=FAULT_TRIGGER_ALLOWLIST[CLOSE_CLIENT_SSE],
     ),
     **{
         fault_type: FaultCapability(
@@ -473,14 +484,24 @@ def _normalize_faults(fault_plan: Any) -> tuple[tuple[CompiledFault, ...], tuple
     return tuple(normalized), ()
 
 
-def build_attempt_plan(fault_types: set[str]) -> dict[str, Any]:
-    """Derive worker attempt semantics from fault types (single source)."""
+def build_attempt_plan(
+    fault_types: set[str], *, requested_attempts: int | None = None
+) -> dict[str, Any]:
+    """Derive worker attempt semantics from fault types and strategy.
+
+    The scenario strategy may require more attempts than the fault types imply
+    (S-004's blind retry has no duplicate/retry fault). The caller passes that
+    count explicitly; the plan never exceeds a bounded number of attempts.
+    """
 
     same_key_duplicate = bool(fault_types & DUPLICATE_SAME_KEY_FAULTS)
     new_key_duplicate = bool(fault_types & DUPLICATE_NEW_KEY_FAULTS)
     duplicate = same_key_duplicate or new_key_duplicate
+    derived_attempts = 2 if duplicate else 1
+    attempts = max(derived_attempts, requested_attempts or 1)
+    attempts = max(1, min(attempts, 10))
     return {
-        "attempts": 2 if duplicate else 1,
+        "attempts": attempts,
         "attempt_origin": (
             "PROXY_FAULT" if fault_types & PROXY_FAULT_ORIGIN_FAULTS else "TEST_DRIVER"
         ),
@@ -491,7 +512,7 @@ def build_attempt_plan(fault_types: set[str]) -> dict[str, Any]:
     }
 
 
-def _item_reasons(item: CompiledFault, *, attempts: int) -> tuple[str, ...]:
+def _item_reasons(item: CompiledFault, *, attempts: int, strategy: str | None) -> tuple[str, ...]:
     capability = item.capability
     if not capability.executable:
         reason = capability.reason or "unsupported fault type"
@@ -509,11 +530,15 @@ def _item_reasons(item: CompiledFault, *, attempts: int) -> tuple[str, ...]:
             reasons.append(f"attempt targeting is not supported for behaviour fault {item.type}")
         elif any(value > attempts for value in item.attempt_targets):
             reasons.append(f"{item.type} targets an attempt outside 1..{attempts}")
-    if item.type in SIMULATED_FAULT_TYPES and attempts != 1:
+    if item.type == CLOSE_CLIENT_SSE and attempts != 1:
+        reasons.append("close_client_sse requires a single scripted attempt")
+    elif item.type in SIMULATED_FAULT_TYPES and attempts != 1 and strategy != BLIND_RETRY_STRATEGY:
         reasons.append(
-            "delivery/commit faults require a single scripted attempt; "
-            "duplicate/concurrent/crash faults cannot be combined with them"
+            "delivery/commit faults require a single scripted attempt unless the "
+            "blind-retry strategy is selected"
         )
+    if item.type == CLOSE_CLIENT_SSE and not 0 <= item.at_ms <= 29_000:
+        reasons.append("close_client_sse at_ms must be between 0 and 29000")
     return tuple(reasons)
 
 
@@ -521,19 +546,34 @@ def compile_fault_plan(
     fault_plan: Any,
     *,
     mode: CompileMode = "product",
+    strategy: str | None = None,
+    requested_attempts: int | None = None,
 ) -> CompiledFaultPlan:
-    """Compile a fault plan for product execution, replay or dry-run preview."""
+    """Compile a fault plan for product execution, replay or dry-run preview.
+
+    ``strategy`` and ``requested_attempts`` come from the Agent profile. The
+    blind-retry strategy is the only supported strategy that may combine a
+    proxy timeout with worker delivery/commit faults and run more than one
+    scripted attempt.
+    """
 
     if mode not in {"product", "replay", "dry_run"}:
         raise ValueError(f"unsupported compile mode: {mode}")
+    if requested_attempts is not None and (
+        isinstance(requested_attempts, bool)
+        or not isinstance(requested_attempts, int)
+        or requested_attempts < 1
+        or requested_attempts > 10
+    ):
+        raise ValueError("requested_attempts must be an integer in 1..10")
     items, _ = _normalize_faults(fault_plan)
     fault_types = {item.type for item in items}
-    attempt_plan = build_attempt_plan(fault_types)
+    attempt_plan = build_attempt_plan(fault_types, requested_attempts=requested_attempts)
     attempts = int(attempt_plan["attempts"])
 
     compiled_items: list[CompiledFault] = []
     for item in items:
-        reasons = _item_reasons(item, attempts=attempts)
+        reasons = _item_reasons(item, attempts=attempts, strategy=strategy)
         compiled_items.append(
             CompiledFault(
                 raw=item.raw,
@@ -558,8 +598,44 @@ def compile_fault_plan(
     worker_items = [item for item in items if item.route == "worker"]
     if len(proxy_items) > 1:
         plan_reasons.append("only one proxy-layer fault is executable per run")
+    close_items = [item for item in items if item.type == CLOSE_CLIENT_SSE]
+    if close_items and len(items) > 1:
+        plan_reasons.append(
+            "close_client_sse must be the only fault in a run; use the provider "
+            "profile for the detached commit window"
+        )
+    if strategy == BLIND_RETRY_STRATEGY:
+        valid_retry_timeout = (
+            len(proxy_items) == 1
+            and proxy_items[0].type == RETURN_TIMEOUT
+            and proxy_items[0].attempt_targets in {None, (1,)}
+        )
+        if not valid_retry_timeout:
+            plan_reasons.append(
+                "blind_retry_after_timeout requires exactly one "
+                "return_timeout_to_client proxy fault targeting attempt 1"
+            )
+        if attempts != 2:
+            plan_reasons.append("blind_retry_after_timeout requires exactly 2 attempts")
     if proxy_items and worker_items:
-        plan_reasons.append("proxy-layer faults cannot be combined with another executable fault")
+        # S-004 needs one client-facing timeout on attempt 1 while the worker
+        # still drives the detached provider jobs and the eventual read-model
+        # delay. Any other proxy/worker combination has no defined execution
+        # semantics in the product path.
+        blind_retry_combination = (
+            mode in {"product", "dry_run"}
+            and strategy == BLIND_RETRY_STRATEGY
+            and len(proxy_items) == 1
+            and proxy_items[0].type == RETURN_TIMEOUT
+            and proxy_items[0].attempt_targets in {None, (1,)}
+            and all(item.type in BLIND_RETRY_COMPANION_FAULTS for item in worker_items)
+        )
+        if not blind_retry_combination:
+            plan_reasons.append(
+                "proxy-layer faults can only be combined with worker faults under the "
+                "blind-retry strategy (one return_timeout_to_client on attempt 1 plus "
+                "detach_and_delay_commit/delay_visibility worker faults)"
+            )
     if mode == "replay" and proxy_items:
         plan_reasons.append(
             "replay of proxy-layer faults is not supported by the direct replay path; "

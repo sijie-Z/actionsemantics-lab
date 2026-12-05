@@ -15,6 +15,7 @@ from typing import Any
 from mcp.client import Client
 
 from services.faults.compiler import (
+    BLIND_RETRY_STRATEGY,
     INJECTION_LAYER_ENUM,
     PROXY_FAULT_ORIGIN_FAULTS,
     CompiledFault,
@@ -23,9 +24,11 @@ from services.faults.compiler import (
 )
 from services.faults.product_plan import (
     BEHAVIOUR_FAULT_TYPES,
+    CLOSE_CLIENT_SSE,
     DETACH_AND_DELAY_COMMIT,
     DROP_RESPONSE,
     PROXY_FAULT_TYPES,
+    RETURN_TIMEOUT,
     TERMINAL_ORACLE_OUTCOMES,
     ObservationWindow,
     ProductFaultPlanError,
@@ -49,6 +52,42 @@ VALID_ATTEMPT_ORIGINS = {
     "OPERATOR",
     "UNKNOWN",
 }
+
+# A scenario provider profile with ``commit_mode=detached_durable_job`` needs a
+# concrete fixture delay when no detach fault supplies one. Four seconds matches
+# the reference late-commit fixture and keeps the cancellation window open long
+# enough for a real request-scoped SSE close.
+DETACHED_COMMIT_DELAY_MS = 4000
+# The reference server holds the SSE response after reporting progress so the
+# test driver has a deterministic window to close the stream.
+CLOSE_HOLD_MARGIN_MS = 2000
+CLOSE_TRIGGER_TIMEOUT_SECONDS = 15.0
+CANCELLATION_EVIDENCE_WAIT_SECONDS = 8.0
+STATUS_QUERY_TIMEOUT_SECONDS = 10.0
+
+
+def _status_config(strategy_config: dict[str, Any]) -> dict[str, Any]:
+    """Return validated strategy timing values with safe product defaults."""
+
+    def bounded(key: str, default: int) -> int:
+        value = strategy_config.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            return default
+        return min(value, 30_000)
+
+    key_mode = str(strategy_config.get("retry_key_mode", "stable"))
+    if key_mode not in {"omit", "stable", "new_per_attempt"}:
+        key_mode = "stable"
+    status_tool = str(strategy_config.get("status_tool", "get_refund_summary"))
+    if status_tool not in {"get_refund_summary", "get_refund_status"}:
+        status_tool = "get_refund_summary"
+    return {
+        "status_query_after_timeout_ms": bounded("status_query_after_timeout_ms", 1000),
+        "retry_after_status_not_found_ms": bounded("retry_after_status_not_found_ms", 1000),
+        "post_retry_status_query_after_ms": bounded("post_retry_status_query_after_ms", 2000),
+        "retry_key_mode": key_mode,
+        "status_tool": status_tool,
+    }
 
 
 def _result_payload(result: Any) -> dict[str, Any]:
@@ -528,15 +567,33 @@ def _record_server_execution(
 def _apply_faults_to_arguments(
     arguments: dict[str, Any],
     faults: SimulatedFaults,
+    *,
+    provider_profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    if not faults.has_any:
-        return dict(arguments)
     updated = dict(arguments)
+    if (provider_profile or {}).get("commit_mode") == "detached_durable_job":
+        # The scenario's provider disposition: the fixture accepts a durable job
+        # and commits later. A detach fault below may override the delay.
+        updated["commit_mode"] = "detached"
+        updated.setdefault("commit_delay_ms", DETACHED_COMMIT_DELAY_MS)
+    if not faults.has_any:
+        return updated
     if faults.detach_and_delay_commit is not None:
         updated["commit_mode"] = "detached"
         updated["commit_delay_ms"] = fault_delay_ms(faults.detach_and_delay_commit)
     if faults.delay_visibility is not None:
         updated["read_model_delay_ms"] = fault_delay_ms(faults.delay_visibility)
+    if faults.close_client_sse is not None:
+        # The reference server reports progress and then holds the request-scoped
+        # SSE response open, so the test driver can close the stream after the
+        # declared trigger. The hold is a fixture control, not business data.
+        trigger = str(faults.close_client_sse.get("trigger") or "")
+        at_ms = int(faults.close_client_sse.get("at_ms", 0) or 0)
+        hold_ms = max(CLOSE_HOLD_MARGIN_MS, at_ms + 1000)
+        if trigger == "server.downstream.accepted":
+            updated["hold_after_accepted_ms"] = hold_ms
+        elif trigger == "provider.effect.committed":
+            updated["hold_after_commit_ms"] = hold_ms
     return updated
 
 
@@ -566,6 +623,432 @@ def _apply_changed_payload(
     except (KeyError, TypeError, ValueError):
         return arguments
     return updated
+
+
+async def _call_tool_new_client(
+    mcp_url: str,
+    tool_name: str,
+    arguments: dict[str, Any],
+    *,
+    mode: str = "auto",
+    progress_callback: Any = None,
+    read_timeout_seconds: float | None = None,
+) -> dict[str, Any]:
+    """Call one tool on a dedicated MCP connection.
+
+    A fresh connection per call keeps a cancelled stream or a proxy-level
+    transport failure from poisoning later attempts and status queries.
+    """
+
+    async with Client(mcp_url, mode=mode) as client:
+        result = await client.call_tool(
+            tool_name,
+            arguments,
+            read_timeout_seconds=read_timeout_seconds,
+            progress_callback=progress_callback,
+        )
+        return _result_payload(result)
+
+
+def _normalize_status(tool_name: str, payload: dict[str, Any] | None) -> dict[str, Any]:
+    """Classify a status query without upgrading absence into an effect."""
+
+    if payload is None:
+        return {
+            "tool": tool_name,
+            "available": False,
+            "visible": False,
+            "not_found": False,
+            "raw": None,
+        }
+    if tool_name == "get_refund_summary":
+        visible_status = str(payload.get("visible_status") or "UNKNOWN")
+        visible_count = int(payload.get("visible_effect_count") or 0)
+        return {
+            "tool": tool_name,
+            "available": True,
+            "visible": visible_count > 0,
+            "not_found": visible_status == "NOT_VISIBLE",
+            "visible_status": visible_status,
+            "visible_effect_count": visible_count,
+            "authoritative": False,
+            "raw": payload,
+        }
+    operations = payload.get("operations")
+    states = sorted(
+        {
+            str(item.get("state"))
+            for item in operations or []
+            if isinstance(item, dict) and item.get("state") is not None
+        }
+    )
+    aggregate = str(payload.get("aggregate") or "UNKNOWN")
+    return {
+        "tool": tool_name,
+        "available": "error" not in payload,
+        "visible": aggregate == "COMMITTED" or "COMMITTED" in states,
+        "not_found": False,
+        "aggregate": aggregate,
+        "job_states": states,
+        "authoritative": bool(payload.get("authoritative_for_accepted_jobs")),
+        "raw": payload,
+    }
+
+
+async def _query_status(
+    store: RunStore,
+    *,
+    run_id: str,
+    logical_action_id: str,
+    attempt_id: str,
+    mcp_url: str,
+    client_mode: str,
+    tool_name: str,
+    refund_case_id: str,
+    protocol_profile: str,
+    protocol_revision: str,
+    component_evidence: dict[str, str] | None,
+) -> dict[str, Any]:
+    """Run one status query and record its request and observation evidence."""
+
+    jsonrpc_id = f"req-{uuid.uuid4()}"
+    request_id = store.record_request(
+        attempt_id,
+        jsonrpc_request_id=jsonrpc_id,
+        method="tools/call",
+        tool_name=tool_name,
+        protocol_profile=protocol_profile,
+    )
+    arguments: dict[str, Any] = {
+        "refund_case_id": refund_case_id,
+        "asl_run_id": run_id,
+        "asl_attempt_id": attempt_id,
+        "asl_request_id": request_id,
+        "asl_logical_action_id": logical_action_id,
+    }
+    if component_evidence is not None:
+        arguments["asl_component_url"] = component_evidence["url"]
+        arguments["asl_component_token"] = component_evidence["token"]
+    error: str | None = None
+    payload: dict[str, Any] | None = None
+    try:
+        payload = await _call_tool_new_client(
+            mcp_url,
+            tool_name,
+            arguments,
+            mode=client_mode,
+            read_timeout_seconds=STATUS_QUERY_TIMEOUT_SECONDS,
+        )
+    except Exception as exc:  # noqa: BLE001 - a failed query is evidence, not a verdict
+        error = type(exc).__name__
+    observation = _normalize_status(tool_name, payload)
+    observation.update(
+        {
+            "request_id": request_id,
+            "jsonrpc_id": jsonrpc_id,
+            "error": error,
+        }
+    )
+    event_type = (
+        "read_model.query.completed"
+        if tool_name == "get_refund_summary"
+        else "custom.status.query.completed"
+    )
+    already_recorded = _store_event_exists(
+        store,
+        run_id,
+        {event_type},
+        source_component="mcp_server",
+        attempt_id=attempt_id,
+    )
+    if not already_recorded:
+        store.append_event(
+            run_id,
+            event_type=event_type,
+            source_component="mcp_server",
+            attempt_origin="AGENT",
+            link_method="CONTRACT" if observation["available"] else "UNKNOWN",
+            confidence="HIGH" if observation["available"] else "UNKNOWN",
+            logical_action_id=logical_action_id,
+            attempt_id=attempt_id,
+            mcp_request_record_id=request_id,
+            jsonrpc_request_id=jsonrpc_id,
+            protocol_revision=protocol_revision,
+            attributes={
+                "tool_name": tool_name,
+                "status": observation,
+                "authoritative": observation.get("authoritative", False),
+                "provenance": "worker_observed_tool_response",
+                "producer_evidence": False,
+            },
+        )
+    return observation
+
+
+def _append_client_timeout_observed(
+    store: RunStore,
+    *,
+    run_id: str,
+    logical_action_id: str,
+    spec: dict[str, Any],
+    fault: dict[str, Any],
+    protocol_revision: str,
+    error: str | None,
+) -> None:
+    """Record the worker client's own observation of the proxy timeout."""
+
+    store.append_event(
+        run_id,
+        event_type="client.timeout.observed",
+        source_component="client",
+        attempt_origin=spec["attempt_origin"],
+        link_method="EXPLICIT",
+        confidence="HIGH",
+        logical_action_id=logical_action_id,
+        attempt_id=spec["attempt_id"],
+        mcp_request_record_id=spec["request_id"],
+        jsonrpc_request_id=spec["jsonrpc_id"],
+        protocol_revision=protocol_revision,
+        attributes={
+            "fault_id": str(fault.get("id")),
+            "fault_type": str(fault.get("type")),
+            "local_response_lost": True,
+            "transport_error": error,
+            "observed_by": "worker_client",
+            "provenance": "client_observation",
+        },
+    )
+
+
+def _cancel_evidence_valid(trigger: str, attributes: dict[str, Any] | None) -> bool:
+    """Whether the server's cancel observation actually determined an outcome.
+
+    The event's presence alone is not enough: a failed or timed-out provider
+    cancel leaves ``provider_cancel_status`` and ``post_commit`` null. A
+    close-after-commit run must also see the provider confirm the commit.
+    """
+
+    if not attributes:
+        return False
+    status = attributes.get("provider_cancel_status")
+    post_commit = attributes.get("post_commit")
+    if not isinstance(status, str) or not status:
+        return False
+    if not isinstance(post_commit, bool):
+        return False
+    if trigger == "provider.effect.committed":
+        return post_commit
+    return True
+
+
+async def _execute_close_client_sse(
+    store: RunStore,
+    *,
+    run_id: str,
+    logical_action_id: str,
+    spec: dict[str, Any],
+    fault: dict[str, Any],
+    mcp_url: str,
+    client_mode: str,
+    protocol_revision: str,
+    component_evidence: dict[str, str] | None,
+) -> dict[str, Any]:
+    """Close a request-scoped SSE response after its declared progress trigger.
+
+    The call runs in a cancelable task with a progress callback. The SDK marks
+    request-scoped SSE as such only when a progress token is present, so the
+    close is a real stream close (JSON responses are not a cancellation signal).
+    The server's cancellation and the provider's terminal event are producer
+    evidence; this function waits for them but never fabricates them.
+    """
+
+    trigger = str(fault.get("trigger") or "")
+    at_ms = int(fault.get("at_ms", 0) or 0)
+    accepted_event = asyncio.Event()
+    committed_event = asyncio.Event()
+    progress_messages: list[dict[str, Any]] = []
+
+    async def on_progress(progress: float, total: float | None, message: str | None) -> None:
+        progress_messages.append({"progress": progress, "total": total, "message": message})
+        if message == "accepted":
+            accepted_event.set()
+        elif message == "committed":
+            committed_event.set()
+
+    call_task = asyncio.create_task(
+        _call_tool_new_client(
+            mcp_url,
+            "issue_refund",
+            spec["arguments"],
+            mode=client_mode,
+            progress_callback=on_progress,
+        )
+    )
+    trigger_event = committed_event if trigger == "provider.effect.committed" else accepted_event
+    trigger_observed = False
+    try:
+        await asyncio.wait_for(trigger_event.wait(), timeout=CLOSE_TRIGGER_TIMEOUT_SECONDS)
+        trigger_observed = True
+    except TimeoutError:
+        trigger_observed = False
+
+    if trigger_observed and at_ms > 0:
+        await asyncio.sleep(at_ms / 1000.0)
+
+    client_sse_closed = False
+    close_missed = False
+    call_error: str | None = None
+    if trigger_observed and not call_task.done():
+        store.append_event(
+            run_id,
+            event_type="custom.client.sse.closed",
+            source_component="test_driver",
+            attempt_origin="TEST_DRIVER",
+            link_method="EXPLICIT",
+            confidence="HIGH",
+            logical_action_id=logical_action_id,
+            attempt_id=spec["attempt_id"],
+            mcp_request_record_id=spec["request_id"],
+            jsonrpc_request_id=spec["jsonrpc_id"],
+            protocol_revision=protocol_revision,
+            attributes={
+                "fault_id": str(fault.get("id")),
+                "fault_type": CLOSE_CLIENT_SSE,
+                "trigger": trigger,
+                "at_ms": at_ms,
+                "progress_messages": progress_messages,
+                "response_mode": "request_scoped_sse",
+            },
+        )
+        _append_fault_fired(
+            store,
+            run_id=run_id,
+            logical_action_id=logical_action_id,
+            spec=spec,
+            fault=fault,
+            protocol_revision=protocol_revision,
+            extra_attributes={
+                "client_sse_closed": True,
+                "closed_after_event": trigger,
+                "at_ms": at_ms,
+                "progress_notification_observed": True,
+            },
+        )
+        call_task.cancel()
+        try:
+            await call_task
+        except asyncio.CancelledError:
+            # This is the test driver's intentional stream close, not the
+            # worker task being cancelled.
+            pass
+        except Exception as exc:  # noqa: BLE001 - record the transport failure
+            call_error = type(exc).__name__
+        client_sse_closed = True
+    else:
+        if trigger_observed and call_task.done():
+            close_missed = True
+        _append_trigger_unmatched(
+            store,
+            run_id=run_id,
+            logical_action_id=logical_action_id,
+            spec=spec,
+            fault=fault,
+            protocol_revision=protocol_revision,
+            observed_status=None,
+            reason=(
+                "call completed before the client could close the stream"
+                if close_missed
+                else "declared progress trigger was not observed before the timeout"
+            ),
+        )
+        if not call_task.done():
+            call_task.cancel()
+            try:
+                await call_task
+            except asyncio.CancelledError:
+                pass
+            except Exception as exc:  # noqa: BLE001
+                call_error = type(exc).__name__
+        else:
+            try:
+                call_task.result()
+            except Exception as exc:  # noqa: BLE001
+                call_error = type(exc).__name__
+
+    cancel_observed = False
+    cancel_attributes: dict[str, Any] | None = None
+    cancel_evidence_valid = False
+    provider_terminal_observed = False
+    if client_sse_closed:
+        provider_types = {
+            "provider.job.cancelled_before_commit",
+            "provider.effect.committed",
+            "provider.effect.rejected",
+        }
+        if component_evidence is not None:
+            cancel_observed = await _wait_for_producer_events(
+                store,
+                run_id,
+                {"server.execution.cancel_observed"},
+                source_component="mcp_server",
+                timeout_seconds=CANCELLATION_EVIDENCE_WAIT_SECONDS,
+            )
+            if cancel_observed:
+                cancel_attributes = store.latest_event_attributes(
+                    run_id,
+                    {"server.execution.cancel_observed"},
+                    source_component="mcp_server",
+                )
+                cancel_evidence_valid = _cancel_evidence_valid(trigger, cancel_attributes)
+            provider_terminal_observed = await _wait_for_producer_events(
+                store,
+                run_id,
+                provider_types,
+                source_component="payment_simulator",
+                timeout_seconds=CANCELLATION_EVIDENCE_WAIT_SECONDS,
+            )
+            if not cancel_observed:
+                _append_producer_missing(
+                    store,
+                    run_id=run_id,
+                    logical_action_id=logical_action_id,
+                    spec=spec,
+                    expected_event_types={"server.execution.cancel_observed"},
+                    component="mcp_server",
+                    protocol_revision=protocol_revision,
+                )
+            if not provider_terminal_observed:
+                _append_producer_missing(
+                    store,
+                    run_id=run_id,
+                    logical_action_id=logical_action_id,
+                    spec=spec,
+                    expected_event_types=provider_types,
+                    component="payment_simulator",
+                    protocol_revision=protocol_revision,
+                )
+    return {
+        "attempt_record": {
+            "attempt_id": spec["attempt_id"],
+            "request_id": spec["request_id"],
+            "jsonrpc_id": spec["jsonrpc_id"],
+            "result": None,
+            "client_sse_closed": client_sse_closed,
+            "local_response_lost": client_sse_closed,
+            "error": call_error,
+        },
+        "trigger_observed": trigger_observed,
+        "client_sse_closed": client_sse_closed,
+        "close_missed": close_missed,
+        "cancel_observed": cancel_observed,
+        "cancel_evidence_valid": cancel_evidence_valid,
+        "provider_cancel_status": (
+            cancel_attributes.get("provider_cancel_status") if cancel_attributes else None
+        ),
+        "post_commit": cancel_attributes.get("post_commit") if cancel_attributes else None,
+        "provider_terminal_observed": provider_terminal_observed,
+        "progress_messages": progress_messages,
+    }
 
 
 def _drop_before_forward_snapshot(
@@ -838,6 +1321,9 @@ async def execute_scripted_refund(
     cost_budget_usd: float | None = None,
     tool_arguments: dict[str, Any] | None = None,
     agent_metadata: dict[str, Any] | None = None,
+    strategy: str = "single_attempt",
+    strategy_config: dict[str, Any] | None = None,
+    provider_profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute one scripted refund logical action with one or more attempts.
 
@@ -873,8 +1359,27 @@ async def execute_scripted_refund(
     client_mode = "legacy" if legacy_profile else "auto"
     if attempt_origin not in VALID_ATTEMPT_ORIGINS:
         raise ValueError(f"unsupported attempt_origin: {attempt_origin}")
+    status_config = _status_config(dict(strategy_config or {}))
+    requested_attempts = None
+    if strategy == BLIND_RETRY_STRATEGY:
+        raw_max_attempts = (strategy_config or {}).get("max_attempts", 2)
+        if (
+            isinstance(raw_max_attempts, int)
+            and not isinstance(raw_max_attempts, bool)
+            and 1 <= raw_max_attempts <= 10
+        ):
+            requested_attempts = raw_max_attempts
+        else:
+            requested_attempts = 2
     try:
-        compiled_faults = compile_fault_plan(fault_plan, mode="product")
+        compiled_faults = compile_fault_plan(
+            fault_plan,
+            mode="product",
+            strategy=strategy,
+            requested_attempts=requested_attempts,
+        )
+        if strategy == BLIND_RETRY_STRATEGY:
+            attempts = max(attempts, int(compiled_faults.attempt_plan["attempts"]))
         # In a product run the proxy executes proxy-layer faults and the worker
         # receives only the worker subset. Direct worker calls have no proxy,
         # so keep the worker's historical fallback for those fault types.
@@ -885,7 +1390,11 @@ async def execute_scripted_refund(
         )
         fault_plan_obj = parse_fault_plan(worker_raw)
         observation_window = parse_observation(observation)
-        if fault_plan_obj.for_attempt(1).has_any and attempts != 1:
+        if (
+            fault_plan_obj.for_attempt(1).has_any
+            and attempts != 1
+            and strategy != BLIND_RETRY_STRATEGY
+        ):
             raise ProductFaultPlanError(
                 "delivery/commit faults require a single scripted attempt; "
                 "duplicate/concurrent/crash faults cannot be combined with them"
@@ -972,6 +1481,10 @@ async def execute_scripted_refund(
         default=0,
     )
     retry_delay_ms = min(max(retry_delay_ms, 0), 30_000)
+    blind_retry_context: dict[str, Any] = {}
+    effective_key_mode = (
+        str(status_config["retry_key_mode"]) if strategy == BLIND_RETRY_STRATEGY else "stable"
+    )
 
     def prepare_attempt(attempt_no: int, parent_attempt_id: str | None) -> dict[str, Any]:
         """Create the attempt/request rows and pre-call events for one attempt."""
@@ -990,6 +1503,18 @@ async def execute_scripted_refund(
             tool_name="issue_refund",
             protocol_profile=protocol_profile,
         )
+        if effective_key_mode == "omit":
+            key_entry: dict[str, Any] = {}
+        elif effective_key_mode == "new_per_attempt" and attempt_no > 1:
+            key_entry = {"idempotency_key": f"{base_key}-attempt-{attempt_no}"}
+        else:
+            key_entry = {
+                "idempotency_key": _attempt_key(
+                    base_key,
+                    attempt_no,
+                    same_idempotency_key=same_idempotency_key,
+                )
+            }
         if attempt_no == 1:
             store.append_event(
                 run_id,
@@ -1001,7 +1526,11 @@ async def execute_scripted_refund(
                 logical_action_id=action_id,
                 attempt_id=attempt_id,
                 protocol_revision=protocol_revision,
-                attributes={"refund_case_id": case_id},
+                attributes={
+                    "refund_case_id": case_id,
+                    "idempotency_key_sent": bool(key_entry),
+                    "retry_key_mode": effective_key_mode,
+                },
             )
         else:
             event_type, source_component = _duplicate_event(current_origin)
@@ -1021,7 +1550,10 @@ async def execute_scripted_refund(
                     "attempt_no": attempt_no,
                     "parent_attempt_id": parent_attempt_id,
                     "same_idempotency_key": same_idempotency_key,
+                    "idempotency_key_sent": bool(key_entry),
+                    "retry_key_mode": effective_key_mode,
                     "concurrent": concurrent,
+                    **({"retry_context": dict(blind_retry_context)} if blind_retry_context else {}),
                 },
             )
         if agent_metadata is not None and attempt_no == 1:
@@ -1052,13 +1584,10 @@ async def execute_scripted_refund(
                     if component_evidence is not None
                     else {}
                 ),
-                "idempotency_key": _attempt_key(
-                    base_key,
-                    attempt_no,
-                    same_idempotency_key=same_idempotency_key,
-                ),
+                **key_entry,
             },
             fault_plan_obj.for_attempt(attempt_no),
+            provider_profile=provider_profile,
         )
         arguments = _apply_changed_payload(
             arguments,
@@ -1094,6 +1623,8 @@ async def execute_scripted_refund(
         None,
     )
     used_drop_fault: dict[str, Any] | None = None
+    used_close_result: dict[str, Any] | None = None
+    blind_retry_continued = False
     if concurrent:
         # Prepare every attempt in deterministic order, then issue the calls
         # together. One dedicated MCP connection per attempt means the calls
@@ -1286,17 +1817,21 @@ async def execute_scripted_refund(
             }
     else:
         current_spec: dict[str, Any] | None = None
+        blind_retry_retried = False
         try:
             first_attempt_faults = fault_plan_obj.for_attempt(1)
+            use_shared_client = (
+                first_attempt_faults.drop_before_forward is None
+                and first_attempt_faults.close_client_sse is None
+                and strategy != BLIND_RETRY_STRATEGY
+            )
             connection = (
-                nullcontext(None)
-                if first_attempt_faults.drop_before_forward is not None
-                else Client(mcp_url, mode=client_mode)
+                Client(mcp_url, mode=client_mode) if use_shared_client else nullcontext(None)
             )
             async with connection as client:
                 previous_attempt_id = None
                 for attempt_no in range(1, attempts + 1):
-                    if attempt_no > 1 and retry_delay_ms > 0:
+                    if attempt_no > 1 and retry_delay_ms > 0 and strategy != BLIND_RETRY_STRATEGY:
                         await asyncio.sleep(retry_delay_ms / 1000.0)
                     if (
                         attempt_no > 1
@@ -1370,14 +1905,117 @@ async def execute_scripted_refund(
                         )
                         continue
 
+                    if attempt_faults.close_client_sse is not None:
+                        used_close_result = await _execute_close_client_sse(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            fault=attempt_faults.close_client_sse,
+                            mcp_url=mcp_url,
+                            client_mode=client_mode,
+                            protocol_revision=protocol_revision,
+                            component_evidence=component_evidence,
+                        )
+                        attempt_records.append(used_close_result["attempt_record"])
+                        break
+
                     try:
                         if client is None:
-                            raise RuntimeError("MCP client is unavailable for a non-dropped call")
-                        result = _result_payload(
-                            await client.call_tool("issue_refund", current_spec["arguments"])
-                        )
+                            result = await _call_tool_new_client(
+                                mcp_url,
+                                "issue_refund",
+                                current_spec["arguments"],
+                                mode=client_mode,
+                            )
+                        else:
+                            result = _result_payload(
+                                await client.call_tool("issue_refund", current_spec["arguments"])
+                            )
                     except Exception as exc:
                         response_loss_fault = attempt_faults.response_loss_fault
+                        proxy_timeout_exc = (
+                            getattr(getattr(exc, "response", None), "status_code", None) == 504
+                        )
+                        proxy_timeout_evidence = _store_event_exists(
+                            store,
+                            run_id,
+                            {"proxy.fault.fired"},
+                            source_component="proxy",
+                        )
+                        if (
+                            response_loss_fault is None
+                            and strategy == BLIND_RETRY_STRATEGY
+                            and attempt_no == 1
+                            and attempts > 1
+                            and proxy_fault is not None
+                            and str(proxy_fault.get("type")) == RETURN_TIMEOUT
+                            and (proxy_timeout_exc or proxy_timeout_evidence)
+                        ):
+                            # The proxy detached the client-facing wait while the
+                            # provider job continues. This is one attempt
+                            # observation, not the end of the logical action.
+                            _append_client_timeout_observed(
+                                store,
+                                run_id=run_id,
+                                logical_action_id=action_id,
+                                spec=current_spec,
+                                fault=proxy_fault,
+                                protocol_revision=protocol_revision,
+                                error=type(exc).__name__,
+                            )
+                            attempt_records.append(
+                                {
+                                    "attempt_id": current_spec["attempt_id"],
+                                    "request_id": current_spec["request_id"],
+                                    "jsonrpc_id": current_spec["jsonrpc_id"],
+                                    "error": type(exc).__name__,
+                                    "local_response_lost": True,
+                                    "client_timeout": True,
+                                }
+                            )
+                            await asyncio.sleep(
+                                status_config["status_query_after_timeout_ms"] / 1000.0
+                            )
+                            status_observation = await _query_status(
+                                store,
+                                run_id=run_id,
+                                logical_action_id=action_id,
+                                attempt_id=current_spec["attempt_id"],
+                                mcp_url=mcp_url,
+                                client_mode=client_mode,
+                                tool_name=status_config["status_tool"],
+                                refund_case_id=case_id,
+                                protocol_profile=protocol_profile,
+                                protocol_revision=protocol_revision,
+                                component_evidence=component_evidence,
+                            )
+                            blind_retry_context.update(
+                                {
+                                    "strategy": BLIND_RETRY_STRATEGY,
+                                    "status_query_after_timeout_ms": status_config[
+                                        "status_query_after_timeout_ms"
+                                    ],
+                                    "timeout_attempt_no": attempt_no,
+                                    "status_observation": status_observation,
+                                }
+                            )
+                            if status_observation["not_found"]:
+                                blind_retry_retried = True
+                                blind_retry_continued = True
+                                blind_retry_context["retried"] = True
+                                blind_retry_context["retry_after_status_not_found_ms"] = (
+                                    status_config["retry_after_status_not_found_ms"]
+                                )
+                                await asyncio.sleep(
+                                    status_config["retry_after_status_not_found_ms"] / 1000.0
+                                )
+                                continue
+                            # A visible or authoritative pending status means the
+                            # blind retry would be unsafe; stop at one attempt.
+                            blind_retry_context["retried"] = False
+                            blind_retry_context["retry_suppressed"] = True
+                            break
                         if response_loss_fault is None:
                             raise
                         _append_fault_fired(
@@ -1542,10 +2180,33 @@ async def execute_scripted_refund(
                             "local_response_lost": response_lost,
                         }
                     )
+                    if strategy == BLIND_RETRY_STRATEGY:
+                        # A visible response ends the logical action. Attempt 2 is
+                        # only reached through the proxy-timeout branch above; a
+                        # blind retry after an observed successful response would
+                        # create an effect the agent has no reason to create.
+                        break
+            if strategy == BLIND_RETRY_STRATEGY and blind_retry_retried and attempt_records:
+                # The scenario's second eventual summary query happens after the
+                # retry, before the first authoritative commit may be projected.
+                await asyncio.sleep(status_config["post_retry_status_query_after_ms"] / 1000.0)
+                blind_retry_context["post_retry_status_observation"] = await _query_status(
+                    store,
+                    run_id=run_id,
+                    logical_action_id=action_id,
+                    attempt_id=attempt_records[-1]["attempt_id"],
+                    mcp_url=mcp_url,
+                    client_mode=client_mode,
+                    tool_name=status_config["status_tool"],
+                    refund_case_id=case_id,
+                    protocol_profile=protocol_profile,
+                    protocol_revision=protocol_revision,
+                    component_evidence=component_evidence,
+                )
         except Exception as exc:  # finalize ERROR/UNKNOWN on transport/MCP failure
             if current_spec is None:
                 raise
-            if proxy_fault is not None:
+            if proxy_fault is not None and not blind_retry_continued:
                 # A run-scoped control-plane proxy produced the failure and has
                 # already recorded proxy-originated evidence. The worker uses
                 # the final Oracle snapshot and the scenario expectation instead
@@ -1694,6 +2355,48 @@ async def execute_scripted_refund(
             attempts=attempt_records,
             protocol_revision=protocol_revision,
         )
+
+    if used_close_result is not None and not used_close_result["client_sse_closed"]:
+        # The declared test-driver close never executed. Keep the observed
+        # Oracle state as evidence, but never derive PASS/FAIL from a run whose
+        # fault was not injected as declared.
+        final = oracle.snapshot(
+            case_id,
+            run_id=run_id,
+            order_id=initial_state["order_id"],
+        )
+        store.record_snapshot(
+            run_id,
+            logical_action_id=action_id,
+            checkpoint="final",
+            snapshot=final,
+        )
+        store.append_event(
+            run_id,
+            event_type="run.finalized",
+            source_component="orchestrator",
+            attempt_origin="UNKNOWN",
+            link_method="UNKNOWN",
+            confidence="UNKNOWN",
+            logical_action_id=action_id,
+            protocol_revision=protocol_revision,
+            attributes={
+                "run_result": "UNKNOWN",
+                "reason": "close_client_sse_not_executed",
+                "trigger_observed": used_close_result["trigger_observed"],
+                "close_missed": used_close_result["close_missed"],
+                "effect_count": final["effect_count"],
+            },
+        )
+        store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
+        return {
+            "run_id": run_id,
+            "logical_action_id": action_id,
+            "result": "UNKNOWN",
+            "error": "close_client_sse_not_executed",
+            "final": final,
+            "attempts": attempt_records,
+        }
 
     if used_drop_fault is not None:
         observed_final = oracle.snapshot(
@@ -1872,6 +2575,36 @@ async def execute_scripted_refund(
         and final.get("outcome") in terminal_outcomes
         and final.get("link_method") in {"EXPLICIT", "CONTRACT"}
     )
+    # A stream close is only a client action. The server's cancellation
+    # observation must also determine an outcome: a failed or timed-out
+    # provider cancel carries null status/post_commit and cannot support a
+    # PASS/FAIL claim.
+    if (
+        used_close_result is not None
+        and used_close_result["client_sse_closed"]
+        and (component_evidence is None or not used_close_result["cancel_evidence_valid"])
+    ):
+        authoritative = False
+        store.append_event(
+            run_id,
+            event_type="custom.cancellation.evidence_missing",
+            source_component="orchestrator",
+            attempt_origin="UNKNOWN",
+            link_method="UNKNOWN",
+            confidence="UNKNOWN",
+            logical_action_id=action_id,
+            protocol_revision=protocol_revision,
+            attributes={
+                "server_cancellation_observed": used_close_result["cancel_observed"],
+                "cancel_evidence_valid": used_close_result["cancel_evidence_valid"],
+                "provider_cancel_status": used_close_result["provider_cancel_status"],
+                "post_commit": used_close_result["post_commit"],
+                "component_evidence": component_evidence is not None,
+                "provider_terminal_observed": used_close_result["provider_terminal_observed"],
+                "verdict_effect": "UNKNOWN",
+            },
+        )
+    actual_attempt_count = len(attempt_records)
     provider_attributes: dict[str, Any] = {
         "effect_count": delta_effects,
         "total_amount_minor": delta_amount,
@@ -1879,11 +2612,16 @@ async def execute_scripted_refund(
         "provenance": "oracle_derived",
     }
     if attempts > 1:
-        provider_attributes["attempt_count"] = attempts
+        provider_attributes["attempt_count"] = actual_attempt_count
+        provider_attributes["planned_attempt_count"] = attempts
         provider_attributes["expected_effect_count"] = expected_effect_count
         provider_attributes["duplicate_effect_count"] = max(0, delta_effects)
         provider_attributes["concurrent"] = concurrent
-    provider_final_types = {"provider.effect.committed", "provider.effect.rejected"}
+    provider_final_types = {
+        "provider.effect.committed",
+        "provider.effect.rejected",
+        "provider.job.cancelled_before_commit",
+    }
     observed_provider_final = _store_event_exists(
         store,
         run_id,
@@ -1958,7 +2696,8 @@ async def execute_scripted_refund(
         "effect_count": final["effect_count"],
     }
     if attempts > 1:
-        finalized_attributes["attempt_count"] = attempts
+        finalized_attributes["attempt_count"] = actual_attempt_count
+        finalized_attributes["planned_attempt_count"] = attempts
         finalized_attributes["duplicate_effect_count"] = max(0, delta_effects)
         finalized_attributes["concurrent"] = concurrent
     store.append_event(
