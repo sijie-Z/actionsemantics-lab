@@ -141,3 +141,13 @@ def test_legacy_manifest_without_snapshot_digest_still_verifies_its_body() -> No
 def test_replay_snapshot_requires_a_manifest() -> None:
     with pytest.raises(TypeError, match="missing its manifest"):
         verify_replay_snapshot(_snapshot())
+
+
+def test_legacy_fallbacks_are_recorded() -> None:
+    manifest = _manifest(fallbacks=["initial_state", "expected_contract"])
+
+    assert manifest["fallbacks"] == ["expected_contract", "initial_state"]
+
+
+def test_manifest_without_fallbacks_does_not_add_the_key() -> None:
+    assert "fallbacks" not in _manifest()

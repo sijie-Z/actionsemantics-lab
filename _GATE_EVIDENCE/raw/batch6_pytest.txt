@@ -1,8 +1,8 @@
 ........................................................................ [ 22%]
 ........................................................................ [ 44%]
 ........................................................................ [ 66%]
-........................................................................ [ 89%]
-...................................                                      [100%]
+........................................................................ [ 88%]
+......................................                                   [100%]
 ============================== warnings summary ===============================
 services\payment_simulator\app.py:677
   D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\services\payment_simulator\app.py:677: DeprecationWarning: 
@@ -32,24 +32,5 @@ services\payment_simulator\app.py:690
           
     @app.on_event("shutdown")
 
-tests/integration/test_run_db_retention.py::test_retention_dry_run_and_drop
-  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-74
-  
-  Traceback (most recent call last):
-    File "D:\Programming\Python 3.12.8\Lib\threading.py", line 1075, in _bootstrap_inner
-      self.run()
-    File "D:\Programming\Python 3.12.8\Lib\threading.py", line 1433, in run
-      self.function(*self.args, **self.kwargs)
-    File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\services\payment_simulator\app.py", line 772, in _commit_effect
-      with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.venv\Lib\site-packages\psycopg\connection.py", line 126, in connect
-      raise last_ex.with_traceback(None)
-  psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 55432 failed: FATAL:  database "asl_run_bb6d8ec50ded49d3b50384b310760794" does not exist
-  
-  Enable tracemalloc to get traceback where the object was allocated.
-  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
-    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
-
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-323 passed, 5 warnings in 366.85s (0:06:06)
+326 passed, 4 warnings in 240.54s (0:04:00)

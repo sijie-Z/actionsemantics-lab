@@ -97,7 +97,7 @@ Scope: SDK pin, modern/legacy paths, request-scoped SSE cancellation, and a **no
 - [ ] Three-lane timeline shows Agent, MCP and Backend events.
 - [ ] Reliability report shows contract verdict and actual effect count.
 - [ ] Replay runs only in a fresh registered sandbox (ASL-0604, P0).
-- [ ] Replay restores the source configuration and records a canonical, SHA-256-verifiable replay manifest that also seals the replay snapshot body; scenario-content or LLM-configuration drift is rejected with 409.
+- [ ] Replay restores the source configuration, including initial state and expected contract, and records a canonical, SHA-256-verifiable replay manifest that also seals the replay snapshot body; scenario-content or LLM-configuration drift is rejected with 409.
 - [ ] HTML/JSON/JUnit artifacts export successfully (ASL-0704, P0).
 - [ ] `GET /runs` list exists and is used by the Run list view.
 - [ ] `UNKNOWN` is never rendered as PASS.

@@ -53,6 +53,7 @@ def build_replay_manifest(
     restored: list[str],
     overridden: list[str],
     snapshot: dict[str, Any],
+    fallbacks: list[str] | None = None,
 ) -> dict[str, Any]:
     """Build the replay manifest and attach its digests.
 
@@ -83,6 +84,8 @@ def build_replay_manifest(
         "overridden": sorted(set(overridden)),
         "snapshot_sha256": sha256_hex(_snapshot_body(snapshot)),
     }
+    if fallbacks:
+        manifest["fallbacks"] = sorted(set(fallbacks))
     manifest["manifest_sha256"] = sha256_hex(manifest)
     return manifest
 

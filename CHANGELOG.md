@@ -10,6 +10,11 @@
   isolation metadata is appended after manifest creation, the snapshot is
   resealed before it is persisted. Legacy v1 manifests remain verifiable at the
   manifest level; their sibling fields were not sealed.
+- Run creation now stores `initial_state` and `expected_contract` in
+  `config_snapshot`; replay restores both from the source snapshot instead of
+  the current scenario document. Legacy snapshots without the fields fall back
+  to the scenario (guarded by `scenario_hash`) and record the fallback in the
+  manifest; malformed values return 409.
 - `ASL_LLM_BASE_URL` now rejects embedded credentials, query strings and
   fragments; a path prefix remains allowed. This keeps URL credentials out of
   `config_snapshot`, `GET /runs/{id}` and the replay manifest.

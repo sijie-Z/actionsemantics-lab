@@ -1112,11 +1112,8 @@ def build_app(
                 raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
         elif adapter != "scripted":
             raise HTTPException(422, f"unsupported agent adapter: {adapter}")
-        expected = int(
-            (scenario_doc.get("expected_contract") or {}).get(
-                "expected_effect_count_for_this_arm", 1
-            )
-        )
+        expected_contract = dict(scenario_doc.get("expected_contract") or {})
+        expected = int(expected_contract.get("expected_effect_count_for_this_arm", 1))
         attempt_plan = compiled_faults.attempt_plan
         observation = dict(scenario_doc.get("observation") or {})
         proxy_faults = [dict(item.raw) for item in compiled_faults.proxy_items]
@@ -1147,6 +1144,8 @@ def build_app(
                 ],
             },
             "observation": observation,
+            "initial_state": dict(scenario_doc["initial_state"]),
+            "expected_contract": expected_contract,
         }
         model_provider: str | None = None
         model_name: str | None = None
@@ -1574,6 +1573,11 @@ def build_app(
             for key in ("agent_profile", "provider_profile", "observation", "attempt_plan")
         ) or not isinstance(source_snapshot.get("fault_plan"), list):
             raise HTTPException(409, "source run snapshot has invalid field types")
+        for optional_field in ("initial_state", "expected_contract"):
+            if optional_field in source_snapshot and not isinstance(
+                source_snapshot[optional_field], dict
+            ):
+                raise HTTPException(409, "source run snapshot has invalid field types")
         if str(source_snapshot["scenario_hash"]) != str(scenario["content_hash"]):
             raise HTTPException(
                 409,
@@ -1703,7 +1707,19 @@ def build_app(
             replay_model_parameters = dict(source_llm.get("parameters") or {})
             if replay_cost_budget is not None:
                 replay_model_parameters["cost_budget_usd"] = str(replay_cost_budget)
-        initial_state = scenario_doc["initial_state"]
+        fallbacks: list[str] = []
+        source_initial_state = source_snapshot.get("initial_state")
+        if isinstance(source_initial_state, dict) and source_initial_state:
+            initial_state = dict(source_initial_state)
+        else:
+            initial_state = dict(scenario_doc["initial_state"])
+            fallbacks.append("initial_state")
+        source_expected_contract = source_snapshot.get("expected_contract")
+        if isinstance(source_expected_contract, dict):
+            expected_contract = dict(source_expected_contract)
+        else:
+            expected_contract = dict(scenario_doc.get("expected_contract") or {})
+            fallbacks.append("expected_contract")
         sandbox_suffix = uuid.uuid4().hex[:12]
         try:
             if profile_enabled():
@@ -1712,11 +1728,7 @@ def build_app(
                 fresh_state = provision_sandbox(initial_state, sandbox_suffix)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(409, f"sandbox provisioning unavailable: {exc}") from exc
-        expected = int(
-            (scenario_doc.get("expected_contract") or {}).get(
-                "expected_effect_count_for_this_arm", 1
-            )
-        )
+        expected = int(expected_contract.get("expected_effect_count_for_this_arm", 1))
         source_component_required = bool(source_snapshot["component_evidence_required"])
         component_required = (
             env_flag("ASL_COMPONENT_EVIDENCE")
@@ -1742,6 +1754,8 @@ def build_app(
             "component_evidence_required": component_required,
             "fault_compiler": fault_compiler_view,
             "observation": observation,
+            "initial_state": initial_state,
+            "expected_contract": expected_contract,
         }
         if replay_llm is not None:
             replay_snapshot["llm"] = {
@@ -1766,6 +1780,9 @@ def build_app(
             "strategy",
             "strategy_config",
         ]
+        for field in ("initial_state", "expected_contract"):
+            if field not in fallbacks:
+                restored.append(field)
         overridden: list[str] = []
         if isinstance(source_compiler, dict):
             restored.append("fault_compiler")
@@ -1806,12 +1823,15 @@ def build_app(
                 "attempt_plan": attempt_plan,
                 "fault_plan": fault_plan,
                 "observation": observation,
+                "initial_state": initial_state,
+                "expected_contract": expected_contract,
                 "component_evidence_required": component_required,
                 "fault_compiler": fault_compiler_view,
                 "llm": replay_snapshot.get("llm"),
             },
             restored=restored,
             overridden=overridden,
+            fallbacks=fallbacks,
             snapshot=replay_snapshot,
         )
         replay_snapshot["replay_manifest"] = replay_manifest

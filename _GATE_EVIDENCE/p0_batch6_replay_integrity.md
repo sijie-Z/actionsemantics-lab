@@ -1,4 +1,4 @@
-# P0 Batch 6 — replay snapshot sealing, base URL and seed bounds
+# P0 Batch 6 — replay snapshot sealing, self-containment, base URL and seed bounds
 
 Date: 2026-12-06. Branch: `feat/p0-batch6-replay-integrity`.
 These are executor results from this checkout; no independent supervisor re-run
@@ -26,7 +26,21 @@ including `snapshot_sha256`.
   snapshot. Normal (non-replay) source snapshots are not themselves sealed; a
   future replay trusts the source snapshot and records its hash.
 
-## 2. LLM base URL credentials are rejected
+## 2. Replay now restores initial state and expected contract from the snapshot
+
+Run creation writes `initial_state` and `expected_contract` into
+`config_snapshot`. Replay reads both from the source snapshot and carries them
+into the replay snapshot and manifest.
+
+- New-style source snapshots: both fields are restored; the manifest lists
+  `initial_state` and `expected_contract` in `restored`.
+- Legacy source snapshots that predate the fields: replay falls back to the
+  current scenario document (still guarded by the strict `scenario_hash`
+  equality) and records the fallback in a new `fallbacks` manifest field.
+- A malformed `initial_state` or `expected_contract` in the snapshot returns
+  409 `source run snapshot has invalid field types`.
+
+## 3. LLM base URL credentials are rejected
 
 `services/agent/llm.py` now rejects an `ASL_LLM_BASE_URL` that contains
 userinfo (`https://user:pass@host`), a query string or a fragment. A path is
@@ -35,7 +49,7 @@ the URL from being stored in `config_snapshot`, exposed by `GET /runs/{id}`, or
 copied into the replay manifest. Validation returns
 `llm_config_invalid_base_url`.
 
-## 3. Scenario and replay seeds are bounded to the JCS safe integer domain
+## 4. Scenario and replay seeds are bounded to the JCS safe integer domain
 
 The scenario content hash uses RFC 8785 canonical JSON. That serializer rejects
 integers outside the IEEE-754 safe range: creating a scenario with
@@ -51,7 +65,7 @@ upper bound is therefore `2**53 - 1`, not the BIGINT column maximum.
 - `docs/04_api/openapi.yaml` and `docs/04_api/scenario.schema.json` record the
   same maximum.
 
-## 4. Tamper integration tests
+## 5. Tamper and self-containment integration tests
 
 `tests/integration/test_run_executor_faults.py` now covers:
 
@@ -60,7 +74,10 @@ upper bound is therefore `2**53 - 1`, not the BIGINT column maximum.
 - a source seed at the JCS maximum: default `modified_seed` returns 422, while
   an explicit seed is accepted;
 - replay snapshots are sealed on the normal (no isolation) path and verify
-  through `verify_replay_snapshot`.
+  through `verify_replay_snapshot`;
+- a new-style source snapshot restores `initial_state`/`expected_contract` from
+  `config_snapshot`; a legacy snapshot falls back to the scenario and records
+  `fallbacks`; a snapshot-carried `initial_state` wins over the scenario.
 
 `tests/unit/test_replay_manifest.py` covers sealing, sibling tamper detection,
 resealing after appended metadata, and the legacy v1 acceptance path.
@@ -68,9 +85,9 @@ resealing after appended metadata, and the legacy v1 acceptance path.
 ## Verification
 
 ```text
-pytest -q → 323 passed in 366.85s (5 warnings)
-focused unit files → 42 passed
-replay integration subset → 9 passed
+pytest -q → 326 passed in 240.54s (4 warnings)
+focused unit files → 44 passed
+replay integration subset → 10 passed
 ruff check . → All checks passed
 ruff format --check . → 186 files already formatted
 mypy services tests packages → Success: no issues found in 103 source files
@@ -78,24 +95,26 @@ secret_scan.py → 415 tracked files, no high-confidence patterns
 supply_chain.py --check → snapshot is current
 docker compose -f infra/compose.dev.yml config --quiet → exit 0
 validate_specs.py → ALL STATIC SPECIFICATION CHECKS PASSED
-validate_specs.py --check-manifest → ALL STATIC SPECIFICATION CHECKS PASSED (423 files)
+validate_specs.py --check-manifest → ALL STATIC SPECIFICATION CHECKS PASSED (424 files)
 ```
 
-The 5th warning is a pre-existing `PytestUnhandledThreadExceptionWarning` from
-`test_run_db_retention.py`: the payment simulator's durable-commit timer for a
-run database that the retention test has just dropped logs
-`database "asl_run_…" does not exist`. It does not fail the test and is a test
-teardown race, not a Batch 6 regression.
+An earlier full run also surfaced a pre-existing
+`PytestUnhandledThreadExceptionWarning` from `test_run_db_retention.py`: the
+payment simulator's durable-commit timer for a run database that the retention
+test had just dropped logged `database "asl_run_…" does not exist`. The test
+still passed; the final run above has only the four FastAPI deprecation
+warnings.
 
 ## Honest limits / still open
 
 - LLM replay still requires `LLMConfig.from_env()` to match the source model,
   base URL, pricing, timeout and token limit; the source snapshot alone is not
   sufficient (Q5).
-- `initial_state` and `expected_contract` are still read from the current
-  scenario document; the `scenario_hash` check keeps them faithful while the
-  scenario exists, but replay is not fully self-contained and a deleted
-  scenario returns 404 (Q6).
+- Legacy source snapshots that lack `initial_state`/`expected_contract` still
+  fall back to the current scenario document; the strict `scenario_hash` check
+  keeps that faithful, and the manifest records the fallback. Source runs are
+  still foreign-keyed to their scenario, so replay of a deleted scenario is not
+  supported.
 - Replay-of-replay chaining and cross-`environment_profile` `target_override`
   semantics are not defined or tested (Q9/Q10).
 - Normal run snapshots are not sealed; only replay snapshots carry the v2
