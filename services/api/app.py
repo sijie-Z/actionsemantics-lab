@@ -6,12 +6,14 @@ import asyncio
 import hmac
 import json
 import logging
+import math
 import os
 import secrets
 import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -34,6 +36,11 @@ from services.agent.llm import (
     LLMConfigError,
 )
 from services.api.export import render_pytest
+from services.api.replay_manifest import (
+    build_replay_manifest,
+    sha256_hex,
+    verify_replay_manifest,
+)
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
 from services.faults.compiler import (
@@ -182,8 +189,11 @@ def _register_payment_evidence_channel(
     base_url = os.environ.get("PAYMENT_SIM_BASE_URL", "").rstrip("/")
     if not base_url:
         raise RuntimeError("PAYMENT_SIM_BASE_URL is required for component evidence")
+    internal_auth = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
+    if not internal_auth:
+        raise RuntimeError("ASL_PAYMENT_INTERNAL_TOKEN is required for component evidence")
     with httpx2.Client(timeout=5.0) as client:
-        headers = {}
+        headers = {"Authorization": f"Bearer {internal_auth}"}
         internal_token = os.environ.get("ASL_PAYMENT_EVIDENCE_TOKEN", "").strip()
         if internal_token:
             headers["x-asl-internal-token"] = internal_token
@@ -268,6 +278,39 @@ class ReplayCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     replay_mode: Literal["same_seed", "modified_seed"] = "same_seed"
     target_override: uuid.UUID | None = None
+    seed: int | None = Field(default=None, ge=0, le=2**63 - 1)
+
+
+def _verify_llm_restore(source_llm: dict[str, Any], config: LLMConfig) -> None:
+    """Fail closed when an LLM replay cannot reproduce the source configuration."""
+    if str(source_llm.get("provider")) != MODEL_PROVIDER:
+        raise ValueError("LLM provider changed since the source run")
+    if str(source_llm.get("model")) != config.model:
+        raise ValueError("ASL_LLM_MODEL must match the source run model")
+    if str(source_llm.get("prompt_version")) != PROMPT_VERSION:
+        raise ValueError("prompt version changed since the source run")
+    if str(source_llm.get("tool_schema_sha256")) != TOOL_SCHEMA_SHA256:
+        raise ValueError("tool schema changed since the source run")
+    if str(source_llm.get("base_url")) != config.base_url:
+        raise ValueError("LLM base URL is missing from the source run or has changed")
+    source_params = source_llm.get("parameters")
+    if not isinstance(source_params, dict):
+        raise TypeError("source LLM parameters are missing")
+    current_params: dict[str, Any] = {
+        "max_tokens": config.max_tokens,
+        "timeout_seconds": config.timeout_seconds,
+        "input_usd_per_mtok": config.input_usd_per_mtok,
+        "output_usd_per_mtok": config.output_usd_per_mtok,
+    }
+    for key, current in current_params.items():
+        if key not in source_params:
+            raise ValueError(f"source LLM parameter {key} is missing")
+        try:
+            matches = Decimal(str(source_params[key])) == Decimal(str(current))
+        except ArithmeticError as exc:
+            raise ValueError(f"source LLM parameter {key} is invalid") from exc
+        if not matches:
+            raise ValueError(f"LLM parameter {key} changed since the source run")
 
 
 def _scenario_validator() -> Draft202012Validator:
@@ -450,6 +493,62 @@ def build_app(
     )
     run_proxies: dict[str, dict[str, Any]] = {}
     proxy_store = RunStore()
+
+    def _install_run_proxy(
+        *,
+        run_id: str,
+        target_endpoint: str,
+        proxy_fault: dict[str, Any],
+        protocol_profile: str,
+        request: Request,
+    ) -> str:
+        """Install the run-scoped in-process proxy and return its internal MCP URL."""
+        fault = dict(proxy_fault)
+        params = dict(fault.get("params") or {})
+        params.setdefault("method", "tools/call")
+        fault["params"] = params
+
+        def proxy_event_sink(event: dict[str, Any], *, run_id: str = run_id) -> None:
+            try:
+                attributes = dict(event.get("attributes") or {})
+                proxy_store.append_event(
+                    run_id,
+                    event_type=str(event["event_type"]),
+                    source_component="proxy",
+                    attempt_origin="PROXY_FAULT",
+                    link_method="UNKNOWN",
+                    confidence="HIGH",
+                    protocol_revision=protocol_profile,
+                    attributes=attributes,
+                )
+                if str(event["event_type"]) == "proxy.fault.fired":
+                    fault_id = str(attributes.get("fault_id") or "")
+                    if fault_id:
+                        proxy_store.complete_fault_execution(
+                            run_id,
+                            fault_id,
+                            outcome=attributes,
+                        )
+            except Exception:
+                logger.exception("failed to persist proxy event for run %s", run_id)
+
+        proxy_app = build_proxy_app(
+            target_endpoint,
+            fault=fault,
+            protocol_profile=protocol_profile,
+            event_sink=proxy_event_sink,
+        )
+        proxy_secret = secrets.token_urlsafe(32)
+        run_proxies[run_id] = {
+            "app": proxy_app,
+            "secret": proxy_secret,
+            "fault_id": str(fault.get("id")),
+            "fault_type": str(fault.get("type")),
+        }
+        internal_base = (os.environ.get("ASL_INTERNAL_BASE_URL") or str(request.base_url)).rstrip(
+            "/"
+        )
+        return f"{internal_base}/internal/run-proxy/{run_id}/mcp?asl_proxy_token={proxy_secret}"
 
     @app.middleware("http")
     async def _limit_body(request: Request, call_next: Callable[[Request], Any]) -> Response:
@@ -1060,6 +1159,7 @@ def build_app(
             config_snapshot["llm"] = {
                 "provider": MODEL_PROVIDER,
                 "model": llm_config.model,
+                "base_url": llm_config.base_url,
                 "prompt_version": PROMPT_VERSION,
                 "tool_schema_sha256": TOOL_SCHEMA_SHA256,
                 "cost_budget_usd": str(llm_config.cost_budget_usd),
@@ -1088,54 +1188,12 @@ def build_app(
                 logger.exception("failed to schedule fault executions for run %s", run["run_id"])
         mcp_url = target["endpoint"]
         if proxy_faults:
-            proxy_fault = dict(proxy_faults[0])
-            proxy_params = dict(proxy_fault.get("params") or {})
-            proxy_params.setdefault("method", "tools/call")
-            proxy_fault["params"] = proxy_params
-
-            def proxy_event_sink(event: dict[str, Any], *, run_id=run["run_id"]) -> None:
-                try:
-                    attributes = dict(event.get("attributes") or {})
-                    proxy_store.append_event(
-                        run_id,
-                        event_type=str(event["event_type"]),
-                        source_component="proxy",
-                        attempt_origin="PROXY_FAULT",
-                        link_method="UNKNOWN",
-                        confidence="HIGH",
-                        protocol_revision=scenario["protocol_profile"],
-                        attributes=attributes,
-                    )
-                    if str(event["event_type"]) == "proxy.fault.fired":
-                        fault_id = str(attributes.get("fault_id") or "")
-                        if fault_id:
-                            proxy_store.complete_fault_execution(
-                                run_id,
-                                fault_id,
-                                outcome=attributes,
-                            )
-                except Exception:
-                    logger.exception("failed to persist proxy event for run %s", run_id)
-
-            proxy_app = build_proxy_app(
-                target["endpoint"],
-                fault=proxy_fault,
+            mcp_url = _install_run_proxy(
+                run_id=run["run_id"],
+                target_endpoint=target["endpoint"],
+                proxy_fault=proxy_faults[0],
                 protocol_profile=scenario["protocol_profile"],
-                event_sink=proxy_event_sink,
-            )
-            proxy_secret = secrets.token_urlsafe(32)
-            run_proxies[run["run_id"]] = {
-                "app": proxy_app,
-                "secret": proxy_secret,
-                "fault_id": str(proxy_fault.get("id")),
-                "fault_type": str(proxy_fault.get("type")),
-            }
-            internal_base = (
-                os.environ.get("ASL_INTERNAL_BASE_URL") or str(request.base_url)
-            ).rstrip("/")
-            mcp_url = (
-                f"{internal_base}/internal/run-proxy/{run['run_id']}/mcp"
-                f"?asl_proxy_token={proxy_secret}"
+                request=request,
             )
         if run_database_name(run["run_id"]) is not None:
             try:
@@ -1161,6 +1219,7 @@ def build_app(
                 repo.update_run_config_snapshot(run["run_id"], config_snapshot)
             except Exception as exc:
                 logger.exception("failed to create run database for %s", run["run_id"])
+                run_proxies.pop(run["run_id"], None)
                 RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
                 raise HTTPException(503, "run database isolation is unavailable") from exc
         component_evidence: dict[str, str] | None = None
@@ -1179,6 +1238,7 @@ def build_app(
                 )
             except Exception as exc:
                 logger.exception("failed to establish component evidence for %s", run["run_id"])
+                run_proxies.pop(run["run_id"], None)
                 RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
                 raise HTTPException(503, "component evidence channel is unavailable") from exc
             component_evidence = {
@@ -1360,6 +1420,12 @@ def build_app(
         run = repo.get_run(run_id)
         if run is None:
             raise HTTPException(404, "run not found")
+        snapshot = run.get("config_snapshot")
+        if isinstance(snapshot, dict) and isinstance(snapshot.get("replay_manifest"), dict):
+            try:
+                verify_replay_manifest(snapshot["replay_manifest"])
+            except ValueError as exc:
+                raise HTTPException(500, "replay manifest integrity check failed") from exc
         return run
 
     @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
@@ -1478,17 +1544,75 @@ def build_app(
             raise HTTPException(404, "scenario not found")
         if run["state"] not in {"COMPLETED", "FAILED", "ERROR", "CANCELLED", "UNKNOWN"}:
             raise HTTPException(409, "only a terminal run can be replayed")
-        target_id = str(body.target_override) if body.target_override else scenario["target_id"]
+        source_snapshot = run.get("config_snapshot")
+        if not isinstance(source_snapshot, dict) or not source_snapshot.get("scenario_hash"):
+            raise HTTPException(409, "source run has no replayable configuration snapshot")
+        required_keys = {
+            "target_ref",
+            "protocol_profile",
+            "max_duration_seconds",
+            "adapter",
+            "agent_profile",
+            "fault_plan",
+            "observation",
+            "provider_profile",
+            "attempt_plan",
+            "component_evidence_required",
+        }
+        missing = sorted(required_keys - set(source_snapshot))
+        if missing:
+            raise HTTPException(
+                409,
+                "source run snapshot is incomplete: " + ", ".join(missing),
+            )
+        if not all(
+            isinstance(source_snapshot.get(key), dict)
+            for key in ("agent_profile", "provider_profile", "observation", "attempt_plan")
+        ) or not isinstance(source_snapshot.get("fault_plan"), list):
+            raise HTTPException(409, "source run snapshot has invalid field types")
+        if str(source_snapshot["scenario_hash"]) != str(scenario["content_hash"]):
+            raise HTTPException(
+                409,
+                "scenario content changed since the source run; replay would not be faithful",
+            )
+        if str(source_snapshot["protocol_profile"]) != str(scenario["protocol_profile"]):
+            raise HTTPException(
+                409,
+                "protocol profile changed since the source run; replay would not be faithful",
+            )
+        source_seed = int(run["seed"])
+        if body.replay_mode == "same_seed":
+            if body.seed is not None:
+                raise HTTPException(422, "seed is only allowed with modified_seed")
+            effective_seed = source_seed
+        else:
+            effective_seed = body.seed if body.seed is not None else source_seed + 1
+        if effective_seed > 2**63 - 1:
+            raise HTTPException(422, "seed is out of range")
+
+        source_target_id = str(source_snapshot["target_ref"])
+        try:
+            uuid.UUID(source_target_id)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(409, "source run has an invalid target_ref") from exc
+        target_id = str(body.target_override) if body.target_override else source_target_id
         target = repo.get_target(target_id)
         if target is None or target["environment_profile"] not in {"local", "docker_compose"}:
             raise HTTPException(403, "replay target is not a registered local sandbox")
         _validate_target(target["endpoint"], target["environment_profile"])
         scenario_doc = scenario["scenario"]
-        fault_plan = list(scenario_doc.get("fault_plan") or [])
-        replay_agent = dict(scenario_doc.get("agent_profile") or {})
+        fault_plan = list(source_snapshot["fault_plan"])
+        replay_agent = dict(source_snapshot["agent_profile"])
         replay_strategy, replay_strategy_config, replay_requested_attempts = _agent_strategy(
             replay_agent
         )
+        if replay_strategy != source_snapshot.get("strategy") or replay_strategy_config != (
+            source_snapshot.get("strategy_config") or {}
+        ):
+            raise HTTPException(
+                409,
+                "agent strategy changed since the source run; replay would not be faithful",
+            )
         try:
             compiled_faults = compile_fault_plan(
                 fault_plan,
@@ -1499,6 +1623,74 @@ def build_app(
         except FaultCompileError as exc:
             raise HTTPException(422, str(exc)) from exc
         _validate_close_protocol(compiled_faults, str(scenario["protocol_profile"]))
+        attempt_plan = compiled_faults.attempt_plan
+        if sha256_hex(attempt_plan) != sha256_hex(source_snapshot["attempt_plan"]):
+            raise HTTPException(
+                409,
+                "fault plan no longer compiles to the source attempt plan",
+            )
+        fault_compiler_view = {
+            "version": 1,
+            "executable": compiled_faults.executable,
+            "attempts": attempt_plan["attempts"],
+            "routes": [
+                {"id": item.id, "type": item.type, "route": item.route}
+                for item in compiled_faults.items
+            ],
+        }
+        source_compiler = source_snapshot.get("fault_compiler")
+        if isinstance(source_compiler, dict) and sha256_hex(fault_compiler_view) != sha256_hex(
+            source_compiler
+        ):
+            raise HTTPException(
+                409,
+                "fault compiler routing changed since the source run",
+            )
+        try:
+            max_duration_seconds = int(source_snapshot["max_duration_seconds"])
+        except (OverflowError, TypeError, ValueError) as exc:
+            raise HTTPException(409, "source run has an invalid max_duration_seconds") from exc
+        if not 1 <= max_duration_seconds <= 1800:
+            raise HTTPException(409, "source run has an invalid max_duration_seconds")
+        observation = dict(source_snapshot["observation"])
+        replay_provider_profile = dict(source_snapshot["provider_profile"])
+        replay_adapter = str(source_snapshot["adapter"])
+        replay_llm: LLMConfig | None = None
+        source_llm = source_snapshot.get("llm")
+        source_cost_budget = source_snapshot.get("cost_budget_usd")
+        if replay_adapter == "llm":
+            if not isinstance(source_llm, dict):
+                raise HTTPException(409, "source LLM run has no LLM configuration to restore")
+            try:
+                replay_llm = LLMConfig.from_env()
+            except LLMConfigError as exc:
+                raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
+            try:
+                _verify_llm_restore(source_llm, replay_llm)
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(409, str(exc)) from exc
+            if source_cost_budget is None:
+                source_cost_budget = source_llm.get("cost_budget_usd")
+            if source_cost_budget is None:
+                raise HTTPException(409, "source LLM run has no cost budget to restore")
+        elif replay_adapter != "scripted":
+            raise HTTPException(422, f"unsupported agent adapter: {replay_adapter}")
+        if source_cost_budget is not None:
+            try:
+                replay_cost_budget = float(source_cost_budget)
+            except (OverflowError, TypeError, ValueError) as exc:
+                raise HTTPException(409, "source run has an invalid cost_budget_usd") from exc
+            if replay_adapter == "llm" and (
+                not math.isfinite(replay_cost_budget) or replay_cost_budget <= 0
+            ):
+                raise HTTPException(409, "source run has an invalid cost_budget_usd")
+        else:
+            replay_cost_budget = None
+        replay_model_parameters: dict[str, Any] | None = None
+        if replay_llm is not None and isinstance(source_llm, dict):
+            replay_model_parameters = dict(source_llm.get("parameters") or {})
+            if replay_cost_budget is not None:
+                replay_model_parameters["cost_budget_usd"] = str(replay_cost_budget)
         initial_state = scenario_doc["initial_state"]
         sandbox_suffix = uuid.uuid4().hex[:12]
         try:
@@ -1513,23 +1705,18 @@ def build_app(
                 "expected_effect_count_for_this_arm", 1
             )
         )
-        attempt_plan = compiled_faults.attempt_plan
-        observation = dict(scenario_doc.get("observation") or {})
-        replay_provider_profile = dict(scenario_doc.get("provider_profile") or {})
-        replay_adapter = str(replay_agent.get("adapter", "scripted"))
-        replay_llm: LLMConfig | None = None
-        if replay_adapter == "llm":
-            try:
-                replay_llm = LLMConfig.from_env()
-            except LLMConfigError as exc:
-                raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
-        elif replay_adapter != "scripted":
-            raise HTTPException(422, f"unsupported agent adapter: {replay_adapter}")
-        replay_model_parameters = replay_llm.parameters() if replay_llm is not None else None
+        source_component_required = bool(source_snapshot["component_evidence_required"])
+        component_required = (
+            env_flag("ASL_COMPONENT_EVIDENCE")
+            or source_component_required
+            or _plan_requires_component_evidence(compiled_faults)
+        )
         replay_snapshot: dict[str, Any] = {
             "scenario_hash": scenario["content_hash"],
             "target_ref": target_id,
             "protocol_profile": scenario["protocol_profile"],
+            "max_duration_seconds": max_duration_seconds,
+            "cost_budget_usd": replay_cost_budget,
             "replay_of_run_id": run_id,
             "replay_mode": body.replay_mode,
             "sandbox": fresh_state,
@@ -1540,36 +1727,87 @@ def build_app(
             "provider_profile": replay_provider_profile,
             "attempt_plan": attempt_plan,
             "fault_plan": fault_plan,
-            "component_evidence_required": (
-                env_flag("ASL_COMPONENT_EVIDENCE")
-                or _plan_requires_component_evidence(compiled_faults)
-            ),
-            "fault_compiler": {
-                "version": 1,
-                "executable": compiled_faults.executable,
-                "attempts": attempt_plan["attempts"],
-                "routes": [
-                    {"id": item.id, "type": item.type, "route": item.route}
-                    for item in compiled_faults.items
-                ],
-            },
+            "component_evidence_required": component_required,
+            "fault_compiler": fault_compiler_view,
             "observation": observation,
         }
         if replay_llm is not None:
             replay_snapshot["llm"] = {
                 "provider": MODEL_PROVIDER,
                 "model": replay_llm.model,
+                "base_url": replay_llm.base_url,
                 "prompt_version": PROMPT_VERSION,
                 "tool_schema_sha256": TOOL_SCHEMA_SHA256,
-                "cost_budget_usd": str(replay_llm.cost_budget_usd),
+                "cost_budget_usd": str(replay_cost_budget),
                 "parameters": replay_model_parameters,
             }
+        restored = [
+            "adapter",
+            "agent_profile",
+            "attempt_plan",
+            "cost_budget_usd",
+            "fault_plan",
+            "max_duration_seconds",
+            "observation",
+            "protocol_profile",
+            "provider_profile",
+            "strategy",
+            "strategy_config",
+        ]
+        overridden: list[str] = []
+        if isinstance(source_compiler, dict):
+            restored.append("fault_compiler")
+        if component_required == source_component_required:
+            restored.append("component_evidence_required")
+        else:
+            overridden.append("component_evidence_required")
+        if replay_llm is not None:
+            restored.append("llm")
+        if body.replay_mode == "same_seed":
+            restored.append("seed")
+        else:
+            overridden.append("seed")
+        if body.target_override is not None:
+            overridden.append("target_ref")
+        else:
+            restored.append("target_ref")
+        replay_manifest = build_replay_manifest(
+            source_run_id=run_id,
+            source_scenario_id=str(run["scenario_id"]),
+            source_seed=source_seed,
+            source_snapshot=source_snapshot,
+            replay_mode=body.replay_mode,
+            seed=effective_seed,
+            resolved={
+                "scenario_hash": scenario["content_hash"],
+                "target_ref": target_id,
+                "protocol_profile": scenario["protocol_profile"],
+                "max_duration_seconds": max_duration_seconds,
+                "cost_budget_usd": (
+                    str(replay_cost_budget) if replay_cost_budget is not None else None
+                ),
+                "adapter": replay_adapter,
+                "agent_profile": replay_agent,
+                "strategy": replay_strategy,
+                "strategy_config": replay_strategy_config,
+                "provider_profile": replay_provider_profile,
+                "attempt_plan": attempt_plan,
+                "fault_plan": fault_plan,
+                "observation": observation,
+                "component_evidence_required": component_required,
+                "fault_compiler": fault_compiler_view,
+                "llm": replay_snapshot.get("llm"),
+            },
+            restored=restored,
+            overridden=overridden,
+        )
+        replay_snapshot["replay_manifest"] = replay_manifest
         replay = repo.create_run(
             project_id=scenario["project_id"],
             scenario_id=scenario["id"],
             protocol_profile=scenario["protocol_profile"],
             agent_adapter=replay_adapter,
-            seed=scenario["seed"],
+            seed=effective_seed,
             config_snapshot=replay_snapshot,
             model_provider=MODEL_PROVIDER if replay_llm is not None else None,
             model_name=replay_llm.model if replay_llm is not None else None,
@@ -1585,19 +1823,30 @@ def build_app(
                 proxy_store.schedule_fault_executions(
                     replay["run_id"],
                     compiled_faults.ledger_rows(),
-                    seed=scenario["seed"],
+                    seed=effective_seed,
                 )
             except Exception:
                 logger.exception(
                     "failed to schedule fault executions for replay run %s",
                     replay["run_id"],
                 )
+        proxy_faults = [dict(item.raw) for item in compiled_faults.proxy_items]
+        mcp_url = target["endpoint"]
+        if proxy_faults:
+            mcp_url = _install_run_proxy(
+                run_id=replay["run_id"],
+                target_endpoint=target["endpoint"],
+                proxy_fault=proxy_faults[0],
+                protocol_profile=str(scenario["protocol_profile"]),
+                request=request,
+            )
         if run_database_name(replay["run_id"]) is not None:
             try:
                 created_database = create_run_database(replay["run_id"])
                 create_provider_run_database(replay["run_id"])
             except Exception as exc:
                 logger.exception("failed to create replay run database for %s", replay["run_id"])
+                run_proxies.pop(replay["run_id"], None)
                 RunStore().finalize_run(replay["run_id"], state="ERROR", result="ERROR")
                 raise HTTPException(503, "run database isolation is unavailable") from exc
             replay_snapshot["isolation"] = {
@@ -1621,7 +1870,7 @@ def build_app(
                     url=url_for_database(provider_sandbox_url, created_database),
                 )
         component_evidence: dict[str, str] | None = None
-        if env_flag("ASL_COMPONENT_EVIDENCE") or _plan_requires_component_evidence(compiled_faults):
+        if component_required:
             component_base = (
                 os.environ.get("ASL_COMPONENT_EVIDENCE_BASE_URL") or str(request.base_url)
             ).rstrip("/")
@@ -1636,6 +1885,7 @@ def build_app(
                 )
             except Exception as exc:
                 logger.exception("failed to establish component evidence for %s", replay["run_id"])
+                run_proxies.pop(replay["run_id"], None)
                 RunStore().finalize_run(replay["run_id"], state="ERROR", result="ERROR")
                 raise HTTPException(503, "component evidence channel is unavailable") from exc
             component_evidence = {
@@ -1649,7 +1899,7 @@ def build_app(
             _run_job_in_worker_thread,
             replay_worker,
             replay["run_id"],
-            target["endpoint"],
+            mcp_url,
             fresh_state,
             expected,
             f"replay-{replay['run_id']}",
@@ -1661,6 +1911,7 @@ def build_app(
             crash_after_backend_success=attempt_plan["crash_after_backend_success"],
             protocol_profile=scenario["protocol_profile"],
             fault_plan=fault_plan,
+            proxy_fault=(proxy_faults[0] if proxy_faults else None),
             target_environment_profile=target["environment_profile"],
             target_pin=target_pin,
             component_evidence=component_evidence,
@@ -1668,10 +1919,11 @@ def build_app(
             strategy=replay_strategy,
             strategy_config=replay_strategy_config,
             provider_profile=replay_provider_profile,
-            max_duration_seconds=180,
+            max_duration_seconds=max_duration_seconds,
+            cost_budget_usd=replay_cost_budget,
         )
         return JSONResponse(
-            replay,
+            {**replay, "seed": effective_seed, "config_snapshot": replay_snapshot},
             status_code=202,
             headers={"Location": f"/api/v1/runs/{replay['run_id']}"},
         )

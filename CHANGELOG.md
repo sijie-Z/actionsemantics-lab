@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- P0 batch 5 (replay/token/evidence): replay now restores the source run's
+  agent profile and strategy, provider profile, fault plan, attempt plan,
+  observation window, max duration, cost budget and LLM identity/budget from
+  `control.runs.config_snapshot` instead of reading today's scenario. It
+  records a canonical `replay_manifest` (source, resolved config,
+  restored/overridden fields, SHA-256) with the replay run; scenario-content or
+  LLM-configuration drift returns 409. `same_seed` restores the source seed and
+  `modified_seed` accepts an explicit seed or source+1. Proxy-layer faults now
+  replay through the run-scoped in-process proxy. The manifest proves
+  configuration bytes, not network determinism.
+- Every Payment Simulator `/internal/*` route (refund create, cancel, job
+  status, evidence-channel registration) now requires
+  `Authorization: Bearer <ASL_PAYMENT_INTERNAL_TOKEN>`. The MCP server and
+  Control API send it; a blank server token fails closed with 503, and missing,
+  wrong or non-Bearer credentials return 401. `ASL_PAYMENT_EVIDENCE_TOKEN`
+  remains an additional factor on the evidence route. The API fails closed if
+  it cannot send the bearer while installing the evidence channel.
+- Added `_GATE_EVIDENCE/GATE_EVIDENCE.json` and
+  `docs/04_api/gate-evidence.schema.json`: per-gate commit, commands, exit
+  codes, artifact paths and SHA-256, plus delivery CI provenance.
+  `scripts/validate_specs.py` validates the schema, commit references, artifact
+  hashes and PASS preconditions (supervisor verification required). With no
+  supervisor re-run attached, Gate 0 is `UNVERIFIED` and Gates 1–7 are
+  `PARTIAL`.
+- Documentation corrections: distinguish Gate 6 (Security and packaging) from
+  the nine-job CI pipeline and historical 7/8-job counts; record the canonical
+  `ASL_COMPONENT_EVIDENCE=true` (while noting `env_flag` also accepts
+  `1`/`yes`/`on`); state exactly 19 scenarios (S-004 variants are one scenario);
+  make the single-node/no-HA/no-backup-profile limitation explicit in
+  release-facing docs; label historical test counts and CI results with their
+  evidence commit/date.
+
 - P0 scenario batch 4: S-004, S-005 and S-006 execute in the product path.
   The fault compiler requires exactly two attempts and the attempt-1 timeout
   fault for `blind_retry_after_timeout`, and accepts only the one supported

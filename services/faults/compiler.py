@@ -10,10 +10,10 @@ means. This module is the single source of truth for:
 
 ``compile_fault_plan(mode="product")`` is strict: any unsupported fault raises
 ``FaultCompileError`` before a run is created. ``mode="replay"`` is equally
-strict but also rejects proxy-layer faults, which the direct replay path cannot
-execute. ``mode="dry_run"`` never raises for a well-formed but non-executable
-plan; it reports per-fault reasons so a preview cannot imply that a real run
-will accept the plan.
+strict and compiles the same proxy/worker routes; the replay path executes
+proxy-layer faults through the run-scoped in-process proxy. ``mode="dry_run"``
+never raises for a well-formed but non-executable plan; it reports per-fault
+reasons so a preview cannot imply that a real run will accept the plan.
 """
 
 from __future__ import annotations
@@ -623,7 +623,7 @@ def compile_fault_plan(
         # delay. Any other proxy/worker combination has no defined execution
         # semantics in the product path.
         blind_retry_combination = (
-            mode in {"product", "dry_run"}
+            mode in {"product", "dry_run", "replay"}
             and strategy == BLIND_RETRY_STRATEGY
             and len(proxy_items) == 1
             and proxy_items[0].type == RETURN_TIMEOUT
@@ -636,12 +636,6 @@ def compile_fault_plan(
                 "blind-retry strategy (one return_timeout_to_client on attempt 1 plus "
                 "detach_and_delay_commit/delay_visibility worker faults)"
             )
-    if mode == "replay" and proxy_items:
-        plan_reasons.append(
-            "replay of proxy-layer faults is not supported by the direct replay path; "
-            "create a new run to execute the proxy"
-        )
-
     supported_items = [item.raw for item in items if item.type in SUPPORTED_PRODUCT_FAULTS]
     if supported_items:
         try:

@@ -275,6 +275,10 @@ async def test_run_events_timeline_report_and_list(
         replay_run = await _wait_run(client, replay_run_id)
         assert replay_run["config_snapshot"]["replay_of_run_id"] == run_id
         assert replay_run["config_snapshot"]["sandbox"]["refund_case_id"].startswith("CASE-REPLAY-")
+        manifest = replay_run["config_snapshot"]["replay_manifest"]
+        assert manifest["source"]["run_id"] == run_id
+        assert manifest["replay"]["seed"] == replay_run["seed"]
+        assert manifest["restored"] == sorted(manifest["restored"])
         assert replay_run["result"] == "PASS"
         replay_report = await client.get(f"/api/v1/runs/{replay_run_id}/report", headers=_headers())
         assert replay_report.status_code == 200

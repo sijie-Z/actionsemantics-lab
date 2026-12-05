@@ -91,6 +91,7 @@ Agent/MCP/Backend timeline 和独立 Oracle 判定。
 ### 隔离配置
 
 Compose 默认已启用单实例上的 per-run 数据库克隆（`ASL_RUN_DB_PROFILE=database`）。
+所有 PostgreSQL 进程都是本地单节点实例：不提供托管 HA、故障切换、复制或备份/恢复配置。
 如需把 provider ledger 和 read model 放到独立 PostgreSQL 实例：
 
 ```bash
@@ -182,6 +183,7 @@ Apache License 2.0。见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
 ## 已知限制
 
 - 本地单用户工作台，没有多租户 identity/RLS。
+- 所有 PostgreSQL 进程都是本地单节点实例；不提供托管 HA、故障切换、复制或备份/恢复配置。
 - 主机本地开发仍可能使用直连 DB Oracle adapter；Docker Compose 已由独立 `oracle_service` 隔离 Oracle 凭证。
 - CSP 目前使用 inline Next bootstrap；nonce/hash CSP 延后。
 - LIMBO 没有公开 harness；IdempotencyBench 真实模型 pilot 尚未运行。

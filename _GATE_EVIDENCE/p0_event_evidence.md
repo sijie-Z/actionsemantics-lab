@@ -26,8 +26,8 @@ attempt-targeted multi-fault timing are not executed by a live scheduler.
 
 - The API exposes `POST /internal/run-events/{run_id}` with per-run,
   per-producer capabilities (`mcp_server`, `payment_simulator`).
-- With `ASL_COMPONENT_EVIDENCE=true` (the code checks the literal string; `1`
-  is not accepted):
+- With `ASL_COMPONENT_EVIDENCE=true` (canonical Compose value; `env_flag` also
+  accepts `1`, `yes` and `on`):
   - the MCP server appends `server.downstream.accepted` (or
     `custom.server.downstream.rejected`) after the downstream response;
   - the Payment Simulator appends `provider.effect.committed` for inline
@@ -42,8 +42,8 @@ attempt-targeted multi-fault timing are not executed by a live scheduler.
 - Without component mode (most unit tests), the worker's provenance-labelled
   fallback remains. Crash/recovery provider evidence remains `oracle_derived`.
 - Compose attaches the Control API to `asl-payment` so the Payment Simulator can
-  reach the ingest endpoint, and sets `ASL_COMPONENT_EVIDENCE=1` /
-  `ASL_COMPONENT_EVIDENCE_BASE_URL=http://api:8080`.
+  reach the ingest endpoint, and sets `ASL_COMPONENT_EVIDENCE=true` /
+  `ASL_COMPONENT_EVIDENCE_BASE_URL=http://api:8080` (`infra/compose.dev.yml`).
 
 ## Verification
 

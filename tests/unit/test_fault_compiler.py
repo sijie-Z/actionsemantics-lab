@@ -270,7 +270,7 @@ def test_invalid_attempt_targets_are_structural_errors() -> None:
     assert "both" in str(excinfo.value)
 
 
-def test_replay_rejects_proxy_faults_with_a_specific_reason() -> None:
+def test_replay_compiles_proxy_faults() -> None:
     plan = [
         {
             "id": "FC-REPLAY-DROP",
@@ -280,9 +280,10 @@ def test_replay_rejects_proxy_faults_with_a_specific_reason() -> None:
         }
     ]
 
-    with pytest.raises(FaultCompileError) as excinfo:
-        compile_fault_plan(plan, mode="replay")
-    assert "replay of proxy-layer faults" in str(excinfo.value)
+    compiled = compile_fault_plan(plan, mode="replay")
+
+    assert compiled.executable
+    assert [item.type for item in compiled.proxy_items] == ["drop_before_forward"]
 
 
 def test_dry_run_returns_scheduler_shape_for_mixed_plan() -> None:
@@ -352,6 +353,21 @@ def test_blind_retry_compiles_the_two_attempt_detached_commit_plan() -> None:
     assert compiled.attempt_plan["attempts"] == 2
     assert compiled.proxy_fault is not None
     assert compiled.proxy_fault.type == "return_timeout_to_client"
+
+
+def test_blind_retry_proxy_and_worker_faults_compile_in_replay_mode() -> None:
+    compiled = compile_fault_plan(
+        _s004_plan(),
+        mode="replay",
+        strategy="blind_retry_after_timeout",
+        requested_attempts=2,
+    )
+
+    assert compiled.executable is True, compiled.reasons
+    assert compiled.attempt_plan["attempts"] == 2
+    assert compiled.proxy_fault is not None
+    assert compiled.proxy_fault.type == "return_timeout_to_client"
+    assert compiled.worker_items
 
 
 def test_proxy_timeout_with_worker_faults_requires_blind_retry_strategy() -> None:

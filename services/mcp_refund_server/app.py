@@ -53,6 +53,13 @@ def _payment_base() -> str:
     return os.environ.get("PAYMENT_SIM_BASE_URL", "http://127.0.0.1:58002").rstrip("/")
 
 
+def _payment_headers() -> dict[str, str]:
+    """Internal payment bearer; blank means the payment service fails closed."""
+
+    token = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 def _cancel_provider_job(operation_id: str, run_id: str | None) -> tuple[int, str | None]:
     """Cancel a durable provider job from a cancelled handler.
 
@@ -69,6 +76,7 @@ def _cancel_provider_job(operation_id: str, run_id: str | None) -> tuple[int, st
             response = client.post(
                 f"{_payment_base()}/internal/refunds/{operation_id}/cancel",
                 params=params,
+                headers=_payment_headers(),
             )
     except Exception:  # noqa: BLE001 - cancellation observation must not mask the cancel
         return 0, None
@@ -268,7 +276,11 @@ async def issue_refund(
         if asl_logical_action_id is not None:
             payload["asl_logical_action_id"] = asl_logical_action_id
         async with httpx2.AsyncClient(timeout=10.0) as client:
-            response = await client.post(f"{_payment_base()}/internal/refunds", json=payload)
+            response = await client.post(
+                f"{_payment_base()}/internal/refunds",
+                json=payload,
+                headers=_payment_headers(),
+            )
         try:
             decoded = response.json()
         except ValueError:
@@ -407,6 +419,7 @@ async def get_refund_status(
         response = await client.get(
             f"{_payment_base()}/internal/refunds/{refund_case_id}/jobs",
             params=params,
+            headers=_payment_headers(),
         )
     if response.status_code >= 400:
         result: dict[str, Any] = {

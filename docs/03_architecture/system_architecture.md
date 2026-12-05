@@ -153,6 +153,9 @@ Must not:
 - Append-only event list with sequence numbers.
 - Store scenario version, protocol profile, dependency versions, model metadata, seed, fault schedule and sanitized inputs.
 - Replay creates a fresh sandbox and replays a selected scenario; it must not blindly replay a historical network request against a real service.
+- A replay restores the source run's configuration snapshot: agent profile/strategy, provider profile, fault plan, attempt plan, observation window, max duration, cost budget and (for LLM runs) the model/prompt/tool-schema identity. Scenario-content or LLM-configuration drift returns 409 instead of silently replaying a different experiment.
+- `same_seed` restores the source seed; `modified_seed` uses an explicit seed or the source seed plus one. Proxy-layer faults execute through the same run-scoped in-process proxy path as a new run.
+- The replay run stores a canonical `replay_manifest` (source run, resolved configuration, restored/overridden fields, SHA-256 digest) in its `config_snapshot`. The digest proves the manifest bytes have not changed; it is not a determinism or exactly-once claim.
 - Static online demo uses pre-recorded, sanitized runs only.
 
 Reference MCP 工具的精确输入/输出语义见 [`reference_tool_contracts.md`](reference_tool_contracts.md)。事件名称及 fault trigger 的规范词汇见 [`event_catalog.md`](event_catalog.md)。Fault Plan 使用该目录中的事件门控，不允许未登记的隐式 trigger。

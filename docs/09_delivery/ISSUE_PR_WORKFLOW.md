@@ -95,6 +95,7 @@ Local equivalents:
 
 - Tests must assert externally observable behavior; do not assert only that a mock was called.
 - Every Gate evidence file states: commit, environment, exact commands, raw output path, checklist result, and limitations.
+- When a gate's commit, command or raw artifact changes, update `_GATE_EVIDENCE/GATE_EVIDENCE.json` in the same change; `scripts/validate_specs.py` checks the schema, the commit reference, and each artifact's SHA-256.
 - Report `UNKNOWN` and deferred items honestly. A partial Gate is marked PARTIAL, not DONE.
 - Mutating evidence tables is forbidden; runtime negative tests must prove INSERT/SELECT-only grants.
 
