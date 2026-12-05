@@ -22,6 +22,10 @@ def _payment_url() -> str:
     return url.replace("postgresql+psycopg://", "postgresql://")
 
 
+def _payment_headers() -> dict[str, str]:
+    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_INTERNAL_TOKEN', '')}"}
+
+
 def _insert_job(*, run_id: str | None, state: str) -> None:
     operation_id = f"op-coverage-{uuid.uuid4()}"
     with psycopg.connect(_payment_url()) as conn, conn.transaction(), conn.cursor() as cur:
@@ -53,7 +57,9 @@ async def _pay(
     if run_id is not None:
         payload["run_id"] = run_id
     async with httpx2.AsyncClient(timeout=10.0) as client:
-        response = await client.post(f"{payment_url}/internal/refunds", json=payload)
+        response = await client.post(
+            f"{payment_url}/internal/refunds", headers=_payment_headers(), json=payload
+        )
     assert response.status_code == 201, response.text
     return response.json()
 

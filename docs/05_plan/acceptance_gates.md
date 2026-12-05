@@ -5,7 +5,7 @@
 
 **Authority:** This file is the only acceptance language for the project. `START_HERE_FOR_AGENT.md` describes implementation phases; `task_backlog.yaml` describes work breakdown; `GATE_MAP.md` maps them. When they disagree, this file and `GATE_MAP.md` win.
 
-**Rule:** A gate is VERIFIED only with evidence at the named path, a supervisor re-run of the read-only commands, and a read-back of the claimed commit. "Code generated" is not "verified".
+**Rule:** A gate is VERIFIED only with evidence at the named path, a supervisor re-run of the read-only commands, and a read-back of the claimed commit. "Code generated" is not "verified". `_GATE_EVIDENCE/GATE_EVIDENCE.json` records commit/command/exit-code/artifact/hash and is schema-checked by `scripts/validate_specs.py`; it is a provenance aid, not a substitute for the supervisor re-run.
 
 ---
 
@@ -97,6 +97,7 @@ Scope: SDK pin, modern/legacy paths, request-scoped SSE cancellation, and a **no
 - [ ] Three-lane timeline shows Agent, MCP and Backend events.
 - [ ] Reliability report shows contract verdict and actual effect count.
 - [ ] Replay runs only in a fresh registered sandbox (ASL-0604, P0).
+- [ ] Replay restores the source configuration and records a canonical, SHA-256-verifiable replay manifest; scenario-content or LLM-configuration drift is rejected with 409.
 - [ ] HTML/JSON/JUnit artifacts export successfully (ASL-0704, P0).
 - [ ] `GET /runs` list exists and is used by the Run list view.
 - [ ] `UNKNOWN` is never rendered as PASS.

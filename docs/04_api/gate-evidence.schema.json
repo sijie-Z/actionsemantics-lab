@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://actionsemantics.local/schemas/gate-evidence.schema.json",
+  "title": "Gate Evidence Manifest",
+  "description": "Per-gate provenance: commit, command, exit code, artifact path and SHA-256. A PASS requires an independent supervisor re-run artifact.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generated_at", "source_note", "gates", "delivery_ci"],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_note": {
+      "type": "string",
+      "minLength": 20
+    },
+    "gates": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/gate"
+      }
+    },
+    "delivery_ci": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/delivery_ci"
+      }
+    }
+  },
+  "$defs": {
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gate",
+        "title",
+        "status",
+        "commit",
+        "captured_at",
+        "evidence_md",
+        "supervisor_verified",
+        "commands",
+        "notes"
+      ],
+      "properties": {
+        "gate": {
+          "type": "string",
+          "pattern": "^Gate [0-7]$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PASS", "PARTIAL", "UNVERIFIED", "FAIL"]
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidence_md": {
+          "type": "string",
+          "pattern": "^_GATE_EVIDENCE/[A-Za-z0-9_.-]+\\.md$"
+        },
+        "supervisor_verified": {
+          "type": "boolean"
+        },
+        "supervisor_artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifact_ref"
+          }
+        },
+        "commands": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/command"
+          }
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 10
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "PASS"
+              }
+            },
+            "required": ["status"]
+          },
+          "then": {
+            "properties": {
+              "supervisor_verified": {
+                "const": true
+              },
+              "supervisor_artifacts": {
+                "minItems": 1
+              }
+            },
+            "required": ["supervisor_artifacts"]
+          }
+        }
+      ]
+    },
+    "artifact_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact", "sha256", "captured_at"],
+      "properties": {
+        "artifact": {
+          "type": "string",
+          "pattern": "^_GATE_EVIDENCE/raw/[A-Za-z0-9_.-]+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "exit_code", "artifact", "sha256"],
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 3
+        },
+        "exit_code": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "artifact": {
+          "type": "string",
+          "pattern": "^_GATE_EVIDENCE/raw/[A-Za-z0-9_.-]+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "delivery_ci": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "pull_request",
+        "merge_commit",
+        "merged_at",
+        "jobs_total",
+        "jobs_passed",
+        "artifact",
+        "sha256",
+        "note"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "format": "uri"
+        },
+        "pull_request": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "merge_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "merged_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "jobs_total": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "jobs_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "artifact": {
+          "type": "string",
+          "pattern": "^_GATE_EVIDENCE/raw/[A-Za-z0-9_.-]+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 10
+        }
+      }
+    }
+  }
+}

@@ -19,7 +19,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import psycopg
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -47,6 +47,31 @@ def _secret() -> bytes:
     if not value:
         raise RuntimeError("PAYMENT_IDEMPOTENCY_HMAC_SECRET is required")
     return value.encode("utf-8")
+
+
+PAYMENT_INTERNAL_TOKEN_ENV = "ASL_PAYMENT_INTERNAL_TOKEN"
+
+
+def require_internal_bearer(authorization: str | None = Header(default=None)) -> None:
+    """Require the shared internal bearer for every payment ``/internal/*`` route.
+
+    The token is read per request so tests and local restarts can configure it
+    without re-importing this module. Missing configuration fails closed with
+    503; a missing or wrong bearer is 401 with the standard challenge. The
+    supplied value is never logged or echoed.
+    """
+
+    expected = os.environ.get(PAYMENT_INTERNAL_TOKEN_ENV, "").strip()
+    if not expected:
+        raise HTTPException(503, "PAYMENT_AUTH_NOT_CONFIGURED")
+    if not authorization:
+        raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
+    scheme, _, supplied = authorization.partition(" ")
+    supplied = supplied.strip()
+    if scheme.lower() != "bearer" or not supplied:
+        raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
+    if not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
 
 
 def _digest(idempotency_key: str | None) -> str | None:
@@ -221,7 +246,7 @@ def _flush_evidence_outbox(limit: int = 100) -> int:
     return delivered
 
 
-@app.put("/internal/runs/{run_id}/evidence")
+@app.put("/internal/runs/{run_id}/evidence", dependencies=[Depends(require_internal_bearer)])
 def register_evidence_channel(
     run_id: str,
     body: EvidenceChannelIn,
@@ -256,7 +281,12 @@ def register_evidence_channel(
     return {"registered": True, "run_id": run_id}
 
 
-@app.post("/internal/refunds", response_model=RefundResponse, status_code=201)
+@app.post(
+    "/internal/refunds",
+    response_model=RefundResponse,
+    status_code=201,
+    dependencies=[Depends(require_internal_bearer)],
+)
 def create_refund(request: RefundRequest) -> RefundResponse:
     if profile_enabled() and not request.run_id:
         raise HTTPException(status_code=422, detail="RUN_DB_REQUIRED")
@@ -829,7 +859,10 @@ def _commit_effect(
     return str(effect_id)
 
 
-@app.post("/internal/refunds/{operation_id}/cancel")
+@app.post(
+    "/internal/refunds/{operation_id}/cancel",
+    dependencies=[Depends(require_internal_bearer)],
+)
 def cancel_refund(operation_id: str, run_id: str | None = None) -> dict[str, Any]:
     evidence_queued = False
     with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
@@ -890,7 +923,10 @@ def cancel_refund(operation_id: str, run_id: str | None = None) -> dict[str, Any
     }
 
 
-@app.get("/internal/refunds/{refund_case_id}/jobs")
+@app.get(
+    "/internal/refunds/{refund_case_id}/jobs",
+    dependencies=[Depends(require_internal_bearer)],
+)
 def list_jobs(refund_case_id: str, run_id: str | None = None) -> dict[str, Any]:
     with psycopg.connect(_db_url(run_id)) as conn, conn.cursor() as cur:
         cur.execute(

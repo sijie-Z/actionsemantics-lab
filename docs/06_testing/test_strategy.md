@@ -52,6 +52,10 @@ Pytest marker names use underscores (`reference_e2e`, `mcp_2026_http`, `mcp_2025
 
 ## 5. Core deterministic scenario matrix
 
+The catalog contains exactly **19 scenarios**, S-001–S-019. S-004 has several
+fault variants (blind retry, close before/after commit) but remains one scenario
+ID, not separate scenarios.
+
 | ID | Scenario | Expected Oracle / contract result |
 |---|---|---|
 | S-001 | Normal one refund | 1 effect, amount/currency correct |

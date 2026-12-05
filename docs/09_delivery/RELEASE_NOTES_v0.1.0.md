@@ -43,10 +43,17 @@ claim full MCP conformance or exactly-once execution.
 
 ## Verification at release
 
-- Python full suite: **152 passed** (90 unit/protocol + 62 integration)
-- Web tests: **19 passed**
+Recorded for the v0.1.0 release tag `d97975c` (2026-12-04) from the
+release-readiness evidence. Counts are historical snapshots, not current claims.
+
+- Python full suite: **152 passed** (90 unit/protocol + 62 integration) at the
+  readiness snapshot; it was not re-run on the tag by this note
+- Web tests: **19 passed** here; `release_readiness_v0.1.0.md` records 17 for a
+  different snapshot — treat both as historical
 - Gate 7 six-step self-check: **6/6**
-- GitHub Actions: **9/9 required checks green**
+- GitHub Actions: **9/9 required checks green** at release time; the only stored
+  per-PR raw artifact is PR #2's seven-job snapshot in
+  `_GATE_EVIDENCE/raw/github_ci.txt`, later runs are tracked in issue #33
 - CodeQL open alerts: **0**
 - Full Compose and clean-volume Compose stacks: healthy
 - Real-stack Playwright browser workflow: **PASS** in CI
@@ -76,7 +83,11 @@ the Compose MCP target `http://mcp:58001/mcp` with environment `docker_compose`.
 ## Known limitations
 
 - Local single-user workbench; no multi-tenant identity/RLS.
-- API/worker holds the Oracle URL; a separate Oracle service is future work.
+- In Compose, the API/worker has no Oracle database credential; a separate
+  `oracle_service` holds the read-only credential and is the only Oracle DB
+  client. The in-process host adapter remains for non-Compose postgres mode.
+  Every PostgreSQL process is a local single-node instance; there is no managed
+  HA, failover, replication or backup/restore profile.
 - CSP uses inline Next bootstrap; nonce/hash CSP is deferred.
 - Real LLM adapter is implemented but no live paid provider run was made in CI.
 - Partial-commit crash is simulated at the worker boundary, not a real process

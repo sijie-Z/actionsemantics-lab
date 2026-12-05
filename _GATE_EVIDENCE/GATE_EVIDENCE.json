@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-05T00:00:00Z",
+  "source_note": "Executor-produced point-in-time evidence. No independent supervisor re-run artifact is attached to this pack, so no gate is recorded as PASS. Raw artifacts and sha256 values prove current bytes, not who ran the command.",
+  "gates": [
+    {
+      "gate": "Gate 0",
+      "title": "Protocol and SDK feasibility",
+      "status": "UNVERIFIED",
+      "commit": "5414a3a65b9ad7d1657fd61d9f8a121e018480ca",
+      "captured_at": "2026-12-03T03:37:07Z",
+      "evidence_md": "_GATE_EVIDENCE/gate0_protocol.md",
+      "supervisor_verified": false,
+      "commands": [
+        {
+          "command": "uv run pytest -m \"protocol\" -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/pytest_protocol.txt",
+          "sha256": "ed65aac82253cab4b981ec59ba2fb95009980f21ae70220268023075c55465cd"
+        }
+      ],
+      "notes": "Executor protocol evidence is present, but the required independent supervisor re-run artifact is not attached; the gate is recorded as UNVERIFIED rather than PASS."
+    },
+    {
+      "gate": "Gate 1",
+      "title": "Independent truth",
+      "status": "PARTIAL",
+      "commit": "59cdb2666b7da967218e5dbe071e7a80b51fc95c",
+      "captured_at": "2026-12-03T07:24:47Z",
+      "evidence_md": "_GATE_EVIDENCE/gate1_db_oracle.md",
+      "supervisor_verified": false,
+      "commands": [
+        {
+          "command": "uv run pytest tests/integration/test_gate1.py -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate1_pytest.txt",
+          "sha256": "8ad6e66d591498cb8116f79d18fb52f50f2db1da815d4683ff633b445b488280"
+        }
+      ],
+      "notes": "Executor pytest artifact at the recorded commit; supervisor re-run is not attached, so the manifest does not claim PASS."
+    },
+    {
+      "gate": "Gate 2",
+      "title": "Fault reproducibility",
+      "status": "PARTIAL",
+      "commit": "d56d66553662fcd4c079ba161154ebeca997ae87",
+      "captured_at": "2026-12-03T07:33:00Z",
+      "evidence_md": "_GATE_EVIDENCE/gate2_faults.md",
+      "supervisor_verified": false,
+      "commands": [
+        {
+          "command": "uv run pytest -m integration -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate2_pytest.txt",
+          "sha256": "9db001a263986213bd9bbb8afbdfab4dc1d4a0056b8d62d4e8e1dc23d6581323"
+        }
+      ],
+      "notes": "Historical executor run showing eight Gate 2 tests; the suite has since grown. Supervisor re-run is not attached."
+    },
+    {
+      "gate": "Gate 3",
+      "title": "Contract correctness",
+      "status": "PARTIAL",
+      "commit": "a02b39b9db1101935cd5c052c878d5a85f64c18a",
+      "captured_at": "2026-12-03T07:38:58Z",
+      "evidence_md": "_GATE_EVIDENCE/gate3_contract.md",
+      "supervisor_verified": false,
+      "commands": [
+        {
+          "command": "uv run pytest tests/unit/test_gate3.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_pytest.txt",
+          "sha256": "b869f188c74837bacf955ddce44d0c3b5504a45e820ae10525e74dddd9eacf56"
+        }
+      ],
+      "notes": "Unit contract evidence at the recorded commit; the integration portion is summarized in the evidence Markdown but not in this raw artifact."
+    },
+    {
+      "gate": "Gate 4",
+      "title": "Causal evidence",
+      "status": "PARTIAL",
+      "commit": "44edc8066239a2ebc834a598c0c87ac530f7d058",
+      "captured_at": "2026-12-03T07:44:23Z",
+      "evidence_md": "_GATE_EVIDENCE/gate4_causal.md",
+      "supervisor_verified": false,
+      "commands": [
+        {
+          "command": "uv run pytest tests/integration/test_gate4.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_pytest.txt",
+          "sha256": "ae4536a94e7fce306bc27a0da0441bf707ea3bb1c9e370550ddb3b69bc275a8b"
+        }
+      ],
+      "notes": "Executor causal-event pytest artifact; supervisor re-run is not attached."
+    },
+    {
+      "gate": "Gate 5",
+      "title": "Product end-to-end",
+      "status": "PARTIAL",
+      "commit": "aa6dc6e130a29ab3de58884c647e96fdbe165574",
+      "captured_at": "2026-12-03T10:10:54Z",
+      "evidence_md": "_GATE_EVIDENCE/gate5_e2e.md",
+      "supervisor_verified": false,
+      "commands": [
+        {
+          "command": "uv run pytest tests/integration/test_gate5.py -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_pytest.txt",
+          "sha256": "b74e467c08fc1100ee0faa346a45f888d6ff9c7a9cbe3bcf0e2eff803067182b"
+        }
+      ],
+      "notes": "Historical four-test executor artifact; UI and report evidence are separate Markdown/PNG files. Supervisor re-run is not attached."
+    },
+    {
+      "gate": "Gate 6",
+      "title": "Security and packaging",
+      "status": "PARTIAL",
+      "commit": "4326f0b9ba4871ec8509f2f0704da95a35b902da",
+      "captured_at": "2026-12-03T11:33:03Z",
+      "evidence_md": "_GATE_EVIDENCE/gate6_security.md",
+      "supervisor_verified": false,
+      "commands": [
+        {
+          "command": "uv run pytest tests/integration/test_gate6_security.py tests/unit/test_gate6_target_policy.py tests/unit/test_gate6_report.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_pytest.txt",
+          "sha256": "cdbb127301430d6c6411d7dcc88d8c700899ae735a5339b9f0dc0c9a701171f7"
+        }
+      ],
+      "notes": "Gate 6 is the Security and packaging checklist, not the count of CI jobs. Compose/secret/isolation observations are in gate6_security.md and raw/gate6_compose.txt; supervisor re-run is not attached."
+    },
+    {
+      "gate": "Gate 7",
+      "title": "Competitive differentiation",
+      "status": "PARTIAL",
+      "commit": "b48037f19e45f41a94f62fcc1c48894a3c1e390b",
+      "captured_at": "2026-12-03T12:27:04Z",
+      "evidence_md": "_GATE_EVIDENCE/gate7_parity.md",
+      "supervisor_verified": false,
+      "commands": [
+        {
+          "command": "uv run python scripts/gate7_self_check.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_self_check.json",
+          "sha256": "9a921a4b212ecbd3400ee05988b6d382e7962884a1912f3cadb72e36435eeead"
+        }
+      ],
+      "notes": "Machine-readable self-check records 6/6 steps passed; competitor quickstarts are partially blocked by local Windows/network constraints documented in gate7_parity.md."
+    }
+  ],
+  "delivery_ci": [
+    {
+      "repository": "https://github.com/sijie-Z/actionsemantics-lab",
+      "pull_request": 2,
+      "merge_commit": "2f12d2d200f90230add63dd64e7db7cb66e71c0e",
+      "merged_at": "2026-12-03T11:57:01Z",
+      "jobs_total": 7,
+      "jobs_passed": 7,
+      "artifact": "_GATE_EVIDENCE/raw/github_ci.txt",
+      "sha256": "4c8889be7c44e79cf653adc55be9b19c84d2c169c283cf6fbdccc7e7cfc16a7b",
+      "note": "Historical PR #2 snapshot with seven successful jobs. The workflow later grew to eight and nine jobs; those runs have no per-PR raw artifact in this pack and are tracked in issue #33. CI job count is delivery evidence, not Gate 6 acceptance."
+    }
+  ]
+}

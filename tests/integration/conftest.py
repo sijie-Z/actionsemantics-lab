@@ -52,6 +52,9 @@ SANDBOX_URL = os.environ.get(
     f"postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@{PG_HOST}:{PG_PORT}/{PG_DB}",
 )
 
+PAYMENT_INTERNAL_TOKEN = "test-payment-internal-token"
+PAYMENT_EVIDENCE_TOKEN = "test-payment-evidence-token"
+
 
 def _run_sql(sql: str) -> None:
     with psycopg.connect(BOOTSTRAP_URL, autocommit=True) as conn, conn.cursor() as cur:
@@ -117,7 +120,8 @@ def gate1_services(gate1_database: None) -> Iterator[dict[str, Any]]:
         "PAYMENT_IDEMPOTENCY_HMAC_SECRET",
         "local-only-replace-with-32-random-bytes",
     )
-    os.environ["ASL_PAYMENT_EVIDENCE_TOKEN"] = "test-payment-evidence-token"
+    os.environ["ASL_PAYMENT_EVIDENCE_TOKEN"] = PAYMENT_EVIDENCE_TOKEN
+    os.environ["ASL_PAYMENT_INTERNAL_TOKEN"] = PAYMENT_INTERNAL_TOKEN
 
     payment: RunningAsgiApp = start_asgi_app(payment_app)
     os.environ["PAYMENT_SIM_BASE_URL"] = payment.base_url
