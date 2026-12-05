@@ -153,7 +153,7 @@ Must not:
 - Append-only event list with sequence numbers.
 - Store scenario version, protocol profile, dependency versions, model metadata, seed, fault schedule and sanitized inputs.
 - Replay creates a fresh sandbox and replays a selected scenario; it must not blindly replay a historical network request against a real service.
-- A replay restores the source run's configuration snapshot: agent profile/strategy, provider profile, fault plan, attempt plan, observation window, max duration, cost budget and (for LLM runs) the model/prompt/tool-schema identity. Scenario-content or LLM-configuration drift returns 409 instead of silently replaying a different experiment.
+- A replay restores the source run's configuration snapshot: agent profile/strategy, provider profile, fault plan, attempt plan, observation window, max duration, cost budget and (for LLM runs) the model, sampling limits, pricing and prompt/tool-schema identity. Scenario-content or LLM code-identity drift returns 409; behavioral LLM settings are restored from the snapshot, while `ANTHROPIC_API_KEY` comes from the environment and the recorded base URL must match the configured `ASL_LLM_BASE_URL` (ADR-005).
 - `same_seed` restores the source seed; `modified_seed` uses an explicit seed or the source seed plus one. Proxy-layer faults execute through the same run-scoped in-process proxy path as a new run.
 - The replay run stores a canonical `replay_manifest` (source run, resolved configuration, restored/overridden fields, SHA-256 digest) in its `config_snapshot`. The digest proves the manifest bytes have not changed; it is not a determinism or exactly-once claim.
 - Static online demo uses pre-recorded, sanitized runs only.

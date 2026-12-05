@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- LLM replay now restores the recorded model, sampling limits, pricing and
+  cost budget from the source snapshot instead of requiring today's
+  `ASL_LLM_MODEL` and pricing to match. The server environment supplies only
+  `ANTHROPIC_API_KEY`; provider, prompt version and tool schema remain code
+  identity and fail closed on drift. The recorded base URL must equal the
+  currently configured `ASL_LLM_BASE_URL`, so the key is never sent to an
+  endpoint that is not configured at replay time (ADR-005). Run creation also
+  hands the worker the exact config used to build the snapshot.
 - P0 batch 6 (replay integrity): the replay manifest is now schema version 2
   and records a canonical `snapshot_sha256` over the whole persisted replay
   snapshot (excluding the manifest itself). `GET /runs/{id}` verifies both the

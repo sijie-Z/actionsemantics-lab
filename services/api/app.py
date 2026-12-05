@@ -13,7 +13,6 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -283,38 +282,6 @@ class ReplayCreate(BaseModel):
     replay_mode: Literal["same_seed", "modified_seed"] = "same_seed"
     target_override: uuid.UUID | None = None
     seed: int | None = Field(default=None, ge=0, le=MAX_JCS_SEED)
-
-
-def _verify_llm_restore(source_llm: dict[str, Any], config: LLMConfig) -> None:
-    """Fail closed when an LLM replay cannot reproduce the source configuration."""
-    if str(source_llm.get("provider")) != MODEL_PROVIDER:
-        raise ValueError("LLM provider changed since the source run")
-    if str(source_llm.get("model")) != config.model:
-        raise ValueError("ASL_LLM_MODEL must match the source run model")
-    if str(source_llm.get("prompt_version")) != PROMPT_VERSION:
-        raise ValueError("prompt version changed since the source run")
-    if str(source_llm.get("tool_schema_sha256")) != TOOL_SCHEMA_SHA256:
-        raise ValueError("tool schema changed since the source run")
-    if str(source_llm.get("base_url")) != config.base_url:
-        raise ValueError("LLM base URL is missing from the source run or has changed")
-    source_params = source_llm.get("parameters")
-    if not isinstance(source_params, dict):
-        raise TypeError("source LLM parameters are missing")
-    current_params: dict[str, Any] = {
-        "max_tokens": config.max_tokens,
-        "timeout_seconds": config.timeout_seconds,
-        "input_usd_per_mtok": config.input_usd_per_mtok,
-        "output_usd_per_mtok": config.output_usd_per_mtok,
-    }
-    for key, current in current_params.items():
-        if key not in source_params:
-            raise ValueError(f"source LLM parameter {key} is missing")
-        try:
-            matches = Decimal(str(source_params[key])) == Decimal(str(current))
-        except ArithmeticError as exc:
-            raise ValueError(f"source LLM parameter {key} is invalid") from exc
-        if not matches:
-            raise ValueError(f"LLM parameter {key} changed since the source run")
 
 
 def _scenario_validator() -> Draft202012Validator:
@@ -1277,6 +1244,7 @@ def build_app(
             provider_profile=provider_profile,
             max_duration_seconds=body.max_duration_seconds,
             cost_budget_usd=body.cost_budget_usd,
+            llm_config=llm_config,
         )
         return JSONResponse(
             run,
@@ -1310,6 +1278,7 @@ def build_app(
         provider_profile: dict[str, Any] | None = None,
         max_duration_seconds: int = 180,
         cost_budget_usd: float | None = None,
+        llm_config: LLMConfig | None = None,
     ) -> None:
         store = RunStore()
         try:
@@ -1332,29 +1301,31 @@ def build_app(
                 )
                 try:
                     async with asyncio.timeout(max_duration_seconds):
-                        await worker(
-                            store,
-                            run_id=run_id,
-                            mcp_url=endpoint,
-                            initial_state=initial_state,
-                            expected_effect_count=expected_effect_count,
-                            idempotency_key=idempotency_key,
-                            attempts=attempts,
-                            attempt_origin=attempt_origin,
-                            same_idempotency_key=same_idempotency_key,
-                            parent_attempt_links=parent_attempt_links,
-                            concurrent=concurrent,
-                            crash_after_backend_success=crash_after_backend_success,
-                            protocol_profile=protocol_profile,
-                            fault_plan=fault_plan,
-                            proxy_fault=proxy_fault,
-                            component_evidence=component_evidence,
-                            observation=observation,
-                            strategy=strategy,
-                            strategy_config=strategy_config,
-                            provider_profile=provider_profile,
-                            cost_budget_usd=cost_budget_usd,
-                        )
+                        worker_kwargs: dict[str, Any] = {
+                            "run_id": run_id,
+                            "mcp_url": endpoint,
+                            "initial_state": initial_state,
+                            "expected_effect_count": expected_effect_count,
+                            "idempotency_key": idempotency_key,
+                            "attempts": attempts,
+                            "attempt_origin": attempt_origin,
+                            "same_idempotency_key": same_idempotency_key,
+                            "parent_attempt_links": parent_attempt_links,
+                            "concurrent": concurrent,
+                            "crash_after_backend_success": crash_after_backend_success,
+                            "protocol_profile": protocol_profile,
+                            "fault_plan": fault_plan,
+                            "proxy_fault": proxy_fault,
+                            "component_evidence": component_evidence,
+                            "observation": observation,
+                            "strategy": strategy,
+                            "strategy_config": strategy_config,
+                            "provider_profile": provider_profile,
+                            "cost_budget_usd": cost_budget_usd,
+                        }
+                        if llm_config is not None:
+                            worker_kwargs["llm_config"] = llm_config
+                        await worker(store, **worker_kwargs)
                 finally:
                     reset_oracle_evidence_channel(evidence_channel)
             # The worker's count/amount verdict is not the full contract
@@ -1677,18 +1648,20 @@ def build_app(
         if replay_adapter == "llm":
             if not isinstance(source_llm, dict):
                 raise HTTPException(409, "source LLM run has no LLM configuration to restore")
-            try:
-                replay_llm = LLMConfig.from_env()
-            except LLMConfigError as exc:
-                raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
-            try:
-                _verify_llm_restore(source_llm, replay_llm)
-            except (TypeError, ValueError) as exc:
-                raise HTTPException(409, str(exc)) from exc
             if source_cost_budget is None:
                 source_cost_budget = source_llm.get("cost_budget_usd")
             if source_cost_budget is None:
                 raise HTTPException(409, "source LLM run has no cost budget to restore")
+            try:
+                replay_llm = LLMConfig.from_recorded(
+                    source_llm,
+                    cost_budget_usd=source_cost_budget,
+                    environ=os.environ,
+                )
+            except LLMConfigError as exc:
+                if exc.code == "llm_config_missing_key":
+                    raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
+                raise HTTPException(409, str(exc)) from exc
         elif replay_adapter != "scripted":
             raise HTTPException(422, f"unsupported agent adapter: {replay_adapter}")
         if source_cost_budget is not None:
@@ -1705,8 +1678,7 @@ def build_app(
         replay_model_parameters: dict[str, Any] | None = None
         if replay_llm is not None and isinstance(source_llm, dict):
             replay_model_parameters = dict(source_llm.get("parameters") or {})
-            if replay_cost_budget is not None:
-                replay_model_parameters["cost_budget_usd"] = str(replay_cost_budget)
+            replay_model_parameters["cost_budget_usd"] = str(replay_llm.cost_budget_usd)
         fallbacks: list[str] = []
         source_initial_state = source_snapshot.get("initial_state")
         if isinstance(source_initial_state, dict) and source_initial_state:
@@ -1764,7 +1736,7 @@ def build_app(
                 "base_url": replay_llm.base_url,
                 "prompt_version": PROMPT_VERSION,
                 "tool_schema_sha256": TOOL_SCHEMA_SHA256,
-                "cost_budget_usd": str(replay_cost_budget),
+                "cost_budget_usd": str(replay_llm.cost_budget_usd),
                 "parameters": replay_model_parameters,
             }
         restored = [
@@ -1929,6 +1901,9 @@ def build_app(
         replay_worker = runner or (
             execute_llm_refund if replay_adapter == "llm" else execute_scripted_refund
         )
+        # An explicit LLM config already carries the restored cost budget; do
+        # not round-trip it through a float override.
+        replay_worker_cost_budget = None if replay_llm is not None else replay_cost_budget
         background_tasks.add_task(
             _run_job_in_worker_thread,
             replay_worker,
@@ -1954,7 +1929,8 @@ def build_app(
             strategy_config=replay_strategy_config,
             provider_profile=replay_provider_profile,
             max_duration_seconds=max_duration_seconds,
-            cost_budget_usd=replay_cost_budget,
+            cost_budget_usd=replay_worker_cost_budget,
+            llm_config=replay_llm,
         )
         return JSONResponse(
             {**replay, "seed": effective_seed, "config_snapshot": replay_snapshot},

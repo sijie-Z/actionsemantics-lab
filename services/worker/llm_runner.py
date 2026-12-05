@@ -100,6 +100,7 @@ async def execute_llm_refund(
     component_evidence: dict[str, str] | None = None,
     observation: dict[str, Any] | None = None,
     cost_budget_usd: float | None = None,
+    llm_config: LLMConfig | None = None,
     strategy: str = "single_attempt",
     strategy_config: dict[str, Any] | None = None,
     provider_profile: dict[str, Any] | None = None,
@@ -107,7 +108,13 @@ async def execute_llm_refund(
     """Decide once with the real LLM adapter, then run the scripted MCP path."""
     decision: LLMDecision
     try:
-        config = LLMConfig.from_env()
+        if llm_config is not None:
+            config_problem = llm_config.validation_error()
+            if config_problem is not None:
+                raise LLMConfigError(config_problem, "replay LLM configuration is invalid")
+            config = llm_config
+        else:
+            config = LLMConfig.from_env()
         if cost_budget_usd is not None:
             from dataclasses import replace
             from decimal import Decimal

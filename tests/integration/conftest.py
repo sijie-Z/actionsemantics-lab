@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -166,8 +166,11 @@ def proxy_factory(gate1_services: dict[str, Any]):
 def api_factory(gate1_services: dict[str, Any]):
     started: list[RunningAsgiApp] = []
 
-    def start(token: str = "test-control-token") -> str:
-        api = start_asgi_app(build_app(token=token))
+    def start(
+        token: str = "test-control-token",
+        runner: Callable[..., Any] | None = None,
+    ) -> str:
+        api = start_asgi_app(build_app(token=token, runner=runner))
         started.append(api)
         return api.base_url
 

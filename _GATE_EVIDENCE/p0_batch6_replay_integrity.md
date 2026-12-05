@@ -82,20 +82,52 @@ upper bound is therefore `2**53 - 1`, not the BIGINT column maximum.
 `tests/unit/test_replay_manifest.py` covers sealing, sibling tamper detection,
 resealing after appended metadata, and the legacy v1 acceptance path.
 
+## 6. LLM replay restores behavior from the snapshot (Q5)
+
+Replay no longer calls `LLMConfig.from_env()` and compares the result with the
+source. `LLMConfig.from_recorded` rebuilds the behavior configuration from the
+source snapshot:
+
+- model, `max_tokens`, timeout, input/output pricing and cost budget come from
+  the snapshot, so a model rename or vendor price change does not block replay;
+- only `ANTHROPIC_API_KEY` comes from the environment (plus the endpoint);
+- provider, prompt version and tool-schema SHA-256 remain strict code identity
+  and return 409 when they changed;
+- the recorded base URL is revalidated with the same credential/transport
+  policy and must equal the currently configured `ASL_LLM_BASE_URL`. A
+  different endpoint returns 409 instead of sending the server key there; this
+  matters because normal run source snapshots are not sealed yet;
+- a missing key returns 422 `LLM agent adapter is not configured`; malformed
+  or missing snapshot fields return 409.
+
+The API passes the rebuilt config through `_run_job` into
+`execute_llm_refund`; the worker uses it instead of rebuilding from the
+environment. Normal run creation also hands the worker the exact config used
+to build the snapshot, removing the create/worker environment race. The config
+and its API key are never written to the snapshot or manifest.
+
+Tests: `tests/unit/test_replay_llm_restore.py` covers behavior restore without
+model/budget environment, budget override/fallback, endpoint pinning, URL
+policy, code-identity drift and invalid parameters;
+`tests/unit/test_llm_runner.py` covers the explicit-config worker path;
+`tests/integration/test_llm_api.py` covers a full replay whose environment
+model/pricing changed, endpoint mismatch (409) and missing key (422), using an
+injected runner with no paid provider call.
+
 ## Verification
 
 ```text
-pytest -q → 326 passed in 240.54s (4 warnings)
-focused unit files → 44 passed
-replay integration subset → 10 passed
+pytest -q → 350 passed in 355.88s (4 warnings)
+focused LLM unit files → 54 passed
+LLM + replay integration subset → 26 passed
 ruff check . → All checks passed
-ruff format --check . → 186 files already formatted
+ruff format --check . → 187 files already formatted
 mypy services tests packages → Success: no issues found in 103 source files
-secret_scan.py → 415 tracked files, no high-confidence patterns
+secret_scan.py → 425 tracked files, no high-confidence patterns
 supply_chain.py --check → snapshot is current
 docker compose -f infra/compose.dev.yml config --quiet → exit 0
 validate_specs.py → ALL STATIC SPECIFICATION CHECKS PASSED
-validate_specs.py --check-manifest → ALL STATIC SPECIFICATION CHECKS PASSED (424 files)
+validate_specs.py --check-manifest → ALL STATIC SPECIFICATION CHECKS PASSED (425 files)
 ```
 
 An earlier full run also surfaced a pre-existing
@@ -107,9 +139,9 @@ warnings.
 
 ## Honest limits / still open
 
-- LLM replay still requires `LLMConfig.from_env()` to match the source model,
-  base URL, pricing, timeout and token limit; the source snapshot alone is not
-  sufficient (Q5).
+- A recorded non-default LLM endpoint must be configured as
+  `ASL_LLM_BASE_URL` at replay time; the snapshot alone cannot redirect the
+  API key. Legacy LLM snapshots without `base_url` or `parameters` fail closed.
 - Legacy source snapshots that lack `initial_state`/`expected_contract` still
   fall back to the current scenario document; the strict `scenario_hash` check
   keeps that faithful, and the manifest records the fallback. Source runs are
@@ -123,4 +155,5 @@ warnings.
 - Gate 0 remains `UNVERIFIED` and Gates 1–7 `PARTIAL`; no supervisor artifact
   was attached.
 
-Raw logs: `_GATE_EVIDENCE/raw/batch6_*.txt`.
+Raw logs: `_GATE_EVIDENCE/raw/batch6_*.txt`; Q5 verification logs are
+`_GATE_EVIDENCE/raw/batch6_q5_*.txt`.

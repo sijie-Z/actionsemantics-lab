@@ -7,7 +7,7 @@ from typing import Any, ClassVar, Self, cast
 
 import pytest
 
-from services.agent.llm import LLMConfigError, LLMDecision
+from services.agent.llm import LLMConfig, LLMConfigError, LLMDecision
 from services.worker import llm_runner
 from services.worker import runner as runner_module
 from services.worker.store import RunStore
@@ -300,4 +300,83 @@ async def test_config_error_finalizes_error_without_mcp_call(
         "run.finalized",
     ]
     assert store.events[0]["attributes"]["error_code"] == "llm_config_missing_key"
+    assert store.finalized == [("ERROR", "ERROR")]
+
+
+async def test_explicit_llm_config_skips_environment_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = FakeStore()
+    config = LLMConfig(
+        api_key=FAKE_KEY,
+        model="source-model",
+        cost_budget_usd=Decimal(9),
+        base_url="https://llm-gateway.example.test/v1",
+        timeout_seconds=45.0,
+        max_tokens=2048,
+        input_usd_per_mtok=Decimal("1.5"),
+        output_usd_per_mtok=Decimal("2.5"),
+    )
+    captured: list[object] = []
+    delegated: list[dict[str, Any]] = []
+
+    class CapturingAdapter:
+        def __init__(self, passed: object) -> None:
+            captured.append(passed)
+
+        async def decide_refund(self, initial_state: dict[str, Any], run_id: str) -> LLMDecision:
+            return _decision()
+
+    def unexpected_from_env(cls: type[LLMConfig], environ: Any = None) -> LLMConfig:
+        raise AssertionError("an explicit replay config must not read the environment")
+
+    async def fake_delegate(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        delegated.append(kwargs)
+        return {"result": "COMPLETED"}
+
+    monkeypatch.setattr(llm_runner, "LLMAdapter", CapturingAdapter)
+    monkeypatch.setattr(LLMConfig, "from_env", classmethod(unexpected_from_env))
+    monkeypatch.setattr(llm_runner, "execute_scripted_refund", fake_delegate)
+
+    result = await llm_runner.execute_llm_refund(
+        cast(RunStore, store),
+        run_id="run-llm-4",
+        mcp_url="http://127.0.0.1:1/mcp",
+        initial_state=INITIAL_STATE,
+        cost_budget_usd=9.0,
+        llm_config=config,
+    )
+
+    assert result["result"] == "COMPLETED"
+    assert captured == [config]
+    assert delegated and delegated[0]["tool_arguments"] is not None
+    assert FAKE_KEY not in str(store.events)
+
+
+async def test_invalid_explicit_llm_config_finalizes_error_without_mcp_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = FakeStore()
+    config = LLMConfig(
+        api_key="",
+        model="source-model",
+        cost_budget_usd=Decimal(9),
+        base_url="https://llm-gateway.example.test/v1",
+    )
+
+    async def unexpected_delegate(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        raise AssertionError("an invalid replay config must not reach the MCP path")
+
+    monkeypatch.setattr(llm_runner, "execute_scripted_refund", unexpected_delegate)
+
+    result = await llm_runner.execute_llm_refund(
+        cast(RunStore, store),
+        run_id="run-llm-5",
+        mcp_url="http://127.0.0.1:1/mcp",
+        initial_state=INITIAL_STATE,
+        llm_config=config,
+    )
+
+    assert result["result"] == "ERROR"
+    assert result["error_code"] == "llm_config_missing_key"
     assert store.finalized == [("ERROR", "ERROR")]

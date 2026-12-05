@@ -136,6 +136,85 @@ def _positive_int_env(environ: Mapping[str, str], name: str, default: int, code:
     return value
 
 
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+def _validated_base_url(raw: str, *, field: str) -> str:
+    """Validate one base URL and return its normalized form.
+
+    The same policy applies to the server environment and to a base URL read
+    from a run snapshot: no embedded credentials, query or fragment, and https
+    everywhere except loopback.
+    """
+    value = raw.strip()
+    if not value:
+        raise LLMConfigError("llm_config_missing_base_url", f"{field} is required")
+    value = value.rstrip("/")
+    parsed = urlparse(value)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise LLMConfigError(
+            "llm_config_invalid_base_url",
+            f"{field} must be an absolute http(s) URL",
+        )
+    if parsed.username is not None or parsed.password is not None:
+        raise LLMConfigError(
+            "llm_config_invalid_base_url",
+            f"{field} must not embed credentials",
+        )
+    if parsed.query or parsed.fragment:
+        raise LLMConfigError(
+            "llm_config_invalid_base_url",
+            f"{field} must not contain a query or fragment",
+        )
+    if parsed.scheme == "http" and parsed.hostname not in _LOOPBACK_HOSTS:
+        raise LLMConfigError(
+            "llm_config_insecure_base_url",
+            f"{field} must use https unless it is loopback",
+        )
+    return value
+
+
+def _decimal_value(raw: Any, *, name: str, code: str) -> Decimal:
+    if isinstance(raw, bool) or not isinstance(raw, (str, int, float, Decimal)):
+        raise LLMConfigError(code, f"{name} must be a finite decimal")
+    try:
+        value = Decimal(str(raw).strip())
+    except InvalidOperation as exc:
+        raise LLMConfigError(code, f"{name} must be a finite decimal") from exc
+    if not value.is_finite():
+        raise LLMConfigError(code, f"{name} must be a finite decimal")
+    return value
+
+
+def _positive_float_value(raw: Any, *, name: str, code: str) -> float:
+    if isinstance(raw, bool) or not isinstance(raw, (str, int, float, Decimal)):
+        raise LLMConfigError(code, f"{name} must be a finite positive number")
+    try:
+        value = float(str(raw).strip())
+    except ValueError as exc:
+        raise LLMConfigError(code, f"{name} must be a finite positive number") from exc
+    if not math.isfinite(value) or value <= 0:
+        raise LLMConfigError(code, f"{name} must be a finite positive number")
+    return value
+
+
+def _positive_int_value(raw: Any, *, name: str, code: str) -> int:
+    if isinstance(raw, bool) or raw is None:
+        raise LLMConfigError(code, f"{name} must be a positive integer")
+    if isinstance(raw, int):
+        value = raw
+    elif isinstance(raw, str):
+        try:
+            value = int(raw.strip())
+        except ValueError as exc:
+            raise LLMConfigError(code, f"{name} must be a positive integer") from exc
+    else:
+        raise LLMConfigError(code, f"{name} must be a positive integer")
+    if value <= 0:
+        raise LLMConfigError(code, f"{name} must be a positive integer")
+    return value
+
+
 @dataclass(frozen=True)
 class LLMConfig:
     """Resolved server-side LLM configuration for one paid observation run."""
@@ -183,29 +262,10 @@ class LLMConfig:
                 "llm_config_invalid_pricing",
                 "LLM pricing values must not be negative",
             )
-        base_url = (env.get("ASL_LLM_BASE_URL") or "").strip() or DEFAULT_BASE_URL
-        base_url = base_url.rstrip("/")
-        parsed = urlparse(base_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            raise LLMConfigError(
-                "llm_config_invalid_base_url",
-                "ASL_LLM_BASE_URL must be an absolute http(s) URL",
-            )
-        if parsed.username is not None or parsed.password is not None:
-            raise LLMConfigError(
-                "llm_config_invalid_base_url",
-                "ASL_LLM_BASE_URL must not embed credentials",
-            )
-        if parsed.query or parsed.fragment:
-            raise LLMConfigError(
-                "llm_config_invalid_base_url",
-                "ASL_LLM_BASE_URL must not contain a query or fragment",
-            )
-        if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "::1", "localhost"}:
-            raise LLMConfigError(
-                "llm_config_insecure_base_url",
-                "ASL_LLM_BASE_URL must use https unless it is loopback",
-            )
+        base_url = _validated_base_url(
+            (env.get("ASL_LLM_BASE_URL") or "").strip() or DEFAULT_BASE_URL,
+            field="ASL_LLM_BASE_URL",
+        )
         return cls(
             api_key=api_key,
             model=model,
@@ -222,6 +282,122 @@ class LLMConfig:
                 "ASL_LLM_MAX_TOKENS",
                 DEFAULT_MAX_TOKENS,
                 "llm_config_invalid_max_tokens",
+            ),
+            input_usd_per_mtok=input_price,
+            output_usd_per_mtok=output_price,
+        )
+
+    @classmethod
+    def from_recorded(
+        cls,
+        recorded: Mapping[str, Any],
+        *,
+        environ: Mapping[str, str] | None = None,
+        cost_budget_usd: Any | None = None,
+    ) -> LLMConfig:
+        """Rebuild a replay configuration from a run snapshot and the API key.
+
+        The snapshot supplies the behavior-affecting configuration (model,
+        sampling limits, pricing and cost budget). The environment supplies only
+        ``ANTHROPIC_API_KEY`` and the endpoint to use: the recorded base URL must
+        equal the currently configured ``ASL_LLM_BASE_URL`` (or its default), so
+        a replay never sends the server key to an endpoint that is not
+        configured at replay time. Provider, prompt version and tool schema are
+        code identity and must match this build.
+        """
+        env = os.environ if environ is None else environ
+        api_key = _required_env(env, "ANTHROPIC_API_KEY", "llm_config_missing_key")
+        if str(recorded.get("provider")) != MODEL_PROVIDER:
+            raise LLMConfigError(
+                "llm_config_provider_changed",
+                "LLM provider changed since the source run",
+            )
+        if str(recorded.get("prompt_version")) != PROMPT_VERSION:
+            raise LLMConfigError(
+                "llm_config_prompt_changed",
+                "prompt version changed since the source run",
+            )
+        if str(recorded.get("tool_schema_sha256")) != TOOL_SCHEMA_SHA256:
+            raise LLMConfigError(
+                "llm_config_tool_schema_changed",
+                "tool schema changed since the source run",
+            )
+        model = str(recorded.get("model") or "").strip()
+        if not model:
+            raise LLMConfigError(
+                "llm_config_missing_model",
+                "source LLM run has no model to restore",
+            )
+        recorded_base_url = recorded.get("base_url")
+        if not isinstance(recorded_base_url, str) or not recorded_base_url.strip():
+            raise LLMConfigError(
+                "llm_config_missing_base_url",
+                "source LLM run has no base URL to restore",
+            )
+        base_url = _validated_base_url(recorded_base_url, field="source LLM base URL")
+        current_base_url = _validated_base_url(
+            (env.get("ASL_LLM_BASE_URL") or "").strip() or DEFAULT_BASE_URL,
+            field="ASL_LLM_BASE_URL",
+        )
+        if base_url != current_base_url:
+            raise LLMConfigError(
+                "llm_config_base_url_mismatch",
+                "source LLM base URL differs from ASL_LLM_BASE_URL; set "
+                "ASL_LLM_BASE_URL to the recorded endpoint to replay",
+            )
+        parameters = recorded.get("parameters")
+        if not isinstance(parameters, Mapping):
+            raise LLMConfigError(
+                "llm_config_missing_parameters",
+                "source LLM parameters are missing",
+            )
+        input_price = _decimal_value(
+            parameters.get("input_usd_per_mtok", "0"),
+            name="input_usd_per_mtok",
+            code="llm_config_invalid_pricing",
+        )
+        output_price = _decimal_value(
+            parameters.get("output_usd_per_mtok", "0"),
+            name="output_usd_per_mtok",
+            code="llm_config_invalid_pricing",
+        )
+        if input_price < 0 or output_price < 0:
+            raise LLMConfigError(
+                "llm_config_invalid_pricing",
+                "LLM pricing values must not be negative",
+            )
+        raw_budget = cost_budget_usd
+        if raw_budget is None:
+            raw_budget = parameters.get("cost_budget_usd")
+        if raw_budget is None:
+            raise LLMConfigError(
+                "llm_config_invalid_budget",
+                "source LLM run has no cost budget to restore",
+            )
+        budget = _decimal_value(
+            raw_budget,
+            name="cost_budget_usd",
+            code="llm_config_invalid_budget",
+        )
+        if budget <= 0:
+            raise LLMConfigError(
+                "llm_config_invalid_budget",
+                "source LLM cost budget must be greater than zero",
+            )
+        return cls(
+            api_key=api_key,
+            model=model,
+            cost_budget_usd=budget,
+            base_url=base_url,
+            timeout_seconds=_positive_float_value(
+                parameters.get("timeout_seconds"),
+                name="timeout_seconds",
+                code="llm_config_invalid_timeout",
+            ),
+            max_tokens=_positive_int_value(
+                parameters.get("max_tokens"),
+                name="max_tokens",
+                code="llm_config_invalid_max_tokens",
             ),
             input_usd_per_mtok=input_price,
             output_usd_per_mtok=output_price,
