@@ -123,7 +123,7 @@ LLM + replay integration subset → 26 passed
 ruff check . → All checks passed
 ruff format --check . → 187 files already formatted
 mypy services tests packages → Success: no issues found in 103 source files
-secret_scan.py → 425 tracked files, no high-confidence patterns
+secret_scan.py → 435 tracked files, no high-confidence patterns
 supply_chain.py --check → snapshot is current
 docker compose -f infra/compose.dev.yml config --quiet → exit 0
 validate_specs.py → ALL STATIC SPECIFICATION CHECKS PASSED
