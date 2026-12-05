@@ -180,11 +180,35 @@ def _validate_modern(
     return _validate_mcp_params(headers, body)
 
 
-def _fault_matches(fault: dict[str, Any] | None, body: dict[str, Any]) -> bool:
+def _fault_attempt_targets(fault: dict[str, Any]) -> set[int] | None:
+    """Return the fault's targeted logical attempt numbers, if declared."""
+
+    raw_params = fault.get("params")
+    params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
+    if "attempt_no" in params:
+        value = params["attempt_no"]
+        return {value} if isinstance(value, int) and not isinstance(value, bool) else set()
+    if "attempt_numbers" in params:
+        values = params["attempt_numbers"]
+        if not isinstance(values, list):
+            return set()
+        return {value for value in values if isinstance(value, int) and not isinstance(value, bool)}
+    return None
+
+
+def _fault_matches(
+    fault: dict[str, Any] | None,
+    body: dict[str, Any],
+    *,
+    attempt_no: int | None = None,
+) -> bool:
     if fault is None:
         return False
     method_filter = (fault.get("params") or {}).get("method")
-    return method_filter is None or body.get("method") == method_filter
+    if method_filter is not None and body.get("method") != method_filter:
+        return False
+    targets = _fault_attempt_targets(fault)
+    return targets is None or attempt_no in targets
 
 
 async def _drain(upstream: httpx2.Response, client: httpx2.AsyncClient) -> None:
@@ -220,6 +244,7 @@ def build_proxy_app(
         raise ValueError(f"unsupported proxy fault: {fault.get('type')}")
     max_fires = max(1, int(fault.get("max_fires", 1))) if fault is not None else 1
     fault_fires = 0
+    issue_refund_calls = 0
 
     def emit(event_type: str, **attributes: Any) -> None:
         EVENTS.append(event_type)
@@ -228,7 +253,7 @@ def build_proxy_app(
         event_sink({"event_type": event_type, "attributes": attributes})
 
     async def handle_mcp(request: Request) -> Response:
-        nonlocal fault_fires
+        nonlocal fault_fires, issue_refund_calls
         # Reject duplicate security-relevant headers instead of validating the
         # first and forwarding the last.
         for header_name in (
@@ -272,17 +297,25 @@ def build_proxy_app(
             if isinstance(params, dict) and isinstance(params.get("name"), str)
             else None
         )
+        tool_call_attempt: int | None = None
+        if body_doc.get("method") == "tools/call" and tool_name == "issue_refund":
+            issue_refund_calls += 1
+            tool_call_attempt = issue_refund_calls
         emit(
             "proxy.request.received",
             jsonrpc_request_id=body_doc.get("id"),
             method=body_doc.get("method"),
             tool_name=tool_name,
+            attempt_no=tool_call_attempt,
             protocol_version=request.headers.get("mcp-protocol-version"),
         )
         emit("proxy.headers.validated", method=body_doc.get("method"), tool_name=tool_name)
 
         active_fault = (
-            fault if _fault_matches(fault, body_doc) and fault_fires < max_fires else None
+            fault
+            if _fault_matches(fault, body_doc, attempt_no=tool_call_attempt)
+            and fault_fires < max_fires
+            else None
         )
         if active_fault is not None and active_fault["type"] == "drop_before_forward":
             fault_fires += 1
@@ -293,6 +326,7 @@ def build_proxy_app(
                 execution_origin="PROXY",
                 route="proxy",
                 fire_index=fault_fires,
+                attempt_no=tool_call_attempt,
                 trigger_observed=True,
                 mcp_call_skipped=True,
             )
@@ -319,9 +353,11 @@ def build_proxy_app(
         METRICS["response_content_type"] = upstream.headers.get("content-type")
 
         if active_fault is not None and active_fault["type"] == "return_timeout_to_client":
-            # The trigger is server acceptance/commit. An upstream 5xx is not
-            # evidence that the server accepted the call, so do not inject.
-            if upstream.status_code < 500:
+            # The trigger is server acceptance/commit. An upstream error is not
+            # evidence that the server accepted the call, so do not inject. The
+            # proxy treats a 2xx response as the accepted trigger; it does not
+            # parse the body or wait for the producer event.
+            if 200 <= upstream.status_code < 300:
                 fault_fires += 1
                 at_ms = int(active_fault.get("at_ms", 0))
                 await asyncio.sleep(at_ms / 1000.0)
@@ -332,6 +368,7 @@ def build_proxy_app(
                     execution_origin="PROXY",
                     route="proxy",
                     fire_index=fault_fires,
+                    attempt_no=tool_call_attempt,
                     trigger_observed=True,
                     local_response_lost=True,
                 )
@@ -342,6 +379,7 @@ def build_proxy_app(
                     execution_origin="PROXY",
                     route="proxy",
                     fire_index=fault_fires,
+                    attempt_no=tool_call_attempt,
                     trigger_observed=True,
                     local_response_lost=True,
                 )
@@ -353,7 +391,7 @@ def build_proxy_app(
             await upstream.aread()
             METRICS["completed"] = time.monotonic()
             emit("proxy.response.completed", http_status=upstream.status_code)
-            if upstream.status_code < 500:
+            if 200 <= upstream.status_code < 300:
                 fault_fires += 1
                 emit(
                     "proxy.response.dropped",
@@ -362,6 +400,7 @@ def build_proxy_app(
                     execution_origin="PROXY",
                     route="proxy",
                     fire_index=fault_fires,
+                    attempt_no=tool_call_attempt,
                     trigger_observed=True,
                     local_response_lost=True,
                 )
@@ -372,6 +411,7 @@ def build_proxy_app(
                     execution_origin="PROXY",
                     route="proxy",
                     fire_index=fault_fires,
+                    attempt_no=tool_call_attempt,
                     trigger_observed=True,
                     local_response_lost=True,
                 )

@@ -730,6 +730,11 @@ components:
           items:
             type: string
           description: Optional event names; omit for the canonical lifecycle sequence.
+        agent_profile:
+          type: object
+          additionalProperties: true
+          description: Optional Agent profile (strategy and strategy_config) used to compile
+            strategy-aware plans such as the blind-retry combination.
     FaultDryRunFault:
       type: object
       required:

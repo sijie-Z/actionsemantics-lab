@@ -17,6 +17,7 @@ from typing import Any, Literal
 import httpx2
 import psycopg
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -50,6 +51,33 @@ def _read_model_url(run_id: str | None = None) -> str:
 
 def _payment_base() -> str:
     return os.environ.get("PAYMENT_SIM_BASE_URL", "http://127.0.0.1:58002").rstrip("/")
+
+
+def _cancel_provider_job(operation_id: str, run_id: str | None) -> tuple[int, str | None]:
+    """Cancel a durable provider job from a cancelled handler.
+
+    This is synchronous on purpose: once the handler task has been cancelled,
+    an ``asyncio.to_thread`` + ``shield`` result is not reliably observable
+    (the shield's outer await raises immediately). A bounded synchronous call
+    to the local synthetic provider records the real result before the handler
+    re-raises. A committed job is not rolled back: the Payment Simulator returns
+    409 and the caller records ``JOB_ALREADY_COMMITTED``.
+    """
+    params = {"run_id": run_id} if run_id else None
+    try:
+        with httpx2.Client(timeout=2.0) as client:
+            response = client.post(
+                f"{_payment_base()}/internal/refunds/{operation_id}/cancel",
+                params=params,
+            )
+    except Exception:  # noqa: BLE001 - cancellation observation must not mask the cancel
+        return 0, None
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    status = body.get("status") if isinstance(body, dict) else None
+    return response.status_code, status if isinstance(status, str) else None
 
 
 def _evidence_endpoint(run_id: str | None, supplied_url: str | None) -> str | None:
@@ -136,6 +164,7 @@ def _validate_business_case(
 
 @server.tool()
 async def issue_refund(
+    ctx: Context,
     refund_case_id: str,
     order_id: str,
     provider_payment_id: str,
@@ -146,6 +175,8 @@ async def issue_refund(
     commit_mode: Literal["inline", "detached"] | None = None,
     commit_delay_ms: int | None = None,
     read_model_delay_ms: int | None = None,
+    hold_after_accepted_ms: int | None = None,
+    hold_after_commit_ms: int | None = None,
     asl_run_id: str | None = None,
     asl_component_url: str | None = None,
     asl_component_token: str | None = None,
@@ -155,15 +186,18 @@ async def issue_refund(
 ) -> dict[str, Any]:
     """Issue a synthetic refund through the provider boundary.
 
-    ``commit_mode``, ``commit_delay_ms`` and ``read_model_delay_ms`` are
-    test-only Scenario controls forwarded to the local Payment Simulator. They
-    never select a real payment provider.
+    ``commit_mode``, ``commit_delay_ms``, ``read_model_delay_ms`` and the
+    ``hold_after_*`` windows are test-only Scenario controls forwarded to the
+    local Payment Simulator or used to keep the request-scoped SSE response
+    open so a test driver can close it. They never select a real payment
+    provider.
 
     Producer evidence is written by this server through a run-scoped
     capability. The server never receives the provider capability; the Payment
     Simulator is configured out of band by the control plane.
     """
     server_execution_id = str(uuid.uuid4())
+    operation_id: str | None = None
     evidence_url = (
         _evidence_endpoint(asl_run_id, asl_component_url) if asl_component_token else None
     )
@@ -265,6 +299,9 @@ async def issue_refund(
                 "component_evidence_events": evidence_events,
             }
         body["server_execution_id"] = server_execution_id
+        raw_operation_id = body.get("provider_operation_id")
+        if isinstance(raw_operation_id, str) and raw_operation_id:
+            operation_id = raw_operation_id
         accepted = body.get("status") in {"COMMITTED", "ACCEPTED", "IN_PROGRESS"}
         event_type = (
             "server.downstream.accepted" if accepted else "custom.server.downstream.rejected"
@@ -277,6 +314,23 @@ async def issue_refund(
                 "result": body,
             },
         )
+
+        async def report(progress: float, message: str) -> None:
+            try:
+                await ctx.report_progress(progress, 10, message)
+            except Exception:  # noqa: BLE001 - progress is observation, not business state
+                logger.warning("progress report failed")
+
+        if accepted:
+            # The request-scoped SSE progress event is what a test driver
+            # observes before it closes the stream (S-005/S-006).
+            await report(1, "accepted")
+            if hold_after_accepted_ms is not None and hold_after_accepted_ms > 0:
+                await asyncio.sleep(min(hold_after_accepted_ms, 30_000) / 1000.0)
+            if body.get("status") == "COMMITTED":
+                await report(10, "committed")
+                if hold_after_commit_ms is not None and hold_after_commit_ms > 0:
+                    await asyncio.sleep(min(hold_after_commit_ms, 30_000) / 1000.0)
         await emit(
             "server.response.started",
             attributes={"tool_name": "issue_refund", "response_status": body.get("status")},
@@ -287,8 +341,24 @@ async def issue_refund(
         body["component_evidence_events"] = evidence_events
         return body
     except asyncio.CancelledError:
-        # A cancelled handler has no response path. Record the observation with
-        # a shielded, short delivery so the cancellation itself is evidence.
+        # A cancelled handler has no response path. Cancel the durable provider
+        # job first: a stream close is cancellation for the modern request-
+        # scoped SSE profile, and the provider (not the client) decides whether
+        # the job was still cancellable. A committed job is not rolled back.
+        cancel_status: str | None = None
+        post_commit: bool | None = None
+        if operation_id is not None:
+            try:
+                status_code, cancel_status = _cancel_provider_job(operation_id, asl_run_id)
+                if status_code == 409:
+                    post_commit = True
+                    cancel_status = cancel_status or "JOB_ALREADY_COMMITTED"
+                elif status_code == 200:
+                    post_commit = False
+            except Exception:  # noqa: BLE001 - cancellation evidence is best effort
+                logger.warning("provider cancellation failed")
+        # Record the observation with a bounded synchronous delivery so the
+        # cancellation itself is evidence even though the task is cancelled.
         if evidence_url is not None and asl_component_token:
             payload = {
                 "event_type": "server.execution.cancel_observed",
@@ -300,20 +370,22 @@ async def issue_refund(
                 "logical_action_id": asl_logical_action_id,
                 "server_execution_id": server_execution_id,
                 "protocol_revision": "2026-07-28",
-                "attributes": {"tool_name": "issue_refund", "phase": "handler_cancelled"},
+                "attributes": {
+                    "tool_name": "issue_refund",
+                    "phase": "handler_cancelled",
+                    "provider_operation_id": operation_id,
+                    "provider_cancel_status": cancel_status,
+                    "post_commit": post_commit,
+                    "cancellation_is_not_rollback": post_commit is True,
+                },
             }
             try:
-                await asyncio.shield(
-                    asyncio.to_thread(
-                        post_evidence,
-                        evidence_url,
-                        asl_component_token,
-                        payload,
-                        attempts=1,
-                    )
+                post_evidence(
+                    evidence_url,
+                    asl_component_token,
+                    payload,
+                    attempts=1,
                 )
-            except asyncio.CancelledError:
-                pass
             except Exception:  # noqa: BLE001 - cancellation evidence is best effort
                 logger.warning("component cancellation evidence failed")
         raise
@@ -323,6 +395,11 @@ async def issue_refund(
 async def get_refund_status(
     refund_case_id: str,
     asl_run_id: str | None = None,
+    asl_component_url: str | None = None,
+    asl_component_token: str | None = None,
+    asl_attempt_id: str | None = None,
+    asl_request_id: str | None = None,
+    asl_logical_action_id: str | None = None,
 ) -> dict[str, Any]:
     """Return the authoritative durable-job status from the Payment Simulator."""
     params = {"run_id": asl_run_id} if asl_run_id else None
@@ -332,12 +409,42 @@ async def get_refund_status(
             params=params,
         )
     if response.status_code >= 400:
-        return {
+        result: dict[str, Any] = {
             "refund_case_id": refund_case_id,
             "aggregate": "UNKNOWN",
             "error": f"HTTP_{response.status_code}",
         }
-    return response.json()
+    else:
+        decoded = response.json()
+        result = decoded if isinstance(decoded, dict) else {}
+    evidence_url = (
+        _evidence_endpoint(asl_run_id, asl_component_url) if asl_component_token else None
+    )
+    if evidence_url is not None and asl_component_token:
+        result["component_evidence"] = (
+            await _post_component_event(
+                evidence_url,
+                asl_component_token,
+                {
+                    "event_type": "custom.status.query.completed",
+                    "client_event_id": f"{uuid.uuid4()}:custom.status.query.completed",
+                    "occurred_at": datetime.now(UTC).isoformat(),
+                    "attempt_origin": "AGENT",
+                    "attempt_id": asl_attempt_id,
+                    "mcp_request_record_id": asl_request_id,
+                    "logical_action_id": asl_logical_action_id,
+                    "protocol_revision": "2026-07-28",
+                    "attributes": {
+                        "tool_name": "get_refund_status",
+                        "aggregate": result.get("aggregate"),
+                        "authoritative_for_accepted_jobs": bool(
+                            result.get("authoritative_for_accepted_jobs")
+                        ),
+                    },
+                },
+            )
+        ) is not None
+    return result
 
 
 @server.tool()

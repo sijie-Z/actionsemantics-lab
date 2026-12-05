@@ -100,6 +100,9 @@ async def execute_llm_refund(
     component_evidence: dict[str, str] | None = None,
     observation: dict[str, Any] | None = None,
     cost_budget_usd: float | None = None,
+    strategy: str = "single_attempt",
+    strategy_config: dict[str, Any] | None = None,
+    provider_profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Decide once with the real LLM adapter, then run the scripted MCP path."""
     decision: LLMDecision
@@ -166,4 +169,7 @@ async def execute_llm_refund(
         cost_budget_usd=cost_budget_usd,
         tool_arguments=decision.tool_arguments,
         agent_metadata=decision.as_event_metadata(),
+        strategy=strategy,
+        strategy_config=strategy_config,
+        provider_profile=provider_profile,
     )

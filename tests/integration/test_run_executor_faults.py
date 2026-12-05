@@ -589,9 +589,9 @@ async def test_unsupported_fault_type_is_rejected_with_422(
     api_factory: Any, gate1_services: dict[str, Any]
 ) -> None:
     unsupported = {
-        "id": "SC-F-005",
+        "id": "SC-F-LEGACY-CANCEL",
         "layer": "test_driver",
-        "type": "close_client_sse",
+        "type": "legacy_cancel_notification",
         "trigger": "server.downstream.accepted",
         "at_ms": 100,
     }
@@ -612,7 +612,7 @@ async def test_unsupported_fault_type_is_rejected_with_422(
             "/api/v1/runs", headers=_headers(), json={"scenario_id": scenario_id}
         )
         assert rejected.status_code == 422
-        assert "close_client_sse" in rejected.json()["message"]
+        assert "legacy_cancel_notification" in rejected.json()["message"]
 
 
 async def test_unsupported_fault_combination_finalizes_error_unknown(

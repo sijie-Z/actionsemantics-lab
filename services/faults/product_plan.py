@@ -23,6 +23,7 @@ from typing import Any
 DROP_BEFORE_FORWARD = "drop_before_forward"
 RETURN_TIMEOUT = "return_timeout_to_client"
 DROP_RESPONSE = "drop_response_after_commit"
+CLOSE_CLIENT_SSE = "close_client_sse"
 DETACH_AND_DELAY_COMMIT = "detach_and_delay_commit"
 DELAY_VISIBILITY = "delay_visibility"
 
@@ -31,6 +32,7 @@ SIMULATED_FAULT_TYPES = frozenset(
         DROP_BEFORE_FORWARD,
         RETURN_TIMEOUT,
         DROP_RESPONSE,
+        CLOSE_CLIENT_SSE,
         DETACH_AND_DELAY_COMMIT,
         DELAY_VISIBILITY,
     }
@@ -87,6 +89,7 @@ class SimulatedFaults:
     drop_before_forward: dict[str, Any] | None = None
     return_timeout_to_client: dict[str, Any] | None = None
     drop_response_after_commit: dict[str, Any] | None = None
+    close_client_sse: dict[str, Any] | None = None
     detach_and_delay_commit: dict[str, Any] | None = None
     delay_visibility: dict[str, Any] | None = None
 
@@ -112,6 +115,7 @@ class SimulatedFaults:
                 self.drop_before_forward,
                 self.return_timeout_to_client,
                 self.drop_response_after_commit,
+                self.close_client_sse,
                 self.detach_and_delay_commit,
                 self.delay_visibility,
             )
@@ -140,6 +144,7 @@ class ProductFaultPlan:
             drop_before_forward=selected.get(DROP_BEFORE_FORWARD),
             return_timeout_to_client=selected.get(RETURN_TIMEOUT),
             drop_response_after_commit=selected.get(DROP_RESPONSE),
+            close_client_sse=selected.get(CLOSE_CLIENT_SSE),
             detach_and_delay_commit=selected.get(DETACH_AND_DELAY_COMMIT),
             delay_visibility=selected.get(DELAY_VISIBILITY),
         )

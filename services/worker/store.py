@@ -474,6 +474,36 @@ class RunStore:
             cur.execute(sql, params)
             return cur.fetchone() is not None
 
+    def latest_event_attributes(
+        self,
+        run_id: str,
+        event_types: Collection[str],
+        *,
+        source_component: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Return the latest matching event's attributes, or None.
+
+        Used where the verdict depends on what a producer observed, not only on
+        the event's presence (for example, whether a provider cancel found a
+        committed job).
+        """
+
+        if not event_types:
+            return None
+        sql = "SELECT attributes FROM control.run_events WHERE run_id = %s AND event_type = ANY(%s)"
+        params: list[Any] = [run_id, list(event_types)]
+        if source_component is not None:
+            sql += " AND source_component = %s"
+            params.append(source_component)
+        sql += " ORDER BY sequence_no DESC LIMIT 1"
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(sql, params)
+            row = cur.fetchone()
+        if row is None:
+            return None
+        attributes = row[0]
+        return attributes if isinstance(attributes, dict) else {}
+
     def create_component_capability(
         self,
         run_id: str,

@@ -30,9 +30,9 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      `(run_id, fault_id)`, with an atomic `SCHEDULED -> FIRED` claim,
      `SKIPPED` on an unobserved trigger, and one `proxy.fault.scheduled` event
      per inserted row. Duplicate worker/proxy delivery cannot inject twice.
-   - Remaining: a live event-driven scheduler; S-004's full two-attempt
-     blind-retry combination; S-005/S-006 `close_client_sse`; standalone proxy
-     per-run fault configuration.
+   - Remaining: a live event-driven scheduler; standalone proxy per-run fault
+     configuration. S-004's two-attempt blind retry and S-005/S-006
+     `close_client_sse` now execute in the product path (Batch 4).
    - Refs: FR-020/021/025/029; `services/faults/compiler.py`,
      `services/worker/runner.py`, `services/proxy/app.py`,
      `docs/03_architecture/fault_capability_matrix.md`.
@@ -73,11 +73,18 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      `database/migrations/versions/0005_run_verdicts.py`,
      `services/api/reporting.py`.
 
-5. **The full S-004 multi-attempt blind-retry strategy is not implemented.**
-   - Single-attempt detached commit/read lag and changed-payload retry work;
-     retry after timeout with status polling, attempt-targeted simulated faults,
-     and delayed commit across attempts are not a complete product path.
-   - Refs: FR-025/026/028; scenario S-004.
+5. **The full S-004 multi-attempt blind-retry strategy is now implemented.**
+   - FIXED (Batch 4, 2026-12-05). `blind_retry_after_timeout` drives attempt 1
+     through the run-scoped proxy timeout, queries `get_refund_summary` after
+     the configured delay, retries only on eventual `NOT_VISIBLE` with
+     `retry_key_mode=omit`, queries again after the retry, and leaves the final
+     Oracle/contract reconciliation to record the two detached effects. Attempt
+     targeting in the proxy counts `issue_refund` calls; per-attempt detached
+     commit and read-lag faults are executable under this strategy. The worker
+     verdict can be PASS for the arm's expected count and the API contract
+     reconciliation then records FAIL with `MAX_EFFECT_COUNT_EXCEEDED`.
+   - Refs: FR-025/026/028; scenario S-004;
+     `tests/integration/test_batch4_scenarios.py`.
 
 ## P1 — correctness/security/operability gaps
 
@@ -101,10 +108,16 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
    - Product runs with proxy faults use an in-process, buffered proxy; the
      standalone proxy has no GET back-channel and does not stream product
      evidence into the control DB.
-   - Proxy event correlation is run-level, not attempt/request-level.
+   - Proxy event correlation records `attempt_no` for `issue_refund` calls
+     (attempt targeting is enforced), but there is no request-record-level
+     correlation and the internal run-proxy hop buffers responses.
    - Malformed `params` and some cancellation paths still return generic
      errors/500 or leave upstream cleanup incomplete.
-   - Refs: FR-021/054; `services/proxy/app.py`, `services/api/app.py`.
+   - The modern request-scoped SSE close path is executed directly by the
+     worker (no proxy); proxy disconnect evidence remains out of scope for that
+     direct-client path.
+   - Refs: FR-021/054; `services/proxy/app.py`, `services/api/app.py`,
+     `services/worker/runner.py`.
 
 9. **UI still has operational gaps.**
    - Event/timeline views are capped at 1000 rows; “show more” slices only the
@@ -150,7 +163,9 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
 
 14. **Test coverage gaps remain.**
     - No real paid LLM call in CI (deliberate; mocked only).
-    - No full S-004/S-005 product-path test.
+    - S-004/S-005/S-006 product-path tests are integration tests that require a
+      local PostgreSQL plus the reference services; the real-stack CI smoke does
+      not yet drive the SSE-close scenarios end to end.
     - The two-instance split test for Oracle uses a cloned database; the actual
       overlay is exercised by real-stack CI, not a focused unit/integration test.
     - Worker recovery test creates a stale row but does not start/kill a real

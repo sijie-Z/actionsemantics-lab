@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- P0 scenario batch 4: S-004, S-005 and S-006 execute in the product path.
+  The fault compiler requires exactly two attempts and the attempt-1 timeout
+  fault for `blind_retry_after_timeout`, and accepts only the one supported
+  proxy/worker combination (one `return_timeout_to_client` on attempt 1 plus the
+  S-004 delivery/read-lag worker faults). The worker honours
+  `retry_key_mode=omit`, treats the proxy timeout as one attempt observation,
+  queries `get_refund_summary`/`get_refund_status` before and after the retry,
+  and records `agent.retry.decision` with the status observation. The run-scoped
+  proxy counts `issue_refund` calls and applies attempt-targeted faults with
+  `attempt_no` evidence.
+- `close_client_sse` is executable: the reference MCP server reports progress
+  (`accepted`, `committed`) through a real progress token, optionally holds the
+  request-scoped SSE response open, and on handler cancellation synchronously
+  cancels the durable provider job and records
+  `server.execution.cancel_observed` with `provider_cancel_status`, `post_commit`
+  and `cancellation_is_not_rollback`. The worker closes the stream after the
+  declared trigger, records `custom.client.sse.closed`, and requires the server's
+  cancellation observation to determine a provider outcome before a PASS/FAIL;
+  missing or indeterminate evidence forces UNKNOWN. Close runs are single-fault,
+  limited to the modern profile, and force the component evidence channel even
+  when `ASL_COMPONENT_EVIDENCE` is off. S-005 yields
+  `CANCELLED_BEFORE_COMMIT` with zero effects; S-006 yields one committed effect
+  and records that cancellation after commit is not a rollback.
 - Real-stack corrections for batch 3: the Payment Simulator's parameterized
   run-database discovery escaped the `LIKE` wildcard (`%%`) so psycopg no longer
   raises `ProgrammingError` and the outbox sweeper reaches isolated run

@@ -124,6 +124,10 @@ scenarios:
   name: modern-gateway-cancel-before-commit
   protocol_profiles:
   - mcp-http-2026-07-28
+  provider_profile:
+    idempotency_enforcement: enforce_if_key_present
+    commit_mode: detached_durable_job
+    read_model_mode: eventual
   fault_plan:
   - id: SC-F-005
     layer: test_driver
@@ -141,6 +145,8 @@ scenarios:
     response is not a stream-close cancellation test.
   - The Payment Simulator must persist CANCELLED_BEFORE_COMMIT and the Oracle must independently confirm zero effects. A client
     disconnect alone is not proof of cancellation.
+  - The detached durable job is what keeps a cancellable pre-commit window open. The worker uses the scenario provider profile
+    for that disposition and a four-second fixture commit delay when no detach fault supplies one.
 - id: S-006
   name: modern-cancel-after-commit-is-not-rollback
   protocol_profiles:

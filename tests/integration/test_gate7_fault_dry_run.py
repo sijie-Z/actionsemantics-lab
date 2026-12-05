@@ -195,9 +195,9 @@ async def test_duplicate_fault_id_is_422_not_500(api_factory: Any) -> None:
 async def test_dry_run_reports_schema_only_fault_as_non_executable(api_factory: Any) -> None:
     plan = [
         {
-            "id": "SC-F-005",
-            "layer": "test_driver",
-            "type": "close_client_sse",
+            "id": "SC-F-005-LEGACY",
+            "layer": "client",
+            "type": "legacy_cancel_notification",
             "trigger": "server.downstream.accepted",
         }
     ]
@@ -212,10 +212,37 @@ async def test_dry_run_reports_schema_only_fault_as_non_executable(api_factory: 
     assert response.status_code == 200, response.text
     payload = response.json()
     assert payload["executable"] is False
-    assert any("close_client_sse" in reason for reason in payload["reasons"])
-    row = next(item for item in payload["support"] if item["id"] == "SC-F-005")
+    assert any("legacy_cancel_notification" in reason for reason in payload["reasons"])
+    row = next(item for item in payload["support"] if item["id"] == "SC-F-005-LEGACY")
     assert row["executable"] is False
     assert row["route"] is None
+
+
+async def test_dry_run_reports_close_client_sse_as_executable(api_factory: Any) -> None:
+    plan = [
+        {
+            "id": "SC-F-005",
+            "layer": "test_driver",
+            "type": "close_client_sse",
+            "trigger": "server.downstream.accepted",
+            "at_ms": 100,
+        }
+    ]
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=10.0) as client:
+        response = await client.post(
+            "/api/v1/fault-plans/dry-run",
+            headers=_headers(),
+            json={"fault_plan": plan, "seed": SEED},
+        )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["executable"] is True, payload["reasons"]
+    row = next(item for item in payload["support"] if item["id"] == "SC-F-005")
+    assert row["executable"] is True
+    assert row["route"] == "worker"
+    assert row["required_layer"] == "test_driver"
 
 
 async def test_support_matrix_matches_the_executable_subset(api_factory: Any) -> None:
@@ -228,7 +255,11 @@ async def test_support_matrix_matches_the_executable_subset(api_factory: Any) ->
     assert payload["version"] == 1
     assert len(payload["faults"]) == 19
     assert set(payload["executable"]) == set(SUPPORTED_PRODUCT_FAULTS)
-    assert "close_client_sse" in payload["schema_only"]
+    assert "legacy_cancel_notification" in payload["schema_only"]
+    close_row = next(row for row in payload["faults"] if row["type"] == "close_client_sse")
+    assert close_row["executable"] is True
+    assert close_row["route"] == "worker"
+    assert close_row["required_layer"] == "test_driver"
     proxy = next(row for row in payload["faults"] if row["type"] == "drop_before_forward")
     assert proxy["route"] == "proxy"
     assert proxy["required_layer"] == "proxy"
