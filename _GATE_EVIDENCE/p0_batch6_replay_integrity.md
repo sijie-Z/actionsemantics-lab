@@ -178,10 +178,12 @@ warnings.
   supported.
 - Replay-of-replay chaining and cross-`environment_profile` `target_override`
   semantics are not defined or tested (Q9/Q10).
-- Normal run seals are tamper-evident, not tamper-proof. An actor with
-  database write access can delete `snapshot_seal`; the replay then treats the
-  run as legacy and records `source.sealed: false`. A removed seal cannot be
-  distinguished from a genuinely old run without an external anchor.
+- Normal run seals are tamper-evident, not tamper-proof. The digest is
+  unkeyed: an actor with database write access can edit the snapshot and
+  recompute `snapshot_seal` or the replay manifest digests, or delete the seal
+  so the run is treated as legacy (`source.sealed: false`). A removed or
+  recomputed seal cannot be distinguished from a genuinely old run without an
+  external provenance anchor.
 - Legacy v1 replay manifests are accepted with manifest-level integrity only.
 - Gate 0 remains `UNVERIFIED` and Gates 1–7 `PARTIAL`; no supervisor artifact
   was attached.

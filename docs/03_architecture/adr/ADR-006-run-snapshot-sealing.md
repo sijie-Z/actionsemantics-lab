@@ -39,11 +39,14 @@ also carry `snapshot_seal`; a snapshot with both is rejected as ambiguous.
 
 ## Consequences
 
-- The seal is tamper-evident, not tamper-proof. An actor with database write
-  access can delete `snapshot_seal`; the replay then treats the run as legacy
-  and records `source.sealed: false`. The downgrade is visible in the manifest,
-  but it cannot be distinguished from a genuinely old run without an external
-  provenance anchor.
+- The seal is tamper-evident, not tamper-proof. The digest is unkeyed: an actor
+  with database write access can edit the snapshot and recompute
+  `snapshot_seal` (or recompute the replay manifest digests). The seal detects
+  accidental or partial edits, not a determined writer.
+- An actor can also delete `snapshot_seal`; the replay then treats the run as
+  legacy and records `source.sealed: false`. The downgrade is visible in the
+  manifest, but it cannot be distinguished from a genuinely old run without an
+  external provenance anchor. Cryptographic attestation is separate work.
 - Snapshots created before this decision have no seal and are marked unsealed
   when replayed. No migration re-seals them, because a seal written today
   cannot prove the snapshot was not edited earlier.
