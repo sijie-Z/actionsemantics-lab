@@ -1,4 +1,4 @@
-# P0 Batch 6 — replay snapshot sealing, self-containment, base URL and seed bounds
+# P0 Batch 6 — replay integrity, source snapshot sealing, LLM replay restore and bounds
 
 Date: 2026-12-06. Branch: `feat/p0-batch6-replay-integrity`.
 These are executor results from this checkout; no independent supervisor re-run
@@ -114,20 +114,49 @@ policy, code-identity drift and invalid parameters;
 model/pricing changed, endpoint mismatch (409) and missing key (422), using an
 injected runner with no paid provider call.
 
+## 7. Normal run source snapshots are sealed (Q1 residual)
+
+A normal (non-replay) run now stores its `config_snapshot` with
+`snapshot_seal` schema version 1: a canonical SHA-256 over every other field.
+
+- Run creation seals before insert. When run database isolation appends
+  `isolation` afterwards, the snapshot is resealed before
+  `update_run_config_snapshot`, so isolated runs verify too.
+- `GET /runs/{id}` calls `verify_snapshot_integrity` whenever the snapshot is
+  a dict. It verifies a replay manifest for replay runs and `snapshot_seal` for
+  normal runs, and returns 500 `run config snapshot integrity check failed` on
+  mismatch. Legacy snapshots with neither seal are returned unchanged.
+- Replay verifies the source snapshot before restoring it and returns 409
+  `source run snapshot integrity check failed` on mismatch. The replay manifest
+  records `source.sealed: true` only after a full body seal verified. Legacy
+  unsealed sources remain replayable and are recorded as `sealed: false`.
+- Replay-of-replay sources are verified through their replay manifest: a v2
+  manifest reports sealed, a legacy v1 manifest verifies its body digest only
+  and reports unsealed.
+- A snapshot carrying both a replay manifest and `snapshot_seal` is rejected as
+  ambiguous. Replay snapshots are sealed by their manifest only.
+
+Tests: `tests/unit/test_replay_manifest.py` covers sealing, tamper detection,
+resealing after appended metadata, malformed seals, both-seal rejection and
+legacy/replay seal reporting; `tests/integration/test_run_executor_faults.py`
+covers a sealed source marked `source.sealed: true`, a tampered normal source
+rejected by GET (500) and replay (409), and a legacy unsealed source replaying
+with `source.sealed: false`.
+
 ## Verification
 
 ```text
-pytest -q → 350 passed in 355.88s (4 warnings)
-focused LLM unit files → 54 passed
-LLM + replay integration subset → 26 passed
+pytest -q → 360 passed in 339.00s (4 warnings)
+focused unit files → 77 passed
+replay/LLM/isolation/Gate 5 integration subset → 30 passed
 ruff check . → All checks passed
 ruff format --check . → 187 files already formatted
 mypy services tests packages → Success: no issues found in 103 source files
-secret_scan.py → 435 tracked files, no high-confidence patterns
+secret_scan.py → 445 tracked files, no high-confidence patterns
 supply_chain.py --check → snapshot is current
 docker compose -f infra/compose.dev.yml config --quiet → exit 0
 validate_specs.py → ALL STATIC SPECIFICATION CHECKS PASSED
-validate_specs.py --check-manifest → ALL STATIC SPECIFICATION CHECKS PASSED (425 files)
+validate_specs.py --check-manifest → ALL STATIC SPECIFICATION CHECKS PASSED (444 files)
 ```
 
 An earlier full run also surfaced a pre-existing
@@ -149,11 +178,14 @@ warnings.
   supported.
 - Replay-of-replay chaining and cross-`environment_profile` `target_override`
   semantics are not defined or tested (Q9/Q10).
-- Normal run snapshots are not sealed; only replay snapshots carry the v2
-  seal (Q1 residual).
+- Normal run seals are tamper-evident, not tamper-proof. An actor with
+  database write access can delete `snapshot_seal`; the replay then treats the
+  run as legacy and records `source.sealed: false`. A removed seal cannot be
+  distinguished from a genuinely old run without an external anchor.
 - Legacy v1 replay manifests are accepted with manifest-level integrity only.
 - Gate 0 remains `UNVERIFIED` and Gates 1–7 `PARTIAL`; no supervisor artifact
   was attached.
 
 Raw logs: `_GATE_EVIDENCE/raw/batch6_*.txt`; Q5 verification logs are
-`_GATE_EVIDENCE/raw/batch6_q5_*.txt`.
+`_GATE_EVIDENCE/raw/batch6_q5_*.txt`; source-seal logs are
+`_GATE_EVIDENCE/raw/batch6_source_seal_*.txt`.

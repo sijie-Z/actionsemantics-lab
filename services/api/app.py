@@ -37,9 +37,10 @@ from services.agent.llm import (
 from services.api.export import render_pytest
 from services.api.replay_manifest import (
     build_replay_manifest,
+    seal_config_snapshot,
     seal_replay_snapshot,
     sha256_hex,
-    verify_replay_snapshot,
+    verify_snapshot_integrity,
 )
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
@@ -1135,6 +1136,7 @@ def build_app(
                 "cost_budget_usd": str(llm_config.cost_budget_usd),
                 "parameters": model_parameters,
             }
+        config_snapshot = seal_config_snapshot(config_snapshot)
         run = repo.create_run(
             project_id=scenario["project_id"],
             scenario_id=scenario["id"],
@@ -1186,6 +1188,7 @@ def build_app(
                     "database": run_database_name(run["run_id"]),
                     "provider_instance": bool(os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL")),
                 }
+                config_snapshot = seal_config_snapshot(config_snapshot)
                 repo.update_run_config_snapshot(run["run_id"], config_snapshot)
             except Exception as exc:
                 logger.exception("failed to create run database for %s", run["run_id"])
@@ -1395,11 +1398,11 @@ def build_app(
         if run is None:
             raise HTTPException(404, "run not found")
         snapshot = run.get("config_snapshot")
-        if isinstance(snapshot, dict) and isinstance(snapshot.get("replay_manifest"), dict):
+        if isinstance(snapshot, dict):
             try:
-                verify_replay_snapshot(snapshot)
+                verify_snapshot_integrity(snapshot)
             except (TypeError, ValueError) as exc:
-                raise HTTPException(500, "replay manifest integrity check failed") from exc
+                raise HTTPException(500, "run config snapshot integrity check failed") from exc
         return run
 
     @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
@@ -1549,6 +1552,10 @@ def build_app(
                 source_snapshot[optional_field], dict
             ):
                 raise HTTPException(409, "source run snapshot has invalid field types")
+        try:
+            source_sealed = verify_snapshot_integrity(source_snapshot)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(409, "source run snapshot integrity check failed") from exc
         if str(source_snapshot["scenario_hash"]) != str(scenario["content_hash"]):
             raise HTTPException(
                 409,
@@ -1777,6 +1784,7 @@ def build_app(
             source_scenario_id=str(run["scenario_id"]),
             source_seed=source_seed,
             source_snapshot=source_snapshot,
+            source_sealed=source_sealed,
             replay_mode=body.replay_mode,
             seed=effective_seed,
             resolved={

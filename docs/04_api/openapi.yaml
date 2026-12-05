@@ -605,10 +605,10 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: >-
-            Source run is not replayable: incomplete snapshot, scenario drift,
-            LLM code-identity drift or a recorded LLM base URL that differs
-            from the configured ASL_LLM_BASE_URL, or a strategy/attempt-plan
-            mismatch.
+            Source run is not replayable: incomplete or tampered snapshot,
+            scenario drift, LLM code-identity drift or a recorded LLM base URL
+            that differs from the configured ASL_LLM_BASE_URL, or a
+            strategy/attempt-plan mismatch.
         '422':
           description: >-
             Invalid replay body, missing server LLM configuration for an LLM

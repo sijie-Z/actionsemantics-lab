@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Normal run creation now seals `config_snapshot` with a `snapshot_seal`
+  (canonical SHA-256 over every other field) and reseals it when isolation
+  metadata is appended. `GET /runs/{id}` verifies whichever seal is present;
+  replay verifies the source snapshot before restoring it, returns 409 on a
+  mismatch, and records `source.sealed` in the replay manifest. Legacy unsealed
+  snapshots remain replayable and are marked `sealed: false` (ADR-006).
 - LLM replay now restores the recorded model, sampling limits, pricing and
   cost budget from the source snapshot instead of requiring today's
   `ASL_LLM_MODEL` and pricing to match. The server environment supplies only

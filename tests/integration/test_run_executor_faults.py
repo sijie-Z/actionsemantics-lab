@@ -182,6 +182,19 @@ def _tamper_replay_snapshot(run_id: str, *, target: str) -> None:
         )
 
 
+def _tamper_config_snapshot(run_id: str) -> None:
+    with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+        cur.execute("SELECT config_snapshot FROM control.runs WHERE id = %s", (run_id,))
+        row = cur.fetchone()
+        assert row is not None
+        snapshot = dict(row[0])
+        snapshot["max_duration_seconds"] = 1
+        cur.execute(
+            "UPDATE control.runs SET config_snapshot = %s WHERE id = %s",
+            (Jsonb(snapshot), run_id),
+        )
+
+
 def _fault_execution_rows(run_id: str) -> list[dict[str, Any]]:
     with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
         cur.execute(
@@ -1157,6 +1170,59 @@ async def test_get_run_rejects_a_tampered_replay_snapshot(
             rejected = await client.get(f"/api/v1/runs/{payload['run_id']}", headers=_headers())
             assert rejected.status_code == 500, (target, rejected.text)
             assert "integrity check failed" in rejected.json()["message"]
+
+
+async def test_normal_run_snapshots_are_sealed_and_tamper_evident(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        source = await _start_run(client, scenario_id)
+        seal = source["config_snapshot"]["snapshot_seal"]
+        assert seal["schema_version"] == 1
+        assert len(str(seal["sha256"])) == 64
+
+        # A sealed source is verified and recorded as sealed in the manifest.
+        started = await client.post(
+            f"/api/v1/runs/{source['run_id']}/replay", headers=_headers(), json={}
+        )
+        assert started.status_code == 202, started.text
+        manifest = started.json()["config_snapshot"]["replay_manifest"]
+        assert manifest["source"]["sealed"] is True
+        await _wait_run(client, started.json()["run_id"])
+
+        # Editing a sealed normal-source field fails closed on read and replay.
+        tampered = await _start_run(client, scenario_id)
+        _tamper_config_snapshot(tampered["run_id"])
+        rejected = await client.get(f"/api/v1/runs/{tampered['run_id']}", headers=_headers())
+        assert rejected.status_code == 500, rejected.text
+        assert "integrity check failed" in rejected.json()["message"]
+        replay_rejected = await client.post(
+            f"/api/v1/runs/{tampered['run_id']}/replay", headers=_headers(), json={}
+        )
+        assert replay_rejected.status_code == 409, replay_rejected.text
+        assert replay_rejected.json()["message"] == "source run snapshot integrity check failed"
+
+        # Legacy snapshots without a seal remain replayable and are marked so.
+        legacy_run_id = _insert_terminal_run(scenario_id)
+        legacy = await client.post(
+            f"/api/v1/runs/{legacy_run_id}/replay", headers=_headers(), json={}
+        )
+        assert legacy.status_code == 202, legacy.text
+        legacy_manifest = legacy.json()["config_snapshot"]["replay_manifest"]
+        assert legacy_manifest["source"]["sealed"] is False
+        await _wait_run(client, legacy.json()["run_id"])
 
 
 async def test_replay_prefers_snapshot_state_and_falls_back_for_legacy_runs(

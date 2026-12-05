@@ -7,12 +7,16 @@ from typing import Any
 import pytest
 
 from services.api.replay_manifest import (
+    CONFIG_SNAPSHOT_SEAL_KEY,
     build_replay_manifest,
     canonical_json,
+    seal_config_snapshot,
     seal_replay_snapshot,
     sha256_hex,
+    verify_config_snapshot,
     verify_replay_manifest,
     verify_replay_snapshot,
+    verify_snapshot_integrity,
 )
 
 pytestmark = pytest.mark.unit
@@ -151,3 +155,82 @@ def test_legacy_fallbacks_are_recorded() -> None:
 
 def test_manifest_without_fallbacks_does_not_add_the_key() -> None:
     assert "fallbacks" not in _manifest()
+
+
+def test_source_seal_status_is_recorded() -> None:
+    assert _manifest()["source"]["sealed"] is False
+    assert _manifest(source_sealed=True)["source"]["sealed"] is True
+
+
+def test_config_snapshot_seal_roundtrips_and_detects_tampering() -> None:
+    snapshot = {"scenario_hash": "a" * 64, "fault_plan": [], "max_duration_seconds": 180}
+    sealed = seal_config_snapshot(snapshot)
+
+    assert sealed[CONFIG_SNAPSHOT_SEAL_KEY]["schema_version"] == 1
+    assert len(str(sealed[CONFIG_SNAPSHOT_SEAL_KEY]["sha256"])) == 64
+    verify_config_snapshot(sealed)
+    assert verify_snapshot_integrity(sealed) is True
+
+    sealed["max_duration_seconds"] = 1
+    with pytest.raises(ValueError, match="seal digest"):
+        verify_config_snapshot(sealed)
+    with pytest.raises(ValueError, match="seal digest"):
+        verify_snapshot_integrity(sealed)
+
+
+def test_config_snapshot_seal_covers_metadata_appended_later() -> None:
+    sealed = seal_config_snapshot({"scenario_hash": "a" * 64, "fault_plan": []})
+    original_digest = sealed[CONFIG_SNAPSHOT_SEAL_KEY]["sha256"]
+    sealed["isolation"] = {"profile": "database", "database": "asl_run_test"}
+
+    with pytest.raises(ValueError, match="seal digest"):
+        verify_snapshot_integrity(sealed)
+
+    resealed = seal_config_snapshot(sealed)
+    verify_snapshot_integrity(resealed)
+    assert resealed[CONFIG_SNAPSHOT_SEAL_KEY]["sha256"] != original_digest
+
+
+def test_malformed_config_snapshot_seal_fails_closed() -> None:
+    with pytest.raises(TypeError, match="malformed"):
+        verify_snapshot_integrity({CONFIG_SNAPSHOT_SEAL_KEY: "not-a-seal"})
+
+    with pytest.raises(ValueError, match="unsupported schema version"):
+        verify_snapshot_integrity(
+            {CONFIG_SNAPSHOT_SEAL_KEY: {"schema_version": 99, "sha256": "0" * 64}}
+        )
+
+    with pytest.raises(ValueError, match="missing its sha256"):
+        verify_snapshot_integrity({CONFIG_SNAPSHOT_SEAL_KEY: {"schema_version": 1}})
+
+
+def test_a_snapshot_cannot_carry_both_seals() -> None:
+    snapshot = _sealed_snapshot()
+    snapshot[CONFIG_SNAPSHOT_SEAL_KEY] = {"schema_version": 1, "sha256": "0" * 64}
+
+    with pytest.raises(ValueError, match="both a replay manifest"):
+        verify_snapshot_integrity(snapshot)
+
+
+def test_replay_cannot_seal_a_config_snapshot() -> None:
+    with pytest.raises(TypeError, match="sealed by their replay manifest"):
+        seal_config_snapshot(_sealed_snapshot())
+
+
+def test_legacy_snapshot_without_a_seal_is_reported_unsealed() -> None:
+    assert verify_snapshot_integrity(_snapshot()) is False
+
+
+def test_replay_snapshot_reports_a_sealed_body() -> None:
+    assert verify_snapshot_integrity(_sealed_snapshot()) is True
+
+
+def test_legacy_replay_manifest_reports_an_unsealed_body() -> None:
+    snapshot = _sealed_snapshot()
+    manifest = dict(snapshot["replay_manifest"])
+    del manifest["snapshot_sha256"]
+    del manifest["manifest_sha256"]
+    manifest["manifest_sha256"] = sha256_hex(manifest)
+    snapshot["replay_manifest"] = manifest
+
+    assert verify_snapshot_integrity(snapshot) is False

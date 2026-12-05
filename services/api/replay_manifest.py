@@ -10,6 +10,11 @@ Schema version 2 also seals the replay snapshot body: the manifest records a
 ``snapshot_sha256`` over every sibling field of ``config_snapshot`` except the
 manifest itself. That makes an edit to e.g. ``sandbox`` or ``target_ref``
 detectable on read, not just an edit to the manifest body.
+
+Normal (non-replay) runs are sealed by ``snapshot_seal``: a canonical SHA-256
+over the snapshot's other fields. Replay verifies that seal before trusting the
+source snapshot and records whether the source carried one; legacy unsealed
+runs remain replayable and are marked as unsealed in the manifest.
 """
 
 from __future__ import annotations
@@ -19,6 +24,8 @@ import json
 from typing import Any
 
 REPLAY_MANIFEST_VERSION = 2
+CONFIG_SNAPSHOT_SEAL_KEY = "snapshot_seal"
+CONFIG_SNAPSHOT_SEAL_VERSION = 1
 
 
 def canonical_json(value: Any) -> str:
@@ -41,12 +48,72 @@ def _snapshot_body(snapshot: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in snapshot.items() if key != "replay_manifest"}
 
 
+def _config_snapshot_body(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """The normal-run snapshot without its own seal."""
+    return {key: value for key, value in snapshot.items() if key != CONFIG_SNAPSHOT_SEAL_KEY}
+
+
+def seal_config_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of a normal-run snapshot with a digest over all other fields.
+
+    Calling this again replaces the previous seal, which is what run creation
+    does after appending later operational metadata such as ``isolation``.
+    """
+    if "replay_manifest" in snapshot:
+        raise TypeError("replay snapshots are sealed by their replay manifest")
+    seal = {
+        "schema_version": CONFIG_SNAPSHOT_SEAL_VERSION,
+        "sha256": sha256_hex(_config_snapshot_body(snapshot)),
+    }
+    return {**snapshot, CONFIG_SNAPSHOT_SEAL_KEY: seal}
+
+
+def verify_config_snapshot(snapshot: dict[str, Any]) -> None:
+    """Raise unless the normal-run snapshot seal matches its content."""
+    seal = snapshot.get(CONFIG_SNAPSHOT_SEAL_KEY)
+    if not isinstance(seal, dict):
+        raise TypeError("config snapshot seal is malformed")
+    if seal.get("schema_version") != CONFIG_SNAPSHOT_SEAL_VERSION:
+        raise ValueError("config snapshot seal has an unsupported schema version")
+    recorded = seal.get("sha256")
+    if not isinstance(recorded, str) or len(recorded) != 64:
+        raise ValueError("config snapshot seal is missing its sha256 digest")
+    if sha256_hex(_config_snapshot_body(snapshot)) != recorded:
+        raise ValueError("config snapshot seal digest does not match its content")
+
+
+def verify_snapshot_integrity(snapshot: dict[str, Any]) -> bool:
+    """Verify whichever seal is present and report whether the body was sealed.
+
+    A schema v2 replay manifest seals sibling fields; a normal run carries
+    ``snapshot_seal``. Legacy replay manifests (v1) and legacy normal snapshots
+    have no body seal; their manifest digest (if any) is still checked and the
+    return value is ``False`` so callers can record the weaker provenance.
+    """
+    if "replay_manifest" in snapshot and CONFIG_SNAPSHOT_SEAL_KEY in snapshot:
+        raise ValueError("snapshot has both a replay manifest and a config snapshot seal")
+    if "replay_manifest" in snapshot:
+        manifest = snapshot.get("replay_manifest")
+        if not isinstance(manifest, dict):
+            raise TypeError("replay snapshot manifest is malformed")
+        if manifest.get("snapshot_sha256") is None:
+            verify_replay_manifest(manifest)
+            return False
+        verify_replay_snapshot(snapshot)
+        return True
+    if CONFIG_SNAPSHOT_SEAL_KEY not in snapshot:
+        return False
+    verify_config_snapshot(snapshot)
+    return True
+
+
 def build_replay_manifest(
     *,
     source_run_id: str,
     source_scenario_id: str,
     source_seed: int,
     source_snapshot: dict[str, Any],
+    source_sealed: bool = False,
     replay_mode: str,
     seed: int,
     resolved: dict[str, Any],
@@ -74,6 +141,7 @@ def build_replay_manifest(
             "scenario_hash": source_snapshot.get("scenario_hash"),
             "seed": source_seed,
             "config_sha256": sha256_hex(source_snapshot),
+            "sealed": bool(source_sealed),
         },
         "replay": {
             **resolved,
