@@ -191,6 +191,16 @@ class LLMConfig:
                 "llm_config_invalid_base_url",
                 "ASL_LLM_BASE_URL must be an absolute http(s) URL",
             )
+        if parsed.username is not None or parsed.password is not None:
+            raise LLMConfigError(
+                "llm_config_invalid_base_url",
+                "ASL_LLM_BASE_URL must not embed credentials",
+            )
+        if parsed.query or parsed.fragment:
+            raise LLMConfigError(
+                "llm_config_invalid_base_url",
+                "ASL_LLM_BASE_URL must not contain a query or fragment",
+            )
         if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "::1", "localhost"}:
             raise LLMConfigError(
                 "llm_config_insecure_base_url",

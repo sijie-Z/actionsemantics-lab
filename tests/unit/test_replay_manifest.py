@@ -9,11 +9,21 @@ import pytest
 from services.api.replay_manifest import (
     build_replay_manifest,
     canonical_json,
+    seal_replay_snapshot,
     sha256_hex,
     verify_replay_manifest,
+    verify_replay_snapshot,
 )
 
 pytestmark = pytest.mark.unit
+
+
+def _snapshot() -> dict[str, Any]:
+    return {
+        "scenario_hash": "a" * 64,
+        "sandbox": {"refund_case_id": "CASE-1"},
+        "fault_plan": [],
+    }
 
 
 def _manifest(**overrides: object) -> dict[str, Any]:
@@ -27,15 +37,22 @@ def _manifest(**overrides: object) -> dict[str, Any]:
         "resolved": {"target_ref": "target", "fault_plan": []},
         "restored": ["fault_plan", "target_ref"],
         "overridden": [],
+        "snapshot": _snapshot(),
     }
     kwargs.update(overrides)
     return build_replay_manifest(**kwargs)  # type: ignore[arg-type]
+
+
+def _sealed_snapshot() -> dict[str, Any]:
+    snapshot = _snapshot()
+    return {**snapshot, "replay_manifest": _manifest(snapshot=snapshot)}
 
 
 def test_manifest_roundtrips_and_verifies() -> None:
     manifest = _manifest()
 
     assert len(str(manifest["manifest_sha256"])) == 64
+    assert len(str(manifest["snapshot_sha256"])) == 64
     assert manifest["source"]["seed"] == 11
     assert manifest["restored"] == ["fault_plan", "target_ref"]
     verify_replay_manifest(manifest)
@@ -54,7 +71,7 @@ def test_digest_changes_with_source_configuration() -> None:
     assert first["manifest_sha256"] != second["manifest_sha256"]
 
 
-def test_tampering_with_the_resolved_configuration_is_detected() -> None:
+def test_tampering_with_the_manifest_is_detected() -> None:
     manifest = _manifest()
     manifest["replay"]["target_ref"] = "another-target"  # type: ignore[index]
 
@@ -79,3 +96,48 @@ def test_sha256_hex_is_stable_for_nested_values() -> None:
     value = {"z": [1, {"b": 2, "a": 1}], "a": None}
 
     assert sha256_hex(value) == sha256_hex({"a": None, "z": [1, {"a": 1, "b": 2}]})
+
+
+def test_replay_snapshot_body_is_sealed() -> None:
+    snapshot = _sealed_snapshot()
+
+    verify_replay_snapshot(snapshot)
+    assert len(str(snapshot["replay_manifest"]["snapshot_sha256"])) == 64
+
+
+def test_tampering_with_a_sibling_snapshot_field_is_detected() -> None:
+    snapshot = _sealed_snapshot()
+    snapshot["sandbox"] = {"refund_case_id": "TAMPERED"}
+
+    with pytest.raises(ValueError, match="snapshot digest"):
+        verify_replay_snapshot(snapshot)
+
+
+def test_reseal_covers_metadata_appended_after_manifest_build() -> None:
+    snapshot = _sealed_snapshot()
+    original_digest = snapshot["replay_manifest"]["manifest_sha256"]
+    snapshot["isolation"] = {"profile": "database", "database": "asl_run_test"}
+
+    with pytest.raises(ValueError, match="snapshot digest"):
+        verify_replay_snapshot(snapshot)
+
+    resealed = seal_replay_snapshot(snapshot)
+    verify_replay_snapshot(resealed)
+    assert resealed["replay_manifest"]["manifest_sha256"] != original_digest
+
+
+def test_legacy_manifest_without_snapshot_digest_still_verifies_its_body() -> None:
+    snapshot = _sealed_snapshot()
+    manifest = dict(snapshot["replay_manifest"])
+    del manifest["snapshot_sha256"]
+    del manifest["manifest_sha256"]
+    manifest["manifest_sha256"] = sha256_hex(manifest)
+    snapshot["replay_manifest"] = manifest
+    snapshot["sandbox"] = {"refund_case_id": "NOT_SEALED_IN_LEGACY"}
+
+    verify_replay_snapshot(snapshot)
+
+
+def test_replay_snapshot_requires_a_manifest() -> None:
+    with pytest.raises(TypeError, match="missing its manifest"):
+        verify_replay_snapshot(_snapshot())

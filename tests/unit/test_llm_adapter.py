@@ -240,6 +240,40 @@ def test_from_env_applies_defaults_and_rejects_bad_budget() -> None:
     assert missing_model.value.code == "llm_config_missing_model"
 
 
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "https://user:pass@example.test",
+        "https://user@example.test",
+        "https://example.test/?api-key=secret",
+        "https://example.test/#fragment",
+    ],
+)
+def test_from_env_rejects_credentials_in_base_url(base_url: str) -> None:
+    env = {
+        "ANTHROPIC_API_KEY": FAKE_KEY,
+        "ASL_LLM_MODEL": "claude-test-model",
+        "ASL_LLM_COST_BUDGET_USD": "2.50",
+        "ASL_LLM_BASE_URL": base_url,
+    }
+
+    with pytest.raises(LLMConfigError) as excinfo:
+        LLMConfig.from_env(env)
+    assert excinfo.value.code == "llm_config_invalid_base_url"
+
+
+def test_from_env_accepts_a_base_url_path() -> None:
+    env = {
+        "ANTHROPIC_API_KEY": FAKE_KEY,
+        "ASL_LLM_MODEL": "claude-test-model",
+        "ASL_LLM_COST_BUDGET_USD": "2.50",
+        "ASL_LLM_BASE_URL": "https://gateway.example/anthropic/",
+    }
+
+    config = LLMConfig.from_env(env)
+    assert config.base_url == "https://gateway.example/anthropic"
+
+
 def test_estimated_cost_uses_configured_pricing() -> None:
     config = _config(
         input_usd_per_mtok=Decimal(3),

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- P0 batch 6 (replay integrity): the replay manifest is now schema version 2
+  and records a canonical `snapshot_sha256` over the whole persisted replay
+  snapshot (excluding the manifest itself). `GET /runs/{id}` verifies both the
+  manifest digest and the sealed snapshot body, so edits to `sandbox`,
+  `target_ref` or other sibling fields fail closed. When the run database
+  isolation metadata is appended after manifest creation, the snapshot is
+  resealed before it is persisted. Legacy v1 manifests remain verifiable at the
+  manifest level; their sibling fields were not sealed.
+- `ASL_LLM_BASE_URL` now rejects embedded credentials, query strings and
+  fragments; a path prefix remains allowed. This keeps URL credentials out of
+  `config_snapshot`, `GET /runs/{id}` and the replay manifest.
+- Scenario, dry-run and replay seeds are bounded to `2**53 - 1`, the RFC 8785
+  JCS safe integer domain used by scenario content hashing. A scenario seed at
+  the maximum makes `modified_seed` without an explicit seed return 422 instead
+  of overflowing. OpenAPI and `scenario.schema.json` record the bound.
+- Added replay tamper integration tests (manifest body and sibling snapshot
+  field) and JCS seed-bound tests.
 - P0 batch 5 (replay/token/evidence): replay now restores the source run's
   agent profile and strategy, provider profile, fault plan, attempt plan,
   observation window, max duration, cost budget and LLM identity/budget from

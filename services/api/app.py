@@ -38,8 +38,9 @@ from services.agent.llm import (
 from services.api.export import render_pytest
 from services.api.replay_manifest import (
     build_replay_manifest,
+    seal_replay_snapshot,
     sha256_hex,
-    verify_replay_manifest,
+    verify_replay_snapshot,
 )
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
@@ -239,6 +240,9 @@ class InitialState(BaseModel):
     captured_amount_minor: int = Field(ge=1)
 
 
+MAX_JCS_SEED = 2**53 - 1  # RFC 8785 safe integer domain used by scenario hashes
+
+
 class ScenarioCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project_id: uuid.UUID
@@ -246,7 +250,7 @@ class ScenarioCreate(BaseModel):
     target_id: uuid.UUID
     contract_id: uuid.UUID
     protocol_profile: Literal["mcp-http-2026-07-28", "mcp-http-2025-11-25"]
-    seed: int = Field(ge=0)
+    seed: int = Field(ge=0, le=MAX_JCS_SEED)
     initial_state: InitialState
     fault_plan: list[dict[str, Any]]
     observation: dict[str, Any]
@@ -261,7 +265,7 @@ class ScenarioCreate(BaseModel):
 class FaultDryRunCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     fault_plan: list[dict[str, Any]]
-    seed: int = 0
+    seed: int = Field(default=0, ge=0, le=MAX_JCS_SEED)
     events: list[str] | None = None
     agent_profile: dict[str, Any] | None = None
 
@@ -278,7 +282,7 @@ class ReplayCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     replay_mode: Literal["same_seed", "modified_seed"] = "same_seed"
     target_override: uuid.UUID | None = None
-    seed: int | None = Field(default=None, ge=0, le=2**63 - 1)
+    seed: int | None = Field(default=None, ge=0, le=MAX_JCS_SEED)
 
 
 def _verify_llm_restore(source_llm: dict[str, Any], config: LLMConfig) -> None:
@@ -1423,8 +1427,8 @@ def build_app(
         snapshot = run.get("config_snapshot")
         if isinstance(snapshot, dict) and isinstance(snapshot.get("replay_manifest"), dict):
             try:
-                verify_replay_manifest(snapshot["replay_manifest"])
-            except ValueError as exc:
+                verify_replay_snapshot(snapshot)
+            except (TypeError, ValueError) as exc:
                 raise HTTPException(500, "replay manifest integrity check failed") from exc
         return run
 
@@ -1586,8 +1590,16 @@ def build_app(
                 raise HTTPException(422, "seed is only allowed with modified_seed")
             effective_seed = source_seed
         else:
-            effective_seed = body.seed if body.seed is not None else source_seed + 1
-        if effective_seed > 2**63 - 1:
+            if body.seed is not None:
+                effective_seed = body.seed
+            elif source_seed >= MAX_JCS_SEED:
+                raise HTTPException(
+                    422,
+                    "source seed is at the maximum; supply an explicit seed",
+                )
+            else:
+                effective_seed = source_seed + 1
+        if effective_seed > MAX_JCS_SEED:
             raise HTTPException(422, "seed is out of range")
 
         source_target_id = str(source_snapshot["target_ref"])
@@ -1800,6 +1812,7 @@ def build_app(
             },
             restored=restored,
             overridden=overridden,
+            snapshot=replay_snapshot,
         )
         replay_snapshot["replay_manifest"] = replay_manifest
         replay = repo.create_run(
@@ -1854,6 +1867,7 @@ def build_app(
                 "database": created_database,
                 "provider_instance": bool(os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL")),
             }
+            replay_snapshot = seal_replay_snapshot(replay_snapshot)
             repo.update_run_config_snapshot(replay["run_id"], replay_snapshot)
             sandbox_url = os.environ.get("SANDBOX_DATABASE_URL")
             if sandbox_url:
