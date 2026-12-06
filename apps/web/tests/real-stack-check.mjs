@@ -199,9 +199,6 @@ try {
     undefined,
     { timeout: 60000 },
   );
-  const replayBody = await page.locator("body").innerText();
-  assert.match(replayBody, /provider\.effect\.committed/);
-  assert.match(replayBody, /COMMITTED/);
   const replayRunJson = await fetchRunJson(replayRunId);
   assert.equal(replayRunJson.state, "COMPLETED");
   assert.equal(replayRunJson.result, "PASS");
@@ -211,6 +208,39 @@ try {
     true,
     "replay must re-register the component evidence channel",
   );
+
+  // The page loads its events and report once; a replay run can reach a
+  // terminal state a moment before its provider evidence is delivered, so read
+  // the event stream and report through the BFF and poll until they are ready.
+  const fetchRunEvents = (runId) =>
+    page.evaluate(async (id) => {
+      const response = await fetch(`/api/control/runs/${id}/events`);
+      if (!response.ok) {
+        throw new Error(`events fetch failed: ${response.status}`);
+      }
+      return response.json();
+    }, runId);
+  const waitForEvent = async (runId, eventType, timeoutMs = 30000) => {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const events = await fetchRunEvents(runId);
+      if (events.some((event) => event.event_type === eventType)) return;
+      if (Date.now() >= deadline) {
+        throw new Error(`event ${eventType} not observed for ${runId}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  };
+  await waitForEvent(replayRunId, "provider.effect.committed");
+  const replayReport = await page.evaluate(async (id) => {
+    const response = await fetch(`/api/control/runs/${id}/report`);
+    if (!response.ok) {
+      throw new Error(`report fetch failed: ${response.status}`);
+    }
+    return response.json();
+  }, replayRunId);
+  assert.equal(replayReport.oracle_verdict?.outcome, "PASS");
+  assert.equal(replayReport.oracle_verdict?.final_effect_count, 1);
 
   // Negative auth path: a wrong bootstrap token must stay on /login with a
   // visible error, and an unauthenticated run URL must redirect to /login.
