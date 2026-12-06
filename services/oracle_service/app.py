@@ -33,7 +33,7 @@ from services.runtime.component_evidence import EvidenceDeliveryError, post_evid
 logger = logging.getLogger(__name__)
 
 SERVICE_NAME = "oracle"
-SERVICE_VERSION = "0.1.0"
+SERVICE_VERSION = "0.2.0"
 UNAUTHORIZED_MESSAGE = "missing or invalid bearer token"
 UNAVAILABLE_CODE = "ORACLE_UNAVAILABLE"
 UNAVAILABLE_MESSAGE = "oracle snapshot unavailable"

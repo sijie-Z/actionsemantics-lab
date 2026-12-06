@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ActionSemantics Lab API
-  version: 0.1.0
+  version: 0.2.0
   description: Local-first control API for profile-scoped MCP Streamable HTTP stateful-write
     lifecycle and commit-boundary experiments. This is not a complete MCP protocol
     certification suite.

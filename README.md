@@ -20,10 +20,10 @@ It is **not** an agent framework, a generic MCP inspector, a payment gateway, or
 a claim of exactly-once execution. It is a pre-production test workbench using a
 synthetic refund environment.
 
-**Status:** `v0.1.0` released (2026-12-04).  
-**Development pack:** 1.0.8 (2026-12-03). `develop` contains post-RC work
-(worker crash recovery, real-stack Playwright CI, Reliability Matrix).
-`v0.1.0` is tagged; post-release audit work and remaining architectural gaps are tracked in issue #33.
+**Status:** `v0.2.0` released (2026-12-06).  
+**Development pack:** 1.0.8 (2026-12-03). `main` contains the post-v0.1.0
+batches 1–6 (run isolation, producer evidence, replay integrity, seed bounds).
+`v0.2.0` is tagged; remaining architectural gaps are tracked in issue #33.
 
 ![Real-stack run](_GATE_EVIDENCE/raw/ui-real-stack-postrc.png)
 
@@ -182,6 +182,7 @@ Security invariants:
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Release checklist](docs/09_delivery/RELEASE_CHECKLIST.md)
 - [Supply chain](docs/09_delivery/SUPPLY_CHAIN.md)
+- [v0.2.0 release notes](docs/09_delivery/RELEASE_NOTES_v0.2.0.md)
 - [v0.1.0 release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md)
 - [Post-RC iteration evidence](_GATE_EVIDENCE/post_rc_iteration.md)
 - [Changelog](CHANGELOG.md)
@@ -197,7 +198,7 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 - Host-run development may still use the direct DB Oracle adapter; Docker Compose isolates it in a standalone `oracle_service`.
 - CSP uses inline Next bootstrap; nonce/hash CSP is deferred.
 - LIMBO has no public harness; IdempotencyBench real-model pilot has not run.
-- v0.1.0 is tagged; post-release audit findings and remaining architectural gaps are tracked in GitHub issue #33.
+- v0.2.0 is tagged; remaining architectural gaps are tracked in GitHub issue #33.
 
 ---
 
