@@ -239,7 +239,7 @@ try {
     }
     return response.json();
   }, replayRunId);
-  assert.equal(replayReport.oracle_verdict?.outcome, "PASS");
+  assert.equal(replayReport.oracle_verdict?.outcome, "COMMITTED");
   assert.equal(replayReport.oracle_verdict?.final_effect_count, 1);
 
   // Negative auth path: a wrong bootstrap token must stay on /login with a
