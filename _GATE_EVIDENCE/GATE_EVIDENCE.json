@@ -1,30 +1,115 @@
 {
   "schema_version": 1.1,
-  "generated_at": "2026-12-05T00:00:00Z",
-  "source_note": "Executor-produced point-in-time evidence. No independent supervisor re-run artifact is attached to this pack, so no gate is recorded as PASS. Raw artifacts and sha256 values prove current bytes, not who ran the command. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
+  "generated_at": "2026-12-06T15:07:56Z",
+  "source_note": "Executor-produced point-in-time evidence plus one independent supervisor re-run. Gate 0 is PASS on the strength of a fresh-context reviewer's isolated-clone re-run at f48ad90 with hashed artifacts. Gates 1-7 remain executor-only: no independent supervisor re-run artifact was produced for them, so they are not recorded as PASS. Raw artifacts and sha256 values prove current bytes and, for Gate 0, the recorded reviewer run. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
       "gate": "Gate 0",
       "title": "Protocol and SDK feasibility",
-      "status": "UNVERIFIED",
-      "commit": "5414a3a65b9ad7d1657fd61d9f8a121e018480ca",
-      "captured_at": "2026-12-03T03:37:07Z",
+      "status": "PASS",
+      "commit": "f48ad90cbdc024ce5b08a489002466b4346d2234",
+      "captured_at": "2026-12-06T15:06:45Z",
       "evidence_md": "_GATE_EVIDENCE/gate0_protocol.md",
-      "supervisor_verified": false,
-      "commands": [
+      "supervisor_verified": true,
+      "supervisor_artifacts": [
         {
-          "command": "uv run pytest -m \"protocol\" -q",
-          "exit_code": 0,
-          "artifact": "_GATE_EVIDENCE/raw/pytest_protocol.txt",
-          "sha256": "ed65aac82253cab4b981ec59ba2fb95009980f21ae70220268023075c55465cd"
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_report.txt",
+          "sha256": "6ab61d0b5709164bb6e6b65089c8b8081f0349c4b345c44c3ed5aead8094b5ea",
+          "captured_at": "2026-12-06T15:06:45Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_exit_codes.txt",
+          "sha256": "bc31b951748e4f1b97f417eb091625b705803994f65160f09c134bdd54e70da2",
+          "captured_at": "2026-12-06T15:06:45Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_checkout.txt",
+          "sha256": "05b5eb708d997bba8b3c6326035fe4781433611d5f792c6cd87334644fc5dae5",
+          "captured_at": "2026-12-06T15:06:45Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_remote_refs.txt",
+          "sha256": "f0cae180bb65c639b7f88796e8c590bf8c24e07ccecc0ebd957c0770aff9ee82",
+          "captured_at": "2026-12-06T15:06:45Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_protocol_full.txt",
+          "sha256": "5b850ffff5774d8807d33ee945adf614e2a0a33dd76703eb6ce60ea6d4b28a59",
+          "captured_at": "2026-12-06T15:06:45Z"
         }
       ],
-      "notes": "Executor protocol evidence is present, but the required independent supervisor re-run artifact is not attached; the gate is recorded as UNVERIFIED rather than PASS.",
-      "verification_level": "EXECUTOR_ONLY",
+      "commands": [
+        {
+          "command": "uv run pytest tests/protocol/test_sdk_smoke.py -q -s",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_sdk_smoke.txt",
+          "sha256": "aff5375773773fe68df4b1006828e91fa190701821f12da28b79181234ff7f91"
+        },
+        {
+          "command": "uv run pytest tests/protocol/test_raw_capture.py -q -s",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_raw_capture.txt",
+          "sha256": "2c80036a3eadc9641af4b87fc51dcfe77929450ea65174ecff6f5215b4dc59e5"
+        },
+        {
+          "command": "uv run pytest tests/protocol/test_sse_cancel.py -q -s",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_sse_cancel.txt",
+          "sha256": "a2c26e446d5fecba2729e198f90c956156fe4cd967dfbb6400b2438162b6e251"
+        },
+        {
+          "command": "uv run pytest tests/protocol/test_proxy_spike.py -q -s",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_proxy_spike.txt",
+          "sha256": "e9f46a3deb45190ff90e49e80be97edb35d8643ca9bb19c7ec22d09c399aa2c6"
+        },
+        {
+          "command": "uv run pytest -m \"protocol\" -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_protocol_full.txt",
+          "sha256": "5b850ffff5774d8807d33ee945adf614e2a0a33dd76703eb6ce60ea6d4b28a59"
+        },
+        {
+          "command": "uv run ruff check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_ruff_check.txt",
+          "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+        },
+        {
+          "command": "uv run ruff format --check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_ruff_format.txt",
+          "sha256": "85c160a2328f01ecbf799ea2e2d435203d0b65baa39f08e2190ee2f3fd6d5c7b"
+        },
+        {
+          "command": "uv run mypy services tests",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_mypy.txt",
+          "sha256": "092e5eb1e45e241cfabcc8c61bcc544108ae075fc01d13940b2b24013bbd1e3a"
+        },
+        {
+          "command": "python -I scripts/validate_specs.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_validate_specs.txt",
+          "sha256": "050d0d71eaaeaedb9b5e4a50d7d0ff1714d25518435a8331e43b85ff8dbc278c"
+        },
+        {
+          "command": "python -I scripts/validate_specs.py --check-manifest",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate0_supervisor_manifest.txt",
+          "sha256": "0edf50ffedd6d8c5761047fdcb79d8e174dffb6a9b89af2d68a7c786ec76381a"
+        }
+      ],
+      "notes": "Independent supervisor re-run at f48ad90 (fresh-context reviewer, isolated clone, 2026-12-06): 10/10 Gate 0 commands exited 0, 15 protocol tests passed, no flake or rerun; develop and test both pointed at the reviewed commit. The original executor evidence at 5414a3a remains in raw/pytest_protocol.txt. Eight Windows logs contained CRLF; pack copies are normalized to LF (content otherwise identical) and all hashes are of the committed bytes. Review did not cover non-protocol tests, DB/Docker/e2e flows, or GitHub CI state.",
+      "verification_level": "SUPERVISOR_REVIEWED",
       "verification": {
         "executor": {
           "kind": "agent",
           "reference": "Coding Agent"
+        },
+        "supervisor": {
+          "kind": "agent",
+          "reference": "Independent reviewer: fresh-context subagent (isolated clone)"
         }
       }
     },

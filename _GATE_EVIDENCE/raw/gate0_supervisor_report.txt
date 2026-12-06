@@ -1,0 +1,93 @@
+Gate 0 — Independent Supervisor Review
+=======================================
+
+Independent reviewer: fresh-context subagent (isolated clone of the repository).
+This report was returned inline by the reviewer; the coding agent transcribed it
+verbatim (formatting normalized for plain text) because the subagent harness
+blocks subagents from writing report files. The raw command logs listed below
+are the primary artifacts; this report is a summary.
+
+- UTC start: 2026-12-06T14:01:06Z
+- UTC end: 2026-12-06T15:06:45Z
+- Clone: D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate0_review/repo
+- Commit: f48ad90cbdc024ce5b08a489002466b4346d2234
+  (git rev-parse HEAD verified before and after; git status --porcelain empty both times)
+- Environment: uv 0.12.13 (0ebbd9274 2026-09-10 x86_64-pc-windows-msvc);
+  Python 3.12.8; node v22.13.1; Windows 11 Home 10.0.26200 (win32),
+  Git Bash MINGW64_NT-10.0-26200
+- uv sync --frozen: exit 0 (53 packages, clone-local .venv)
+
+Commands and real exit codes
+----------------------------
+
+All commands were run in the isolated clone. Exit codes are the command's own
+PIPESTATUS[0] under `set -o pipefail`, not tee's.
+
+  #   Command                                                    Exit  Result
+  1   uv run pytest tests/protocol/test_sdk_smoke.py -q -s       0     2 passed in 2.24s
+  2   uv run pytest tests/protocol/test_raw_capture.py -q -s     0     3 passed in 1.25s
+  3   uv run pytest tests/protocol/test_sse_cancel.py -q -s      0     4 passed in 7.86s
+  4   uv run pytest tests/protocol/test_proxy_spike.py -q -s     0     3 passed in 36.97s
+  5   uv run pytest -m "protocol" -v                            0     15 passed, 368 deselected, 4 warnings in 60.92s
+  6   uv run ruff check .                                       0     All checks passed
+  7   uv run ruff format --check .                              0     190 files already formatted
+  8   uv run mypy services tests                                0     Success: no issues in 98 source files
+  9   python -I scripts/validate_specs.py                       0     ALL STATIC SPECIFICATION CHECKS PASSED
+  10  python -I scripts/validate_specs.py --check-manifest     0     ALL STATIC SPECIFICATION CHECKS PASSED; PASS manifest: 463 files
+
+Supplementary (not part of the pass/fail rule):
+
+  SUPP  git ls-remote https://github.com/sijie-Z/actionsemantics-lab.git refs/heads/develop refs/heads/test
+        Exit 0. Both refs = f48ad90cbdc024ce5b08a489002466b4346d2234.
+
+Command 3's traceback is expected cancellation teardown noise ("4 passed").
+Command 5's 4 warnings are FastAPI on_event deprecation warnings.
+
+Flakes / reruns
+---------------
+
+None. The known Windows proxy-spike timeout did not occur; the proxy-spike file
+passed first try and again in the full protocol suite.
+
+Artifact SHA-256 (pack copies in _GATE_EVIDENCE/raw/)
+----------------------------------------------------
+
+Eight logs (manifest, mypy, protocol_full, proxy_spike, raw_capture, sdk_smoke,
+sse_cancel, validate_specs) contained CRLF from the Windows reviewer
+environment. The pack copies were normalized to LF to satisfy the repository's
+LF rule; their content is otherwise identical. The hashes below are of the
+normalized pack artifacts.
+
+05b5eb708d997bba8b3c6326035fe4781433611d5f792c6cd87334644fc5dae5  gate0_supervisor_checkout.txt
+bc31b951748e4f1b97f417eb091625b705803994f65160f09c134bdd54e70da2  gate0_supervisor_exit_codes.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  gate0_supervisor_git_status_after.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  gate0_supervisor_git_status_before.txt
+0edf50ffedd6d8c5761047fdcb79d8e174dffb6a9b89af2d68a7c786ec76381a  gate0_supervisor_manifest.txt
+092e5eb1e45e241cfabcc8c61bcc544108ae075fc01d13940b2b24013bbd1e3a  gate0_supervisor_mypy.txt
+5b850ffff5774d8807d33ee945adf614e2a0a33dd76703eb6ce60ea6d4b28a59  gate0_supervisor_protocol_full.txt
+e9f46a3deb45190ff90e49e80be97edb35d8643ca9bb19c7ec22d09c399aa2c6  gate0_supervisor_proxy_spike.txt
+2c80036a3eadc9641af4b87fc51dcfe77929450ea65174ecff6f5215b4dc59e5  gate0_supervisor_raw_capture.txt
+f0cae180bb65c639b7f88796e8c590bf8c24e07ccecc0ebd957c0770aff9ee82  gate0_supervisor_remote_refs.txt
+82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18  gate0_supervisor_ruff_check.txt
+85c160a2328f01ecbf799ea2e2d435203d0b65baa39f08e2190ee2f3fd6d5c7b  gate0_supervisor_ruff_format.txt
+aff5375773773fe68df4b1006828e91fa190701821f12da28b79181234ff7f91  gate0_supervisor_sdk_smoke.txt
+a2c26e446d5fecba2729e198f90c956156fe4cd967dfbb6400b2438162b6e251  gate0_supervisor_sse_cancel.txt
+cccc2eb1b984578a2b6713cc5a596ab61959b00757e3d643f8f8e4b6c5568da3  gate0_supervisor_uv_sync.txt
+050d0d71eaaeaedb9b5e4a50d7d0ff1714d25518435a8331e43b85ff8dbc278c  gate0_supervisor_validate_specs.txt
+
+Verdict
+-------
+
+PASS — every one of the 10 gate commands exited 0 with no unresolved failure;
+the clone remained clean at the target commit before and after.
+
+Not verified by this review
+---------------------------
+
+- Non-protocol tests (368 deselected).
+- Database, Docker Compose, and end-to-end payment behavior.
+- Independent source-code or specification correctness audit.
+- Graphviz DOT rendering (dot unavailable; the validator skipped it).
+- Other commits or branches.
+- GitHub write/CI state.
+- Only the outcomes of the commands above are asserted.
