@@ -62,9 +62,9 @@ and then `main` through PR #63 (`735692c`, 2026-12-06); see
 - [x] Version `0.2.0` in `pyproject.toml`, `package.json`,
   `apps/web/package.json`, `uv.lock`, service version constants and OpenAPI
 - [x] `CHANGELOG.md` and `docs/09_delivery/RELEASE_NOTES_v0.2.0.md`
-- [ ] Release branch → `develop` PR: nine required checks green
-- [ ] `develop` → `main` release PR: nine required checks green
-- [ ] Tag `v0.2.0` from `main` and publish the GitHub release
+- [x] Release branch → `develop` PR #64: nine required checks green
+- [x] `develop` → `main` release PR #65: nine required checks green
+- [x] Tag `v0.2.0` from `main` (`8e55b3e`) and publish the GitHub release
 - [x] Gate status recorded honestly: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`
   (no supervisor re-run artifact)
 

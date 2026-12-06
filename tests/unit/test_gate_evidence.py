@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -56,40 +57,44 @@ def test_full_sha_reference_is_required() -> None:
     assert "full 40-character SHA" in error
 
 
-def test_git_commit_existence_helper(tmp_path: Path) -> None:
-    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True, text=True)
-    subprocess.run(
-        [
-            "git",
-            "-c",
-            "user.name=Test",
-            "-c",
-            "user.email=test@example.invalid",
-            "commit",
-            "--allow-empty",
-            "-m",
-            "fixture",
-        ],
-        cwd=tmp_path,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=tmp_path,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
+def test_git_commit_existence_helper() -> None:
+    scratch = ROOT / ".scratch"
+    scratch.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="gate-evidence-", dir=scratch) as directory:
+        repo = Path(directory)
+        subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True, text=True)
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "commit",
+                "--allow-empty",
+                "-m",
+                "fixture",
+            ],
+            cwd=repo,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
-    assert gate_evidence._git_available(tmp_path) is True
-    assert gate_evidence._git_commit_exists(tmp_path, head) is True
-    assert gate_evidence._git_commit_exists(tmp_path, "0" * 40) is False
+        assert gate_evidence._git_available(repo) is True
+        assert gate_evidence._git_commit_exists(repo, head) is True
+        assert gate_evidence._git_commit_exists(repo, "0" * 40) is False
 
-    empty = tmp_path / "no-git"
-    empty.mkdir()
-    assert gate_evidence._git_available(empty) is False
+        empty = repo / "no-git"
+        empty.mkdir()
+        assert gate_evidence._git_available(empty) is False
 
 
 def test_check_commits_reports_missing_commit(monkeypatch: pytest.MonkeyPatch) -> None:
