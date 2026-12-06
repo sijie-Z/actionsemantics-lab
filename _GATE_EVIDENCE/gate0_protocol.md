@@ -3,7 +3,7 @@
 **Branch:** `feature/ASL-G0-001-gate0-protocol`
 **Base commit:** `910c093` (`docs: apply 2026-12-03 contract freeze`)
 **Scaffold commit:** `de55773` (`chore(g0): scaffold python/node workspaces and ci skeleton`)
-**Implementation/evidence commit:** `5414a3a` (`test(g0): prove sdk, sse cancellation and transparent proxy spike`). The follow-up review-fix commit is recorded in `_orchestrate/_reports/ASL-G0-001_executor.md`.
+**Implementation/evidence commit:** `5414a3a65b9ad7d1657fd61d9f8a121e018480ca` (`test(g0): prove sdk, sse cancellation and transparent proxy spike`). The follow-up review-fix commit is recorded in `_orchestrate/_reports/ASL-G0-001_executor.md`.
 **Independent review:** `_orchestrate/_reports/ASL-G0-001_review.md`.
 **Status:** Executor evidence complete. Gate 0 is **not** claimed as verified here; supervisor re-run is required by `GATE_MAP.md` §7.
 

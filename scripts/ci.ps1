@@ -28,7 +28,7 @@ Invoke-Checked "web unit" { pnpm --filter @asl/web test }
 Invoke-Checked "web bff e2e" { pnpm --filter @asl/web test:e2e }
 Invoke-Checked "supply chain" { uv run python scripts/supply_chain.py --check }
 Invoke-Checked "secret scan" { uv run python scripts/secret_scan.py }
-Invoke-Checked "spec validation" { uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py }
+Invoke-Checked "spec validation" { uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-commits }
 Invoke-Checked "manifest" { uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-manifest }
 
 if ($Integration) {

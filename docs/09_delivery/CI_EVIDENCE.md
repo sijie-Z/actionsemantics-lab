@@ -87,6 +87,10 @@ for those later runs.
   logging fix.
 - Default CodeQL setup already covers `javascript-typescript`; the advanced
   workflow is a disabled manual placeholder to avoid a GitHub configuration conflict.
+- The `contract` job checks out full history (`fetch-depth: 0`) and runs
+  `validate_specs.py --check-commits`: gate evidence must cite full
+  40-character SHAs, and each recorded commit must exist in the local repository.
+  A green CI run is `CI_EXECUTED`, not supervisor review.
 
 ## Templates
 

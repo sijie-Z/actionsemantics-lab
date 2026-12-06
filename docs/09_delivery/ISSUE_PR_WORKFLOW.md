@@ -46,6 +46,8 @@ Current remote: `github.com/sijie-Z/actionsemantics-lab` (public). `develop` and
 
 No self-report is accepted. Exit code 0 alone is not proof: the supervisor re-runs commands and reads the actual output/artifacts. The executor's internal review is necessary but not sufficient.
 
+`CI_EXECUTED` in the gate-evidence manifest is delivery evidence only. It does not satisfy the supervisor re-run requirement; a Gate PASS still needs the project-defined independent supervisor artifact.
+
 ## 4. Definition of Done (every PR)
 
 - [ ] Issue scope and Gate acceptance items are explicitly listed.
