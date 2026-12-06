@@ -502,3 +502,14 @@ class Repository:
                 (run_id,),
             )
             return list(cur.fetchall())
+
+    def list_fault_executions(self, run_id: str) -> list[dict[str, Any]]:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT fault_id, injection_layer, fault_type, scheduled_at, fired_at, "
+                "completed_at, status, outcome_json, seed "
+                "FROM control.fault_executions WHERE run_id = %s "
+                "ORDER BY scheduled_at, fault_id",
+                (run_id,),
+            )
+            return list(cur.fetchall())

@@ -353,6 +353,20 @@ async def test_drop_before_forward_executes_from_scenario_fault_plan(
         assert not any(event["event_type"] == "server.execution.accepted" for event in events)
         assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
 
+        report = (
+            await client.get(f"/api/v1/runs/{run['run_id']}/report", headers=_headers())
+        ).json()
+        assert len(report["faults"]) == 1
+        reported = report["faults"][0]
+        assert reported["fault_id"] == DROP_FAULT["id"]
+        assert reported["type"] == "drop_before_forward"
+        assert reported["layer"] == "proxy"
+        assert reported["status"] == "COMPLETED"
+        assert reported["scheduled_at"] is not None
+        assert reported["fired_at"] is not None
+        assert reported["completed_at"] is not None
+        assert reported["scheduled_at"] <= reported["fired_at"] <= reported["completed_at"]
+
         exported = await client.get(
             f"/api/v1/runs/{run['run_id']}/report?format=pytest", headers=_headers()
         )

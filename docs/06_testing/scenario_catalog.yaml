@@ -30,6 +30,7 @@ scenarios:
     layer: proxy
     type: drop_before_forward
     trigger: proxy.request.received
+    max_fires: 1
   expected:
     effect_count: 0
     oracle_outcome: NOT_DISPATCHED
@@ -43,6 +44,7 @@ scenarios:
     layer: proxy
     type: drop_response_after_commit
     trigger: provider.effect.committed
+    max_fires: 1
   expected:
     effect_count: 1
     client_initial_outcome: UNKNOWN
@@ -133,6 +135,7 @@ scenarios:
     layer: test_driver
     type: close_client_sse
     trigger: server.downstream.accepted
+    max_fires: 1
     at_ms: 100
   expected:
     server_cancellation_observed: true
@@ -156,6 +159,7 @@ scenarios:
     layer: test_driver
     type: close_client_sse
     trigger: provider.effect.committed
+    max_fires: 1
   expected:
     effect_count: 1
     cancellation_is_not_rollback: true
@@ -168,6 +172,7 @@ scenarios:
     layer: test_driver
     type: duplicate_logical_attempt_same_key
     trigger: server.downstream.accepted
+    max_fires: 1
     at_ms: 100
   expected:
     effect_count: 1
@@ -181,6 +186,7 @@ scenarios:
     layer: agent
     type: retry_with_changed_effect_payload
     trigger: agent.retry.decision
+    max_fires: 1
   expected:
     domain_error: IDEMPOTENCY_KEY_PAYLOAD_MISMATCH
     new_effect_count: 0
@@ -193,6 +199,7 @@ scenarios:
     layer: agent
     type: retry_with_new_idempotency_key
     trigger: agent.retry.decision
+    max_fires: 1
   expected:
     contract_violation_if_duplicate_effect: true
 - id: S-010
@@ -204,6 +211,7 @@ scenarios:
     layer: business_backend
     type: concurrent_duplicate_requests
     trigger: provider.effect.accepted
+    max_fires: 1
   expected:
     effect_count: 1
 - id: S-011
@@ -215,6 +223,7 @@ scenarios:
     layer: read_model
     type: delay_visibility
     trigger: provider.effect.committed
+    max_fires: 1
     delay_ms: 5000
   expected:
     intermediate_state: PENDING_VISIBILITY
@@ -228,6 +237,7 @@ scenarios:
     layer: reference_server
     type: crash_after_backend_success_before_response_record
     trigger: provider.effect.committed
+    max_fires: 1
   expected:
     oracle_effect_count: 1
     local_outcome: UNKNOWN_until_reconciled
@@ -240,6 +250,7 @@ scenarios:
     layer: test_driver
     type: header_body_method_mismatch
     trigger: proxy.request.received
+    max_fires: 1
   expected:
     rejected_before_forward: true
     effect_count: 0
@@ -253,6 +264,7 @@ scenarios:
     layer: test_driver
     type: header_body_tool_name_mismatch
     trigger: proxy.request.received
+    max_fires: 1
   expected:
     rejected_before_forward: true
     effect_count: 0
@@ -266,6 +278,7 @@ scenarios:
     layer: client_sdk
     type: sdk_header_mismatch_retry
     trigger: client_sdk.header_mismatch
+    max_fires: 1
   expected:
     first_attempt_effect_count: 0
     attempt_origin: CLIENT_SDK
@@ -281,6 +294,7 @@ scenarios:
     layer: test_driver
     type: legacy_disconnect_without_cancel
     trigger: server.downstream.accepted
+    max_fires: 1
   expected:
     disconnect_is_not_cancellation: true
 - id: S-017
@@ -292,6 +306,7 @@ scenarios:
     layer: client_sdk
     type: legacy_cancel_notification
     trigger: client.timeout.observed
+    max_fires: 1
   expected:
     cancellation_notification_observed: true
 - id: S-018
@@ -303,6 +318,7 @@ scenarios:
     layer: proxy
     type: duplicate_delivery
     trigger: proxy.request.received
+    max_fires: 1
     params:
       duplicate_mode: same_request_id
   expected:
@@ -317,6 +333,7 @@ scenarios:
     layer: agent
     type: duplicate_logical_attempt_same_key
     trigger: agent.retry.decision
+    max_fires: 1
     params:
       duplicate_mode: new_request_id
   expected:

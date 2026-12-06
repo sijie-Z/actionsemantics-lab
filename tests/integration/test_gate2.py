@@ -17,6 +17,7 @@ from mcp.client import Client
 
 from services.faults.scheduler import DeterministicScheduler
 from services.oracle.reader import OracleReader
+from services.proxy.app import METRICS, reset_observations
 from services.sandbox.reset import provision_sandbox
 
 pytestmark = pytest.mark.integration
@@ -189,6 +190,76 @@ async def test_client_timeout_after_upstream_commit(proxy_factory: Any) -> None:
     assert await _wait_for(lambda: OracleReader().snapshot("CASE-G1-002")["effect_count"] == 1)
 
 
+async def test_detached_late_commit_after_client_timeout(proxy_factory: Any) -> None:
+    """The proxy times out the caller; the Payment Simulator commits later."""
+    proxy_url = proxy_factory(
+        {
+            "id": "FC-T3B",
+            "layer": "proxy",
+            "type": "return_timeout_to_client",
+            "trigger": "proxy.request.received",
+            "at_ms": 100,
+            "params": {"method": "tools/call"},
+        }
+    )
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "issue_refund",
+            "arguments": {
+                "refund_case_id": "CASE-G1-003",
+                "order_id": "ORDER-G1-003",
+                "provider_payment_id": "PAY-G1-003",
+                "amount_minor": 5000,
+                "currency": "USD",
+                "idempotency_key": "gate2-detached-timeout",
+                "commit_mode": "detached",
+                "commit_delay_ms": 2000,
+                "reason": "Gate 2 detached late commit",
+            },
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+            },
+        },
+    }
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(
+            proxy_url,
+            headers=_modern_headers("tools/call", "issue_refund"),
+            json=body,
+        )
+    assert response.status_code == 504
+    assert response.json()["error"] == "FAULT_CLIENT_TIMEOUT"
+
+    immediate = OracleReader().snapshot("CASE-G1-003")
+    assert immediate["effect_count"] == 0
+    assert immediate["outcome"] == "IN_FLIGHT"
+    payment_url = os.environ.get(
+        "PAYMENT_DATABASE_URL",
+        "postgresql://asl_payment_login:local-payment-only-change-me@"
+        f"{os.environ.get('ASL_PG_HOST', '127.0.0.1')}:"
+        f"{os.environ.get('ASL_PG_PORT', '55432')}/actionsemantics",
+    ).replace("postgresql+psycopg://", "postgresql://")
+    with psycopg.connect(payment_url) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT state FROM provider.refund_jobs "
+            "WHERE refund_case_id = %s ORDER BY accepted_at DESC LIMIT 1",
+            ("CASE-G1-003",),
+        )
+        row = cur.fetchone()
+    assert row is not None
+    assert row[0] in {"ACCEPTED", "IN_PROGRESS"}
+
+    assert await _wait_for(
+        lambda: OracleReader().snapshot("CASE-G1-003")["outcome"] == "COMMITTED",
+        timeout=8.0,
+    )
+    assert OracleReader().snapshot("CASE-G1-003")["effect_count"] == 1
+
+
 async def test_detached_late_commit_and_read_lag(gate1_services: dict[str, Any]) -> None:
     payload = {
         "refund_case_id": "CASE-G1-003",
@@ -280,6 +351,26 @@ async def test_scheduler_same_seed_ten_times() -> None:
     assert orders == [["FC-A"]] * 10
 
 
+async def test_scheduler_cardinality_default_and_declared_cap() -> None:
+    base = {
+        "id": "FC-CAP",
+        "layer": "proxy",
+        "type": "drop_before_forward",
+        "trigger": "proxy.request.received",
+    }
+    scheduler = DeterministicScheduler([base], seed=1)
+    assert [fault.id for fault in scheduler.on_event("proxy.request.received")] == ["FC-CAP"]
+    assert scheduler.on_event("proxy.request.received") == []
+
+    capped = DeterministicScheduler([{**base, "id": "FC-CAP2", "max_fires": 2}], seed=1)
+    assert [fault.id for fault in capped.on_event("proxy.request.received")] == ["FC-CAP2"]
+    assert [fault.id for fault in capped.on_event("proxy.request.received")] == ["FC-CAP2"]
+    assert capped.on_event("proxy.request.received") == []
+
+    with pytest.raises(ValueError):
+        DeterministicScheduler([{**base, "max_fires": 0}], seed=1)
+
+
 async def test_legacy_client_through_proxy(proxy_factory: Any) -> None:
     proxy_url = proxy_factory()
     async with Client(proxy_url, mode="legacy") as client:
@@ -330,6 +421,171 @@ async def test_decoy_top_level_param_cannot_satisfy_mcp_param_header(
     assert response.status_code == 400
     assert response.json()["error"]["code"] == -32020
     assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
+
+
+async def test_wrong_modern_version_header_rejected(proxy_factory: Any) -> None:
+    proxy_url = proxy_factory(protocol_profile="mcp-http-2026-07-28")
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "issue_refund", "arguments": REFUND_001},
+    }
+    headers = _modern_headers("tools/call", "issue_refund")
+    headers["MCP-Protocol-Version"] = "2025-11-25"
+    reset_observations()
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(proxy_url, headers=headers, json=body)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == -32020
+    assert METRICS["upstream_started"] == 0
+    assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
+
+
+async def test_body_meta_version_mismatch_rejected(proxy_factory: Any) -> None:
+    proxy_url = proxy_factory()
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "issue_refund",
+            "arguments": REFUND_001,
+            "_meta": {"io.modelcontextprotocol/protocolVersion": "2025-11-25"},
+        },
+    }
+    reset_observations()
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(
+            proxy_url,
+            headers=_modern_headers("tools/call", "issue_refund"),
+            json=body,
+        )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == -32020
+    assert METRICS["upstream_started"] == 0
+    assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
+
+
+async def test_missing_mcp_method_rejected(proxy_factory: Any) -> None:
+    proxy_url = proxy_factory()
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    headers = _modern_headers("tools/list")
+    headers.pop("Mcp-Method")
+    reset_observations()
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(proxy_url, headers=headers, json=body)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == -32020
+    assert METRICS["upstream_started"] == 0
+
+
+async def test_missing_mcp_name_rejected(proxy_factory: Any) -> None:
+    proxy_url = proxy_factory()
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "issue_refund", "arguments": REFUND_001},
+    }
+    reset_observations()
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(
+            proxy_url,
+            headers=_modern_headers("tools/call"),
+            json=body,
+        )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == -32020
+    assert METRICS["upstream_started"] == 0
+    assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
+
+
+async def test_mismatched_mcp_name_rejected(proxy_factory: Any) -> None:
+    proxy_url = proxy_factory()
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "issue_refund", "arguments": REFUND_001},
+    }
+    reset_observations()
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(
+            proxy_url,
+            headers=_modern_headers("tools/call", "get_refund_status"),
+            json=body,
+        )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == -32020
+    assert METRICS["upstream_started"] == 0
+    assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 0
+
+
+async def test_base64_sentinel_decoded_for_name_and_param(proxy_factory: Any) -> None:
+    proxy_url = proxy_factory()
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "issue_refund",
+            "arguments": REFUND_001,
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+            },
+        },
+    }
+    headers = _modern_headers("tools/call")
+    headers["Mcp-Name"] = "=?base64?aXNzdWVfcmVmdW5k?="
+    headers["Mcp-Param-Amount-Minor"] = "=?base64?NTAwMA==?="
+    reset_observations()
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(proxy_url, headers=headers, json=body)
+    assert response.status_code == 200, response.text
+    assert METRICS["upstream_started"] == 1
+    assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 1
+
+
+async def test_malformed_base64_name_sentinel_rejected(proxy_factory: Any) -> None:
+    proxy_url = proxy_factory()
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "issue_refund", "arguments": REFUND_001},
+    }
+    headers = _modern_headers("tools/call")
+    headers["Mcp-Name"] = "=?base64?not-valid?="
+    reset_observations()
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(proxy_url, headers=headers, json=body)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == -32020
+    assert METRICS["upstream_started"] == 0
+
+
+async def test_notification_post_forwarded_without_mcp_name(proxy_factory: Any) -> None:
+    proxy_url = proxy_factory()
+    body = {
+        "jsonrpc": "2.0",
+        "method": "notifications/cancelled",
+        "params": {"requestId": "1", "reason": "gate2 notification"},
+    }
+    headers = {
+        "Accept": "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2026-07-28",
+        "Mcp-Method": "notifications/cancelled",
+        "Content-Type": "application/json",
+    }
+    reset_observations()
+    async with httpx2.AsyncClient(timeout=10.0) as client:
+        response = await client.post(proxy_url, headers=headers, json=body)
+    assert METRICS["upstream_started"] == 1
+    assert not (
+        response.status_code == 400 and response.json().get("error", {}).get("code") == -32020
+    )
 
 
 async def test_detached_commit_recovers_after_restart(gate1_services: dict[str, Any]) -> None:
