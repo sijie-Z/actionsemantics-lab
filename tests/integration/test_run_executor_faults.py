@@ -1485,6 +1485,206 @@ async def test_replay_prefers_snapshot_state_and_falls_back_for_legacy_runs(
         await _wait_run(client, overridden.json()["run_id"])
 
 
+async def test_replay_of_replay_records_the_chain(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    from services.api.replay_manifest import verify_replay_snapshot
+
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        source = await _start_run(client, scenario_id)
+        assert source["config_snapshot"]["target_environment_profile"] == "local"
+        assert "replay_chain" not in source["config_snapshot"]
+
+        first = await client.post(
+            f"/api/v1/runs/{source['run_id']}/replay", headers=_headers(), json={}
+        )
+        assert first.status_code == 202, first.text
+        first_snapshot = first.json()["config_snapshot"]
+        assert first_snapshot["replay_chain"] == {
+            "root_run_id": source["run_id"],
+            "depth": 1,
+        }
+        first_manifest = first_snapshot["replay_manifest"]
+        assert first_manifest["chain"] == first_snapshot["replay_chain"]
+        assert first_manifest["snapshot_sealed"] is True
+        assert first_manifest["target"] == {
+            "overridden": False,
+            "source_ref": source["config_snapshot"]["target_ref"],
+            "source_environment_profile": "local",
+            "resolved_ref": source["config_snapshot"]["target_ref"],
+            "resolved_environment_profile": "local",
+            "environment_changed": False,
+        }
+        verify_replay_snapshot(first_snapshot)
+        first_run = await _wait_run(client, first.json()["run_id"])
+
+        second = await client.post(
+            f"/api/v1/runs/{first_run['run_id']}/replay", headers=_headers(), json={}
+        )
+        assert second.status_code == 202, second.text
+        second_snapshot = second.json()["config_snapshot"]
+        assert second_snapshot["replay_chain"] == {
+            "root_run_id": source["run_id"],
+            "depth": 2,
+        }
+        assert second_snapshot["replay_manifest"]["chain"]["depth"] == 2
+        verify_replay_snapshot(second_snapshot)
+        await _wait_run(client, second.json()["run_id"])
+
+
+async def test_replay_chain_depth_limit_and_malformed_metadata(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        deep_run_id = _insert_terminal_run(
+            scenario_id,
+            overrides={
+                "replay_chain": {"root_run_id": str(uuid.uuid4()), "depth": 3},
+            },
+        )
+        rejected = await client.post(
+            f"/api/v1/runs/{deep_run_id}/replay", headers=_headers(), json={}
+        )
+        assert rejected.status_code == 409
+        assert "depth limit" in rejected.json()["message"]
+
+        malformed_run_id = _insert_terminal_run(
+            scenario_id,
+            overrides={
+                "replay_chain": {"root_run_id": "not-a-uuid", "depth": "three"},
+            },
+        )
+        malformed = await client.post(
+            f"/api/v1/runs/{malformed_run_id}/replay", headers=_headers(), json={}
+        )
+        assert malformed.status_code == 409
+        assert "invalid replay chain" in malformed.json()["message"]
+
+
+async def test_replay_target_override_records_environment_change(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    from services.api.replay_manifest import verify_replay_snapshot
+
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        source_run_id = _insert_terminal_run(
+            scenario_id,
+            overrides={"target_environment_profile": "docker_compose"},
+        )
+        source = await client.get(f"/api/v1/runs/{source_run_id}", headers=_headers())
+        assert source.status_code == 200, source.text
+        source_target_ref = source.json()["config_snapshot"]["target_ref"]
+
+        started = await client.post(
+            f"/api/v1/runs/{source_run_id}/replay",
+            headers=_headers(),
+            json={"target_override": source_target_ref},
+        )
+        assert started.status_code == 202, started.text
+        snapshot = started.json()["config_snapshot"]
+        assert snapshot["target_environment_profile"] == "local"
+        target = snapshot["replay_manifest"]["target"]
+        assert target["overridden"] is True
+        assert target["source_ref"] == source_target_ref
+        assert target["source_environment_profile"] == "docker_compose"
+        assert target["resolved_ref"] == source_target_ref
+        assert target["resolved_environment_profile"] == "local"
+        assert target["environment_changed"] is True
+        verify_replay_snapshot(snapshot)
+        await _wait_run(client, started.json()["run_id"])
+
+        same_profile_run_id = _insert_terminal_run(scenario_id)
+        same_profile = await client.post(
+            f"/api/v1/runs/{same_profile_run_id}/replay",
+            headers=_headers(),
+            json={"target_override": source_target_ref},
+        )
+        assert same_profile.status_code == 202, same_profile.text
+        same_profile_target = same_profile.json()["config_snapshot"]["replay_manifest"]["target"]
+        assert same_profile_target["environment_changed"] is False
+        await _wait_run(client, same_profile.json()["run_id"])
+
+
+async def test_replay_can_require_a_sealed_source(
+    api_factory: Any, gate1_services: dict[str, Any], monkeypatch: Any
+) -> None:
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        unsealed_run_id = _insert_terminal_run(scenario_id)
+
+        monkeypatch.setenv("ASL_REQUIRE_SEALED_REPLAY", "1")
+        rejected = await client.post(
+            f"/api/v1/runs/{unsealed_run_id}/replay", headers=_headers(), json={}
+        )
+        assert rejected.status_code == 409
+        assert "not sealed" in rejected.json()["message"]
+
+        monkeypatch.delenv("ASL_REQUIRE_SEALED_REPLAY", raising=False)
+        accepted = await client.post(
+            f"/api/v1/runs/{unsealed_run_id}/replay", headers=_headers(), json={}
+        )
+        assert accepted.status_code == 202, accepted.text
+        accepted_snapshot = accepted.json()["config_snapshot"]
+        assert accepted_snapshot["replay_manifest"]["snapshot_sealed"] is False
+        await _wait_run(client, accepted.json()["run_id"])
+
+        sealed_source = await _start_run(client, scenario_id)
+        monkeypatch.setenv("ASL_REQUIRE_SEALED_REPLAY", "1")
+        sealed_replay = await client.post(
+            f"/api/v1/runs/{sealed_source['run_id']}/replay", headers=_headers(), json={}
+        )
+        assert sealed_replay.status_code == 202, sealed_replay.text
+        assert sealed_replay.json()["config_snapshot"]["replay_manifest"]["snapshot_sealed"] is True
+        await _wait_run(client, sealed_replay.json()["run_id"])
+
+
 async def test_component_evidence_originates_from_mcp(
     api_factory: Any, gate1_services: dict[str, Any], monkeypatch: Any
 ) -> None:

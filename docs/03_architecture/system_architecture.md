@@ -157,6 +157,7 @@ Must not:
 - `same_seed` restores the source seed; `modified_seed` uses an explicit seed or the source seed plus one. Proxy-layer faults execute through the same run-scoped in-process proxy path as a new run.
 - The replay run stores a canonical `replay_manifest` (source run, resolved configuration, restored/overridden fields, SHA-256 digest) in its `config_snapshot`. The digest proves the manifest bytes have not changed; it is not a determinism or exactly-once claim.
 - Normal run snapshots carry a `snapshot_seal` over all other configuration fields, resealed after isolation metadata is appended. Replay verifies it before restoring and records `source.sealed`; legacy unsealed snapshots remain replayable and are marked unsealed. The seal is tamper-evident, not tamper-proof (ADR-006).
+- Replay snapshots record `replay_chain` (`root_run_id`, `depth`) and the manifest records `chain` and `target` (source/resolved refs and environment profiles, `overridden`, `environment_changed`). Chains deeper than 3 are rejected. Legacy unsealed sources remain replayable and are marked `snapshot_sealed: false`; `ASL_REQUIRE_SEALED_REPLAY=1` rejects them (ADR-007).
 - Static online demo uses pre-recorded, sanitized runs only.
 
 Reference MCP 工具的精确输入/输出语义见 [`reference_tool_contracts.md`](reference_tool_contracts.md)。事件名称及 fault trigger 的规范词汇见 [`event_catalog.md`](event_catalog.md)。Fault Plan 使用该目录中的事件门控，不允许未登记的隐式 trigger。

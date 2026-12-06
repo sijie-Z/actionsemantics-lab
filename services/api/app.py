@@ -37,6 +37,7 @@ from services.agent.llm import (
 from services.api.export import render_pytest
 from services.api.replay_manifest import (
     build_replay_manifest,
+    next_replay_chain,
     seal_config_snapshot,
     seal_replay_snapshot,
     sha256_hex,
@@ -1088,6 +1089,7 @@ def build_app(
         config_snapshot: dict[str, Any] = {
             "scenario_hash": scenario["content_hash"],
             "target_ref": scenario["target_id"],
+            "target_environment_profile": target["environment_profile"],
             "protocol_profile": scenario["protocol_profile"],
             "max_duration_seconds": body.max_duration_seconds,
             "cost_budget_usd": body.cost_budget_usd,
@@ -1556,6 +1558,15 @@ def build_app(
             source_sealed = verify_snapshot_integrity(source_snapshot)
         except (TypeError, ValueError) as exc:
             raise HTTPException(409, "source run snapshot integrity check failed") from exc
+        if env_flag("ASL_REQUIRE_SEALED_REPLAY") and not source_sealed:
+            raise HTTPException(
+                409,
+                "source run snapshot is not sealed; strict replay is enabled",
+            )
+        try:
+            replay_chain = next_replay_chain(source_snapshot, run_id)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
         if str(source_snapshot["scenario_hash"]) != str(scenario["content_hash"]):
             raise HTTPException(
                 409,
@@ -1594,6 +1605,25 @@ def build_app(
         if target is None or target["environment_profile"] not in {"local", "docker_compose"}:
             raise HTTPException(403, "replay target is not a registered local sandbox")
         _validate_target(target["endpoint"], target["environment_profile"])
+        source_environment_profile = source_snapshot.get("target_environment_profile")
+        if source_environment_profile not in {"local", "docker_compose"}:
+            source_target = repo.get_target(source_target_id)
+            source_environment_profile = (
+                str(source_target["environment_profile"]) if source_target else "UNKNOWN"
+            )
+        target_overridden = body.target_override is not None
+        environment_changed = target_overridden and (
+            source_environment_profile == "UNKNOWN"
+            or source_environment_profile != target["environment_profile"]
+        )
+        target_identity = {
+            "overridden": target_overridden,
+            "source_ref": source_target_id,
+            "source_environment_profile": source_environment_profile,
+            "resolved_ref": target_id,
+            "resolved_environment_profile": target["environment_profile"],
+            "environment_changed": environment_changed,
+        }
         scenario_doc = scenario["scenario"]
         fault_plan = list(source_snapshot["fault_plan"])
         replay_agent = dict(source_snapshot["agent_profile"])
@@ -1722,6 +1752,8 @@ def build_app(
             "cost_budget_usd": replay_cost_budget,
             "replay_of_run_id": run_id,
             "replay_mode": body.replay_mode,
+            "replay_chain": replay_chain,
+            "target_environment_profile": target["environment_profile"],
             "sandbox": fresh_state,
             "adapter": replay_adapter,
             "agent_profile": replay_agent,
@@ -1812,6 +1844,8 @@ def build_app(
             restored=restored,
             overridden=overridden,
             fallbacks=fallbacks,
+            chain=replay_chain,
+            target=target_identity,
             snapshot=replay_snapshot,
         )
         replay_snapshot["replay_manifest"] = replay_manifest

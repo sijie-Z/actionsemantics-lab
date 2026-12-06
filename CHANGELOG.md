@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Replay snapshots now record `replay_chain` (`root_run_id`, `depth`) and the
+  replay manifest records `chain`, with a maximum depth of 3. Replay-of-replay
+  is allowed within that depth; deeper or malformed chains return 409. Legacy
+  replay snapshots without chain metadata start a new chain at depth 1.
+- Replay manifests record a `target` object with source/resolved target refs,
+  source/resolved `environment_profile`, `overridden` and `environment_changed`.
+  Normal run snapshots record `target_environment_profile`.
+- Replay manifests carry a top-level `snapshot_sealed` flag. Legacy unsealed
+  sources remain replayable by default; `ASL_REQUIRE_SEALED_REPLAY=1` makes the
+  API reject them with 409. See ADR-007.
+
 ## v0.2.0 — 2026-12-06
 
 - Migration 0008 adds named database CHECK constraints
