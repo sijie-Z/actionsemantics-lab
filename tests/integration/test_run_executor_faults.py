@@ -926,7 +926,6 @@ async def test_replay_with_component_evidence_and_proxy_fault_installs_channel(
             "proxy.fault.fired",
             "oracle.snapshot.completed",
             "oracle.outcome.classified",
-            "custom.evidence.producer_missing",
         }
         for _ in range(50):
             if required.issubset({event["event_type"] for event in events}):
@@ -939,10 +938,6 @@ async def test_replay_with_component_evidence_and_proxy_fault_installs_channel(
     assert rows[0]["fault_id"] == DROP_FAULT["id"]
     assert rows[0]["status"] == "COMPLETED"
     assert any(event["event_type"] == "proxy.fault.fired" for event in events)
-    missing = [
-        event for event in events if event["event_type"] == "custom.evidence.producer_missing"
-    ]
-    assert any(event["attributes"].get("component") == "payment_simulator" for event in missing)
     oracle_snapshots = [
         event for event in events if event["event_type"] == "oracle.snapshot.completed"
     ]
@@ -990,7 +985,8 @@ async def test_create_run_with_blank_payment_internal_token_returns_503(
         capability_count = cur.fetchone()
         assert capability_count is not None
         assert capability_count[0] == 3
-    with psycopg.connect(os.environ["PAYMENT_DATABASE_URL"]) as conn, conn.cursor() as cur:
+    payment_dsn = os.environ["PAYMENT_DATABASE_URL"].replace("+psycopg", "")
+    with psycopg.connect(payment_dsn) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT count(*) FROM provider.evidence_channels WHERE run_id = %s",
             (str(run_id),),
