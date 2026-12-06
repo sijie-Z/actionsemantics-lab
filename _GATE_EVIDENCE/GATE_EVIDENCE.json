@@ -1,7 +1,7 @@
 {
   "schema_version": 1.1,
-  "generated_at": "2026-12-06T15:07:56Z",
-  "source_note": "Executor-produced point-in-time evidence plus one independent supervisor re-run. Gate 0 is PASS on the strength of a fresh-context reviewer's isolated-clone re-run at f48ad90 with hashed artifacts. Gates 1-7 remain executor-only: no independent supervisor re-run artifact was produced for them, so they are not recorded as PASS. Raw artifacts and sha256 values prove current bytes and, for Gate 0, the recorded reviewer run. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
+  "generated_at": "2026-12-06T16:55:00Z",
+  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0 is PASS on the strength of a fresh-context reviewer's isolated-clone re-run at f48ad90, and Gate 1 is PASS on the strength of a fresh-context reviewer's isolated-clone re-run at 71bc714; both have hashed artifacts. Gates 2-7 remain executor-only: no independent supervisor re-run artifact was produced for them, so they are not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
       "gate": "Gate 0",
@@ -116,25 +116,124 @@
     {
       "gate": "Gate 1",
       "title": "Independent truth",
-      "status": "PARTIAL",
-      "commit": "59cdb2666b7da967218e5dbe071e7a80b51fc95c",
-      "captured_at": "2026-12-03T07:24:47Z",
+      "status": "PASS",
+      "commit": "71bc714676a5bbf39ec621e0df38b1d0a0d83e4c",
+      "captured_at": "2026-12-06T16:51:53Z",
       "evidence_md": "_GATE_EVIDENCE/gate1_db_oracle.md",
-      "supervisor_verified": false,
-      "commands": [
+      "supervisor_verified": true,
+      "supervisor_artifacts": [
         {
-          "command": "uv run pytest tests/integration/test_gate1.py -q",
-          "exit_code": 0,
-          "artifact": "_GATE_EVIDENCE/raw/gate1_pytest.txt",
-          "sha256": "8ad6e66d591498cb8116f79d18fb52f50f2db1da815d4683ff633b445b488280"
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_report.txt",
+          "sha256": "eb2bf309898a6b9a54cbe796449df4661ea544b3c4d792ce24d32c9dc012f33c",
+          "captured_at": "2026-12-06T16:51:53Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_exit_codes.txt",
+          "sha256": "78ea2f62532e169531b8124c7c3ed60b4b42da20dde35e718394e2e51234aa37",
+          "captured_at": "2026-12-06T16:51:53Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_db_version.txt",
+          "sha256": "da5b55d281f00a64a270ba8d157e7f6ee2d26fcfbe94fb8eee9a2b0eafcda1e5",
+          "captured_at": "2026-12-06T16:51:53Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_git_status_before.txt",
+          "sha256": "d2b0c224ccc1dbc1edcd3c795344c400fe4b69ee161bf169e1be539d90380c30",
+          "captured_at": "2026-12-06T16:51:53Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_git_status_after.txt",
+          "sha256": "7f3bdc447263e5f6647a35c66139c70a8416a5189ec80dc3d369bdd5b46fb3aa",
+          "captured_at": "2026-12-06T16:51:53Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_original_sha256sums.txt",
+          "sha256": "09ef257aba8128163d4f5a714b832ed6bd953c6b466b3aefe34119b085ca72bd",
+          "captured_at": "2026-12-06T16:51:53Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_uv_sync.txt",
+          "sha256": "c699b5e371c3cd42a4b900cde698bd555f079ba981bcb031f0864ff0c4d2ed85",
+          "captured_at": "2026-12-06T16:51:53Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_uv_version.txt",
+          "sha256": "6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3",
+          "captured_at": "2026-12-06T16:51:53Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_supplementary_integration.txt",
+          "sha256": "184bf9ec328706df3e406dff2902f9231525c270e9671228b64e78248e59f982",
+          "captured_at": "2026-12-06T16:51:53Z"
         }
       ],
-      "notes": "Executor pytest artifact at the recorded commit; supervisor re-run is not attached, so the manifest does not claim PASS.",
-      "verification_level": "EXECUTOR_ONLY",
+      "commands": [
+        {
+          "command": "uv run pytest tests/integration/test_gate1.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_test_gate1.txt",
+          "sha256": "22d8d2cad78f35ae1e7cb03cd9ab75c58c8193709ae8a5559a2340e4b36b4c81"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_gate6_security.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_test_gate6_security.txt",
+          "sha256": "fb59b5388261da40d21e4e0055a4f045dc961582cfb3c4e90ced563076cbc849"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_compose_isolation.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_test_compose_isolation.txt",
+          "sha256": "5a3e46c809a300ded6d11e158b4976d8f966975df4c9afb263fe8c2d280ef8b8"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_oracle_coverage.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_test_oracle_coverage.txt",
+          "sha256": "ec2e9c4b1d2c8d64ac3a8fea0f2d0871cbec53a9b9f743ea72218b506c0adcb0"
+        },
+        {
+          "command": "uv run ruff check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_ruff_check.txt",
+          "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+        },
+        {
+          "command": "uv run ruff format --check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_ruff_format.txt",
+          "sha256": "85c160a2328f01ecbf799ea2e2d435203d0b65baa39f08e2190ee2f3fd6d5c7b"
+        },
+        {
+          "command": "uv run mypy services tests",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_mypy.txt",
+          "sha256": "092e5eb1e45e241cfabcc8c61bcc544108ae075fc01d13940b2b24013bbd1e3a"
+        },
+        {
+          "command": "python -I scripts/validate_specs.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_validate_specs.txt",
+          "sha256": "050d0d71eaaeaedb9b5e4a50d7d0ff1714d25518435a8331e43b85ff8dbc278c"
+        },
+        {
+          "command": "python -I scripts/validate_specs.py --check-manifest",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate1_supervisor_manifest.txt",
+          "sha256": "7e1198c33f795e018e145631318083324172bec0994155e9743b2e4367900923"
+        }
+      ],
+      "notes": "Independent supervisor re-run at 71bc714676a5bbf39ec621e0df38b1d0a0d83e4c (fresh-context subagent, isolated clone, 2026-12-06T16:43:19Z-16:51:53Z): 9/9 Gate 1 commands exited 0; 12 Gate 1 + 9 Gate 6 + 3 compose + 5 oracle-coverage tests passed; ruff/format/mypy/validators exit 0; no skips, reruns or flake; git status empty before and after. Windows logs were normalized from CRLF to LF; original reviewer hashes are in gate1_supervisor_original_sha256sums.txt and all JSON hashes are of the committed bytes. The supplementary broad pytest -m integration sweep was stopped before completion (84 passed, 1 failed Gate 4 scenario, no traceback) and is excluded from this verdict. Not covered: Docker/Compose stack launch, provider-isolated overlay runtime, web UI, external targets, or any production system.",
+      "verification_level": "SUPERVISOR_REVIEWED",
       "verification": {
         "executor": {
           "kind": "agent",
           "reference": "Coding Agent"
+        },
+        "supervisor": {
+          "kind": "agent",
+          "reference": "Independent reviewer: fresh-context subagent (isolated clone)"
         }
       }
     },

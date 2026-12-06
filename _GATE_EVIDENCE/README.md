@@ -6,8 +6,9 @@ the commit or PR named inside them. They are not live CI status.
 `GATE_EVIDENCE.json` is the machine-checked index: per gate it records status,
 commit, commands, exit codes, artifact paths and SHA-256. It is validated by
 `scripts/validate_specs.py`; a `PASS` requires `supervisor_verified` and clean
-commands. Because no supervisor re-run artifact is attached, Gate 0 is
-`UNVERIFIED` and Gates 1–7 are `PARTIAL`.
+commands. Gate 0 and Gate 1 are `PASS` on the strength of fresh-context
+reviewers' isolated-clone re-runs with hashed artifacts (`f48ad90` and
+`71bc714` respectively); Gates 2–7 are `PARTIAL` with executor-only evidence.
 
 Current verification is the GitHub Actions `ci.yml` run on the branch/PR and the
 latest full-suite result recorded in `docs/IMPLEMENTATION_STATUS.md`. Historical
