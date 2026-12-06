@@ -1,0 +1,77 @@
+# cmd4: uv run pytest tests/integration/test_run_executor_faults.py -v
+# started: 2026-12-06T18:28:38Z
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 31 items
+
+tests/integration/test_run_executor_faults.py::test_drop_before_forward_executes_from_scenario_fault_plan PASSED [  3%]
+tests/integration/test_run_executor_faults.py::test_drop_before_forward_cannot_pass_with_unscoped_effects PASSED [  6%]
+tests/integration/test_run_executor_faults.py::test_detached_late_commit_and_read_lag_are_observed_before_deadline PASSED [  9%]
+tests/integration/test_run_executor_faults.py::test_short_observation_deadline_with_delayed_commit_is_unknown PASSED [ 12%]
+tests/integration/test_run_executor_faults.py::test_response_loss_uses_final_oracle_delta[drop_response_after_commit-proxy.response.dropped] PASSED [ 16%]
+tests/integration/test_run_executor_faults.py::test_response_loss_uses_final_oracle_delta[return_timeout_to_client-client.timeout.observed] PASSED [ 19%]
+tests/integration/test_run_executor_faults.py::test_server_execution_id_is_captured_from_mcp_response PASSED [ 22%]
+tests/integration/test_run_executor_faults.py::test_unsupported_fault_type_is_rejected_with_422 PASSED [ 25%]
+tests/integration/test_run_executor_faults.py::test_unsupported_fault_combination_finalizes_error_unknown PASSED [ 29%]
+tests/integration/test_run_executor_faults.py::test_changed_payload_retry_uses_same_key_and_gets_domain_error PASSED [ 32%]
+tests/integration/test_run_executor_faults.py::test_proxy_fault_type_with_wrong_layer_is_rejected PASSED [ 35%]
+tests/integration/test_run_executor_faults.py::test_replay_applies_the_same_fault_compiler PASSED [ 38%]
+tests/integration/test_run_executor_faults.py::test_replay_executes_proxy_faults_with_a_manifest PASSED [ 41%]
+tests/integration/test_run_executor_faults.py::test_replay_with_component_evidence_and_proxy_fault_installs_channel PASSED [ 45%]
+tests/integration/test_run_executor_faults.py::test_create_run_with_blank_payment_internal_token_returns_503 PASSED [ 48%]
+tests/integration/test_run_executor_faults.py::test_replay_with_blank_payment_internal_token_returns_503 PASSED [ 51%]
+tests/integration/test_run_executor_faults.py::test_replay_restores_source_config_and_modified_seed PASSED [ 54%]
+tests/integration/test_run_executor_faults.py::test_replay_rejects_a_stale_scenario_hash PASSED [ 58%]
+tests/integration/test_run_executor_faults.py::test_replay_uses_the_source_snapshot_not_the_current_scenario PASSED [ 61%]
+tests/integration/test_run_executor_faults.py::test_replay_rejects_configuration_drift_and_invalid_snapshots PASSED [ 64%]
+tests/integration/test_run_executor_faults.py::test_replay_preserves_a_seed_larger_than_32_bits PASSED [ 67%]
+tests/integration/test_run_executor_faults.py::test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed PASSED [ 70%]
+tests/integration/test_run_executor_faults.py::test_database_rejects_seeds_above_the_jcs_safe_maximum PASSED [ 74%]
+tests/integration/test_run_executor_faults.py::test_get_run_rejects_a_tampered_replay_snapshot PASSED [ 77%]
+tests/integration/test_run_executor_faults.py::test_normal_run_snapshots_are_sealed_and_tamper_evident PASSED [ 80%]
+tests/integration/test_run_executor_faults.py::test_replay_prefers_snapshot_state_and_falls_back_for_legacy_runs PASSED [ 83%]
+tests/integration/test_run_executor_faults.py::test_replay_of_replay_records_the_chain PASSED [ 87%]
+tests/integration/test_run_executor_faults.py::test_replay_chain_depth_limit_and_malformed_metadata PASSED [ 90%]
+tests/integration/test_run_executor_faults.py::test_replay_target_override_records_environment_change PASSED [ 93%]
+tests/integration/test_run_executor_faults.py::test_replay_can_require_a_sealed_source PASSED [ 96%]
+tests/integration/test_run_executor_faults.py::test_component_evidence_originates_from_mcp PASSED [100%]
+
+============================== warnings summary ===============================
+services\payment_simulator\app.py:677
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\services\payment_simulator\app.py:677: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+.venv\Lib\site-packages\fastapi\applications.py:5039
+.venv\Lib\site-packages\fastapi\applications.py:5039
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\.venv\Lib\site-packages\fastapi\applications.py:5039: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+services\payment_simulator\app.py:690
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\services\payment_simulator\app.py:690: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================= 31 passed, 4 warnings in 275.10s (0:04:35) ==================
+
+EXIT_CODE=0
+# ended: 2026-12-06T18:33:26Z

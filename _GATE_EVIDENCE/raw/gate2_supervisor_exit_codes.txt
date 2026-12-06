@@ -1,0 +1,11 @@
+1	uv run pytest tests/integration/test_gate2.py -v	EXIT_CODE=0
+2	uv run pytest tests/unit/test_fault_compiler.py -v	EXIT_CODE=0
+3	uv run pytest tests/integration/test_fault_execution_ledger.py -v	EXIT_CODE=0
+4	uv run pytest tests/integration/test_run_executor_faults.py -v	EXIT_CODE=0
+5	uv run pytest tests/integration/test_gate7_fault_dry_run.py -v	EXIT_CODE=0
+6	uv run pytest tests/integration/test_batch4_scenarios.py -v	EXIT_CODE=0
+7	uv run ruff check .	EXIT_CODE=0
+8	uv run ruff format --check .	EXIT_CODE=0
+9	uv run mypy services tests	EXIT_CODE=0
+10	python -I scripts/validate_specs.py	EXIT_CODE=0
+11	python -I scripts/validate_specs.py --check-manifest	EXIT_CODE=0

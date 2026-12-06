@@ -1,0 +1,50 @@
+# cmd6: uv run pytest tests/integration/test_batch4_scenarios.py -v
+# started: 2026-12-06T18:33:51Z
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 4 items
+
+tests/integration/test_batch4_scenarios.py::test_s004_blind_retry_creates_two_detached_effects PASSED [ 25%]
+tests/integration/test_batch4_scenarios.py::test_s005_sse_close_before_commit_cancels_the_provider_job PASSED [ 50%]
+tests/integration/test_batch4_scenarios.py::test_s006_sse_close_after_commit_is_not_a_rollback PASSED [ 75%]
+tests/integration/test_batch4_scenarios.py::test_close_client_sse_is_rejected_on_the_legacy_profile PASSED [100%]
+
+============================== warnings summary ===============================
+services\payment_simulator\app.py:677
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\services\payment_simulator\app.py:677: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+.venv\Lib\site-packages\fastapi\applications.py:5039
+.venv\Lib\site-packages\fastapi\applications.py:5039
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\.venv\Lib\site-packages\fastapi\applications.py:5039: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+services\payment_simulator\app.py:690
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\services\payment_simulator\app.py:690: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================== 4 passed, 4 warnings in 65.44s (0:01:05) ===================
+
+EXIT_CODE=0
+# ended: 2026-12-06T18:35:03Z

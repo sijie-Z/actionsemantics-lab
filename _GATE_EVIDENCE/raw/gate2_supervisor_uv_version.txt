@@ -1,0 +1,4 @@
+# uv provenance captured at 2026-12-06T18:26:42Z (UTC)
+# clone path: /d/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate2_review/repo
+$ uv --version
+uv 0.12.13 (0ebbd9274 2026-09-10 x86_64-pc-windows-msvc)

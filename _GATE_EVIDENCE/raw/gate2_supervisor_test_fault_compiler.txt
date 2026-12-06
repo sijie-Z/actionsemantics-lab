@@ -1,0 +1,61 @@
+# cmd2: uv run pytest tests/unit/test_fault_compiler.py -v
+# started: 2026-12-06T18:28:18Z
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 45 items
+
+tests/unit/test_fault_compiler.py::test_scenario_catalog_declares_fault_cardinality PASSED [  2%]
+tests/unit/test_fault_compiler.py::test_capability_matrix_matches_schema_vocabulary PASSED [  4%]
+tests/unit/test_fault_compiler.py::test_executable_subset_matches_product_fault_types PASSED [  6%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[close_client_sse] PASSED [  8%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[concurrent_attempt] PASSED [ 11%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[concurrent_duplicate_requests] PASSED [ 13%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[crash_after_backend_success_before_response_record] PASSED [ 15%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[delay_visibility] PASSED [ 17%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[detach_and_delay_commit] PASSED [ 20%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[drop_before_forward] PASSED [ 22%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[drop_response_after_commit] PASSED [ 24%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[duplicate_delivery] PASSED [ 26%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[duplicate_logical_attempt_same_key] PASSED [ 28%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[retry_with_changed_effect_payload] PASSED [ 31%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[retry_with_new_idempotency_key] PASSED [ 33%]
+tests/unit/test_fault_compiler.py::test_each_executable_fault_compiles_alone[return_timeout_to_client] PASSED [ 35%]
+tests/unit/test_fault_compiler.py::test_schema_only_faults_are_rejected_in_product_mode[crash_after_commit] PASSED [ 37%]
+tests/unit/test_fault_compiler.py::test_schema_only_faults_are_rejected_in_product_mode[header_body_method_mismatch] PASSED [ 40%]
+tests/unit/test_fault_compiler.py::test_schema_only_faults_are_rejected_in_product_mode[header_body_tool_name_mismatch] PASSED [ 42%]
+tests/unit/test_fault_compiler.py::test_schema_only_faults_are_rejected_in_product_mode[legacy_cancel_notification] PASSED [ 44%]
+tests/unit/test_fault_compiler.py::test_schema_only_faults_are_rejected_in_product_mode[legacy_disconnect_without_cancel] PASSED [ 46%]
+tests/unit/test_fault_compiler.py::test_schema_only_faults_are_rejected_in_product_mode[sdk_header_mismatch_retry] PASSED [ 48%]
+tests/unit/test_fault_compiler.py::test_proxy_fault_requires_proxy_layer PASSED [ 51%]
+tests/unit/test_fault_compiler.py::test_detach_requires_payment_simulator_layer PASSED [ 53%]
+tests/unit/test_fault_compiler.py::test_trigger_outside_allowlist_is_rejected_but_previewed_honestly PASSED [ 55%]
+tests/unit/test_fault_compiler.py::test_max_fires_other_than_one_is_not_executable PASSED [ 57%]
+tests/unit/test_fault_compiler.py::test_proxy_and_worker_faults_cannot_be_combined PASSED [ 60%]
+tests/unit/test_fault_compiler.py::test_attempt_plan_is_derived_from_fault_types PASSED [ 62%]
+tests/unit/test_fault_compiler.py::test_crash_fault_keeps_single_attempt PASSED [ 64%]
+tests/unit/test_fault_compiler.py::test_duplicate_fault_ids_are_structural_errors PASSED [ 66%]
+tests/unit/test_fault_compiler.py::test_invalid_attempt_targets_are_structural_errors PASSED [ 68%]
+tests/unit/test_fault_compiler.py::test_replay_compiles_proxy_faults PASSED [ 71%]
+tests/unit/test_fault_compiler.py::test_dry_run_returns_scheduler_shape_for_mixed_plan PASSED [ 73%]
+tests/unit/test_fault_compiler.py::test_blind_retry_compiles_the_two_attempt_detached_commit_plan PASSED [ 75%]
+tests/unit/test_fault_compiler.py::test_blind_retry_proxy_and_worker_faults_compile_in_replay_mode PASSED [ 77%]
+tests/unit/test_fault_compiler.py::test_proxy_timeout_with_worker_faults_requires_blind_retry_strategy PASSED [ 80%]
+tests/unit/test_fault_compiler.py::test_close_client_sse_compiles_alone PASSED [ 82%]
+tests/unit/test_fault_compiler.py::test_close_client_sse_rejects_companion_faults PASSED [ 84%]
+tests/unit/test_fault_compiler.py::test_close_client_sse_rejects_a_hold_beyond_the_server_cap PASSED [ 86%]
+tests/unit/test_fault_compiler.py::test_multiple_scripted_attempts_require_blind_retry_strategy PASSED [ 88%]
+tests/unit/test_fault_compiler.py::test_blind_retry_requires_the_proxy_timeout_fault PASSED [ 91%]
+tests/unit/test_fault_compiler.py::test_blind_retry_rejects_more_than_two_attempts PASSED [ 93%]
+tests/unit/test_fault_compiler.py::test_dry_run_previews_the_s004_combination_with_the_agent_strategy PASSED [ 95%]
+tests/unit/test_fault_compiler.py::test_close_client_sse_cannot_join_the_blind_retry_proxy_combination PASSED [ 97%]
+tests/unit/test_fault_compiler.py::test_close_client_sse_rejects_multiple_scripted_attempts PASSED [100%]
+
+============================= 45 passed in 0.41s ==============================
+
+EXIT_CODE=0
+# ended: 2026-12-06T18:28:24Z

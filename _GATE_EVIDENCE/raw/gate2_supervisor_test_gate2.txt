@@ -1,0 +1,68 @@
+# cmd1: uv run pytest tests/integration/test_gate2.py -v
+# started: 2026-12-06T18:27:34Z
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 22 items
+
+tests/integration/test_gate2.py::test_header_body_mismatch_rejected_before_upstream PASSED [  4%]
+tests/integration/test_gate2.py::test_mcp_param_mismatch_rejected_before_upstream PASSED [  9%]
+tests/integration/test_gate2.py::test_before_forward_drop_has_zero_effects PASSED [ 13%]
+tests/integration/test_gate2.py::test_post_commit_response_loss_keeps_effect PASSED [ 18%]
+tests/integration/test_gate2.py::test_client_timeout_after_upstream_commit PASSED [ 22%]
+tests/integration/test_gate2.py::test_detached_late_commit_after_client_timeout PASSED [ 27%]
+tests/integration/test_gate2.py::test_detached_late_commit_and_read_lag PASSED [ 31%]
+tests/integration/test_gate2.py::test_cancel_before_commit PASSED        [ 36%]
+tests/integration/test_gate2.py::test_scheduler_same_seed_ten_times PASSED [ 40%]
+tests/integration/test_gate2.py::test_scheduler_cardinality_default_and_declared_cap PASSED [ 45%]
+tests/integration/test_gate2.py::test_legacy_client_through_proxy PASSED [ 50%]
+tests/integration/test_gate2.py::test_missing_modern_version_with_routing_headers_rejected PASSED [ 54%]
+tests/integration/test_gate2.py::test_decoy_top_level_param_cannot_satisfy_mcp_param_header PASSED [ 59%]
+tests/integration/test_gate2.py::test_wrong_modern_version_header_rejected PASSED [ 63%]
+tests/integration/test_gate2.py::test_body_meta_version_mismatch_rejected PASSED [ 68%]
+tests/integration/test_gate2.py::test_missing_mcp_method_rejected PASSED [ 72%]
+tests/integration/test_gate2.py::test_missing_mcp_name_rejected PASSED   [ 77%]
+tests/integration/test_gate2.py::test_mismatched_mcp_name_rejected PASSED [ 81%]
+tests/integration/test_gate2.py::test_base64_sentinel_decoded_for_name_and_param PASSED [ 86%]
+tests/integration/test_gate2.py::test_malformed_base64_name_sentinel_rejected PASSED [ 90%]
+tests/integration/test_gate2.py::test_notification_post_forwarded_without_mcp_name PASSED [ 95%]
+tests/integration/test_gate2.py::test_detached_commit_recovers_after_restart PASSED [100%]
+
+============================== warnings summary ===============================
+services\payment_simulator\app.py:677
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\services\payment_simulator\app.py:677: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+.venv\Lib\site-packages\fastapi\applications.py:5039
+.venv\Lib\site-packages\fastapi\applications.py:5039
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\.venv\Lib\site-packages\fastapi\applications.py:5039: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+services\payment_simulator\app.py:690
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo\services\payment_simulator\app.py:690: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 22 passed, 4 warnings in 23.82s =======================
+
+EXIT_CODE=0
+# ended: 2026-12-06T18:28:16Z
