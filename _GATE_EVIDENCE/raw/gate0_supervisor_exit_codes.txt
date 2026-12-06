@@ -1,0 +1,12 @@
+SUPPLEMENTARY	git ls-remote https://github.com/sijie-Z/actionsemantics-lab.git refs/heads/develop refs/heads/test	EXIT_CODE=0
+ENV	uv sync --frozen	EXIT_CODE=0
+1	uv run pytest tests/protocol/test_sdk_smoke.py -q -s	EXIT_CODE=0
+2	uv run pytest tests/protocol/test_raw_capture.py -q -s	EXIT_CODE=0
+3	uv run pytest tests/protocol/test_sse_cancel.py -q -s	EXIT_CODE=0
+4	uv run pytest tests/protocol/test_proxy_spike.py -q -s	EXIT_CODE=0
+5	uv run pytest -m "protocol" -v	EXIT_CODE=0
+6	uv run ruff check .	EXIT_CODE=0
+7	uv run ruff format --check .	EXIT_CODE=0
+8	uv run mypy services tests	EXIT_CODE=0
+9	python -I scripts/validate_specs.py	EXIT_CODE=0
+10	python -I scripts/validate_specs.py --check-manifest	EXIT_CODE=0

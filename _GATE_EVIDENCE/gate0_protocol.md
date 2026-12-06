@@ -5,7 +5,7 @@
 **Scaffold commit:** `de55773` (`chore(g0): scaffold python/node workspaces and ci skeleton`)
 **Implementation/evidence commit:** `5414a3a65b9ad7d1657fd61d9f8a121e018480ca` (`test(g0): prove sdk, sse cancellation and transparent proxy spike`). The follow-up review-fix commit is recorded in `_orchestrate/_reports/ASL-G0-001_executor.md`.
 **Independent review:** `_orchestrate/_reports/ASL-G0-001_review.md`.
-**Status:** Executor evidence complete. Gate 0 is **not** claimed as verified here; supervisor re-run is required by `GATE_MAP.md` §7.
+**Status:** **PASS**. Executor evidence at `5414a3a65b9ad7d1657fd61d9f8a121e018480ca` plus an independent supervisor re-run at `f48ad90cbdc024ce5b08a489002466b4346d2234` on 2026-12-06 (UTC); all 10 Gate 0 commands exited 0. See §9 for the reviewer, commands, raw artifacts and SHA-256 values.
 
 All outputs below were produced by real commands on this machine on 2026-12-03 (UTC). Raw command output is stored under `_GATE_EVIDENCE/raw/`.
 
@@ -203,3 +203,60 @@ Limitations:
 7. **CI not run.** There is no remote; the workflow file is an unexecuted skeleton. Not claimed as ran.
 8. **Prettier CI scope.** Prettier 3.10 would reformat the frozen pack documents (50 files). `.prettierignore` excludes pack-owned docs/artifacts and generated evidence so the exact `lint` script (`prettier --check .`) passes on product-owned files; `pnpm lint` was run locally and passed.
 9. **No Gate 1+ code.** No UI, database, Oracle, payment simulator, fault scheduler, or authentication was built. No push occurred.
+
+---
+
+## 9. Independent supervisor re-run (2026-12-06, UTC)
+
+**Reviewer:** fresh-context subagent working in an isolated clone, not the coding agent's checkout. The supervisor re-ran the current integration tip `f48ad90cbdc024ce5b08a489002466b4346d2234` rather than the historical evidence commit `5414a3a65b9ad7d1657fd61d9f8a121e018480ca`; the historical executor outputs remain in §1–§8. Remote `develop` and `test` both pointed at `f48ad90cbdc024ce5b08a489002466b4346d2234` during the run. `git status --porcelain` was empty before and after. Start `2026-12-06T14:01:06Z`, end `2026-12-06T15:06:45Z`.
+
+Environment: uv 0.12.13, Python 3.12.8, Node 22.13.1, Windows 11 Home 10.0.26200; `uv sync --frozen` exited 0 (53 packages, clone-local `.venv`).
+
+### 9.1 Commands and real exit codes
+
+Exit codes are the command's own `PIPESTATUS[0]` under `set -o pipefail`, not `tee`'s.
+
+| # | Command | Exit | Observed result | Raw artifact |
+|---|---|---|---|---|
+| 1 | `uv run pytest tests/protocol/test_sdk_smoke.py -q -s` | 0 | 2 passed in 2.24s | `_GATE_EVIDENCE/raw/gate0_supervisor_sdk_smoke.txt` |
+| 2 | `uv run pytest tests/protocol/test_raw_capture.py -q -s` | 0 | 3 passed in 1.25s | `_GATE_EVIDENCE/raw/gate0_supervisor_raw_capture.txt` |
+| 3 | `uv run pytest tests/protocol/test_sse_cancel.py -q -s` | 0 | 4 passed in 7.86s | `_GATE_EVIDENCE/raw/gate0_supervisor_sse_cancel.txt` |
+| 4 | `uv run pytest tests/protocol/test_proxy_spike.py -q -s` | 0 | 3 passed in 36.97s | `_GATE_EVIDENCE/raw/gate0_supervisor_proxy_spike.txt` |
+| 5 | `uv run pytest -m "protocol" -v` | 0 | 15 passed, 368 deselected, 4 warnings in 60.92s | `_GATE_EVIDENCE/raw/gate0_supervisor_protocol_full.txt` |
+| 6 | `uv run ruff check .` | 0 | All checks passed | `_GATE_EVIDENCE/raw/gate0_supervisor_ruff_check.txt` |
+| 7 | `uv run ruff format --check .` | 0 | 190 files already formatted | `_GATE_EVIDENCE/raw/gate0_supervisor_ruff_format.txt` |
+| 8 | `uv run mypy services tests` | 0 | Success: no issues in 98 source files | `_GATE_EVIDENCE/raw/gate0_supervisor_mypy.txt` |
+| 9 | `python -I scripts/validate_specs.py` | 0 | ALL STATIC SPECIFICATION CHECKS PASSED | `_GATE_EVIDENCE/raw/gate0_supervisor_validate_specs.txt` |
+| 10 | `python -I scripts/validate_specs.py --check-manifest` | 0 | ALL STATIC SPECIFICATION CHECKS PASSED; PASS manifest: 463 files | `_GATE_EVIDENCE/raw/gate0_supervisor_manifest.txt` |
+
+Supplementary: `git ls-remote https://github.com/sijie-Z/actionsemantics-lab.git refs/heads/develop refs/heads/test` exited 0 and showed both refs at `f48ad90cbdc024ce5b08a489002466b4346d2234` (`_GATE_EVIDENCE/raw/gate0_supervisor_remote_refs.txt`).
+
+No flake or rerun was needed. Command 3's traceback is expected cancellation teardown noise; command 5's 4 warnings are FastAPI `on_event` deprecations.
+
+### 9.2 Artifacts and SHA-256
+
+The reviewer's exit-code summary is `_GATE_EVIDENCE/raw/gate0_supervisor_exit_codes.txt`; its narrative report is `_GATE_EVIDENCE/raw/gate0_supervisor_report.txt`. The clone checkout log, `uv sync` log, remote-ref check and the empty before/after status files are also preserved. All copied artifacts were re-hashed in this pack. Eight Windows logs (`manifest`, `mypy`, `protocol_full`, `proxy_spike`, `raw_capture`, `sdk_smoke`, `sse_cancel`, `validate_specs`) contained CRLF and were normalized to LF (content otherwise identical) to satisfy the repository's LF rule; the hashes below are of the committed pack bytes.
+
+| Artifact | SHA-256 |
+|---|---|
+| `gate0_supervisor_report.txt` | `6ab61d0b5709164bb6e6b65089c8b8081f0349c4b345c44c3ed5aead8094b5ea` |
+| `gate0_supervisor_exit_codes.txt` | `bc31b951748e4f1b97f417eb091625b705803994f65160f09c134bdd54e70da2` |
+| `gate0_supervisor_checkout.txt` | `05b5eb708d997bba8b3c6326035fe4781433611d5f792c6cd87334644fc5dae5` |
+| `gate0_supervisor_remote_refs.txt` | `f0cae180bb65c639b7f88796e8c590bf8c24e07ccecc0ebd957c0770aff9ee82` |
+| `gate0_supervisor_uv_sync.txt` | `cccc2eb1b984578a2b6713cc5a596ab61959b00757e3d643f8f8e4b6c5568da3` |
+| `gate0_supervisor_git_status_before.txt` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `gate0_supervisor_git_status_after.txt` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `gate0_supervisor_sdk_smoke.txt` | `aff5375773773fe68df4b1006828e91fa190701821f12da28b79181234ff7f91` |
+| `gate0_supervisor_raw_capture.txt` | `2c80036a3eadc9641af4b87fc51dcfe77929450ea65174ecff6f5215b4dc59e5` |
+| `gate0_supervisor_sse_cancel.txt` | `a2c26e446d5fecba2729e198f90c956156fe4cd967dfbb6400b2438162b6e251` |
+| `gate0_supervisor_proxy_spike.txt` | `e9f46a3deb45190ff90e49e80be97edb35d8643ca9bb19c7ec22d09c399aa2c6` |
+| `gate0_supervisor_protocol_full.txt` | `5b850ffff5774d8807d33ee945adf614e2a0a33dd76703eb6ce60ea6d4b28a59` |
+| `gate0_supervisor_ruff_check.txt` | `82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18` |
+| `gate0_supervisor_ruff_format.txt` | `85c160a2328f01ecbf799ea2e2d435203d0b65baa39f08e2190ee2f3fd6d5c7b` |
+| `gate0_supervisor_mypy.txt` | `092e5eb1e45e241cfabcc8c61bcc544108ae075fc01d13940b2b24013bbd1e3a` |
+| `gate0_supervisor_validate_specs.txt` | `050d0d71eaaeaedb9b5e4a50d7d0ff1714d25518435a8331e43b85ff8dbc278c` |
+| `gate0_supervisor_manifest.txt` | `0edf50ffedd6d8c5761047fdcb79d8e174dffb6a9b89af2d68a7c786ec76381a` |
+
+### 9.3 Verdict
+
+**PASS** — all 10 commands exited 0 with no unresolved failure. The review did not cover non-protocol tests (368 deselected), database/Docker/e2e payment behavior, source or specification correctness beyond these command outcomes, Graphviz DOT rendering (`dot` unavailable), other commits or branches, or GitHub CI state.
