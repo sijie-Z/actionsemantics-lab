@@ -15,7 +15,10 @@
 
 ## 1.1 Git Flow and issue→PR rule
 
-- 分支模型：`main`（可发布，保护）、`develop`（集成，保护）、`feature/ASL-XXXX-slug`（一个 issue 一个分支）、`release/vX.Y.Z`（develop→main，打 tag，再回 develop）、`hotfix/ASL-XXXX-slug`（main→main+develop）。
+- 分支模型：`main`（可发布，保护）、`develop`（集成，保护）、`test`（预发布/联调）、`feature/ASL-XXXX-slug`（一个 issue 一个分支）、`release/vX.Y.Z`（develop→main，打 tag，再回 develop）、`hotfix/ASL-XXXX-slug`（main→main+develop）。
+- `test` 只从 `develop` 快进或合并 `develop`，用于 real-stack、浏览器、跨版本兼容性验证；不直接在 `test` 上提交功能代码，也不把 `test` 的提交反向合并到 `develop`。发布前以 `test` 的验证结果作为 `develop → main` 的候选证据。
+- 功能/fix 分支一律从 `develop` 拉出，PR 目标 `develop`；`test` 与 `main` 不接受功能分支直连 PR。
+- PR 合并后删除功能分支（需维护者确认）；`test` 在每次 `develop` 更新后快进，保持与 `develop` 同源。
 - 一个 issue 对应一个 PR；PR 标题带 issue 编号，正文必须 `Closes #<issue>`。
 - feature→develop 用 squash merge；release/hotfix→main 用 merge commit + annotated tag。
 - 禁止直接 push `main`/`develop`；禁止 force-push 共享分支。
@@ -25,9 +28,17 @@
 
 若当前 Agent 工具支持 Git branch/worktree，按 issue 建分支；否则每个 issue 至少创建一个独立 commit，并仍走 PR 流程。
 
-## 2. 先写测试再实现核心语义
+## 2. Test-first development（先写测试，再实现核心语义）
 
-这些模块必须先写失败测试（UI-only 工作可以测试与实现并行，但核心语义不行）：
+默认采用 red → green → refactor：
+
+1. 先写一个会失败的自动化测试，确认失败原因是目标行为缺失，而不是环境、导入或拼写错误。
+2. 写最小实现让测试通过；不顺手扩张范围。
+3. 重构并保持全部测试通过；补正/负路径以及 timeout、cancel、cleanup 分支。
+4. Bug fix 必须先有一个复现该 bug 的失败测试；没有失败测试的修复不算完成。
+5. 测试与实现放在同一个 PR；禁止先合并实现、再把测试留到后续 PR。
+
+以下模块必须先写失败测试（UI-only 工作可以测试与实现并行，但核心语义不行）：
 
 - header/body consistency；
 - cancellation vs commit phase distinction；
@@ -44,6 +55,7 @@
 一个 backlog task 只有同时满足以下条件才可标记完成：
 
 - 实现已提交；
+- 核心语义的失败测试在实现前已经存在（TDD），且测试与实现在同一个 PR；
 - 自动化测试覆盖正/负路径；
 - timeout/cancel/cleanup 分支得到处理；
 - 结构化事件和错误码存在；
