@@ -124,6 +124,19 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
         duration_ms = int((run["finished_at"] - run["started_at"]).total_seconds() * 1000)
     attempt_count = len({event["attempt_id"] for event in events if event.get("attempt_id")})
     final_snapshot_json = final_json or {}
+    faults = [
+        {
+            "fault_id": row["fault_id"],
+            "type": row["fault_type"],
+            "layer": str(row["injection_layer"]).lower(),
+            "status": row["status"],
+            "scheduled_at": _iso(row.get("scheduled_at")),
+            "fired_at": _iso(row.get("fired_at")),
+            "completed_at": _iso(row.get("completed_at")),
+            "outcome": row.get("outcome_json") or {},
+        }
+        for row in repo.list_fault_executions(run_id)
+    ]
     report = {
         "run_id": run_id,
         "result": result,
@@ -178,6 +191,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
             "final_snapshot_id": final["id"] if final else None,
         },
         "violations": verdict["violations"],
+        "faults": faults,
         "correlation_summary": {
             "linked_events": sum(1 for event in events if event["link_method"] != "UNKNOWN"),
             "heuristic_links": sum(1 for event in events if event["link_method"] == "HEURISTIC"),

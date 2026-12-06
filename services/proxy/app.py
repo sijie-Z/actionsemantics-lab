@@ -175,7 +175,11 @@ def _validate_modern(
         header_name = headers.get("mcp-name")
         if expected_name is None or header_name is None:
             return False, "Mcp-Name is required for this method"
-        if _decode_name(header_name) != expected_name:
+        try:
+            decoded_name = _decode_name(header_name)
+        except (ValueError, UnicodeDecodeError):
+            return False, "invalid Base64 sentinel for Mcp-Name"
+        if decoded_name != expected_name:
             return False, "Mcp-Name does not match body name/uri"
     return _validate_mcp_params(headers, body)
 

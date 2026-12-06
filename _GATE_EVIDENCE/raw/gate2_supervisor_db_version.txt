@@ -1,0 +1,4 @@
+# PostgreSQL check captured at 2026-12-06T18:26:43Z (UTC)
+$ psql -h 127.0.0.1 -p 55432 -U asl_bootstrap -d actionsemantics -tAc "select version();"
+PostgreSQL 17.6 on x86_64-windows, compiled by msvc-19.44.35213, 64-bit
+PSQL_EXIT=0

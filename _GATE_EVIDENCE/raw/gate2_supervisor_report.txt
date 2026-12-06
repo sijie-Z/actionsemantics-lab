@@ -1,0 +1,336 @@
+================================================================================
+GATE 2 - INDEPENDENT SUPERVISOR REVIEW REPORT
+================================================================================
+
+Reviewer identity : Independent supervisor reviewer - fresh-context Claude Code
+                    agent working in an isolated clone, read-only on tracked files.
+                    Model: Claude Haiku 5.5 (claude-haiku-5-5).
+Review start (UTC): 2026-12-06T18:25:43Z
+Review end (UTC)  : 2026-12-06T18:36:56Z
+Clone path        : D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo
+Commit under review: 33ef06b2143874694c99b1fcb7c478a27f16dd8f
+                    "feat(g2): expose fault timing and harden proxy/fault coverage"
+Checklist used    : .scratch/gate2/gate2_supervisor_checklist.md
+Clone state       : detached HEAD at the fixed SHA; worktree clean before and after
+Artifacts root    : D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review
+
+--------------------------------------------------------------------------------
+1. ENVIRONMENT
+--------------------------------------------------------------------------------
+uv                : uv 0.12.13 (0ebbd9274 2026-09-10 x86_64-pc-windows-msvc)
+Python            : 3.12.8 (clone .venv interpreter and validator interpreter)
+PostgreSQL        : PostgreSQL 17.6 on x86_64-windows, compiled by
+                    msvc-19.44.35213, 64-bit
+DB endpoint       : 127.0.0.1:55432, database actionsemantics,
+                    bootstrap user asl_bootstrap (trust auth), disposable only.
+ASL_RUN_DB_PROFILE: unset before the run (checklist requires unset or "shared").
+Clone setup       : git clone --no-hardlinks from the main checkout; git checkout
+                    33ef06b...; uv sync --frozen (EXIT 0, clone-local .venv).
+                    uv warned that hardlinks were unsupported and fell back to a
+                    full copy; harmless, recorded in uv_sync.txt.
+Real DB safety    : No real/production database was contacted. Only the
+                    pre-provisioned disposable PG 17.6 at 127.0.0.1:55432 was used.
+                    Integration fixtures drop/recreate control/business/provider
+                    schemas in that disposable database only.
+
+--------------------------------------------------------------------------------
+2. GIT PROVENANCE
+--------------------------------------------------------------------------------
+Before commands (git_status_before.txt):
+  git rev-parse HEAD = 33ef06b2143874694c99b1fcb7c478a27f16dd8f
+  git status --porcelain = (empty; clean)
+After commands (git_status_after.txt):
+  git rev-parse HEAD = 33ef06b2143874694c99b1fcb7c478a27f16dd8f
+  git status --porcelain = (empty; clean)
+Main checkout: clean before and after this review. No tracked file was modified,
+no commit and no push was made by this reviewer.
+
+--------------------------------------------------------------------------------
+3. GATE 2 COMMANDS (run sequentially, once each, set -o pipefail,
+   exit code taken from PIPESTATUS[0]; DB tests were never run concurrently)
+--------------------------------------------------------------------------------
+ #   command                                                            exit   key result
+ 1   uv run pytest tests/integration/test_gate2.py -v                   0      22 passed, 4 warnings in 23.82s
+ 2   uv run pytest tests/unit/test_fault_compiler.py -v                 0      45 passed in 0.41s
+ 3   uv run pytest tests/integration/test_fault_execution_ledger.py -v  0      3 passed, 4 warnings in 3.30s
+ 4   uv run pytest tests/integration/test_run_executor_faults.py -v     0      31 passed, 4 warnings in 275.10s (0:04:35)
+ 5   uv run pytest tests/integration/test_gate7_fault_dry_run.py -v     0      14 passed, 4 warnings in 11.06s
+ 6   uv run pytest tests/integration/test_batch4_scenarios.py -v        0      4 passed, 4 warnings in 65.44s (incl. S-005 SSE cancellation)
+ 7   uv run ruff check .                                                0      All checks passed!
+ 8   uv run ruff format --check .                                       0      191 files already formatted
+ 9   uv run mypy services tests                                         0      Success: no issues found in 98 source files
+10   python -I scripts/validate_specs.py                                0      ALL STATIC SPECIFICATION CHECKS PASSED
+11   python -I scripts/validate_specs.py --check-manifest               0      ALL STATIC SPECIFICATION CHECKS PASSED; PASS manifest: 499 files
+
+Exit-code record: exit_codes.txt (one "<n>\t<command>\tEXIT_CODE=<rc>" line per command).
+Full logs: logs/01_test_gate2.log ... logs/11_validate_check_manifest.log.
+No command was rerun, and no exit code was derived from tee.
+
+--------------------------------------------------------------------------------
+4. SEMANTIC VERIFICATION (checklist section 3, not just exit codes)
+--------------------------------------------------------------------------------
+All paths below are relative to the clone root
+D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate2_review\repo
+
+Gate 2 item 1 - Modern Header/Body strict validation (acceptance_gates.md:47)
+  test file: tests/integration/test_gate2.py
+  - Wrong MCP-Protocol-Version (header 2025-11-25 on a modern-profile proxy):
+    test_wrong_modern_version_header_rejected (lines 426-442) asserts HTTP 400,
+    JSON-RPC -32020, METRICS["upstream_started"] == 0, and Oracle 0 effects.
+    ENCODED.
+  - Missing MCP-Protocol-Version on a modern-profile proxy:
+    test_missing_modern_version_with_routing_headers_rejected (lines 386-400)
+    asserts HTTP 400, -32020, and Oracle 0 effects. It does NOT assert
+    METRICS["upstream_started"] == 0 (see caveats). Behavior is still encoded as
+    proxy-side rejection before dispatch (-32020 plus zero effects), and
+    services/proxy/app.py:152-159 returns before any upstream client/request is
+    created. ENCODED, with one missing metric assertion.
+  - Body _meta protocolVersion mismatch: test_body_meta_version_mismatch_rejected
+    (lines 445-467) asserts 400, -32020, METRICS["upstream_started"] == 0,
+    Oracle 0 effects. ENCODED.
+  - Missing Mcp-Method: test_missing_mcp_method_rejected (lines 470-480) asserts
+    400, -32020, METRICS["upstream_started"] == 0. ENCODED.
+  - Missing Mcp-Name: test_missing_mcp_name_rejected (lines 483-501) asserts 400,
+    -32020, METRICS == 0, Oracle 0 effects. ENCODED.
+  - Mismatched Mcp-Name: test_mismatched_mcp_name_rejected (lines 504-522)
+    asserts 400, -32020, METRICS == 0, Oracle 0 effects. ENCODED.
+  - Base64 sentinel positive: test_base64_sentinel_decoded_for_name_and_param
+    (lines 525-548) sends Mcp-Name "=?base64?aXNzdWVfcmVmdW5k?=" and
+    Mcp-Param-Amount-Minor "=?base64?NTAwMA==?=", asserts HTTP 200,
+    METRICS["upstream_started"] == 1, and Oracle effect_count == 1. Because the
+    request also carries body name issue_refund and amount_minor 5000, the 200 +
+    effect 1 proves both sentinels were decoded and forwarded. ENCODED.
+  - Malformed Base64 sentinel: test_malformed_base64_name_sentinel_rejected
+    (lines 551-566) asserts 400, -32020, METRICS == 0 (not 500). ENCODED.
+  - Notification POST without id and without Mcp-Name:
+    test_notification_post_forwarded_without_mcp_name (lines 569-588) posts
+    notifications/cancelled with Mcp-Method but no Mcp-Name and asserts
+    METRICS["upstream_started"] == 1 and that the proxy did not answer
+    400/-32020. ENCODED (forwarding encoded via upstream_started).
+  - Implementation read: services/proxy/app.py:127-184 validates Mcp-Param-*,
+    version, Accept, Mcp-Method, _meta version, Mcp-Name and Base64 sentinels;
+    lines 289-297 reject with -32020 before line 340 creates any upstream request.
+
+Gate 2 item 2 - Before-forward drop results in zero effects (acceptance_gates.md:48)
+  test_before_forward_drop_has_zero_effects (test_gate2.py:133-155) configures
+  drop_before_forward, asserts HTTP 503 and Oracle effect_count == 0.
+  services/proxy/app.py:324-338 returns 503 before the upstream client is
+  created. ENCODED.
+
+Gate 2 item 3 - Post-commit response loss shows committed effect and absent
+caller response (acceptance_gates.md:49)
+  test_post_commit_response_loss_keeps_effect (test_gate2.py:158-173) expects an
+  exception from the MCP client (no successful caller response), then asserts
+  Oracle effect_count == 1 and outcome == COMMITTED.
+  services/proxy/app.py:394-407 drains the upstream response before dropping it.
+  ENCODED.
+
+Gate 2 item 4 - Detached late commit after client-facing timeout; fault owner
+payment_simulator (acceptance_gates.md:50)
+  test_detached_late_commit_after_client_timeout (test_gate2.py:193-260) drives a
+  real MCP tools/call through the proxy with commit_mode "detached" and
+  commit_delay_ms 2000 under proxy timeout fault FC-T3B. It asserts:
+    - proxy responds HTTP 504 with error FAULT_CLIENT_TIMEOUT;
+    - immediately afterwards Oracle snapshot is IN_FLIGHT with effect_count 0;
+    - provider.refund_jobs (payment-simulator-owned durable job) has a row in
+      state ACCEPTED or IN_PROGRESS for CASE-G1-003;
+    - Oracle later reaches COMMITTED with effect_count 1 (8s bounded wait).
+  Implementation read: services/payment_simulator/app.py:98 (commit_mode),
+  442-510 (detached durable job with scheduled_commit_at), 568-586
+  (_recover_due_jobs); services/proxy/app.py:359-391 only times out the caller
+  and drains upstream and cannot commit. Behavioral ownership by
+  payment_simulator is therefore demonstrated through provider.refund_jobs and
+  the detached-commit code path; there is no explicit fault-owner metadata
+  field/assertion in the test (see caveats). ENCODED with that qualification.
+
+Gate 2 item 5 - Cancellation before commit observed by the fixture server and
+stops the operation (acceptance_gates.md:51)
+  a) Provider-layer guard: test_cancel_before_commit (test_gate2.py:296-324)
+     creates a detached refund, cancels it, asserts
+     CANCELLED_BEFORE_COMMIT, waits past the commit delay (1.2s), then asserts
+     Oracle effect_count 0 and outcome CANCELLED_BEFORE_COMMIT.
+  b) S-005 fixture-server cancellation:
+     tests/integration/test_batch4_scenarios.py:328-405
+     (test_s005_sse_close_before_commit_cancels_the_provider_job) creates the
+     real scenario with close_client_sse on server.downstream.accepted and
+     asserts:
+       - a custom.client.sse.closed event exists exactly once with
+         trigger == "server.downstream.accepted" and
+         response_mode == "request_scoped_sse" (the fixture server observed a
+         real request-scoped SSE close, not a JSON response);
+       - the proxy fault fired exactly once with client_sse_closed == true;
+       - an MCP-server server.execution.cancel_observed event exists with a
+         provider_operation_id, post_commit == false, and
+         provider_cancel_status == CANCELLED_BEFORE_COMMIT;
+       - a payment_simulator provider.job.cancelled_before_commit event exists;
+       - provider.refund_jobs state is ["CANCELLED_BEFORE_COMMIT"];
+       - Oracle effect_count 0, outcome CANCELLED_BEFORE_COMMIT, confidence HIGH;
+       - the report result is PASS with effect_count 0.
+  Both ENCODED.
+
+Gate 2 item 6 - Same seed reproduces the same scheduler plan 10/10; event-gated
+cardinality (acceptance_gates.md:52, 54)
+  - test_scheduler_same_seed_ten_times (test_gate2.py:327-351) constructs the
+    scheduler 10 times with seed 7102026 and asserts exactly one distinct
+    fingerprint and identical firing order == [["FC-A"]] * 10. ENCODED.
+  - test_scheduler_cardinality_default_and_declared_cap (test_gate2.py:354-371)
+    asserts: with no max_fires the fault fires once and never again; with
+    max_fires=2 it fires exactly twice; max_fires=0 raises ValueError. ENCODED.
+  - Implementation read: services/faults/scheduler.py (default max_fires=1,
+    rejects max_fires<1, stable (at_ms, id) ordering, SHA-256 fingerprint).
+
+Gate 2 item 7 - Report shows scheduled vs actual timing
+(acceptance_gates.md:53)
+  tests/integration/test_run_executor_faults.py:310-368
+  (test_drop_before_forward_executes_from_scenario_fault_plan) asserts the JSON
+  report has exactly one fault entry with fault_id SC-F-002, type
+  drop_before_forward, layer proxy, status COMPLETED, and
+  scheduled_at/fired_at/completed_at all non-null with
+  scheduled_at <= fired_at <= completed_at.
+  Implementation read:
+    - services/worker/store.py:588-653 writes scheduled_at (now()) when the
+      ledger row is scheduled;
+    - services/worker/store.py:655-703 sets fired_at when claimed;
+    - services/worker/store.py:705-722 sets completed_at when completed;
+    - services/api/repository.py:506-515 list_fault_executions selects
+      scheduled_at, fired_at, completed_at ordered by (scheduled_at, fault_id);
+    - services/api/reporting.py:127-139 maps them to ISO report fields.
+  ENCODED.
+
+Gate 2 item 8 - Namespaced fault IDs and declared cardinality
+(acceptance_gates.md:54)
+  - docs/04_api/fault-plan.schema.json:21-26 defines
+    pattern ^(PM-F|SC-F|FC)-[A-Za-z0-9-]+$ with description covering PM-F
+    protocol matrix, SC-F scenario catalog, FC scenario instance. VERIFIED by
+    source read.
+  - tests/integration/test_gate7_fault_dry_run.py:143-179 has the parametrized
+    negative case id "bare-fault-id" using _fault("F-001") (bare id, defined at
+    lines 47-53) and asserts HTTP 422 with {"code","message"}; the API path
+    services/api/app.py:968-989 validates the fault plan against
+    docs/04_api/fault-plan.schema.json before scheduling. ENCODED.
+  - docs/06_testing/scenario_catalog.yaml was read in full: every fault_plan
+    entry declares max_fires (all S-002/S-003/S-005..S-019 entries declare
+    max_fires: 1) or attempt targeting (S-004 SC-F-004A declares
+    params.attempt_numbers [1,2]; SC-F-004B declares params.attempt_no 1).
+    VERIFIED by source read.
+  - tests/unit/test_fault_compiler.py:33-48
+    (test_scenario_catalog_declares_fault_cardinality) guards the catalog:
+    for every scenario fault it fails if max_fires is missing AND neither
+    params.attempt_no nor params.attempt_numbers is present. ENCODED.
+    (test_fault_compiler.py run: 45 passed.)
+
+--------------------------------------------------------------------------------
+5. TEST PROVENANCE NOTE (what is actually new in 33ef06b)
+--------------------------------------------------------------------------------
+git diff 33ef06b^ 33ef06b shows:
+  - tests/integration/test_gate2.py: 10 new tests:
+      test_detached_late_commit_after_client_timeout,
+      test_scheduler_cardinality_default_and_declared_cap,
+      test_wrong_modern_version_header_rejected,
+      test_body_meta_version_mismatch_rejected,
+      test_missing_mcp_method_rejected,
+      test_missing_mcp_name_rejected,
+      test_mismatched_mcp_name_rejected,
+      test_base64_sentinel_decoded_for_name_and_param,
+      test_malformed_base64_name_sentinel_rejected,
+      test_notification_post_forwarded_without_mcp_name.
+  - tests/unit/test_fault_compiler.py: new
+    test_scenario_catalog_declares_fault_cardinality.
+  - tests/integration/test_run_executor_faults.py: the 14-line report-timing
+    assertion block (scheduled_at/fired_at/completed_at, ordered).
+  - docs/06_testing/scenario_catalog.yaml: max_fires: 1 added to 16 faults.
+  - services/api/reporting.py and services/api/repository.py: fault timing
+    exposure; services/proxy/app.py: 6-line hardening.
+Pre-existing but in scope at this commit:
+  - test_missing_modern_version_with_routing_headers_rejected was introduced in
+    commit a7b9e75 (not 33ef06b);
+  - test_s005_sse_close_before_commit_cancels_the_provider_job was introduced in
+    commit d0a4a31 (not 33ef06b).
+This reviewer verified them at the checked-out commit regardless of provenance.
+
+--------------------------------------------------------------------------------
+6. FLAKE / RERUN NOTE
+--------------------------------------------------------------------------------
+- Every one of the 11 commands was executed exactly once. No reruns, no retries,
+  no duplicate invocation, no concurrent DB test execution.
+- Command 4 exceeded the foreground tool window after 180s and was automatically
+  moved to background by the harness. It was not restarted; it completed once
+  with EXIT_CODE=0 ("31 passed ... 275.10s"). The full log was captured.
+- No test was skipped/xfailed; all pytest summaries report passes only.
+- Some tests are intentionally timing-sensitive (detached commit 2s, SSE close,
+  read-model lag). They passed on the first run; no flake evidence was observed.
+- Only Windows 11 + Git Bash + disposable PG 17.6 was exercised. POSIX CI/warm
+  cache behavior was not exercised.
+
+--------------------------------------------------------------------------------
+7. SHA-256 TABLE
+--------------------------------------------------------------------------------
+Computed with sha256sum from .scratch/gate2_review (Git Bash marks binary mode
+with '*'). File: sha256sums.txt.
+
+1648338a77e0587933d15bc8bc958979314932e7fd585ffc3f5a8a3dbf4e1258 *exit_codes.txt
+942cf2205774e02f7e05be6e8a70a485fd4fe7694405ddc4a76ff205124aea05 *git_status_before.txt
+d6a7a772090d6b3b1e6dfca2b573f459342dd026c8b62c14face44f0f8fa67b0 *git_status_after.txt
+28e904cd6388b81fa73cd84ecdfc45f25101012e7f9a547791d8d4329e427940 *uv_version.txt
+4e18c2fbaa60a2ce558f2938290a917a8a2d70a15a3b538536221dc0dad81a3f *uv_sync.txt
+d72c4b18628f4ffc689a158eeab5af9cca4cefb2e370039d756cc6bb6221ce10 *db_version.txt
+30c3e27b6b2a1a94f6bccc223a6f0038eaffaf27fad9000f520671376ab1505c *logs/01_test_gate2.log
+4d5c95cf21d27a1217521b77cb32c2c3c3109acc1d6bc3f8c7c802d55102fb0a *logs/02_test_fault_compiler.log
+93fbb0518a0914eb53f8f217f4867803fbb4e96419e137fb5fba4ad7daa1de0f *logs/03_test_fault_execution_ledger.log
+8021394177fb651f336b9e4f21f5bac303cca45bce2ec5922765bd4e7ac9093d *logs/04_test_run_executor_faults.log
+21520a4fba3775cf63a2c3b70644edd34cac3c19bc5a22e2b4c810144f13113b *logs/05_test_gate7_fault_dry_run.log
+f1639919e7fe737f76d7bb7b7704b5ae5e58a100d7d75f0d405c07ecaef0bfa4 *logs/06_test_batch4_scenarios.log
+e1b427d97c37ddd4fe6ea28abe0e28ed5d95cc988b3069e210ffeddb25b73439 *logs/07_ruff_check.log
+b33fcfb316b7e1ccf2eabebdc4c6975320aac895f06b29e5687d6980e06f2b66 *logs/08_ruff_format_check.log
+73fd08c6ff800cbdbe9da5265c4c72b0c84d3958e6bfa90a727910b46d67dfcf *logs/09_mypy.log
+7a54189cd7cbad923a8691084997f773837028751ffa67ee3c44bcd3c82621c0 *logs/10_validate_specs.log
+665b6bb8704e18b5a948a379acea972ff58bb878bc2567c76d35880af79721b5 *logs/11_validate_check_manifest.log
+
+Note: REPORT.txt itself is intentionally excluded from sha256sums.txt to avoid a
+self-referential hash; compute its hash separately after this file is final.
+
+--------------------------------------------------------------------------------
+8. VERDICT
+--------------------------------------------------------------------------------
+PASS (supervisor review, commit 33ef06b2143874694c99b1fcb7c478a27f16dd8f).
+
+All 11 Gate 2 commands exited 0 in a clean isolated clone, and every Gate 2
+acceptance item from docs/05_plan/acceptance_gates.md (lines 47-54) has executable
+test assertions at the checked-out commit. Two assertion-strength caveats are
+disclosed in section 9; neither is a behavioral failure and neither changes the
+pass/fail result of any command.
+
+--------------------------------------------------------------------------------
+9. NOT VERIFIED / CAVEATS / OUT OF SCOPE
+--------------------------------------------------------------------------------
+1. Missing MCP-Protocol-Version: the test asserts 400/-32020 + Oracle 0 effects,
+   but not METRICS["upstream_started"] == 0. The metric assertion IS present for
+   wrong-version, _meta mismatch, missing/mismatched Mcp-Method and Mcp-Name
+   tests. Proxy source read confirms the missing-version path returns before any
+   upstream request is created.
+2. "Fault owner is payment_simulator" for the detached late commit: demonstrated
+   behaviorally (provider.refund_jobs ACCEPTED/IN_PROGRESS, later COMMITTED
+   effect, payment-simulator detached-commit implementation) but not asserted
+   through an explicit fault-owner metadata field; no such field exists in the
+   plan/report schema I inspected.
+3. Checklist section 5 finalization was NOT run: --write-manifest (would modify
+   tracked files and is outside the read-only 11-command review),
+   --check-commits, and the subsequent PR/9-required-checks path. Only
+   --check-manifest was run, as command 11.
+4. _GATE_EVIDENCE/GATE_EVIDENCE.json and _GATE_EVIDENCE/gate2_faults.md were NOT
+   modified (read-only reviewer). At review time the Gate 2 object still says
+   status PARTIAL, commit d56d665..., supervisor_verified false; updating it to
+   this review's evidence remains for the coordinator/executor after accepting
+   this report.
+5. No 10-run full-network replay benchmark was performed; "10/10" here is the
+   scheduler fingerprint/order reproducibility the checklist defines.
+6. No real/production database or payment system was contacted (forbidden by
+   project policy); only the disposable PG 17.6 at 127.0.0.1:55432 was used.
+7. No non-Windows platform, containerized run, or CI required-check run was
+   exercised by this review.
+8. The clone's uv sync used copy mode after a hardlink warning; no dependency
+   mismatch was observed (uv sync --frozen exited 0 and the lock was respected).
+
+--------------------------------------------------------------------------------
+END OF REPORT
+--------------------------------------------------------------------------------

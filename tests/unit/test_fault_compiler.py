@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from services.faults.compiler import (
     FAULT_CAPABILITIES,
@@ -27,6 +28,24 @@ def _capability_fault(capability: Any, index: int) -> dict[str, Any]:
         "type": capability.fault_type,
         "trigger": triggers[0] if triggers else "server.downstream.accepted",
     }
+
+
+def test_scenario_catalog_declares_fault_cardinality() -> None:
+    """Every reference scenario fault declares max_fires or attempt targeting."""
+    catalog = yaml.safe_load(
+        (ROOT / "docs/06_testing/scenario_catalog.yaml").read_text(encoding="utf-8")
+    )
+    missing: list[str] = []
+    for scenario in catalog["scenarios"]:
+        for fault in scenario.get("fault_plan", []):
+            params = fault.get("params") or {}
+            if (
+                fault.get("max_fires") is None
+                and "attempt_no" not in params
+                and "attempt_numbers" not in params
+            ):
+                missing.append(fault["id"])
+    assert missing == []
 
 
 def test_capability_matrix_matches_schema_vocabulary() -> None:
