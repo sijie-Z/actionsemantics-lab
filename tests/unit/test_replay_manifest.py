@@ -8,8 +8,10 @@ import pytest
 
 from services.api.replay_manifest import (
     CONFIG_SNAPSHOT_SEAL_KEY,
+    REPLAY_CHAIN_MAX_DEPTH,
     build_replay_manifest,
     canonical_json,
+    next_replay_chain,
     seal_config_snapshot,
     seal_replay_snapshot,
     sha256_hex,
@@ -160,6 +162,56 @@ def test_manifest_without_fallbacks_does_not_add_the_key() -> None:
 def test_source_seal_status_is_recorded() -> None:
     assert _manifest()["source"]["sealed"] is False
     assert _manifest(source_sealed=True)["source"]["sealed"] is True
+
+
+def test_manifest_records_chain_target_and_explicit_seal_flag() -> None:
+    chain = {"root_run_id": "root-run", "depth": 2}
+    target = {
+        "overridden": True,
+        "source_ref": "target-a",
+        "source_environment_profile": "docker_compose",
+        "resolved_ref": "target-b",
+        "resolved_environment_profile": "local",
+        "environment_changed": True,
+    }
+
+    manifest = _manifest(chain=chain, target=target, source_sealed=False)
+
+    assert manifest["chain"] == chain
+    assert manifest["target"] == target
+    assert manifest["snapshot_sealed"] is False
+    verify_replay_manifest(manifest)
+    assert _manifest(source_sealed=True)["snapshot_sealed"] is True
+
+
+def test_next_replay_chain_starts_continues_and_caps() -> None:
+    assert next_replay_chain({"scenario_hash": "a" * 64}, "root-run") == {
+        "root_run_id": "root-run",
+        "depth": 1,
+    }
+    assert next_replay_chain(
+        {"replay_chain": {"root_run_id": "root-run", "depth": 1}}, "child-run"
+    ) == {"root_run_id": "root-run", "depth": 2}
+    with pytest.raises(ValueError, match="depth limit"):
+        next_replay_chain(
+            {"replay_chain": {"root_run_id": "root-run", "depth": REPLAY_CHAIN_MAX_DEPTH}},
+            "child-run",
+        )
+
+
+@pytest.mark.parametrize(
+    "chain",
+    [
+        "not-a-dict",
+        {"root_run_id": "", "depth": 1},
+        {"root_run_id": "root-run", "depth": True},
+        {"root_run_id": "root-run", "depth": 0},
+        {"depth": 1},
+    ],
+)
+def test_next_replay_chain_rejects_malformed_metadata(chain: object) -> None:
+    with pytest.raises(ValueError, match="invalid replay chain"):
+        next_replay_chain({"replay_chain": chain}, "child-run")
 
 
 def test_config_snapshot_seal_roundtrips_and_detects_tampering() -> None:
