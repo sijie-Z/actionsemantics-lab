@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 — 2026-12-06
 
 - Migration 0008 adds named database CHECK constraints
   (`ck_scenarios_seed_jcs`, `ck_runs_seed_jcs`) bounding

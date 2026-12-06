@@ -1,7 +1,7 @@
 # Release checklist
 
-**Target:** local-first developer workbench v0.1.0 (final release)
-**Date:** 2026-12-04
+**Target:** local-first developer workbench v0.2.0 (post-v0.1.0 batches 1–6)
+**Date:** 2026-12-06
 **License:** Apache-2.0 (`LICENSE`, `NOTICE`)
 
 ## Repository state
@@ -52,9 +52,21 @@ python scripts/validate_specs.py --check-manifest
 - [x] Final release PR `develop` → `main` with 9/9 checks (release merge `d97975c`, 2026-12-04)
 - [x] Web tests/build/lint green; `real-stack` Playwright job green
 
-Post-release work after the v0.1.0 tag (not part of this release checklist):
-Batch 4 product paths merged at `8b47110` (PR #60, 2026-12-05, 281 pytest
-passed); see issue #33.
+Post-release work after the v0.1.0 tag: batches 1–6 were merged into `develop`
+and then `main` through PR #63 (`735692c`, 2026-12-06); see
+`RELEASE_NOTES_v0.2.0.md` and issue #33.
+
+## v0.2.0 release scope
+
+- [x] Batches 1–6 merged into `main` (PRs #32–#63)
+- [x] Version `0.2.0` in `pyproject.toml`, `package.json`,
+  `apps/web/package.json`, `uv.lock`, service version constants and OpenAPI
+- [x] `CHANGELOG.md` and `docs/09_delivery/RELEASE_NOTES_v0.2.0.md`
+- [ ] Release branch → `develop` PR: nine required checks green
+- [ ] `develop` → `main` release PR: nine required checks green
+- [ ] Tag `v0.2.0` from `main` and publish the GitHub release
+- [x] Gate status recorded honestly: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`
+  (no supervisor re-run artifact)
 
 ## Release steps
 
@@ -70,6 +82,18 @@ passed); see issue #33.
    commit, command, exit code, artifact path and SHA-256; PASS also requires the
    independent supervisor re-run marker. Gate 0 is currently `UNVERIFIED` and
    Gates 1–7 are `PARTIAL` because that supervisor artifact is not attached.
+
+## Known limitations added for v0.2.0
+
+- Run snapshot seals are tamper-evident, not tamper-proof (ADR-006). The digest
+  is unkeyed, so database write access could recompute or delete a seal.
+- Legacy v1 replay manifests are verified at manifest level only.
+- Replay-of-replay (Q9) and cross-`environment_profile` `target_override` (Q10)
+  are not defined or tested.
+- Migration `0008_seed_jcs_bound` fails its preflight on legacy out-of-range
+  seeds; it does not rewrite recorded seeds.
+- A recorded non-default LLM endpoint must still be configured as
+  `ASL_LLM_BASE_URL` at replay time; the snapshot cannot redirect the API key.
 
 ## Known limitations at v0.1.0 readiness
 
