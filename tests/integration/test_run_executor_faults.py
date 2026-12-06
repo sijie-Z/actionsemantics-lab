@@ -882,6 +882,157 @@ async def test_replay_executes_proxy_faults_with_a_manifest(
         assert rows[0]["status"] == "COMPLETED"
 
 
+async def test_replay_with_component_evidence_and_proxy_fault_installs_channel(
+    api_factory: Any, gate1_services: dict[str, Any], monkeypatch: Any
+) -> None:
+    from services.api.replay_manifest import verify_replay_snapshot
+
+    monkeypatch.setenv("ASL_COMPONENT_EVIDENCE", "true")
+    monkeypatch.delenv("ASL_COMPONENT_EVIDENCE_BASE_URL", raising=False)
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[DROP_FAULT],
+            expected_effect_count=0,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        source = await _start_run(client, scenario_id)
+        assert source["state"] == "COMPLETED"
+        assert source["config_snapshot"]["component_evidence_required"] is True
+
+        started = await client.post(
+            f"/api/v1/runs/{source['run_id']}/replay", headers=_headers(), json={}
+        )
+        assert started.status_code == 202, started.text
+        payload = started.json()
+        snapshot = payload["config_snapshot"]
+        manifest = snapshot["replay_manifest"]
+        assert snapshot["component_evidence_required"] is True
+        assert manifest["replay"]["component_evidence_required"] is True
+        assert "component_evidence_required" in manifest["restored"]
+        verify_replay_snapshot(snapshot)
+
+        replay_run = await _wait_run(client, payload["run_id"])
+        assert replay_run["state"] == "COMPLETED"
+        assert replay_run["result"] == "PASS"
+        events = await _events(client, payload["run_id"])
+        required = {
+            "proxy.fault.fired",
+            "oracle.snapshot.completed",
+            "oracle.outcome.classified",
+        }
+        for _ in range(50):
+            if required.issubset({event["event_type"] for event in events}):
+                break
+            await asyncio.sleep(0.1)
+            events = await _events(client, payload["run_id"])
+
+    rows = _fault_execution_rows(payload["run_id"])
+    assert rows
+    assert rows[0]["fault_id"] == DROP_FAULT["id"]
+    assert rows[0]["status"] == "COMPLETED"
+    assert any(event["event_type"] == "proxy.fault.fired" for event in events)
+    oracle_snapshots = [
+        event for event in events if event["event_type"] == "oracle.snapshot.completed"
+    ]
+    assert oracle_snapshots
+    assert all(event["source_component"] == "oracle" for event in oracle_snapshots)
+
+
+async def test_create_run_with_blank_payment_internal_token_returns_503(
+    api_factory: Any, gate1_services: dict[str, Any], monkeypatch: Any
+) -> None:
+    monkeypatch.setenv("ASL_COMPONENT_EVIDENCE", "true")
+    monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "   ")
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        rejected = await client.post(
+            "/api/v1/runs", headers=_headers(), json={"scenario_id": scenario_id}
+        )
+
+    assert rejected.status_code == 503
+    assert rejected.json()["message"] == "component evidence channel is unavailable"
+    with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, state, result FROM control.runs WHERE scenario_id = %s",
+            (scenario_id,),
+        )
+        row = cur.fetchone()
+        assert row is not None
+        run_id, state, result = row
+        assert (state, result) == ("ERROR", "ERROR")
+        cur.execute(
+            "SELECT count(*) FROM control.component_capabilities WHERE run_id = %s",
+            (run_id,),
+        )
+        capability_count = cur.fetchone()
+        assert capability_count is not None
+        assert capability_count[0] == 3
+    payment_dsn = os.environ["PAYMENT_DATABASE_URL"].replace("+psycopg", "")
+    with psycopg.connect(payment_dsn) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) FROM provider.evidence_channels WHERE run_id = %s",
+            (str(run_id),),
+        )
+        channel_count = cur.fetchone()
+        assert channel_count is not None
+        assert channel_count[0] == 0
+
+
+async def test_replay_with_blank_payment_internal_token_returns_503(
+    api_factory: Any, gate1_services: dict[str, Any], monkeypatch: Any
+) -> None:
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        source_id = _insert_terminal_run(
+            scenario_id, overrides={"component_evidence_required": True}
+        )
+        monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "")
+        rejected = await client.post(
+            f"/api/v1/runs/{source_id}/replay", headers=_headers(), json={}
+        )
+
+    assert rejected.status_code == 503
+    assert rejected.json()["message"] == "component evidence channel is unavailable"
+    with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT state, result FROM control.runs "
+            "WHERE config_snapshot->>'replay_of_run_id' = %s",
+            (str(source_id),),
+        )
+        row = cur.fetchone()
+    assert row is not None
+    assert row == ("ERROR", "ERROR")
+
+
 async def test_replay_restores_source_config_and_modified_seed(
     api_factory: Any, gate1_services: dict[str, Any]
 ) -> None:

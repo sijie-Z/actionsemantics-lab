@@ -77,8 +77,13 @@ def test_recover_orphaned_running_run(gate1_services: dict[str, Any]) -> None:
         assert attributes["previous_state"] == "RUNNING"
         assert attributes["stale_after_seconds"] == 60
 
-    # Idempotent: the run is terminal now, so a second sweep finds nothing.
-    assert store.recover_orphaned_runs(stale_after_seconds=60) == []
+    # Idempotent: the run is terminal now, so a second sweep does not recover it
+    # again. The sweep is not scoped to this run and may still pick up stale
+    # runs other tests left in the shared integration database.
+    second_sweep_ids = {
+        item["run_id"] for item in store.recover_orphaned_runs(stale_after_seconds=60)
+    }
+    assert run_id not in second_sweep_ids
     with _control() as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT count(*) FROM control.run_events WHERE run_id = %s",
@@ -116,7 +121,7 @@ def test_recovery_never_assigns_pass_or_fail(gate1_services: dict[str, Any]) -> 
     assert {running_id, queued_id} <= recovered_ids
     assert {item["run_id"]: item["previous_state"] for item in recovered}[queued_id] == "QUEUED"
 
-    for run_id in recovered_ids:
+    for run_id in (running_id, queued_id):
         state, result, finished_at = _run_state(run_id)
         assert state == "ERROR"
         assert result == "UNKNOWN"
