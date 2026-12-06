@@ -526,7 +526,13 @@ async def test_short_observation_deadline_with_delayed_commit_is_unknown(
         "layer": "payment_simulator",
         "type": "detach_and_delay_commit",
         "trigger": "server.downstream.accepted",
-        "delay_ms": 1200,
+        # The 300ms observation window starts after the MCP call returns, while
+        # this timer starts at provider accept. A 1200ms delay was short enough
+        # that worker overhead on Windows could consume most of the gap and let
+        # the commit land inside the window, flipping UNKNOWN to PASS. 3000ms
+        # keeps the commit outside the window on slow runners while still
+        # staying inside the 5s post-run wait below.
+        "delay_ms": 3000,
     }
     api_url = api_factory()
     async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:

@@ -225,7 +225,15 @@ async def test_s004_blind_retry_creates_two_detached_effects(
                     "layer": "read_model",
                     "type": "delay_visibility",
                     "trigger": "provider.effect.committed",
-                    "delay_ms": 3000,
+                    # Keep the first effect out of the read model for the whole
+                    # run. The worker's pre- and post-retry status queries are
+                    # wall-clock dependent (attempt 2 takes ~2s on Windows);
+                    # a 3s visibility delay let the first effect become visible
+                    # before the post-retry query and made this test fail
+                    # non-deterministically. The Oracle reads the ledger, not
+                    # this projection, so the final 2-effect assertion is
+                    # unaffected.
+                    "delay_ms": 30000,
                     "max_fires": 1,
                 },
             ],
