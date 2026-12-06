@@ -39,7 +39,8 @@ re-run is attached, so no gate status changes.
   `snapshot_sealed: false`.
 - `ASL_REQUIRE_SEALED_REPLAY=1` makes the replay route return 409
   `source run snapshot is not sealed; strict replay is enabled` before any run
-  is created. Sealed sources are still accepted in strict mode.
+  is created. Sealed sources are still accepted in strict mode. The switch is
+  documented in `.env.example`.
 
 ## Tests added
 
