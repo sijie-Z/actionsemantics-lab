@@ -23,7 +23,7 @@ synthetic refund environment.
 **Status:** `v0.1.0` released (2026-12-04).  
 **Development pack:** 1.0.8 (2026-12-03). `develop` contains post-RC work
 (worker crash recovery, real-stack Playwright CI, Reliability Matrix).
-The final `v0.1.0` is tagged only after the remaining release criteria are met.
+`v0.1.0` is tagged; post-release audit work and remaining architectural gaps are tracked in issue #33.
 
 ![Real-stack run](_GATE_EVIDENCE/raw/ui-real-stack-postrc.png)
 
@@ -93,6 +93,30 @@ Open <http://127.0.0.1:3000/login>, enter the local
 Create a contract and scenario, then start a scripted run. A passing run shows
 the Agent/MCP/Backend timeline and an independent Oracle verdict.
 
+
+### Isolation profiles
+
+Compose already enables per-run database clones (`ASL_RUN_DB_PROFILE=database`)
+on one PostgreSQL instance. Every PostgreSQL process remains a local single-node
+instance: there is no managed HA, failover, replication or backup/restore profile.
+To place the provider ledger and read model on a
+separate PostgreSQL instance:
+
+```bash
+docker compose --env-file .env -f infra/compose.dev.yml -f infra/compose.provider-isolated.yml up -d --build --wait
+```
+
+Run databases are retained by default. Cleanup is explicit and dry-run-first:
+
+```bash
+# Provide DATABASE_URL and the run-admin URLs from the deployment environment.
+uv run python scripts/run_db_retention.py --days 14          # dry run
+uv run python scripts/run_db_retention.py --days 14 --apply  # drop eligible terminal runs
+```
+
+Only terminal runs older than the cutoff with exact `asl_run_<32hex>` database
+names are eligible; control evidence is never deleted by this command.
+
 The default `.env.example` values are local-only. Change tokens and secrets
 before exposing anything beyond loopback.
 
@@ -158,7 +182,7 @@ Security invariants:
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Release checklist](docs/09_delivery/RELEASE_CHECKLIST.md)
 - [Supply chain](docs/09_delivery/SUPPLY_CHAIN.md)
-- [v0.1.0-rc.1 release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md)
+- [v0.1.0 release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md)
 - [Post-RC iteration evidence](_GATE_EVIDENCE/post_rc_iteration.md)
 - [Changelog](CHANGELOG.md)
 
@@ -169,11 +193,11 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 ## Known limitations
 
 - Local single-user workbench; no multi-tenant identity/RLS.
-- API/worker holds the Oracle URL; a separate Oracle service is future work.
+- All PostgreSQL processes are local single-node instances; no managed HA, failover, replication or backup/restore profile is provided.
+- Host-run development may still use the direct DB Oracle adapter; Docker Compose isolates it in a standalone `oracle_service`.
 - CSP uses inline Next bootstrap; nonce/hash CSP is deferred.
 - LIMBO has no public harness; IdempotencyBench real-model pilot has not run.
-- The final `v0.1.0` tag is intentionally deferred until the RC has been
-  dogfooded and the remaining release criteria are met.
+- v0.1.0 is tagged; post-release audit findings and remaining architectural gaps are tracked in GitHub issue #33.
 
 ---
 

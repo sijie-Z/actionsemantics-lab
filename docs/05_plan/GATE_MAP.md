@@ -1,5 +1,8 @@
 # Gate Map — Single Acceptance Language
 
+> **Scope checklist, not live verification.** Current evidence/status is in `docs/IMPLEMENTATION_STATUS.md` and `_GATE_EVIDENCE/`; unchecked boxes here describe planned acceptance scope and may predate post-RC implementation.
+
+
 **Status:** frozen 2026-12-03 (development pack 1.0.8-contract-freeze)
 **Authority:** `docs/05_plan/acceptance_gates.md` is the **only** acceptance language for this project. `START_HERE_FOR_AGENT.md` phases describe implementation order; `task_backlog.yaml` EPICs are work breakdown. When they disagree, this map and `acceptance_gates.md` win.
 
@@ -11,7 +14,7 @@
 | **Gate 1 — Independent truth** | Refund sandbox, Payment Simulator, MCP tools, read-only Oracle, 1/2 effects, stale read = UNKNOWN | EPIC-01 (ASL-0101–0107) | M1 | `_GATE_EVIDENCE/gate1_db_oracle.md` + psql/pytest output |
 | **Gate 2 — Fault reproducibility** | Proxy Header/Body, disconnect tracking, fault scheduler, four P0 fault families, 10/10 seed | EPIC-02, EPIC-03 | M2–M3 | `_GATE_EVIDENCE/gate2_faults.md` + 10-run comparison |
 | **Gate 3 — Contract correctness** | Contract schema, JCS fingerprint, idempotency key behavior, amount/currency | EPIC-04 (ASL-0401–0403, ASL-0406) | M4 | `_GATE_EVIDENCE/gate3_contract.md` + vectors |
-| **Gate 4 — Causal evidence** | 6-level IDs, retry grouping, link_method/confidence, SDK retry attribution, append-only events | EPIC-04 (ASL-0404/0405), EPIC-05 (ASL-0501 scripted lane), EPIC-06 (ASL-0601/0605) | M4–M5 | `_GATE_EVIDENCE/gate4_correlation.md` + event assertions |
+| **Gate 4 — Causal evidence** | 6-level IDs, retry grouping, link_method/confidence, SDK retry attribution, append-only events | EPIC-04 (ASL-0404/0405), EPIC-05 (ASL-0501 scripted lane), EPIC-06 (ASL-0601/0605) | M4–M5 | `_GATE_EVIDENCE/gate4_causal.md` + event assertions |
 | **Gate 5 — Product end-to-end** | Project/Target/Contract/Scenario/Run CRUD, scripted run, UI, three lanes, report, Replay, JUnit | EPIC-05 (ASL-0501 scripted lane), EPIC-06, EPIC-07 | M5 | `_GATE_EVIDENCE/gate5_e2e.md` + Playwright/report artifacts |
 | **Gate 6 — Security and packaging** | Full Compose, allowlist/SSRF, secrets, Oracle isolation, 401/BFF/CSRF, DB negative ACL, no Docker socket | EPIC-08 | M6 | `_GATE_EVIDENCE/gate6_security.md` + compose/curl/psql output |
 | **Gate 7 — Competitive differentiation** | Agent Effects Testkit, CATT, MCP Failure Lab, AgentCheck quickstarts + exact workflow 1–6 | EPIC-09 (ASL-0901) | M7 | `_GATE_EVIDENCE/gate7_parity.md` + filled parity CSV |
@@ -87,6 +90,12 @@ A gate is **VERIFIED** only when:
 4. `docs/IMPLEMENTATION_STATUS.md` links the evidence.
 
 “Code generated”, “tests written”, or “executor says done” is **NOT VERIFIED**.
+
+`_GATE_EVIDENCE/GATE_EVIDENCE.json` is the machine-checked provenance layer:
+each gate records its commit, commands, exit codes, artifact paths and SHA-256,
+and `scripts/validate_specs.py` rejects a `PASS` without `supervisor_verified`
+and clean commands. The manifest proves current artifact bytes and recorded
+commands; it does **not** replace the independent supervisor re-run above.
 
 ## 8. Seven runtime verification items (from the handoff brief)
 

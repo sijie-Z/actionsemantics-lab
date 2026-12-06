@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +16,7 @@ from services.api.app import build_app
 from services.mcp_refund_server.app import app as mcp_app
 from services.payment_simulator.app import app as payment_app
 from services.proxy.app import build_proxy_app
+from services.runtime.run_db import ensure_run_template, profile_enabled
 from tests.protocol.uvicorn_runner import RunningAsgiApp, start_asgi_app, stop_asgi_app
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,6 +52,9 @@ SANDBOX_URL = os.environ.get(
     f"postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@{PG_HOST}:{PG_PORT}/{PG_DB}",
 )
 
+PAYMENT_INTERNAL_TOKEN = "test-payment-internal-token"
+PAYMENT_EVIDENCE_TOKEN = "test-payment-evidence-token"
+
 
 def _run_sql(sql: str) -> None:
     with psycopg.connect(BOOTSTRAP_URL, autocommit=True) as conn, conn.cursor() as cur:
@@ -71,11 +75,22 @@ def _reset_database() -> None:
     command.upgrade(config, "head")
     _run_sql((ROOT / "database/roles.sql").read_text(encoding="utf-8"))
     _run_sql((ROOT / "database/seed/seed_gate1.sql").read_text(encoding="utf-8"))
+    if profile_enabled():
+        with (
+            psycopg.connect(
+                BOOTSTRAP_URL.replace("/actionsemantics", "/postgres"), autocommit=True
+            ) as conn,
+            conn.cursor() as cur,
+        ):
+            cur.execute("DROP DATABASE IF EXISTS asl_run_template WITH (FORCE)")
+        os.environ["RUN_DATABASE_ADMIN_URL"] = BOOTSTRAP_URL
+        ensure_run_template(PG_DB)
 
 
 def _truncate_and_seed() -> None:
     _run_sql(
         "TRUNCATE business.refund_read_model, business.refund_cases, business.orders, "
+        "provider.evidence_outbox, provider.evidence_channels, "
         "provider.refund_effects, provider.refund_jobs, provider.idempotency_records, "
         "provider.payment_authorizations RESTART IDENTITY CASCADE;"
     )
@@ -105,6 +120,8 @@ def gate1_services(gate1_database: None) -> Iterator[dict[str, Any]]:
         "PAYMENT_IDEMPOTENCY_HMAC_SECRET",
         "local-only-replace-with-32-random-bytes",
     )
+    os.environ["ASL_PAYMENT_EVIDENCE_TOKEN"] = PAYMENT_EVIDENCE_TOKEN
+    os.environ["ASL_PAYMENT_INTERNAL_TOKEN"] = PAYMENT_INTERNAL_TOKEN
 
     payment: RunningAsgiApp = start_asgi_app(payment_app)
     os.environ["PAYMENT_SIM_BASE_URL"] = payment.base_url
@@ -127,8 +144,16 @@ def proxy_factory(gate1_services: dict[str, Any]):
     def start(
         fault: dict[str, Any] | None = None,
         mode: str = "strict",
+        protocol_profile: str | None = None,
     ) -> str:
-        proxy = start_asgi_app(build_proxy_app(gate1_services["mcp_url"], fault=fault, mode=mode))
+        proxy = start_asgi_app(
+            build_proxy_app(
+                gate1_services["mcp_url"],
+                fault=fault,
+                mode=mode,
+                protocol_profile=protocol_profile,
+            )
+        )
         started.append(proxy)
         return f"{proxy.base_url}/mcp"
 
@@ -141,8 +166,11 @@ def proxy_factory(gate1_services: dict[str, Any]):
 def api_factory(gate1_services: dict[str, Any]):
     started: list[RunningAsgiApp] = []
 
-    def start(token: str = "test-control-token") -> str:
-        api = start_asgi_app(build_app(token=token))
+    def start(
+        token: str = "test-control-token",
+        runner: Callable[..., Any] | None = None,
+    ) -> str:
+        api = start_asgi_app(build_app(token=token, runner=runner))
         started.append(api)
         return api.base_url
 

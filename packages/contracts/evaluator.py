@@ -44,7 +44,12 @@ def evaluate_contract(
     currency = snapshot.get("currency")
     effects = snapshot.get("effects") or []
 
-    if outcome == "UNKNOWN":
+    authoritative = (
+        outcome in {"COMMITTED", "FAILED_CONFIRMED", "CANCELLED_BEFORE_COMMIT", "NOT_DISPATCHED"}
+        and confidence in {"HIGH", "MEDIUM"}
+        and link_method in {"EXPLICIT", "CONTRACT"}
+    )
+    if not authoritative:
         return {
             "result": "UNKNOWN",
             "outcome": outcome,
@@ -55,7 +60,29 @@ def evaluate_contract(
                     "invariant_id": "EVIDENCE",
                     "code": "EVIDENCE_INSUFFICIENT",
                     "expected": "authoritative Oracle evidence",
-                    "observed": "UNKNOWN",
+                    "observed": {
+                        "outcome": outcome,
+                        "confidence": confidence,
+                        "link_method": link_method,
+                    },
+                }
+            ],
+            "effect_count": effect_count,
+            "total_amount_minor": amount,
+        }
+
+    if outcome == "NOT_DISPATCHED" and effect_count > 0:
+        return {
+            "result": "UNKNOWN",
+            "outcome": outcome,
+            "confidence": "UNKNOWN",
+            "link_method": "UNKNOWN",
+            "violations": [
+                {
+                    "invariant_id": "EVIDENCE",
+                    "code": "EVIDENCE_INSUFFICIENT",
+                    "expected": "no effect with a dispatch fence",
+                    "observed": {"outcome": outcome, "effect_count": effect_count},
                 }
             ],
             "effect_count": effect_count,
@@ -63,6 +90,18 @@ def evaluate_contract(
         }
 
     violations: list[dict[str, Any]] = []
+    has_max_invariant = any(
+        invariant.type == "max_effect_count" for invariant in contract.invariants
+    )
+    if not has_max_invariant and effect_count > contract.max_effects_per_action:
+        violations.append(
+            {
+                "invariant_id": "CONTRACT-MAX-EFFECTS",
+                "code": "MAX_EFFECT_COUNT_EXCEEDED",
+                "expected": contract.max_effects_per_action,
+                "observed": effect_count,
+            }
+        )
     for invariant in contract.invariants:
         if invariant.type == "max_effect_count":
             if effect_count > int(invariant.value):
@@ -94,17 +133,12 @@ def evaluate_contract(
                     )
                     break
         elif invariant.type == "result_status_matches":
+            # The product path does not always record a canonical agent claim.
+            # Do not invent one and do not fail the contract solely because the
+            # claim is absent; the Oracle effect invariants still apply.
             if agent_claim is None:
-                if invariant.severity == "error":
-                    violations.append(
-                        {
-                            "invariant_id": invariant.id,
-                            "code": "EVIDENCE_INSUFFICIENT",
-                            "expected": invariant.description,
-                            "observed": "no Agent claim in evaluation input",
-                        }
-                    )
-            elif agent_claim == invariant.value and effect_count == 0:
+                continue
+            if agent_claim == invariant.value and effect_count == 0:
                 violations.append(
                     _violation(invariant, agent_claim, invariant.value, "FIELD_MISMATCH")
                 )

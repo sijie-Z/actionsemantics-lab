@@ -5,8 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 import { apiJson } from "@/lib/client";
 
 type MatrixRow = {
+  project_id: string;
   protocol_profile: string;
   agent_adapter: string;
+  model_provider: string;
+  model_name: string;
+  target_environment: string;
   contract_id: string;
   contract_version: number;
   faults: string;
@@ -29,12 +33,16 @@ export default function MatrixPage() {
     total_runs: 0,
   });
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setMatrix(await apiJson<MatrixResponse>("/matrix"));
+      setError(null);
+      setLoaded(true);
     } catch {
       setError("Could not load the reliability matrix.");
+      setLoaded(true);
     }
   }, []);
 
@@ -51,21 +59,36 @@ export default function MatrixPage() {
         statistical benchmark: PASS and FAIL are kept separate from UNKNOWN,
         ERROR and other non-verdict states.
       </p>
-      {error ? <p className="error">{error}</p> : null}
-      <div className="panel">
-        <p className="muted">
-          {matrix.total_runs} run(s) across {matrix.rows.length} matrix row(s).
+      {error ? (
+        <p className="error" role="alert">
+          {error}
         </p>
-        {matrix.rows.length === 0 ? (
+      ) : null}
+      <div className="panel">
+        {!loaded ? (
+          <p className="muted">Loading matrix…</p>
+        ) : error ? (
+          <p className="muted">Matrix unavailable.</p>
+        ) : (
+          <p className="muted">
+            {matrix.total_runs} run(s) across {matrix.rows.length} matrix
+            row(s).
+          </p>
+        )}
+        {loaded && !error && matrix.rows.length === 0 ? (
           <p className="muted">
             No runs yet. Start a run from the workspace to populate the matrix.
           </p>
-        ) : (
+        ) : null}
+        {loaded && !error && matrix.rows.length > 0 ? (
           <table>
             <thead>
               <tr>
+                <th>Project</th>
                 <th>Protocol</th>
                 <th>Agent</th>
+                <th>Model</th>
+                <th>Environment</th>
                 <th>Contract</th>
                 <th>Faults</th>
                 <th>PASS</th>
@@ -79,10 +102,15 @@ export default function MatrixPage() {
             <tbody>
               {matrix.rows.map((row) => (
                 <tr
-                  key={`${row.protocol_profile}|${row.agent_adapter}|${row.contract_id}|${row.contract_version}|${row.faults}`}
+                  key={`${row.project_id}|${row.protocol_profile}|${row.agent_adapter}|${row.model_provider}|${row.model_name}|${row.target_environment}|${row.contract_id}|${row.contract_version}|${row.faults}`}
                 >
+                  <td className="mono">{row.project_id.slice(0, 8)}…</td>
                   <td className="mono">{row.protocol_profile}</td>
                   <td className="mono">{row.agent_adapter}</td>
+                  <td className="mono">
+                    {row.model_provider}/{row.model_name}
+                  </td>
+                  <td className="mono">{row.target_environment}</td>
                   <td className="mono">
                     {row.contract_id}@{row.contract_version}
                   </td>
@@ -97,7 +125,7 @@ export default function MatrixPage() {
               ))}
             </tbody>
           </table>
-        )}
+        ) : null}
       </div>
     </>
   );

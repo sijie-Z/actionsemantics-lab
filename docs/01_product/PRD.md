@@ -290,7 +290,7 @@ ActionSemantics Lab 是一款面向 MCP Server 开发者、AI 平台工程师和
 | NFR-006 | 可审计 | Run Events append-only，导出报告包含版本/配置/数据来源 |
 | NFR-007 | 兼容 | 记录具体 MCP protocol revision 和 SDK 版本，不做无版本标签的“兼容”声明 |
 | NFR-008 | 可维护 | 单体模块化架构；MVP 单 Worker，不引入不必要分布式基础设施 |
-| NFR-009 | 可用性 | 新用户可用脚本模式无 API Key 跑完完整示例 |
+| NFR-009 | 可用性（无 Key 脚本演示，不是 HA/多节点可用性） | 新用户可用脚本模式无 API Key 跑完完整示例 |
 | NFR-010 | 可演示 | 在线 Demo 使用预录脱敏数据，禁止触发真实测试 |
 | NFR-011 | 性能 | 无故障代理路径目标 p95 增加延迟 < 50ms（仅本地参考环境，需测量并注明环境） |
 | NFR-012 | 数据 | 所有金额使用整数 minor units 或 Decimal；不得用 float 做财务断言 |

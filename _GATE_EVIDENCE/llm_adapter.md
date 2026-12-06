@@ -63,4 +63,7 @@ GitHub Actions PR #25: 9/9 required checks green, including `real-stack` and
   response model id/version is recorded in `agent.model.decision`.
 - Cost estimates default to zero unless pricing env is configured; the budget is
   still a finite hard cap and max token cost is preflighted.
-- LLM replay may incur paid API cost and requires the same server config.
+- LLM replay may incur paid API cost; it restores the recorded model,
+  sampling limits, pricing and budget from the source snapshot, requires only
+  `ANTHROPIC_API_KEY`, and pins the recorded base URL to the configured
+  `ASL_LLM_BASE_URL` (ADR-005).

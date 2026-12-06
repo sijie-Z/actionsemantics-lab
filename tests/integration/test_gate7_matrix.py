@@ -90,6 +90,24 @@ def _seed_run(
         config_snapshot={},
     )
     run_id = str(run["run_id"])
+    if result == "PASS":
+        # PASS requires an authoritative final snapshot; the matrix fixture
+        # still exercises grouping rather than contract evaluation.
+        store.record_snapshot(
+            run_id,
+            logical_action_id=f"la-matrix-{suffix}",
+            checkpoint="final",
+            snapshot={
+                "outcome": "COMMITTED",
+                "confidence": "HIGH",
+                "link_method": "CONTRACT",
+                "effect_count": 1,
+                "total_amount_minor": 5000,
+                "evidence_source": "test.matrix_fixture",
+                "query_version": "test-v1",
+                "observed_at": "2026-12-05T00:00:00+00:00",
+            },
+        )
     if result is not None:
         store.finalize_run(run_id, state="COMPLETED", result=result)
     return run_id
@@ -177,6 +195,9 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str, 
         (
             row["protocol_profile"],
             row["agent_adapter"],
+            row["model_provider"],
+            row["model_name"],
+            row["target_environment"],
             row["contract_id"],
             row["contract_version"],
             row["faults"],
@@ -189,11 +210,44 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str, 
         )
         for row in rows
     ] == [
-        (legacy, "scripted", "refund-gate1-v1", 1, "none", 4, 0, 0, 1, 1, 2),
-        (modern, "llm", "refund-gate1-v2", 2, "duplicate_delivery", 1, 0, 1, 0, 0, 0),
+        (
+            legacy,
+            "scripted",
+            "none",
+            "none",
+            "local",
+            "refund-gate1-v1",
+            1,
+            "none",
+            4,
+            0,
+            0,
+            1,
+            1,
+            2,
+        ),
+        (
+            modern,
+            "llm",
+            "none",
+            "none",
+            "local",
+            "refund-gate1-v2",
+            2,
+            "duplicate_delivery",
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+        ),
         (
             modern,
             "scripted",
+            "none",
+            "none",
+            "local",
             "refund-gate1-v1",
             1,
             "drop_before_forward+return_timeout_to_client",
@@ -205,6 +259,7 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str, 
             0,
         ),
     ]
+    assert {row["project_id"] for row in rows} == {project_a}
     assert sum(row["total"] for row in rows) == 9
 
     project_b = _new_project(repo, "b")
@@ -258,6 +313,12 @@ async def test_matrix_api_bearer_and_project_payload(
     async with httpx2.AsyncClient(base_url=api_url, timeout=10.0) as client:
         unauthenticated = await client.get("/api/v1/matrix")
         assert unauthenticated.status_code == 401
+        bad_query = await client.get(
+            "/api/v1/matrix",
+            headers={"Authorization": f"Bearer {TOKEN}"},
+            params={"project_id": "not-a-uuid"},
+        )
+        assert bad_query.status_code == 400
 
         response = await client.get(
             "/api/v1/matrix",
@@ -270,8 +331,12 @@ async def test_matrix_api_bearer_and_project_payload(
         assert payload["total_runs"] == 1
         assert payload["rows"] == [
             {
+                "project_id": project_id,
                 "protocol_profile": "mcp-http-2026-07-28",
                 "agent_adapter": "scripted",
+                "model_provider": "none",
+                "model_name": "none",
+                "target_environment": "local",
                 "contract_id": "matrix-api-contract",
                 "contract_version": 3,
                 "faults": "close_client_sse",

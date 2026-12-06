@@ -30,12 +30,16 @@ function badge(value: string | null): string {
 export default function RunsPage() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setRuns(await apiJson<Run[]>("/runs"));
+      setError(null);
+      setLoaded(true);
     } catch {
       setError("Could not load runs.");
+      setLoaded(true);
     }
   }, []);
 
@@ -50,9 +54,17 @@ export default function RunsPage() {
         Every row is a scripted experiment. Open a run to inspect the
         Agent/MCP/Backend timeline and the independent Oracle verdict.
       </p>
-      {error ? <p className="error">{error}</p> : null}
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
       <div className="panel">
-        {runs.length === 0 ? (
+        {!loaded ? (
+          <p className="muted">Loading runs…</p>
+        ) : error ? (
+          <p className="muted">Runs unavailable.</p>
+        ) : runs.length === 0 ? (
           <p className="muted">No runs yet. Start one from the workspace.</p>
         ) : (
           <table>

@@ -41,6 +41,9 @@ def _record_preflight_failure(
         run_id,
         business_identity={"refund_case_id": initial_state["refund_case_id"]},
     )
+    if store.cancel_requested(run_id):
+        run_state = "CANCELLED"
+        error_code = "cancelled"
     attributes: dict[str, Any] = {"adapter": "llm", "error_code": error_code}
     if metadata is not None:
         attributes.update(metadata)
@@ -90,11 +93,38 @@ async def execute_llm_refund(
     parent_attempt_links: bool = True,
     concurrent: bool = False,
     crash_after_backend_success: bool = False,
+    protocol_profile: str = "mcp-http-2026-07-28",
+    fault_plan: list[dict[str, Any]] | None = None,
+    proxy_fault: dict[str, Any] | None = None,
+    target_pin: tuple[str, list[str]] | None = None,
+    component_evidence: dict[str, str] | None = None,
+    observation: dict[str, Any] | None = None,
+    cost_budget_usd: float | None = None,
+    llm_config: LLMConfig | None = None,
+    strategy: str = "single_attempt",
+    strategy_config: dict[str, Any] | None = None,
+    provider_profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Decide once with the real LLM adapter, then run the scripted MCP path."""
     decision: LLMDecision
     try:
-        config = LLMConfig.from_env()
+        if llm_config is not None:
+            config_problem = llm_config.validation_error()
+            if config_problem is not None:
+                raise LLMConfigError(config_problem, "replay LLM configuration is invalid")
+            config = llm_config
+        else:
+            config = LLMConfig.from_env()
+        if cost_budget_usd is not None:
+            from dataclasses import replace
+            from decimal import Decimal
+
+            if cost_budget_usd <= 0:
+                raise LLMConfigError(
+                    "llm_config_invalid_budget",
+                    "request cost_budget_usd must be positive for an LLM run",
+                )
+            config = replace(config, cost_budget_usd=Decimal(str(cost_budget_usd)))
         decision = await LLMAdapter(config).decide_refund(initial_state, run_id)
     except LLMConfigError as exc:
         return _record_preflight_failure(
@@ -138,6 +168,15 @@ async def execute_llm_refund(
         parent_attempt_links=parent_attempt_links,
         concurrent=concurrent,
         crash_after_backend_success=crash_after_backend_success,
+        protocol_profile=protocol_profile,
+        fault_plan=fault_plan,
+        proxy_fault=proxy_fault,
+        component_evidence=component_evidence,
+        observation=observation,
+        cost_budget_usd=cost_budget_usd,
         tool_arguments=decision.tool_arguments,
         agent_metadata=decision.as_event_metadata(),
+        strategy=strategy,
+        strategy_config=strategy_config,
+        provider_profile=provider_profile,
     )

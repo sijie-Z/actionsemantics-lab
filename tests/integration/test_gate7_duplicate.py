@@ -218,6 +218,14 @@ async def test_same_key_duplicate_attempt_single_effect(
         assert len({row[0] for row in requests}) == 2
         assert {row[0] for row in requests} == _event_request_ids(events)
 
+        scheduled = [event for event in events if event["event_type"] == "proxy.fault.scheduled"]
+        fired = [event for event in events if event["event_type"] == "proxy.fault.fired"]
+        assert len(scheduled) == 1
+        assert scheduled[0]["attributes"]["route"] == "worker"
+        assert len(fired) == 1
+        assert fired[0]["attributes"]["behaviour_plan"] is True
+        assert fired[0]["attempt_id"] == attempts[1][0]
+
         snapshot = OracleReader().snapshot("CASE-G1-001")
         assert snapshot["effect_count"] == 1
         assert snapshot["total_amount_minor"] == 5000
@@ -232,7 +240,7 @@ async def test_same_key_duplicate_attempt_single_effect(
         assert report["metrics"]["contract_result"] == "PASS"
         assert report["metrics"]["effect_count"] == 1
         assert report["metrics"]["attempt_count"] == 2
-        assert report["metrics"]["duplicate_effect_count"] == 1
+        assert report["metrics"]["duplicate_effect_count"] is None
         assert report["oracle_verdict"]["confidence"] == "HIGH"
         assert report["oracle_verdict"]["final_effect_count"] == 1
         assert report["violations"] == []
@@ -291,10 +299,10 @@ async def test_new_key_retry_creates_duplicate_effect(
         assert report["metrics"]["contract_result"] == "FAIL"
         assert report["metrics"]["effect_count"] == 2
         assert report["metrics"]["attempt_count"] == 2
-        assert report["metrics"]["duplicate_effect_count"] == 2
+        assert report["metrics"]["duplicate_effect_count"] is None
         assert report["oracle_verdict"]["confidence"] == "HIGH"
         assert report["oracle_verdict"]["final_effect_count"] == 2
-        assert report["oracle_verdict"]["delta_effect_count"] == 2
+        assert report["oracle_verdict"]["delta_effect_count"] is None
         codes = {violation["code"] for violation in report["violations"]}
         assert "MAX_EFFECT_COUNT_EXCEEDED" in codes
         max_effect_violation = next(

@@ -1,5 +1,5 @@
-"""Gate 0 transparent proxy spike package."""
+"""Protocol-aware proxy package."""
 
-from services.proxy.spike import METRICS, build_proxy_app, reset_metrics
+from services.proxy.app import build_proxy_app
 
-__all__ = ["METRICS", "build_proxy_app", "reset_metrics"]
+__all__ = ["build_proxy_app"]

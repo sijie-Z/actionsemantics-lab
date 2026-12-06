@@ -88,8 +88,7 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --frozen
-      - run: uv run pytest -m integration -q
-      - run: uv run pytest -m security -q
+      - run: uv run pytest -q
 
   compose:
     runs-on: ubuntu-latest
@@ -97,6 +96,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose -f infra/compose.dev.yml config --quiet
+      - run: docker compose -f infra/compose.dev.yml -f infra/compose.provider-isolated.yml config --quiet
 
   supply-chain:
     runs-on: ubuntu-latest
@@ -164,7 +164,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: cp .env.example .env
-      - run: docker compose --env-file .env -f infra/compose.dev.yml up -d --build --wait
+      - run: docker compose --env-file .env -f infra/compose.dev.yml -f infra/compose.provider-isolated.yml up -d --build --wait
       - name: Run Playwright real-stack check
         run: pnpm --filter @asl/web real-stack-check
         env:
@@ -173,13 +173,13 @@ jobs:
           PLAYWRIGHT_CHROMIUM: /usr/bin/google-chrome
       - name: Dump compose logs on failure
         if: failure()
-        run: docker compose --env-file .env -f infra/compose.dev.yml logs
+        run: docker compose --env-file .env -f infra/compose.dev.yml -f infra/compose.provider-isolated.yml logs
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: success()
         with:
           name: real-stack-evidence
-          path: _GATE_EVIDENCE/raw/ui-real-run.png
-          if-no-files-found: ignore
+          path: _GATE_EVIDENCE/raw/ui-real-run-ci.png
+          if-no-files-found: error
       - name: Tear down compose stack
         if: always()
         run: docker compose --env-file .env -f infra/compose.dev.yml down -v

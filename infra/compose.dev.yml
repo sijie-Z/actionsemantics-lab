@@ -20,7 +20,7 @@ services:
       retries: 20
     security_opt:
       - no-new-privileges:true
-    networks: [asl-local, asl-dev]
+    networks: [asl-local, asl-dev, asl-oracle, asl-payment]
 
   migrate:
     image: actionsemantics-lab/python:local
@@ -32,6 +32,8 @@ services:
     command: ["python", "scripts/bootstrap_db.py"]
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-me}
+      ASL_RUN_DB_PROFILE: database
+      RUN_DATABASE_ADMIN_URL: postgresql+psycopg://asl_run_admin_login:local-run-admin-only-change-me@postgres:5432/actionsemantics
       MIGRATION_DATABASE_URL: postgresql+psycopg://asl_bootstrap:${POSTGRES_PASSWORD:-local-only-change-me}@postgres:5432/actionsemantics
     depends_on:
       postgres:
@@ -50,6 +52,9 @@ services:
     environment:
       PAYMENT_DATABASE_URL: postgresql+psycopg://asl_payment_login:local-payment-only-change-me@postgres:5432/actionsemantics
       PAYMENT_IDEMPOTENCY_HMAC_SECRET: ${PAYMENT_IDEMPOTENCY_HMAC_SECRET:-local-only-replace-with-32-random-bytes}
+      ASL_PAYMENT_INTERNAL_TOKEN: ${ASL_PAYMENT_INTERNAL_TOKEN:-local-only-payment-internal-token}
+      ASL_PAYMENT_EVIDENCE_TOKEN: ${ASL_PAYMENT_EVIDENCE_TOKEN:-local-only-payment-evidence-token}
+      ASL_RUN_DB_PROFILE: database
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -61,7 +66,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    networks: [asl-local]
+    networks: [asl-payment]
 
   mcp:
     image: actionsemantics-lab/python:local
@@ -72,6 +77,10 @@ services:
     environment:
       BUSINESS_DATABASE_URL: postgresql+psycopg://asl_business_login:local-business-only-change-me@postgres:5432/actionsemantics
       PAYMENT_SIM_BASE_URL: http://payment_simulator:58002
+      ASL_PAYMENT_INTERNAL_TOKEN: ${ASL_PAYMENT_INTERNAL_TOKEN:-local-only-payment-internal-token}
+      ASL_RUN_DB_PROFILE: database
+      ASL_COMPONENT_EVIDENCE_BASE_URL: http://api:8080
+      ASL_EVIDENCE_ALLOWED_HOSTS: api,127.0.0.1,localhost
       MCP_ALLOWED_HOSTS: mcp:58001,proxy:58003,127.0.0.1:*,localhost:*
       MCP_ALLOWED_ORIGINS: http://127.0.0.1:*,http://localhost:*
     depends_on:
@@ -87,7 +96,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    networks: [asl-local]
+    networks: [asl-local, asl-payment]
 
   proxy:
     image: actionsemantics-lab/python:local
@@ -98,6 +107,7 @@ services:
     environment:
       PROXY_UPSTREAM_URL: http://mcp:58001/mcp
       PROXY_MODE: strict
+      PROXY_PROTOCOL_PROFILE: ${PROXY_PROTOCOL_PROFILE:-}
     depends_on:
       mcp:
         condition: service_healthy
@@ -111,6 +121,30 @@ services:
     cap_drop: [ALL]
     networks: [asl-local]
 
+  oracle_service:
+    image: actionsemantics-lab/python:local
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    command: ["uvicorn", "services.oracle_service.app:app", "--host", "0.0.0.0", "--port", "58004"]
+    environment:
+      # NFR-002: only this container receives the read-only Oracle credential.
+      ORACLE_DATABASE_URL: postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@postgres:5432/actionsemantics
+      ASL_RUN_DB_PROFILE: database
+      ASL_ORACLE_SERVICE_TOKEN: ${ASL_ORACLE_HTTP_TOKEN:-local-only-oracle-http-token}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:58004/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [asl-oracle]
+
   api:
     image: actionsemantics-lab/python:local
     pull_policy: never
@@ -120,14 +154,31 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://asl_control_login:local-control-only-change-me@postgres:5432/actionsemantics
       SANDBOX_DATABASE_URL: postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@postgres:5432/actionsemantics
-      ORACLE_DATABASE_URL: postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@postgres:5432/actionsemantics
+      # NFR-002: the API/worker has no Oracle database credential; it calls the
+      # standalone oracle_service over the internal network.
+      ASL_ORACLE_ADAPTER: http
+      ASL_ORACLE_HTTP_URL: http://oracle_service:58004
+      ASL_ORACLE_HTTP_TOKEN: ${ASL_ORACLE_HTTP_TOKEN:-local-only-oracle-http-token}
+      ASL_ORACLE_HTTP_ALLOWED_HOSTS: oracle_service,localhost,127.0.0.1
       ASL_CONTROL_API_TOKEN: ${ASL_CONTROL_API_TOKEN:-local-only-generate-a-random-32-byte-secret}
+      ASL_RUN_DB_PROFILE: database
+      RUN_DATABASE_ADMIN_URL: postgresql+psycopg://asl_run_admin_login:local-run-admin-only-change-me@postgres:5432/actionsemantics
+      ASL_RECOVER_ALL_ON_STARTUP: "true"
+      ASL_INTERNAL_BASE_URL: http://127.0.0.1:8080
+      ASL_COMPONENT_EVIDENCE: "true"
+      ASL_COMPONENT_EVIDENCE_BASE_URL: http://api:8080
+      PAYMENT_SIM_BASE_URL: http://payment_simulator:58002
+      ASL_PAYMENT_INTERNAL_TOKEN: ${ASL_PAYMENT_INTERNAL_TOKEN:-local-only-payment-internal-token}
+      ASL_PAYMENT_EVIDENCE_TOKEN: ${ASL_PAYMENT_EVIDENCE_TOKEN:-local-only-payment-evidence-token}
+      ASL_EVIDENCE_ALLOWED_HOSTS: api,127.0.0.1,localhost
       ASL_ALLOWED_TARGET_HOSTS: mcp,proxy,localhost,127.0.0.1
       ASL_HTTPS: "0"
       ASL_PUBLIC_DEMO: "false"
     depends_on:
       migrate:
         condition: service_completed_successfully
+      oracle_service:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
       interval: 5s
@@ -136,7 +187,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    networks: [asl-local]
+    networks: [asl-local, asl-oracle, asl-payment]
 
   web:
     build:
@@ -152,8 +203,8 @@ services:
       ASL_UI_BOOTSTRAP_TOKEN: ${ASL_UI_BOOTSTRAP_TOKEN:-local-only-generate-a-different-random-32-byte-secret}
       ASL_SESSION_SECRET: ${ASL_SESSION_SECRET:-local-only-generate-another-random-32-byte-secret}
       CONTROL_API_BASE_URL: http://api:8080
-      ASL_ALLOWED_ORIGINS: ${ASL_WEB_ORIGINS:-http://127.0.0.1:3000,http://localhost:3000}
-      ASL_ALLOWED_HOSTS: 127.0.0.1,localhost
+      ASL_ALLOWED_ORIGINS: ${ASL_ALLOWED_ORIGINS:-http://127.0.0.1:3000,http://localhost:3000}
+      ASL_ALLOWED_HOSTS: ${ASL_ALLOWED_HOSTS:-127.0.0.1,localhost}
       ASL_HTTPS: "0"
     depends_on:
       api:
@@ -173,6 +224,14 @@ volumes:
 
 networks:
   asl-local:
+    internal: true
+  # Only API + oracle_service (+ postgres) attach to asl-oracle; targets cannot
+  # reach the Oracle service even though they share postgres on asl-local.
+  asl-oracle:
+    internal: true
+  # Payment Simulator is reachable only by the MCP server, the Control API
+  # (component-evidence ingest) and PostgreSQL.
+  asl-payment:
     internal: true
   # Loopback-published web/postgres only. Application services stay on asl-local.
   asl-dev:

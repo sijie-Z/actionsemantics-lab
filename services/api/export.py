@@ -13,6 +13,86 @@ def _literal(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+def _render_control_replay(
+    report: dict[str, Any],
+    run: dict[str, Any],
+    scenario: dict[str, Any],
+    doc: dict[str, Any],
+) -> str:
+    """Export a run through the Control API so fault plans/observations replay.
+
+    A target-only MCP script cannot reproduce proxy faults, attempt plans or
+    observation windows. This generated test asks the local Control API to
+    create the same persisted Scenario and asserts the same terminal result.
+    """
+    test_name = "test_control_replay_" + str(run["run_id"]).replace("-", "_")
+    max_seconds = int((run.get("config_snapshot") or {}).get("max_duration_seconds", 180)) + 30
+    return f'''"""Generated Control-API regression test for ActionSemantics run {run["run_id"]}.
+
+Scenario row: {scenario["id"]}
+Scenario key: {doc.get("scenario_id")}
+Report result at export time: {report["result"]}
+
+Environment:
+  ASL_CONTROL_API_URL    Control API base URL (no trailing slash needed)
+  ASL_CONTROL_API_TOKEN  local control-plane bearer token
+
+This replay covers proxy faults, attempt plans and observation windows; a
+target-only single-call script cannot.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+
+SCENARIO_ID = {_literal(str(scenario["id"]))}
+EXPECTED_RESULT = {_literal(str(report["result"]))}
+TERMINAL = {{"COMPLETED", "FAILED", "ERROR", "CANCELLED", "UNKNOWN"}}
+
+
+def _request(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+    data = None if body is None else json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        os.environ["ASL_CONTROL_API_URL"].rstrip("/") + path,
+        data=data,
+        method=method,
+        headers={{
+            "Authorization": "Bearer " + os.environ["ASL_CONTROL_API_TOKEN"],
+            "Content-Type": "application/json",
+        }},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status, json.loads(response.read() or b"{{}}")
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.loads(exc.read() or b"{{}}")
+
+
+def {test_name}() -> None:
+    status, started = _request(
+        "POST", "/api/v1/runs", {{"scenario_id": SCENARIO_ID}}
+    )
+    assert status == 202, (status, started)
+    run_id = started["run_id"]
+    deadline = time.monotonic() + {max(30, max_seconds)}
+    last: dict = {{}}
+    while time.monotonic() < deadline:
+        status, last = _request("GET", f"/api/v1/runs/{{run_id}}")
+        assert status == 200, (status, last)
+        if last.get("state") in TERMINAL:
+            break
+        time.sleep(0.1)
+    assert last.get("state") in TERMINAL, last
+    status, report = _request("GET", f"/api/v1/runs/{{run_id}}/report")
+    assert status == 200, (status, report)
+    assert report.get("result") == EXPECTED_RESULT, report
+'''
+
+
 def render_pytest(repo: Repository, run_id: str) -> str:
     report = build_report(repo, run_id)
     run = repo.get_run(run_id)
@@ -22,6 +102,8 @@ def render_pytest(repo: Repository, run_id: str) -> str:
     if scenario is None:
         raise KeyError(run["scenario_id"])
     doc = scenario["scenario"]
+    if doc.get("fault_plan"):
+        return _render_control_replay(report, run, scenario, doc)
     initial = doc["initial_state"]
     expected_count = int(
         (doc.get("expected_contract") or {}).get("expected_effect_count_for_this_arm", 1)

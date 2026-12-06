@@ -75,6 +75,14 @@ async function forward(
     return jsonError(502, "UPSTREAM_UNAVAILABLE", "control API request failed");
   }
 
+  if (upstream.status === 401) {
+    return jsonError(
+      502,
+      "UPSTREAM_UNAUTHORIZED",
+      "control API rejected the configured server token",
+    );
+  }
+
   const responseHeaders = new Headers();
   const contentType = upstream.headers.get("content-type");
   if (contentType) responseHeaders.set("content-type", contentType);

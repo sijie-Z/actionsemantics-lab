@@ -260,6 +260,7 @@ paths:
                 seed:
                   type: integer
                   minimum: 0
+                  maximum: 9007199254740991
                 fault_plan:
                   $ref: ./fault-plan.schema.json
                 initial_state:
@@ -337,6 +338,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MatrixResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /fault-plans/support:
+    get:
+      operationId: getFaultPlanSupport
+      summary: Executable fault support matrix
+      responses:
+        '200':
+          description: Schema vocabulary with executable routing and constraints
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaultSupportMatrix'
         '401':
           $ref: '#/components/responses/Unauthorized'
   /fault-plans/dry-run:
@@ -506,6 +520,13 @@ paths:
           type: integer
           minimum: 0
           default: 0
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          default: 1000
       responses:
         '200':
           description: Events
@@ -566,6 +587,13 @@ paths:
                   type: string
                   format: uuid
                   description: Must be an approved test target
+                seed:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                  description: >-
+                    Only valid with modified_seed; omitted means the source
+                    seed plus one. same_seed restores the source run seed.
       responses:
         '202':
           description: Replay queued
@@ -575,6 +603,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            Source run is not replayable: incomplete or tampered snapshot,
+            scenario drift, LLM code-identity drift or a recorded LLM base URL
+            that differs from the configured ASL_LLM_BASE_URL, or a
+            strategy/attempt-plan mismatch.
+        '422':
+          description: >-
+            Invalid replay body, missing server LLM configuration for an LLM
+            replay, or the restored fault plan no longer compiles.
   /runs/{run_id}/report:
     get:
       summary: Download report metadata or HTML
@@ -631,8 +669,12 @@ components:
     MatrixRow:
       type: object
       required:
+      - project_id
       - protocol_profile
       - agent_adapter
+      - model_provider
+      - model_name
+      - target_environment
       - contract_id
       - contract_version
       - faults
@@ -643,9 +685,18 @@ components:
       - error
       - other
       properties:
+        project_id:
+          type: string
+          format: uuid
         protocol_profile:
           type: string
         agent_adapter:
+          type: string
+        model_provider:
+          type: string
+        model_name:
+          type: string
+        target_environment:
           type: string
         contract_id:
           type: string
@@ -691,12 +742,19 @@ components:
             additionalProperties: true
         seed:
           type: integer
+          minimum: 0
+          maximum: 9007199254740991
           default: 0
         events:
           type: array
           items:
             type: string
           description: Optional event names; omit for the canonical lifecycle sequence.
+        agent_profile:
+          type: object
+          additionalProperties: true
+          description: Optional Agent profile (strategy and strategy_config) used to compile
+            strategy-aware plans such as the blind-retry combination.
     FaultDryRunFault:
       type: object
       required:
@@ -733,6 +791,10 @@ components:
       - events
       - fired
       - unmatched
+      - executable
+      - reasons
+      - attempt_plan
+      - support
       properties:
         seed:
           type: integer
@@ -747,6 +809,111 @@ components:
           items:
             type: string
         unmatched:
+          type: array
+          items:
+            type: string
+        executable:
+          type: boolean
+          description: True only when a product run would accept this plan unchanged.
+        reasons:
+          type: array
+          items:
+            type: string
+        attempt_plan:
+          $ref: '#/components/schemas/FaultAttemptPlan'
+        support:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaultSupportRow'
+    FaultAttemptPlan:
+      type: object
+      required:
+      - attempts
+      - attempt_origin
+      - same_idempotency_key
+      - parent_attempt_links
+      - concurrent
+      - crash_after_backend_success
+      properties:
+        attempts:
+          type: integer
+          minimum: 1
+        attempt_origin:
+          type: string
+        same_idempotency_key:
+          type: boolean
+        parent_attempt_links:
+          type: boolean
+        concurrent:
+          type: boolean
+        crash_after_backend_success:
+          type: boolean
+    FaultSupportRow:
+      type: object
+      required:
+      - id
+      - type
+      - executable
+      - route
+      - required_layer
+      - allowed_triggers
+      - reason
+      - declared_layer
+      - trigger
+      - max_fires
+      - attempt_targets
+      - reasons
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        executable:
+          type: boolean
+        route:
+          type: [string, 'null']
+          enum: [proxy, worker, null]
+        required_layer:
+          type: [string, 'null']
+        allowed_triggers:
+          type: array
+          items:
+            type: string
+        reason:
+          type: [string, 'null']
+        declared_layer:
+          type: string
+        trigger:
+          type: string
+        max_fires:
+          type: integer
+        attempt_targets:
+          type: array
+          items:
+            type: integer
+        reasons:
+          type: array
+          items:
+            type: string
+    FaultSupportMatrix:
+      type: object
+      required:
+      - version
+      - faults
+      - executable
+      - schema_only
+      properties:
+        version:
+          type: integer
+        faults:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaultSupportRow'
+        executable:
+          type: array
+          items:
+            type: string
+        schema_only:
           type: array
           items:
             type: string
@@ -911,6 +1078,11 @@ components:
           - ERROR
           - CANCELLED
           - null
+        verdict_version:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
         protocol_profile:
           type: string
           enum:
@@ -919,6 +1091,7 @@ components:
         seed:
           type: integer
           minimum: 0
+          maximum: 9007199254740991
         project_id:
           type: string
           format: uuid
@@ -945,6 +1118,13 @@ components:
         model_parameters:
           type: object
           additionalProperties: true
+        config_snapshot:
+          type: object
+          additionalProperties: true
+          description: >-
+            Non-secret run configuration. Replays additionally contain
+            replay_manifest with source, resolved configuration, restored and
+            overridden fields, and a canonical SHA-256 digest.
         started_at:
           type:
           - string

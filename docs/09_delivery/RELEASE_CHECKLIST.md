@@ -43,14 +43,18 @@ uv run python scripts/secret_scan.py
 python scripts/validate_specs.py --check-manifest
 ```
 
-- [x] Full Python suite: 152 passed (90 unit/protocol + 62 integration)
+- [x] Full Python suite: 183 passed (historical audit batch, merge `ddc51ac`, 2026-12-04; not a current release claim)
 - [x] Gate 7 self-check: 6/6
 - [x] Full Compose stack healthy
 - [x] Clean-volume Compose stack healthy
 - [x] Real-stack browser run PASS
-- [x] GitHub Actions 9/9 required checks green on PRs and `develop`
-- [x] Final release PR `develop` → `main` with 9/9 checks
-- [x] Web tests: 17 passed; `real-stack` Playwright job green
+- [x] GitHub Actions 9/9 required checks green on PRs and `develop` (historical; PR #2's seven-job snapshot is in `_GATE_EVIDENCE/raw/github_ci.txt`, later runs are tracked in issue #33)
+- [x] Final release PR `develop` → `main` with 9/9 checks (release merge `d97975c`, 2026-12-04)
+- [x] Web tests/build/lint green; `real-stack` Playwright job green
+
+Post-release work after the v0.1.0 tag (not part of this release checklist):
+Batch 4 product paths merged at `8b47110` (PR #60, 2026-12-05, 281 pytest
+passed); see issue #33.
 
 ## Release steps
 
@@ -59,9 +63,13 @@ python scripts/validate_specs.py --check-manifest
 3. Open `develop` → `main` release PR; required checks must be green.
 4. Merge; verify GitHub license and CodeQL/secret-scanning status.
 5. Attach or link `SUPPLY_CHAIN.md`, SBOM and Gate evidence in the release notes.
-6. Record known limitations: local single-user, API/worker holds Oracle URL,
+6. Record known limitations: local single-user, host-run Oracle adapter,
    CSP allows inline Next bootstrap, browser screenshot check is local/mock,
    no full MCP conformance claim, no exactly-once guarantee.
+7. Verify `_GATE_EVIDENCE/GATE_EVIDENCE.json`: every Gate PASS has a full
+   commit, command, exit code, artifact path and SHA-256; PASS also requires the
+   independent supervisor re-run marker. Gate 0 is currently `UNVERIFIED` and
+   Gates 1–7 are `PARTIAL` because that supervisor artifact is not attached.
 
 ## Known limitations at v0.1.0 readiness
 
@@ -75,4 +83,7 @@ python scripts/validate_specs.py --check-manifest
   POST request/response and cancellation are covered.
 - Oracle run_id is recorded as scope metadata because the synthetic provider
   ledger has no run_id column; DB filtering uses case + order_id.
+- All PostgreSQL processes are local single-node instances; there is no managed
+  HA, failover, replication or backup/restore profile. Do not claim multi-node
+  availability or a physical failure domain.
 - No SBOM attestation/signed release.

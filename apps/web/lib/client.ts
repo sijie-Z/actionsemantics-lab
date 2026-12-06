@@ -6,8 +6,8 @@ export class ApiError extends Error {
   status: number;
   code: string;
 
-  constructor(status: number, code: string) {
-    super(code);
+  constructor(status: number, code: string, message?: string) {
+    super(message ?? code);
     this.status = status;
     this.code = code;
   }
@@ -41,8 +41,15 @@ export async function login(bootstrapToken: string): Promise<void> {
     body: JSON.stringify({ bootstrap_token: bootstrapToken }),
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { code?: string };
-    throw new ApiError(response.status, body.code ?? "LOGIN_FAILED");
+    const body = (await response.json().catch(() => ({}))) as {
+      code?: string;
+      message?: string;
+    };
+    throw new ApiError(
+      response.status,
+      body.code ?? "LOGIN_FAILED",
+      body.message,
+    );
   }
   const body = (await response.json()) as { csrf: string };
   csrfToken = body.csrf;
@@ -50,11 +57,22 @@ export async function login(bootstrapToken: string): Promise<void> {
 
 export async function logout(): Promise<void> {
   const csrf = await ensureCsrf();
-  await fetch("/api/auth/logout", {
+  const response = await fetch("/api/auth/logout", {
     method: "POST",
     credentials: "same-origin",
     headers: { "x-asl-csrf": csrf },
   });
+  if (!response.ok && response.status !== 401) {
+    const body = (await response.json().catch(() => ({}))) as {
+      code?: string;
+      message?: string;
+    };
+    throw new ApiError(
+      response.status,
+      body.code ?? "LOGOUT_FAILED",
+      body.message,
+    );
+  }
   csrfToken = null;
 }
 
@@ -78,8 +96,16 @@ export async function apiFetch(
     throw new ApiError(401, "UNAUTHORIZED");
   }
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { code?: string };
-    throw new ApiError(response.status, body.code ?? `HTTP_${response.status}`);
+    const body = (await response.json().catch(() => ({}))) as {
+      code?: string;
+      message?: string;
+      detail?: string;
+    };
+    throw new ApiError(
+      response.status,
+      body.code ?? `HTTP_${response.status}`,
+      body.message ?? body.detail,
+    );
   }
   return response;
 }

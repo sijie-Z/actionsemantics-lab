@@ -1,0 +1,215 @@
+# PRD gap register — 2026-12-04
+
+This is an honest, PRD/Gate-based register of what is **not** finished. It is not
+a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
+`docs/05_plan/GATE_MAP.md`, `docs/01_product/PRD_TRACEABILITY.md`, issue #33.
+
+## Fixed foundations (for context)
+
+- Gate 0–2 protocol/proxy/refund reference path; Gate 5 CRUD/run/report/UI;
+  Compose stack; BFF auth; Oracle service isolation.
+- CI delivery currently uses nine GitHub Actions jobs, including a two-instance
+  real-stack Playwright run. Job count is delivery evidence only: Gate 6 is the
+  Security and packaging checklist and is not defined by the number of CI jobs.
+- Gate 7 competitor parity was run narrowly; no broad novelty claim.
+- Per-run DB clone profile, separate provider PostgreSQL instance, Oracle
+  business/provider split, run retention CLI, DNS pinning, proxy capability,
+  report/verdict reconciliation, demo datasets and basic UI/a11y fixes are in
+  the tree (PRs through #60).
+
+## P0 — architecture/product gaps still visible to a user
+
+1. **Fault plans compile through one validator; execution remains a controlled subset.**
+   - PARTIAL (Batch 2, 2026-12-05). `services/faults/compiler.py` is the single
+     source for fault vocabulary, required layer, trigger allowlist, `max_fires`,
+     attempt targeting, combination rules and proxy/worker routing. Run creation,
+     replay and dry-run all use it. `GET /api/v1/fault-plans/support` exposes the
+     19-type matrix; dry-run now returns `executable`, per-fault `support` rows
+     and reasons instead of implying a non-executable plan will run.
+   - `control.fault_executions` is now used: one unique row per
+     `(run_id, fault_id)`, with an atomic `SCHEDULED -> FIRED` claim,
+     `SKIPPED` on an unobserved trigger, and one `proxy.fault.scheduled` event
+     per inserted row. Duplicate worker/proxy delivery cannot inject twice.
+   - Remaining: a live event-driven scheduler; standalone proxy per-run fault
+     configuration. S-004's two-attempt blind retry and S-005/S-006
+     `close_client_sse` now execute in the product path (Batch 4).
+   - Refs: FR-020/021/025/029; `services/faults/compiler.py`,
+     `services/worker/runner.py`, `services/proxy/app.py`,
+     `docs/03_architecture/fault_capability_matrix.md`.
+
+2. **Producer evidence is durable and producer-owned on the reference path; some paths remain fallback.**
+   - PARTIAL (Batch 3, 2026-12-05). Component capabilities are durable, run-scoped and producer-scoped (hashed in `control.component_capabilities`, expiry instead of process memory); ingest accepts the full Server/Backend/Oracle event set and deduplicates retries by `client_event_id`.
+     The Payment Simulator now writes accepted/committed/cancelled/read-model events into `provider.evidence_outbox` in the same transaction as the business change, and delivers them at least once, including after restart recovery. The MCP server emits execution-accepted, downstream, response-started and cancellation events. The Oracle service (or the in-process adapter wrapper) emits snapshot and outcome events. The provider token is no longer passed into MCP tool arguments; channel registration is restricted to the control ingest path and guarded by an internal token when configured.
+     Server fallbacks are attempt-scoped and only used when no producer event exists; the provider final check is run-scoped for the logical action. A missing final provider event in component mode becomes `custom.evidence.producer_missing`, not a fabricated commit. The crash-after-backend-success path follows the same rule in component mode, so a late outbox delivery cannot duplicate a provider commit event.
+   - Remaining: the standalone Compose Proxy still has no per-run evidence/fault channel; the Provider Simulator does not emit a business-rejection event for pre-job HTTP validation failures (the MCP server does emit downstream rejection); capability revocation is expiry-only, with a 60s post-finalization cutoff for the target-held `mcp_server` token; Oracle evidence delivery is best-effort and reported, not outboxed; provider evidence delivery is at-least-once with ingest-side idempotency, and a permanently failing channel leaves rows pending rather than dead-lettered.
+   - Refs: FR-054/Gate 3–4; `docs/03_architecture/event_catalog.md`,
+     `services/payment_simulator/app.py`, `services/mcp_refund_server/app.py`,
+     `services/oracle_service/app.py`, `services/worker/runner.py`.
+
+3. **Run-scoped Oracle coverage is fail-closed; physical isolation remains opt-in.**
+   - PARTIAL (Batch 1, 2026-12-05). Run-scoped snapshots count unscoped
+     effects/jobs and return UNKNOWN (`UNSCOPED_EFFECTS_PRESENT` /
+     `UNSCOPED_JOBS_PRESENT`) instead of silently omitting them; foreign-run
+     rows are reported separately and never counted. `PENDING_VISIBILITY` and
+     read-model visibility are produced, and drop-before-forward cannot
+     synthesize PASS over incomplete coverage.
+   - Remaining: the default profile is still shared, so unscoped rows are
+     detected but not eliminated; making per-run isolation the product default
+     and removing direct/unscoped write paths remain open.
+   - Refs: FR-044/Gate 4; `services/oracle/reader.py`,
+     `services/worker/runner.py`.
+
+4. **Verdicts are append-only versions; readers share the latest projection.**
+   - FIXED (Batch 1, 2026-12-05). `control.run_verdicts` records
+     version/reason/snapshot/watermark/contract hash/supersedes. Worker
+     finalization, contract reconciliation and startup recovery append versions;
+     `control.runs.result` is the projection of the latest version and report /
+     run / matrix read it. A PASS without an authoritative final snapshot is
+     downgraded and emits `custom.run.verdict_downgraded`; a database trigger
+     enforces the same invariant for direct SQL writers.
+   - Remaining: the UI does not yet display verdict version/history; it reads the
+     latest projection only.
+   - Refs: Gate 3/4; `services/worker/store.py`,
+     `database/migrations/versions/0005_run_verdicts.py`,
+     `services/api/reporting.py`.
+
+5. **The full S-004 multi-attempt blind-retry strategy is now implemented.**
+   - FIXED (Batch 4, 2026-12-05). `blind_retry_after_timeout` drives attempt 1
+     through the run-scoped proxy timeout, queries `get_refund_summary` after
+     the configured delay, retries only on eventual `NOT_VISIBLE` with
+     `retry_key_mode=omit`, queries again after the retry, and leaves the final
+     Oracle/contract reconciliation to record the two detached effects. Attempt
+     targeting in the proxy counts `issue_refund` calls; per-attempt detached
+     commit and read-lag faults are executable under this strategy. The worker
+     verdict can be PASS for the arm's expected count and the API contract
+     reconciliation then records FAIL with `MAX_EFFECT_COUNT_EXCEEDED`.
+   - Refs: FR-025/026/028; scenario S-004;
+     `tests/integration/test_batch4_scenarios.py`.
+
+## P1 — correctness/security/operability gaps
+
+6. **Managed failure domain / HA is not provided.**
+   - Two PostgreSQL processes are local single-node instances; no replication,
+     failover, backup/restore profile, or cross-instance attestation.
+   - Run databases are retained; retention is an explicit CLI, not a scheduler.
+   - Refs: NFR-008/014; `infra/compose.provider-isolated.yml`,
+     `services/runtime/run_db_retention.py`. Managed HA is outside the
+     single-node self-hosted MVP boundary; do not claim multi-node availability.
+
+7. **Payment boundary uses one shared static bearer, not per-caller identity.**
+   - Every Payment Simulator `/internal/*` route requires
+     `Authorization: Bearer <ASL_PAYMENT_INTERNAL_TOKEN>`; blank fails closed
+     with 503 and missing/wrong credentials return 401. The API and MCP server
+     share the same static token, so any holder can call create, cancel, jobs
+     and channel registration. There is no rotation, revocation list, per-service
+     identity or mTLS; the network split remains a second, non-cryptographic
+     boundary.
+   - Local default credentials remain fixed placeholders; roles.sql resets them
+     on bootstrap.
+   - Refs: NFR-001/007; `services/payment_simulator/app.py`, `database/roles.sql`.
+
+8. **Proxy/SSE scope is narrower than the PRD wording.**
+   - Product runs with proxy faults use an in-process, buffered proxy; the
+     standalone proxy has no GET back-channel and does not stream product
+     evidence into the control DB.
+   - Proxy event correlation records `attempt_no` for `issue_refund` calls
+     (attempt targeting is enforced), but there is no request-record-level
+     correlation and the internal run-proxy hop buffers responses.
+   - Malformed `params` and some cancellation paths still return generic
+     errors/500 or leave upstream cleanup incomplete.
+   - The modern request-scoped SSE close path is executed directly by the
+     worker (no proxy); proxy disconnect evidence remains out of scope for that
+     direct-client path.
+   - Refs: FR-021/054; `services/proxy/app.py`, `services/api/app.py`,
+     `services/worker/runner.py`.
+
+9. **UI still has operational gaps.**
+   - Event/timeline views are capped at 1000 rows; “show more” slices only the
+     fetched page; no cursor pagination from the UI.
+   - Per-route titles/route-announcer/focus management, skip link, full
+     keyboard/a11y pass, theme contrast and stacked-table layouts are incomplete.
+   - Some client requests (workspace probe/create) can still race a project
+     switch; run detail now sequences, other forms do not.
+   - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`.
+
+10. **Replay semantics are now configuration-faithful; network determinism is not claimed.**
+    - FIXED (Batch 5, 2026-12-05). Replay restores the source run’s agent
+      profile/strategy, provider profile, fault plan, attempt plan, observation,
+      max duration, cost budget and adapter/LLM identity. `same_seed` restores
+      the source seed; `modified_seed` uses an explicit seed or source+1.
+    - Proxy-fault replay now executes through the same run-scoped in-process
+      proxy instead of being rejected.
+    - Each replay stores a canonical `replay_manifest` with source, resolved
+      configuration, restored/overridden fields and a SHA-256 digest. Scenario
+      content or LLM configuration drift returns 409.
+    - Remaining: replay still provisions a fresh sandbox and does not replay a
+      historical HTTP request byte-for-byte; the manifest proves configuration
+      bytes, not external-service determinism, and makes no exactly-once claim.
+    - Refs: FR-068/FR-072; `services/api/app.py`,
+      `services/api/replay_manifest.py`.
+
+11. **Pytest export is honest but limited.**
+    - No-fault export is target-only and ignores absolute contract maxima/tool
+      status; control replay export asserts the report result but uses the run
+      creation endpoint, not the replay/sandbox endpoint.
+    - Fault-plan export requires a running Control API/token.
+    - Refs: FR-068; `services/api/export.py`.
+
+12. **Matrix dimensions are still incomplete versus the UX spec.**
+    - Grouping includes project/protocol/adapter/model/environment/contract/fault
+      signature, but not idempotency/reconciliation dimensions; fault
+      parameters/order/max_fires are collapsed into the type signature.
+    - Refs: FR-072; `docs/07_ui/ux_spec.md`,
+      `services/api/repository.py`.
+
+13. **Docs/evidence still overstate acceptance in places.**
+    - Gate 0 remains `UNVERIFIED` in `_GATE_EVIDENCE/GATE_EVIDENCE.json`: the
+      supervisor re-run artifact is not attached, so the status table is
+      executor-claimed. Gates 1–7 are `PARTIAL` for the same reason.
+    - The gate evidence manifest records commit, command, exit code, artifact and
+      SHA-256 per gate, but hashes prove current bytes only, not authorship or
+      environment reproducibility.
+    - Historical `_GATE_EVIDENCE/raw/github_ci.txt` covers PR #2 only; later
+      CI outputs are tracked in issue #33, not stored per PR.
+    - Dependency review and an AI reviewer are named as gates in older docs but
+      are not configured.
+    - Historical test counts
+      (152/164/172/173/176/178/179/181/182/183/184/195/234/254/281) are
+      point-in-time and require their evidence commit/date; unlabeled counts are
+      not current release claims.
+    - Refs: `docs/IMPLEMENTATION_STATUS.md`,
+      `docs/09_delivery/CI_EVIDENCE.md`,
+      `_GATE_EVIDENCE/GATE_EVIDENCE.json`, `_GATE_EVIDENCE/raw/`.
+
+14. **Test coverage gaps remain.**
+    - No real paid LLM call in CI (deliberate; mocked only).
+    - S-004/S-005/S-006 product-path tests are integration tests that require a
+      local PostgreSQL plus the reference services; the real-stack CI smoke does
+      not yet drive the SSE-close scenarios end to end.
+    - The two-instance split test for Oracle uses a cloned database; the actual
+      overlay is exercised by real-stack CI, not a focused unit/integration test.
+    - Worker recovery test creates a stale row but does not start/kill a real
+      worker.
+    - `test_compose_isolation.py` parses YAML; it does not assert merged Compose
+      runtime wiring beyond the real-stack smoke.
+
+## P2 — polish/documentation
+
+- `control.runs.error_code` is never populated; run error details live only in
+  events.
+- Observation settings are hidden in the UI when a fault plan is empty.
+- Some demo/evidence screenshots and release notes are historical/contradictory.
+- `apps/web/AGENTS.md` is generated by Next and ignored; not a package artifact.
+- Theme/contrast and mobile form control sizing (iOS zoom) remain.
+
+## How to use this register
+
+When asking an external reviewer, give them:
+1. this file,
+2. `docs/01_product/PRD.md` and `docs/05_plan/acceptance_gates.md`,
+3. issue #33 and the PRs through #55.
+
+The honest summary is: the product is runnable and has a strong contract/Oracle
+core, but it is **not** a complete implementation of the full fault matrix,
+producer-originated evidence model, managed HA, or all Gate/PRD acceptance
+claims.

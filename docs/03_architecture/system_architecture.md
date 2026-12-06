@@ -127,6 +127,17 @@ Must not:
 - Supports delayed read-model visibility in a separate projection table.
 - Never calls real payment providers.
 - A future stronger profile may run the provider simulator on a separate PostgreSQL instance to test database-level failure-domain separation.
+- Run database retention: `python scripts/run_db_retention.py --days 14`
+  (dry run) or `--apply`; only terminal runs older than the cutoff are eligible,
+  and control evidence is retained.
+- Optional provider-instance overlay: `infra/compose.provider-isolated.yml` puts
+  provider jobs/effects/read-model on a separate PostgreSQL instance; the Oracle
+  reads business identity from the main instance and provider evidence from the
+  provider instance.
+- Optional per-run database profile: `ASL_RUN_DB_PROFILE=database` clones
+  `asl_run_template` for each run. MCP, Payment and Oracle derive the database
+  from the run id; data is physically separate per run but still on one local
+  PostgreSQL instance. The shared profile remains the default outside Compose.
 
 ### 4.8 Independent Effect Oracle
 
@@ -142,6 +153,10 @@ Must not:
 - Append-only event list with sequence numbers.
 - Store scenario version, protocol profile, dependency versions, model metadata, seed, fault schedule and sanitized inputs.
 - Replay creates a fresh sandbox and replays a selected scenario; it must not blindly replay a historical network request against a real service.
+- A replay restores the source run's configuration snapshot: agent profile/strategy, provider profile, fault plan, attempt plan, observation window, max duration, cost budget and (for LLM runs) the model, sampling limits, pricing and prompt/tool-schema identity. Scenario-content or LLM code-identity drift returns 409; behavioral LLM settings are restored from the snapshot, while `ANTHROPIC_API_KEY` comes from the environment and the recorded base URL must match the configured `ASL_LLM_BASE_URL` (ADR-005).
+- `same_seed` restores the source seed; `modified_seed` uses an explicit seed or the source seed plus one. Proxy-layer faults execute through the same run-scoped in-process proxy path as a new run.
+- The replay run stores a canonical `replay_manifest` (source run, resolved configuration, restored/overridden fields, SHA-256 digest) in its `config_snapshot`. The digest proves the manifest bytes have not changed; it is not a determinism or exactly-once claim.
+- Normal run snapshots carry a `snapshot_seal` over all other configuration fields, resealed after isolation metadata is appended. Replay verifies it before restoring and records `source.sealed`; legacy unsealed snapshots remain replayable and are marked unsealed. The seal is tamper-evident, not tamper-proof (ADR-006).
 - Static online demo uses pre-recorded, sanitized runs only.
 
 Reference MCP 工具的精确输入/输出语义见 [`reference_tool_contracts.md`](reference_tool_contracts.md)。事件名称及 fault trigger 的规范词汇见 [`event_catalog.md`](event_catalog.md)。Fault Plan 使用该目录中的事件门控，不允许未登记的隐式 trigger。

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 
 import "./globals.css";
 
+import { LogoutButton } from "@/components/logout-button";
+
 export const metadata: Metadata = {
   title: "ActionSemantics Lab",
   description:
@@ -28,6 +30,7 @@ export default function RootLayout({
             <a href="/faults">Faults</a>
             <a href="/demo">Demo</a>
             <a href="/login">Login</a>
+            <LogoutButton />
           </nav>
         </header>
         <main>{children}</main>

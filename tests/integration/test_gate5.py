@@ -212,19 +212,27 @@ async def test_run_events_timeline_report_and_list(
         run = await _wait_run(client, run_id)
         assert run["state"] == "COMPLETED"
         assert run["result"] == "PASS"
+        scoped = OracleReader().snapshot("CASE-G1-001", run_id=run_id, order_id="ORDER-G1-001")
+        assert scoped["effect_count"] == 1
+        unrelated = OracleReader().snapshot(
+            "CASE-G1-001", run_id=str(uuid.uuid4()), order_id="ORDER-G1-001"
+        )
+        assert unrelated["effect_count"] == 0
+        assert unrelated["confidence"] == "UNKNOWN"
 
         events = await client.get(f"/api/v1/runs/{run_id}/events", headers=_headers())
         assert events.status_code == 200
         items = events.json()
-        assert [item["sequence_no"] for item in items] == [1, 2, 3, 4]
+        assert [item["sequence_no"] for item in items] == [1, 2, 3, 4, 5]
         assert items[0]["link_method"] == "EXPLICIT"
+        assert any(item["event_type"] == "server.execution.accepted" for item in items)
         assert items[-1]["event_type"] == "run.finalized"
 
         timeline = await client.get(f"/api/v1/runs/{run_id}/timeline", headers=_headers())
         assert timeline.status_code == 200
         lanes = {lane["lane"]: lane["events"] for lane in timeline.json()["lanes"]}
         assert len(lanes["agent"]) == 1
-        assert len(lanes["mcp"]) == 1
+        assert len(lanes["mcp"]) == 2
         assert len(lanes["backend"]) == 2
 
         report_response = await client.get(f"/api/v1/runs/{run_id}/report", headers=_headers())
@@ -239,10 +247,13 @@ async def test_run_events_timeline_report_and_list(
         html = await client.get(f"/api/v1/runs/{run_id}/report?format=html", headers=_headers())
         assert html.status_code == 200
         assert "Content-Security-Policy" in html.headers
+        assert html.headers["x-content-type-options"] == "nosniff"
+        assert html.headers["cache-control"] == "no-store"
         assert "ActionSemantics Lab Report" in html.text
 
         junit = await client.get(f"/api/v1/runs/{run_id}/report?format=junit", headers=_headers())
         assert junit.status_code == 200
+        assert junit.headers["x-content-type-options"] == "nosniff"
         root = ET.fromstring(junit.text)
         assert root.tag == "testsuite"
         assert root.attrib["tests"] == "1"
@@ -264,7 +275,14 @@ async def test_run_events_timeline_report_and_list(
         replay_run = await _wait_run(client, replay_run_id)
         assert replay_run["config_snapshot"]["replay_of_run_id"] == run_id
         assert replay_run["config_snapshot"]["sandbox"]["refund_case_id"].startswith("CASE-REPLAY-")
+        manifest = replay_run["config_snapshot"]["replay_manifest"]
+        assert manifest["source"]["run_id"] == run_id
+        assert manifest["replay"]["seed"] == replay_run["seed"]
+        assert manifest["restored"] == sorted(manifest["restored"])
         assert replay_run["result"] == "PASS"
+        replay_report = await client.get(f"/api/v1/runs/{replay_run_id}/report", headers=_headers())
+        assert replay_report.status_code == 200
+        assert replay_report.json()["result"] == "PASS"
         assert OracleReader().snapshot("CASE-G1-001")["effect_count"] == 1
 
         exported = await client.get(
@@ -272,6 +290,7 @@ async def test_run_events_timeline_report_and_list(
         )
         assert exported.status_code == 200
         assert exported.headers["content-type"].startswith("text/x-python")
+        assert exported.headers["x-content-type-options"] == "nosniff"
         assert "def test_regression_" in exported.text
         export_dir = ROOT / ".scratch" / "exports"
         export_dir.mkdir(parents=True, exist_ok=True)

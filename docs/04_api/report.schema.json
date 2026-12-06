@@ -32,6 +32,14 @@
         "CANCELLED"
       ]
     },
+    "verdict_version": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "description": "Latest append-only run verdict version; null before the first verdict."
+    },
     "run_state": {
       "type": "string",
       "enum": [
@@ -69,11 +77,11 @@
       "minimum": 0
     },
     "started_at": {
-      "type": "string",
+      "type": ["string", "null"],
       "format": "date-time"
     },
     "finished_at": {
-      "type": "string",
+      "type": ["string", "null"],
       "format": "date-time"
     },
     "model": {
@@ -131,21 +139,121 @@
           ]
         },
         "evidence_source": {
-          "type": "string"
+          "type": ["string", "null"]
         },
         "observed_at": {
-          "type": "string",
+          "type": ["string", "null"],
           "format": "date-time",
-          "description": "Time of the final authoritative observation."
+          "description": "Time of the final authoritative observation; null when no final snapshot exists."
         },
         "query_version": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "Oracle query/adapter version used for the verdict."
         },
         "snapshot_hash": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^sha256:[0-9a-f]{64}$",
           "description": "Hash of the final authoritative snapshot."
+        },
+        "coverage": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": [
+                "run",
+                "case"
+              ]
+            },
+            "complete": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "scoped_effect_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unscoped_effect_count": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "unscoped_job_count": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "foreign_run_effect_count": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "foreign_run_job_count": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "visibility": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "VISIBLE",
+                "PENDING_VISIBILITY",
+                "NOT_VISIBLE",
+                "STALE",
+                "UNKNOWN"
+              ]
+            },
+            "read_model_status": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "read_model_visible_effect_count": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "read_model_visible_amount_minor": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "ledger_effect_count": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
         },
         "currency": {
           "type": [

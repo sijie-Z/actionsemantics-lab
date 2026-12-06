@@ -10,6 +10,7 @@ from typing import Any
 
 from packages.contracts.evaluator import evaluate_contract
 from packages.contracts.loader import validate_contract
+from packages.contracts.models import EffectContract
 from services.api.repository import Repository
 
 REPORT_LIMITATIONS = [
@@ -19,12 +20,12 @@ REPORT_LIMITATIONS = [
 ]
 
 
-def _iso(value: Any) -> str:
+def _iso(value: Any) -> str | None:
     if isinstance(value, datetime):
         return value.astimezone(UTC).isoformat()
     if isinstance(value, str):
         return value
-    return datetime.now(UTC).isoformat()
+    return None
 
 
 def _hash(value: str | None) -> str:
@@ -38,6 +39,28 @@ def _snapshot(snapshots: list[dict[str, Any]], checkpoint: str) -> dict[str, Any
         if snapshot["checkpoint"] == checkpoint:
             return snapshot
     return None
+
+
+def _scope_contract_for_run(contract: EffectContract, run: dict[str, Any]) -> EffectContract:
+    """Rewrite identity-field invariants for a replay's fresh sandbox.
+
+    Replay intentionally creates new case/order/payment identifiers; the stored
+    contract still names the original scope. Without this rewrite the report
+    evaluator would compare a fresh Oracle snapshot against stale identity
+    values and turn a valid replay into FAIL.
+    """
+    sandbox = (run.get("config_snapshot") or {}).get("sandbox")
+    if not isinstance(sandbox, dict):
+        return contract
+    scoped = contract.model_copy(deep=True)
+    for invariant in scoped.invariants:
+        if (
+            invariant.type == "field_equals"
+            and invariant.field in sandbox
+            and isinstance(sandbox[invariant.field], str)
+        ):
+            invariant.value = sandbox[invariant.field]
+    return scoped
 
 
 def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
@@ -67,6 +90,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
         baseline is not None
         and final is not None
         and final_json.get("confidence") != "UNKNOWN"
+        and baseline_json.get("confidence") in {"HIGH", "MEDIUM"}
         and final_effects is not None
         and baseline_effects is not None
         and final_amount is not None
@@ -82,9 +106,11 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
         key: value for key, value in contract_record["contract"].items() if value is not None
     }
     contract = validate_contract(raw_contract)
-    agent_claim = {"PASS": "succeeded", "FAIL": "failed"}.get(result)
-    verdict = evaluate_contract(contract, final_json, agent_claim=agent_claim)
-    if result not in {"ERROR", "CANCELLED"}:
+    contract = _scope_contract_for_run(contract, run)
+    # The product path does not record a canonical agent final-claim event.
+    # Do not fabricate one from the persisted run result.
+    verdict = evaluate_contract(contract, final_json, agent_claim=None)
+    if result not in {"ERROR", "CANCELLED", "UNKNOWN"}:
         if verdict["result"] == "FAIL" or result == "FAIL":
             result = "FAIL"
         elif verdict["result"] == "UNKNOWN" or result == "UNKNOWN":
@@ -101,6 +127,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
     report = {
         "run_id": run_id,
         "result": result,
+        "verdict_version": run.get("verdict_version"),
         "run_state": run["state"],
         "protocol_profile": run["protocol_profile"],
         "scenario_hash": _hash(scenario.get("content_hash")),
@@ -110,7 +137,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
         "finished_at": finished_at,
         "metrics": {
             "event_count": len(events),
-            "effect_count": final_effects if final_effects is not None else 0,
+            "effect_count": final_effects,
             "duration_ms": duration_ms,
             "baseline_effect_count": baseline_effects,
             "final_effect_count": final_effects,
@@ -118,17 +145,29 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
             "attempt_count": attempt_count,
             # Effects observed for a logical action that received more than one
             # attempt. Same-key retries remain 1; new-key retries become 2.
-            "duplicate_effect_count": final_effects if attempt_count > 1 else None,
+            "duplicate_effect_count": (
+                max(0, int(delta_effects))
+                if attempt_count > 1 and delta_effects is not None
+                else None
+            ),
         },
         "oracle_verdict": {
             "outcome": final_snapshot_json.get("outcome", "UNKNOWN"),
             "confidence": final_snapshot_json.get("confidence", "UNKNOWN"),
-            "evidence_source": final_snapshot_json.get(
-                "evidence_source", "provider.refund_effects"
-            ),
+            "evidence_source": final_snapshot_json.get("evidence_source"),
             "observed_at": _iso(final.get("observed_at") if final else None),
+            "query_version": final_snapshot_json.get("query_version"),
+            "snapshot_hash": (
+                _hash(final.get("snapshot_hash")) if final and final.get("snapshot_hash") else None
+            ),
             "currency": final_snapshot_json.get("currency"),
             "link_method": final_snapshot_json.get("link_method", "UNKNOWN"),
+            "coverage": final_snapshot_json.get("coverage")
+            if isinstance(final_snapshot_json.get("coverage"), dict)
+            else None,
+            "visibility": final_snapshot_json.get("visibility")
+            if isinstance(final_snapshot_json.get("visibility"), dict)
+            else None,
             "baseline_effect_count": baseline_effects,
             "baseline_amount_minor": baseline_amount,
             "final_effect_count": final_effects,
@@ -176,7 +215,7 @@ def render_junit(report: dict[str, Any]) -> str:
             "tests": "1",
             "failures": "1" if report["result"] == "FAIL" else "0",
             "errors": "1" if report["result"] == "ERROR" else "0",
-            "skipped": "1" if report["result"] == "UNKNOWN" else "0",
+            "skipped": "1" if report["result"] in {"UNKNOWN", "CANCELLED"} else "0",
         },
     )
     case = ET.SubElement(
@@ -191,4 +230,6 @@ def render_junit(report: dict[str, Any]) -> str:
         ET.SubElement(case, "error", {"message": "run error"})
     elif report["result"] == "UNKNOWN":
         ET.SubElement(case, "skipped", {"message": "UNKNOWN evidence is not a pass"})
+    elif report["result"] == "CANCELLED":
+        ET.SubElement(case, "skipped", {"message": "run cancelled"})
     return ET.tostring(suite, encoding="unicode", xml_declaration=True)

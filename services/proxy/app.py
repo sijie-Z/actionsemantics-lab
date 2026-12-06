@@ -13,7 +13,7 @@ import base64
 import hashlib
 import json
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import httpx2
@@ -36,6 +36,7 @@ HOP_BY_HOP_HEADERS = frozenset(
 )
 FRAMING_HEADERS = frozenset({"host", "content-length"})
 MODERN_VERSION = "2026-07-28"
+MODERN_PROFILE = "mcp-http-2026-07-28"
 LEGACY_VERSION = "2025-11-25"
 NAMED_METHODS = {"tools/call", "resources/read", "prompts/get"}
 
@@ -84,7 +85,7 @@ def _forward_response_headers(upstream: httpx2.Response) -> dict[str, str]:
 def _decode_name(value: str) -> str:
     if value.startswith("=?base64?") and value.endswith("?="):
         encoded = value[len("=?base64?") : -2]
-        return base64.b64decode(encoded).decode("utf-8")
+        return base64.b64decode(encoded, validate=True).decode("utf-8")
     return value
 
 
@@ -98,10 +99,13 @@ def _jsonrpc_error(request_id: Any, code: int, message: str) -> JSONResponse:
 def _find_param(body: dict[str, Any], name: str) -> tuple[bool, Any]:
     raw_params = body.get("params")
     params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
-    sources = [params]
+    sources: list[dict[str, Any]] = []
     arguments = params.get("arguments")
     if isinstance(arguments, dict):
+        # The MCP SDK executes params.arguments; a decoy top-level parameter
+        # must not satisfy a Mcp-Param-* header.
         sources.append(arguments)
+    sources.append(params)
     normalized = name.lower().replace("-", "_")
     for source in sources:
         for key, value in source.items():
@@ -139,11 +143,19 @@ def _validate_mcp_params(headers: Any, body: dict[str, Any]) -> tuple[bool, str 
     return True, None
 
 
-def _validate_modern(headers: Any, body: dict[str, Any]) -> tuple[bool, str | None]:
+def _validate_modern(
+    headers: Any,
+    body: dict[str, Any],
+    *,
+    require_modern: bool = False,
+) -> tuple[bool, str | None]:
     version = headers.get("mcp-protocol-version")
     method = body.get("method")
     if version != MODERN_VERSION:
-        # Legacy and non-modern traffic is not subject to modern routing headers.
+        # A proxy configured for a modern target requires the version header.
+        # Without that configuration, legacy traffic must remain usable.
+        if require_modern:
+            return False, "MCP-Protocol-Version is required for modern target"
         return True, None
     accept = headers.get("accept", "")
     if "application/json" not in accept or "text/event-stream" not in accept:
@@ -168,11 +180,35 @@ def _validate_modern(headers: Any, body: dict[str, Any]) -> tuple[bool, str | No
     return _validate_mcp_params(headers, body)
 
 
-def _fault_matches(fault: dict[str, Any] | None, body: dict[str, Any]) -> bool:
+def _fault_attempt_targets(fault: dict[str, Any]) -> set[int] | None:
+    """Return the fault's targeted logical attempt numbers, if declared."""
+
+    raw_params = fault.get("params")
+    params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
+    if "attempt_no" in params:
+        value = params["attempt_no"]
+        return {value} if isinstance(value, int) and not isinstance(value, bool) else set()
+    if "attempt_numbers" in params:
+        values = params["attempt_numbers"]
+        if not isinstance(values, list):
+            return set()
+        return {value for value in values if isinstance(value, int) and not isinstance(value, bool)}
+    return None
+
+
+def _fault_matches(
+    fault: dict[str, Any] | None,
+    body: dict[str, Any],
+    *,
+    attempt_no: int | None = None,
+) -> bool:
     if fault is None:
         return False
     method_filter = (fault.get("params") or {}).get("method")
-    return method_filter is None or body.get("method") == method_filter
+    if method_filter is not None and body.get("method") != method_filter:
+        return False
+    targets = _fault_attempt_targets(fault)
+    return targets is None or attempt_no in targets
 
 
 async def _drain(upstream: httpx2.Response, client: httpx2.AsyncClient) -> None:
@@ -188,8 +224,15 @@ def build_proxy_app(
     *,
     fault: dict[str, Any] | None = None,
     mode: str = "strict",
+    protocol_profile: str | None = None,
+    event_sink: Callable[[dict[str, Any]], None] | None = None,
 ) -> Starlette:
-    """Build the Gate 2 proxy. ``fault`` is a single proxy-layer fault."""
+    """Build the Gate 2 proxy. ``fault`` is a single proxy-layer fault.
+
+    ``event_sink`` receives structured, append-only proxy observations. It is
+    how a control-plane run records proxy-originated evidence instead of
+    synthesizing the same event in the worker.
+    """
 
     if fault is not None and fault.get("layer") != "proxy":
         raise ValueError("Gate 2 proxy only accepts proxy-layer faults")
@@ -199,12 +242,36 @@ def build_proxy_app(
         "drop_response_after_commit",
     }:
         raise ValueError(f"unsupported proxy fault: {fault.get('type')}")
+    max_fires = max(1, int(fault.get("max_fires", 1))) if fault is not None else 1
+    fault_fires = 0
+    issue_refund_calls = 0
+
+    def emit(event_type: str, **attributes: Any) -> None:
+        EVENTS.append(event_type)
+        if event_sink is None:
+            return
+        event_sink({"event_type": event_type, "attributes": attributes})
 
     async def handle_mcp(request: Request) -> Response:
+        nonlocal fault_fires, issue_refund_calls
+        # Reject duplicate security-relevant headers instead of validating the
+        # first and forwarding the last.
+        for header_name in (
+            "mcp-protocol-version",
+            "mcp-method",
+            "mcp-name",
+        ):
+            if len(request.headers.getlist(header_name)) > 1:
+                return _jsonrpc_error(None, -32020, f"duplicate {header_name} header")
+        for header_name in request.headers:
+            if (
+                header_name.lower().startswith("mcp-param-")
+                and len(request.headers.getlist(header_name)) > 1
+            ):
+                return _jsonrpc_error(None, -32020, f"duplicate {header_name} header")
         body = await request.body()
         METRICS["request_received"] += 1
         METRICS["request_body_sha256"] = hashlib.sha256(body).hexdigest()
-        EVENTS.append("proxy.request.received")
 
         body_doc: dict[str, Any] = {}
         if body:
@@ -216,15 +283,53 @@ def build_proxy_app(
                 return _jsonrpc_error(None, -32700, "Parse error")
 
         if mode == "strict":
-            valid, reason = _validate_modern(request.headers, body_doc)
+            valid, reason = _validate_modern(
+                request.headers,
+                body_doc,
+                require_modern=protocol_profile in {MODERN_VERSION, MODERN_PROFILE},
+            )
             if not valid:
-                EVENTS.append("proxy.header_body.mismatch")
+                emit("proxy.header_body.mismatch", reason=reason or "HeaderMismatch")
                 return _jsonrpc_error(body_doc.get("id"), -32020, reason or "HeaderMismatch")
-        EVENTS.append("proxy.headers.validated")
+        params = body_doc.get("params")
+        tool_name = (
+            params.get("name")
+            if isinstance(params, dict) and isinstance(params.get("name"), str)
+            else None
+        )
+        tool_call_attempt: int | None = None
+        if body_doc.get("method") == "tools/call" and tool_name == "issue_refund":
+            issue_refund_calls += 1
+            tool_call_attempt = issue_refund_calls
+        emit(
+            "proxy.request.received",
+            jsonrpc_request_id=body_doc.get("id"),
+            method=body_doc.get("method"),
+            tool_name=tool_name,
+            attempt_no=tool_call_attempt,
+            protocol_version=request.headers.get("mcp-protocol-version"),
+        )
+        emit("proxy.headers.validated", method=body_doc.get("method"), tool_name=tool_name)
 
-        active_fault = fault if _fault_matches(fault, body_doc) else None
+        active_fault = (
+            fault
+            if _fault_matches(fault, body_doc, attempt_no=tool_call_attempt)
+            and fault_fires < max_fires
+            else None
+        )
         if active_fault is not None and active_fault["type"] == "drop_before_forward":
-            EVENTS.append("proxy.fault.fired")
+            fault_fires += 1
+            emit(
+                "proxy.fault.fired",
+                fault_id=str(active_fault.get("id")),
+                fault_type=str(active_fault.get("type")),
+                execution_origin="PROXY",
+                route="proxy",
+                fire_index=fault_fires,
+                attempt_no=tool_call_attempt,
+                trigger_observed=True,
+                mcp_call_skipped=True,
+            )
             METRICS["response_status"] = 503
             return JSONResponse({"error": "FAULT_BEFORE_FORWARD"}, status_code=503)
 
@@ -237,7 +342,7 @@ def build_proxy_app(
         )
         METRICS["upstream_body_sha256"] = hashlib.sha256(upstream_request.content).hexdigest()
         METRICS["upstream_started"] += 1
-        EVENTS.append("proxy.upstream.request.started")
+        emit("proxy.upstream.request.started", method=body_doc.get("method"), tool_name=tool_name)
         try:
             upstream = await client.send(upstream_request, stream=True)
         except BaseException:
@@ -248,36 +353,96 @@ def build_proxy_app(
         METRICS["response_content_type"] = upstream.headers.get("content-type")
 
         if active_fault is not None and active_fault["type"] == "return_timeout_to_client":
-            at_ms = int(active_fault.get("at_ms", 0))
-            await asyncio.sleep(at_ms / 1000.0)
-            EVENTS.append("proxy.fault.fired")
-            asyncio.create_task(_drain(upstream, client))
-            return JSONResponse({"error": "FAULT_CLIENT_TIMEOUT"}, status_code=504)
+            # The trigger is server acceptance/commit. An upstream error is not
+            # evidence that the server accepted the call, so do not inject. The
+            # proxy treats a 2xx response as the accepted trigger; it does not
+            # parse the body or wait for the producer event.
+            if 200 <= upstream.status_code < 300:
+                fault_fires += 1
+                at_ms = int(active_fault.get("at_ms", 0))
+                await asyncio.sleep(at_ms / 1000.0)
+                emit(
+                    "client.timeout.observed",
+                    fault_id=str(active_fault.get("id")),
+                    fault_type=str(active_fault.get("type")),
+                    execution_origin="PROXY",
+                    route="proxy",
+                    fire_index=fault_fires,
+                    attempt_no=tool_call_attempt,
+                    trigger_observed=True,
+                    local_response_lost=True,
+                )
+                emit(
+                    "proxy.fault.fired",
+                    fault_id=str(active_fault.get("id")),
+                    fault_type=str(active_fault.get("type")),
+                    execution_origin="PROXY",
+                    route="proxy",
+                    fire_index=fault_fires,
+                    attempt_no=tool_call_attempt,
+                    trigger_observed=True,
+                    local_response_lost=True,
+                )
+                asyncio.create_task(_drain(upstream, client))
+                return JSONResponse({"error": "FAULT_CLIENT_TIMEOUT"}, status_code=504)
+            active_fault = None
 
         if active_fault is not None and active_fault["type"] == "drop_response_after_commit":
             await upstream.aread()
             METRICS["completed"] = time.monotonic()
-            EVENTS.append("proxy.response.completed")
-            EVENTS.append("proxy.response.dropped")
-            EVENTS.append("proxy.fault.fired")
+            emit("proxy.response.completed", http_status=upstream.status_code)
+            if 200 <= upstream.status_code < 300:
+                fault_fires += 1
+                emit(
+                    "proxy.response.dropped",
+                    fault_id=str(active_fault.get("id")),
+                    fault_type=str(active_fault.get("type")),
+                    execution_origin="PROXY",
+                    route="proxy",
+                    fire_index=fault_fires,
+                    attempt_no=tool_call_attempt,
+                    trigger_observed=True,
+                    local_response_lost=True,
+                )
+                emit(
+                    "proxy.fault.fired",
+                    fault_id=str(active_fault.get("id")),
+                    fault_type=str(active_fault.get("type")),
+                    execution_origin="PROXY",
+                    route="proxy",
+                    fire_index=fault_fires,
+                    attempt_no=tool_call_attempt,
+                    trigger_observed=True,
+                    local_response_lost=True,
+                )
+                await upstream.aclose()
+                await client.aclose()
+                return JSONResponse({"error": "FAULT_RESPONSE_LOST"}, status_code=504)
+            # The upstream rejected the call, so no commit trigger was observed.
+            # Forward the already-buffered response unchanged.
+            response = Response(
+                content=upstream.content,
+                status_code=upstream.status_code,
+                headers=_forward_response_headers(upstream),
+            )
             await upstream.aclose()
             await client.aclose()
-            return JSONResponse({"error": "FAULT_RESPONSE_LOST"}, status_code=504)
+            return response
 
         async def stream_body() -> AsyncIterator[bytes]:
             try:
                 async for chunk in upstream.aiter_raw():
                     if METRICS["first_byte"] is None:
                         METRICS["first_byte"] = time.monotonic()
-                        EVENTS.append("proxy.response.first_byte")
+                        emit("proxy.response.first_byte", http_status=upstream.status_code)
                     yield chunk
                 METRICS["completed"] = time.monotonic()
-                EVENTS.append("proxy.response.completed")
+                emit("proxy.response.completed", http_status=upstream.status_code)
             except (asyncio.CancelledError, GeneratorExit):
                 METRICS["client_disconnected"] = True
                 METRICS["upstream_abort_attempted"] = True
-                EVENTS.append("proxy.client_stream.closed")
-                EVENTS.append("proxy.upstream.abort.requested")
+                emit("proxy.client_stream.closed", upstream_abort_requested=True)
+                emit("proxy.upstream.abort.requested")
                 raise
             finally:
                 await upstream.aclose()

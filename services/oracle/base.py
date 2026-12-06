@@ -141,6 +141,23 @@ def unknown_snapshot(
         "refund_case_exists": None,
         "read_model_visible_status": None,
         "read_model_visible_effect_count": None,
+        "coverage": {
+            "scope": "run" if run_id is not None else "case",
+            "complete": None,
+            "scoped_effect_count": 0,
+            "unscoped_effect_count": None,
+            "unscoped_job_count": None,
+            "foreign_run_effect_count": None,
+            "foreign_run_job_count": None,
+            "reason": "oracle_unavailable",
+        },
+        "visibility": {
+            "status": "UNKNOWN",
+            "read_model_status": None,
+            "read_model_visible_effect_count": None,
+            "read_model_visible_amount_minor": None,
+            "ledger_effect_count": 0,
+        },
     }
     if error_code is not None:
         snapshot["error_code"] = error_code

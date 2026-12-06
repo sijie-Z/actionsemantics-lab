@@ -19,7 +19,7 @@ ActionSemantics Lab 是一个 local-first 的开发者测试工作台，用来�
 **状态：** `v0.1.0` 已发布（2026-12-04）。  
 **开发包版本：** 1.0.8（2026-12-03）。`develop` 已包含 post-RC 工作
 （worker 崩溃恢复、real-stack Playwright CI、Reliability Matrix）。
-正式的 `v0.1.0` 会在剩余发布条件满足后才打 tag。
+`v0.1.0` 已打 tag；发布后审计工作和剩余架构缺口记录在 issue #33。
 
 ![Real-stack run](_GATE_EVIDENCE/raw/ui-real-stack-postrc.png)
 
@@ -88,6 +88,27 @@ docker compose --env-file .env -f infra/compose.dev.yml up -d --build --wait
 创建 contract 和 scenario，启动 scripted run。成功 run 会显示
 Agent/MCP/Backend timeline 和独立 Oracle 判定。
 
+### 隔离配置
+
+Compose 默认已启用单实例上的 per-run 数据库克隆（`ASL_RUN_DB_PROFILE=database`）。
+所有 PostgreSQL 进程都是本地单节点实例：不提供托管 HA、故障切换、复制或备份/恢复配置。
+如需把 provider ledger 和 read model 放到独立 PostgreSQL 实例：
+
+```bash
+docker compose --env-file .env -f infra/compose.dev.yml -f infra/compose.provider-isolated.yml up -d --build --wait
+```
+
+run 数据库默认保留；清理必须显式执行，且默认 dry-run：
+
+```bash
+# 需要部署环境中的 DATABASE_URL 与 run-admin URL
+uv run python scripts/run_db_retention.py --days 14          # dry run
+uv run python scripts/run_db_retention.py --days 14 --apply  # 删除符合条件的历史 run 数据库
+```
+
+只有超过 cutoff 的终态 run、且数据库名严格匹配 `asl_run_<32hex>` 才会被删除；
+control 中的事件、快照和报告不会被该命令删除。
+
 `.env.example` 的默认值仅用于本地。超出 loopback 暴露前必须更换 token 和 secret。
 
 ## 本地开发
@@ -151,7 +172,7 @@ secret scanning、push protection、Dependabot 均已启用。
 - [实现状态](docs/IMPLEMENTATION_STATUS.md)
 - [发布清单](docs/09_delivery/RELEASE_CHECKLIST.md)
 - [供应链](docs/09_delivery/SUPPLY_CHAIN.md)
-- [v0.1.0-rc.1 release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md)
+- [v0.1.0 release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md)
 - [Post-RC iteration 证据](_GATE_EVIDENCE/post_rc_iteration.md)
 - [Changelog](CHANGELOG.md)
 
@@ -162,10 +183,11 @@ Apache License 2.0。见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
 ## 已知限制
 
 - 本地单用户工作台，没有多租户 identity/RLS。
-- API/worker 持有 Oracle URL；独立 Oracle service 是后续工作。
+- 所有 PostgreSQL 进程都是本地单节点实例；不提供托管 HA、故障切换、复制或备份/恢复配置。
+- 主机本地开发仍可能使用直连 DB Oracle adapter；Docker Compose 已由独立 `oracle_service` 隔离 Oracle 凭证。
 - CSP 目前使用 inline Next bootstrap；nonce/hash CSP 延后。
 - LIMBO 没有公开 harness；IdempotencyBench 真实模型 pilot 尚未运行。
-- 正式 `v0.1.0` 会等 RC 经过 dogfooding、剩余发布条件满足后再打 tag。
+- `v0.1.0` 已打 tag；发布后审计项记录在 issue #33。
 
 ---
 

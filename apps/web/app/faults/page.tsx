@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ApiError, apiJson } from "@/lib/client";
 
@@ -53,6 +53,10 @@ export default function FaultsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    setResult(null);
+  }, [planText, seed, eventsText]);
+
   async function dryRun(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -79,10 +83,11 @@ export default function FaultsPage() {
       });
       setResult(data);
     } catch (err) {
+      setResult(null);
       if (err instanceof ApiError) {
-        setError(`${err.code} (${err.status})`);
+        setError(err.message || err.code);
       } else if (err instanceof SyntaxError) {
-        setError("Fault plan is not valid JSON.");
+        setError(err.message || "Fault plan is not valid JSON.");
       } else {
         setError("Dry run failed.");
       }
@@ -102,7 +107,11 @@ export default function FaultsPage() {
         lifecycle sequence.
       </p>
 
-      {error ? <p className="error">{error}</p> : null}
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <section className="panel">
         <form onSubmit={dryRun}>
@@ -160,14 +169,14 @@ export default function FaultsPage() {
             </span>
           </div>
 
-          <label>Fingerprint</label>
+          <h3>Fingerprint</h3>
           <p className="mono" style={{ wordBreak: "break-all" }}>
             {result.fingerprint}
           </p>
 
           <div className="grid">
             <div>
-              <label>Fired fault IDs</label>
+              <h3>Fired fault IDs</h3>
               {result.fired.length === 0 ? (
                 <p className="muted">No configured fault fired.</p>
               ) : (
@@ -181,7 +190,7 @@ export default function FaultsPage() {
               )}
             </div>
             <div>
-              <label>Unmatched fault IDs</label>
+              <h3>Unmatched fault IDs</h3>
               {result.unmatched.length === 0 ? (
                 <p className="muted">
                   Every configured fault matched an event.

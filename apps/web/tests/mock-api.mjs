@@ -104,6 +104,58 @@ const report = {
   limitations: ["Mock browser fixture."],
 };
 
+const unknownRun = {
+  ...run,
+  run_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  state: "COMPLETED",
+  result: "UNKNOWN",
+};
+
+const unknownEvents = [
+  {
+    ...events[0],
+    event_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    run_id: unknownRun.run_id,
+    event_type: "agent.action.created",
+  },
+  {
+    ...events[2],
+    event_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    run_id: unknownRun.run_id,
+    event_type: "custom.provider.effect.unknown",
+    link_method: "UNKNOWN",
+    confidence: "UNKNOWN",
+    effect_id: null,
+    attributes: { outcome: "IN_FLIGHT", confidence: "UNKNOWN" },
+  },
+];
+
+const unknownTimeline = {
+  run_id: unknownRun.run_id,
+  lanes: [
+    { lane: "agent", events: [unknownEvents[0]] },
+    { lane: "mcp", events: [] },
+    { lane: "backend", events: [unknownEvents[1]] },
+  ],
+};
+
+const unknownReport = {
+  ...report,
+  run_id: unknownRun.run_id,
+  result: "UNKNOWN",
+  metrics: { event_count: 2 },
+  oracle_verdict: {
+    ...report.oracle_verdict,
+    outcome: "IN_FLIGHT",
+    confidence: "UNKNOWN",
+    final_effect_count: 0,
+    final_amount_minor: null,
+    delta_effect_count: null,
+    delta_amount_minor: null,
+    link_method: "UNKNOWN",
+  },
+};
+
 const server = http.createServer((request, response) => {
   if (request.headers.authorization !== "Bearer test-control-token") {
     response.statusCode = 401;
@@ -138,32 +190,30 @@ const server = http.createServer((request, response) => {
     response.end(JSON.stringify([run]));
     return;
   }
-  if (
-    request.method === "GET" &&
-    url.pathname === `/api/v1/runs/${run.run_id}`
-  ) {
-    response.end(JSON.stringify(run));
-    return;
-  }
-  if (
-    request.method === "GET" &&
-    url.pathname === `/api/v1/runs/${run.run_id}/events`
-  ) {
-    response.end(JSON.stringify(events));
-    return;
-  }
-  if (
-    request.method === "GET" &&
-    url.pathname === `/api/v1/runs/${run.run_id}/timeline`
-  ) {
-    response.end(JSON.stringify(timeline));
-    return;
-  }
-  if (
-    request.method === "GET" &&
-    url.pathname === `/api/v1/runs/${run.run_id}/report`
-  ) {
-    response.end(JSON.stringify(report));
+  const fixtures = {
+    [run.run_id]: { run, events, timeline, report },
+    [unknownRun.run_id]: {
+      run: unknownRun,
+      events: unknownEvents,
+      timeline: unknownTimeline,
+      report: unknownReport,
+    },
+  };
+  const runMatch = url.pathname.match(
+    /^\/api\/v1\/runs\/([0-9a-f-]{36})(?:\/(events|timeline|report))?$/,
+  );
+  if (request.method === "GET" && runMatch) {
+    const fixture = fixtures[runMatch[1]];
+    if (!fixture) {
+      response.statusCode = 404;
+      response.end(
+        JSON.stringify({ code: "NOT_FOUND", message: "run not found" }),
+      );
+      return;
+    }
+    const suffix = runMatch[2];
+    const payload = suffix ? fixture[suffix] : fixture.run;
+    response.end(JSON.stringify(payload));
     return;
   }
   response.statusCode = 404;

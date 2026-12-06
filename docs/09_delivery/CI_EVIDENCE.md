@@ -49,25 +49,29 @@ CI checks completed.
 CI_INTEGRATION_EXIT=0
 ```
 
-The integration job starts the local PostgreSQL 17.6 Compose service, applies Alembic + roles + seed, and runs Gate 1–5 integration tests. The GitHub service-container path uses the same command and environment values but has not been executed on GitHub yet.
+The integration job starts the PostgreSQL 17.6 service, applies Alembic + roles + seed, and runs the full pytest suite (`pytest -q`) so unit, protocol, integration and security-marked tests all execute in one DB-backed lane.
 
 ## GitHub Actions
 
-`.github/workflows/ci.yml` now has nine jobs:
+`.github/workflows/ci.yml` now has nine delivery jobs (CI plumbing, not Gate 6
+acceptance; Gate 6 is the Security and packaging checklist):
 
 | Job | Content |
 |---|---|
 | lint | Ruff check + format check |
 | typecheck | Mypy over `services tests packages` |
 | test | unit + protocol |
-| integration | PostgreSQL 17.6 service, Alembic/roles/seed, `pytest -m integration` + security |
+| integration | PostgreSQL 17.6 service, Alembic/roles/seed, full `pytest -q` (unit + protocol + integration + security) |
 | contract | spec validation + MANIFEST check |
 | compose | Compose config validation |
 | supply-chain | SBOM/license snapshot check + tracked-file secret scan |
 | node | pnpm lint/build/web tests + BFF e2e |
 | real-stack | full Compose stack + Playwright browser PASS check (required 9th context) |
 
-Observed on GitHub after release polish:
+Observed on GitHub after release polish. This is a historical snapshot recorded
+on 2026-12-04 for PRs through #28; post-RC PRs through #60 are tracked in issue
+#33 and checked by the same nine jobs. No per-PR raw CI artifact was retained
+for those later runs.
 
 - PR #16: 9/9 required checks green, including `real-stack` (1m54s); CodeQL default setup covers `javascript-typescript`.
 - PR #17: 9/9 required checks green for the Reliability Matrix and bilingual README; `real-stack` 1m58s.
@@ -84,7 +88,7 @@ Observed on GitHub after release polish:
 - Default CodeQL setup already covers `javascript-typescript`; the advanced
   workflow is a disabled manual placeholder to avoid a GitHub configuration conflict.
 
-## Templates## Templates
+## Templates
 
 - `.github/ISSUE_TEMPLATE/gate-task.yml`: task ID, Gate, scope, acceptance, tests, risks, evidence.
 - `.github/ISSUE_TEMPLATE/bug.yml`: reproduction and Gate.
@@ -96,4 +100,8 @@ Observed on GitHub after release polish:
 - `real-stack` is now a required branch-protection context; it runs a full Compose build and may be the long pole.
 - CodeQL JS/TS is verified through GitHub default setup (PR #16 Analyze (javascript-typescript): success).
 - Worker recovery marks orphaned runs `ERROR`/`UNKNOWN`; it intentionally does not auto-retry the effect.
+- CI job count changed over time: PR #2 has a seven-job raw snapshot
+  (`_GATE_EVIDENCE/raw/github_ci.txt`), release-polish runs recorded eight, and
+  the current workflow has nine. Job count is delivery evidence, not a Gate 6
+  acceptance criterion.
 - CI uses test-only local passwords and a synthetic Payment Simulator; no production secrets.

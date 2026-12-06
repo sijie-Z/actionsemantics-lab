@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { login } from "@/lib/client";
+import { ApiError, login } from "@/lib/client";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,8 +18,12 @@ export default function LoginPage() {
     try {
       await login(token);
       router.push("/");
-    } catch {
-      setError("Login failed. Check the bootstrap token and try again.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.message
+          ? err.message
+          : "Login failed. Check the bootstrap token and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -49,7 +53,11 @@ export default function LoginPage() {
               {busy ? "Signing in…" : "Sign in"}
             </button>
           </div>
-          {error ? <p className="error">{error}</p> : null}
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
         </form>
       </div>
     </div>

@@ -124,21 +124,78 @@ try {
   await page.waitForSelector("text=provider.effect.committed", {
     timeout: 30000,
   });
-  await page.waitForSelector("text=PASS", { timeout: 30000 });
-  await page.screenshot({
-    path: path.join(outputDir, "ui-real-run.png"),
-    fullPage: true,
-  });
+  // The run page contains static prose mentioning PASS; wait for the exact
+  // headline badge and the Oracle final-effect row, not a substring.
+  await page.waitForFunction(
+    () => document.querySelector("h1 .badge")?.textContent?.trim() === "PASS",
+    undefined,
+    { timeout: 30000 },
+  );
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("table tr")].some(
+        (row) =>
+          row.querySelector("th")?.textContent?.trim() === "Final effects" &&
+          row.querySelector("td")?.textContent?.trim() === "1",
+      ),
+    undefined,
+    { timeout: 30000 },
+  );
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("table tr")].some(
+        (row) =>
+          row.querySelector("th")?.textContent?.trim() === "Isolation" &&
+          row
+            .querySelector("td")
+            ?.textContent?.includes("separate provider instance"),
+      ),
+    undefined,
+    { timeout: 30000 },
+  );
+  const screenshotPath = path.join(outputDir, "ui-real-run-ci.png");
+  await page.screenshot({ path: screenshotPath, fullPage: true });
   const body = await page.locator("body").innerText();
   assert.match(body, /provider\.effect\.committed/);
   assert.match(body, /COMMITTED/);
-  assert.match(body, /PASS/);
+  const headlineBadge = await page.locator("h1 .badge").innerText();
+  assert.equal(headlineBadge.trim(), "PASS");
+
+  // Negative auth path: a wrong bootstrap token must stay on /login with a
+  // visible error, and an unauthenticated run URL must redirect to /login.
+  const badContext = await browser.newContext();
+  const badPage = await badContext.newPage();
+  try {
+    await badPage.goto(`${base}/login`, { waitUntil: "networkidle" });
+    await badPage.fill("#bootstrap", "definitely-wrong-bootstrap-token");
+    await badPage.click('button[type="submit"]');
+    const loginError = badPage.locator(".error");
+    await loginError.waitFor({ state: "visible", timeout: 15000 });
+    assert.match(
+      await loginError.innerText(),
+      /invalid bootstrap token|Login failed/i,
+    );
+    assert.match(badPage.url(), /\/login$/);
+    const badStorage = await badPage.evaluate(() => ({
+      local: Object.keys(localStorage),
+      session: Object.keys(sessionStorage),
+    }));
+    assert.deepEqual(badStorage.local, []);
+    assert.deepEqual(badStorage.session, []);
+    await badPage.goto(`${base}/runs/22222222-2222-4222-8222-222222222222`, {
+      waitUntil: "networkidle",
+    });
+    assert.match(badPage.url(), /\/login/);
+  } finally {
+    await badContext.close();
+  }
   console.log(
     JSON.stringify(
       {
         run_url: page.url(),
-        screenshot: path.join(outputDir, "ui-real-run.png"),
+        screenshot: screenshotPath,
         real_stack: true,
+        headline_result: headlineBadge.trim(),
       },
       null,
       2,

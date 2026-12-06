@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS control.scenarios (
     name TEXT NOT NULL,
     version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
     protocol_profile TEXT NOT NULL CHECK (protocol_profile IN ('mcp-http-2026-07-28', 'mcp-http-2025-11-25')),
-    seed BIGINT NOT NULL CHECK (seed >= 0),
+    seed BIGINT NOT NULL CONSTRAINT ck_scenarios_seed_jcs CHECK (seed >= 0 AND seed <= 9007199254740991),
     scenario_json JSONB NOT NULL,
     content_hash TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS control.runs (
     model_name TEXT,
     model_version TEXT,
     model_parameters JSONB NOT NULL DEFAULT '{}'::jsonb,
-    seed BIGINT NOT NULL CHECK (seed >= 0),
+    seed BIGINT NOT NULL CONSTRAINT ck_runs_seed_jcs CHECK (seed >= 0 AND seed <= 9007199254740991),
     config_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
     last_sequence BIGINT NOT NULL DEFAULT 0 CHECK (last_sequence >= 0),
     started_at TIMESTAMPTZ,
@@ -162,10 +162,28 @@ CREATE TABLE IF NOT EXISTS control.run_events (
     link_method TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (link_method IN ('EXPLICIT','CONTRACT','HEURISTIC','UNKNOWN')),
     confidence TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (confidence IN ('HIGH','MEDIUM','LOW','UNKNOWN')),
     redacted BOOLEAN NOT NULL DEFAULT TRUE,
+    client_event_id TEXT,
     attributes JSONB NOT NULL DEFAULT '{}'::jsonb,
     UNIQUE (run_id, sequence_no)
 );
 CREATE INDEX IF NOT EXISTS ix_run_events_action ON control.run_events(logical_action_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_run_events_client_event
+    ON control.run_events(run_id, source_component, client_event_id)
+    WHERE client_event_id IS NOT NULL;
+
+-- Durable, run-scoped producer capabilities. Tokens are stored only as hashes;
+-- expiry (not process memory) revokes them.
+CREATE TABLE IF NOT EXISTS control.component_capabilities (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
+    producer TEXT NOT NULL CHECK (producer IN ('mcp_server', 'payment_simulator', 'oracle')),
+    token_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    UNIQUE (run_id, producer)
+);
+CREATE INDEX IF NOT EXISTS ix_component_capabilities_expiry
+    ON control.component_capabilities(expires_at);
 
 CREATE TABLE IF NOT EXISTS control.oracle_snapshots (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -180,6 +198,23 @@ CREATE TABLE IF NOT EXISTS control.oracle_snapshots (
     outcome TEXT NOT NULL CHECK (outcome IN ('NOT_DISPATCHED','IN_FLIGHT','PENDING_VISIBILITY','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT','UNKNOWN'))
 );
 
+-- Append-only verdict history. control.runs.result is a denormalized projection of
+-- the latest version; readers must not disagree about which verdict is authoritative.
+CREATE TABLE IF NOT EXISTS control.run_verdicts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL CHECK (version > 0),
+    status TEXT NOT NULL CHECK (status IN ('PASS','FAIL','UNKNOWN','ERROR','CANCELLED')),
+    reason TEXT NOT NULL DEFAULT 'finalize',
+    oracle_snapshot_id UUID REFERENCES control.oracle_snapshots(id) ON DELETE SET NULL,
+    event_watermark BIGINT NOT NULL DEFAULT 0 CHECK (event_watermark >= 0),
+    contract_hash TEXT,
+    issued_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    supersedes_verdict_id UUID REFERENCES control.run_verdicts(id) ON DELETE SET NULL,
+    UNIQUE (run_id, version)
+);
+CREATE INDEX IF NOT EXISTS ix_run_verdicts_run ON control.run_verdicts(run_id, version DESC);
+
 CREATE TABLE IF NOT EXISTS control.fault_executions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     run_id UUID NOT NULL REFERENCES control.runs(id) ON DELETE CASCADE,
@@ -193,6 +228,12 @@ CREATE TABLE IF NOT EXISTS control.fault_executions (
     status TEXT NOT NULL CHECK (status IN ('SCHEDULED','FIRED','SKIPPED','FAILED','COMPLETED')),
     outcome_json JSONB NOT NULL DEFAULT '{}'::jsonb
 );
+-- One ledger row per fault per run. The unique index is the fire-idempotency
+-- claim: only one worker/proxy may move SCHEDULED -> FIRED.
+CREATE UNIQUE INDEX IF NOT EXISTS ux_fault_executions_run_fault
+    ON control.fault_executions(run_id, fault_id);
+CREATE INDEX IF NOT EXISTS ix_fault_executions_run_status
+    ON control.fault_executions(run_id, status);
 
 CREATE TABLE IF NOT EXISTS control.artifacts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -203,6 +244,30 @@ CREATE TABLE IF NOT EXISTS control.artifacts (
     redaction_profile TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- A PASS verdict must be backed by an authoritative final Oracle snapshot.
+-- The application enforces this as well; the trigger is the last line of defence
+-- for direct SQL writers and test fixtures.
+CREATE OR REPLACE FUNCTION control.enforce_run_pass_evidence() RETURNS trigger AS $$
+BEGIN
+    IF NEW.result = 'PASS' AND NOT EXISTS (
+        SELECT 1 FROM control.oracle_snapshots s
+        WHERE s.run_id = NEW.id
+          AND s.checkpoint = 'final'
+          AND s.outcome IN ('NOT_DISPATCHED','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT')
+          AND s.confidence IN ('HIGH','MEDIUM')
+          AND COALESCE(s.snapshot_json->>'link_method', 'UNKNOWN') IN ('EXPLICIT','CONTRACT')
+    ) THEN
+        NEW.result := 'UNKNOWN';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_run_pass_evidence ON control.runs;
+CREATE TRIGGER trg_run_pass_evidence
+BEFORE INSERT OR UPDATE ON control.runs
+FOR EACH ROW EXECUTE FUNCTION control.enforce_run_pass_evidence();
 
 -- Business reference environment. Use distinct DB role from the control plane.
 CREATE TABLE IF NOT EXISTS business.orders (
@@ -249,13 +314,49 @@ CREATE TABLE IF NOT EXISTS provider.refund_jobs (
     idempotency_key_digest TEXT,
     idempotency_key_version INTEGER CHECK (idempotency_key_version IS NULL OR idempotency_key_version >= 1),
     payload_hash TEXT NOT NULL,
+    run_id TEXT,
     state TEXT NOT NULL CHECK (state IN ('ACCEPTED','IN_PROGRESS','COMMITTED','FAILED_CONFIRMED','CANCELLED_BEFORE_COMMIT','UNKNOWN')),
     accepted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     scheduled_commit_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
-    completed_effect_id UUID
+    completed_effect_id UUID,
+    read_model_due_at TIMESTAMPTZ,
+    read_model_refreshed_at TIMESTAMPTZ,
+    update_read_model BOOLEAN NOT NULL DEFAULT TRUE,
+    read_model_delay_ms INTEGER NOT NULL DEFAULT 0 CHECK (read_model_delay_ms >= 0),
+    asl_attempt_id TEXT,
+    asl_mcp_request_id TEXT,
+    asl_logical_action_id TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_provider_refund_jobs_case ON provider.refund_jobs(refund_case_id, accepted_at);
+CREATE INDEX IF NOT EXISTS ix_provider_refund_job_run ON provider.refund_jobs(run_id, refund_case_id);
+CREATE INDEX IF NOT EXISTS ix_provider_refund_jobs_read_model_due
+    ON provider.refund_jobs(read_model_due_at)
+    WHERE read_model_due_at IS NOT NULL AND read_model_refreshed_at IS NULL;
+
+-- Durable evidence delivery. Rows are inserted in the same transaction as the
+-- job/effect/read-model state they describe and delivered by the outbox flusher.
+CREATE TABLE IF NOT EXISTS provider.evidence_channels (
+    run_id TEXT PRIMARY KEY,
+    evidence_url TEXT NOT NULL,
+    token TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS provider.evidence_outbox (
+    id BIGSERIAL PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    client_event_id TEXT NOT NULL,
+    occurred_at TIMESTAMPTZ NOT NULL,
+    payload JSONB NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    last_error TEXT,
+    delivered_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (run_id, client_event_id)
+);
+CREATE INDEX IF NOT EXISTS ix_evidence_outbox_pending
+    ON provider.evidence_outbox(id) WHERE delivered_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS provider.idempotency_records (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -284,9 +385,11 @@ CREATE TABLE IF NOT EXISTS provider.refund_effects (
     provider_idempotency_key_version INTEGER CHECK (provider_idempotency_key_version IS NULL OR provider_idempotency_key_version >= 1),
     provider_payload_hash TEXT NOT NULL,
     provider_operation_id TEXT NOT NULL UNIQUE REFERENCES provider.refund_jobs(provider_operation_id),
+    run_id TEXT,
     committed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ix_provider_refund_effect_case ON provider.refund_effects(refund_case_id, committed_at);
+CREATE INDEX IF NOT EXISTS ix_provider_refund_effect_run ON provider.refund_effects(run_id, refund_case_id);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_provider_refund_effect_idempotency_key
     ON provider.refund_effects(provider_scope, provider_idempotency_key_digest)
     WHERE provider_idempotency_key_digest IS NOT NULL;

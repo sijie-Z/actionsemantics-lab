@@ -16,6 +16,8 @@ DO $$ BEGIN CREATE ROLE asl_payment_writer NOLOGIN; EXCEPTION WHEN duplicate_obj
 DO $$ BEGIN CREATE ROLE asl_oracle_ro NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE asl_sandbox_writer NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE asl_sandbox_login LOGIN PASSWORD 'local-sandbox-only-change-me'; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- Creates only empty database clones from the fixed template; no application data access.
+DO $$ BEGIN CREATE ROLE asl_run_admin_login LOGIN PASSWORD 'local-run-admin-only-change-me' CREATEDB; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Re-running this local bootstrap deliberately resets these disposable local passwords to
 -- the values in .env.example. For shared/staging deployments, provision login roles and
@@ -57,6 +59,7 @@ ALTER ROLE asl_control_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSR
 ALTER ROLE asl_business_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 ALTER ROLE asl_payment_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 ALTER ROLE asl_oracle_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
+ALTER ROLE asl_run_admin_login LOGIN NOSUPERUSER CREATEDB NOCREATEROLE NOBYPASSRLS INHERIT;
 REVOKE asl_payment_writer FROM asl_control_login, asl_business_login, asl_oracle_login;
 REVOKE asl_control_rw FROM asl_business_login, asl_payment_login, asl_oracle_login;
 REVOKE asl_business_writer FROM asl_control_login, asl_payment_login, asl_oracle_login;
@@ -101,7 +104,8 @@ GRANT SELECT, INSERT, UPDATE ON
     control.attempts,
     control.mcp_requests,
     control.server_executions,
-    control.fault_executions
+    control.fault_executions,
+    control.component_capabilities
 TO asl_control_rw;
 -- Immutable or append-only records: SELECT + INSERT only.
 GRANT SELECT, INSERT ON
@@ -109,6 +113,7 @@ GRANT SELECT, INSERT ON
     control.scenarios,
     control.run_events,
     control.oracle_snapshots,
+    control.run_verdicts,
     control.artifacts
 TO asl_control_rw;
 -- Current schema uses UUID defaults and defines no sequences. Do not grant blanket
@@ -134,8 +139,15 @@ GRANT SELECT ON provider.payment_authorizations TO asl_payment_writer;
 GRANT SELECT, INSERT, UPDATE ON provider.refund_jobs, provider.idempotency_records TO asl_payment_writer;
 -- The authoritative business effect ledger is append-only for the runtime role.
 GRANT SELECT, INSERT ON provider.refund_effects TO asl_payment_writer;
--- Current reference schemas use UUID defaults and define no sequences. Payment Simulator
--- receives no sequence privileges; future sequence access must be granted per exact object.
+-- Durable outbox and per-run channel configuration. The outbox sequence is the
+-- only provider sequence the simulator may advance.
+GRANT SELECT, INSERT, UPDATE ON
+    provider.evidence_channels,
+    provider.evidence_outbox
+TO asl_payment_writer;
+GRANT USAGE, SELECT ON SEQUENCE provider.evidence_outbox_id_seq TO asl_payment_writer;
+-- Current reference schemas use UUID defaults otherwise. Payment Simulator
+-- receives no blanket sequence privileges; future sequence access must be granted per exact object.
 GRANT SELECT, INSERT, UPDATE ON business.refund_read_model TO asl_payment_writer;
 ALTER DEFAULT PRIVILEGES IN SCHEMA provider REVOKE ALL ON TABLES FROM asl_payment_writer;
 ALTER DEFAULT PRIVILEGES IN SCHEMA provider REVOKE ALL ON SEQUENCES FROM asl_payment_writer;
@@ -144,9 +156,9 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA provider GRANT SELECT ON TABLES TO asl_paymen
 -- Oracle is deliberately read-only. It can inspect durable provider job state, authoritative
 -- effect rows and the eventually-consistent read model, but not HMAC/payload digests or key records.
 GRANT USAGE ON SCHEMA provider, business TO asl_oracle_ro;
-GRANT SELECT (effect_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, provider_scope, provider_operation_id, committed_at)
+GRANT SELECT (effect_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, provider_scope, provider_operation_id, run_id, committed_at)
     ON provider.refund_effects TO asl_oracle_ro;
-GRANT SELECT (provider_operation_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, state, accepted_at, scheduled_commit_at, completed_at, completed_effect_id)
+GRANT SELECT (provider_operation_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, run_id, state, accepted_at, scheduled_commit_at, completed_at, completed_effect_id)
     ON provider.refund_jobs TO asl_oracle_ro;
 GRANT SELECT ON business.refund_cases, business.refund_read_model TO asl_oracle_ro;
 

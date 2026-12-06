@@ -1,8 +1,11 @@
 # Milestone Acceptance Gates
 
+> **Scope checklist, not live verification.** Current evidence/status is in `docs/IMPLEMENTATION_STATUS.md` and `_GATE_EVIDENCE/`; unchecked boxes here describe planned acceptance scope and may predate post-RC implementation.
+
+
 **Authority:** This file is the only acceptance language for the project. `START_HERE_FOR_AGENT.md` describes implementation phases; `task_backlog.yaml` describes work breakdown; `GATE_MAP.md` maps them. When they disagree, this file and `GATE_MAP.md` win.
 
-**Rule:** A gate is VERIFIED only with evidence at the named path, a supervisor re-run of the read-only commands, and a read-back of the claimed commit. "Code generated" is not "verified".
+**Rule:** A gate is VERIFIED only with evidence at the named path, a supervisor re-run of the read-only commands, and a read-back of the claimed commit. "Code generated" is not "verified". `_GATE_EVIDENCE/GATE_EVIDENCE.json` records commit/command/exit-code/artifact/hash and is schema-checked by `scripts/validate_specs.py`; it is a provenance aid, not a substitute for the supervisor re-run.
 
 ---
 
@@ -63,6 +66,7 @@ Scope: SDK pin, modern/legacy paths, request-scoped SSE cancellation, and a **no
 - [ ] `ignored_fields` (including `reason`, `idempotency_key`, `span_id`) do not change the fingerprint.
 - [ ] Fields that change the real business effect do change the fingerprint.
 - [ ] Amount uses integer minor units / Decimal; float is rejected.
+- [ ] Scenario, dry-run and replay seeds are bounded to the RFC 8785 JCS safe integer maximum in the API, and `control.scenarios.seed` / `control.runs.seed` enforce the same bound at the database layer.
 - [ ] Contract evaluation (ASL-0406) produces PASS/FAIL/UNKNOWN and violations from Oracle snapshots; it never upgrades UNKNOWN to PASS/FAIL.
 
 **Evidence:** `_GATE_EVIDENCE/gate3_contract.md` + fingerprint vectors + contract-evaluator tests.
@@ -81,7 +85,7 @@ Scope: SDK pin, modern/legacy paths, request-scoped SSE cancellation, and a **no
 - [ ] Oracle evidence is separate from the Agent response.
 - [ ] Append-only event API enforces monotonic `sequence_no` per Run; events are immutable.
 
-**Evidence:** `_GATE_EVIDENCE/gate4_correlation.md` + event assertions.
+**Evidence:** `_GATE_EVIDENCE/gate4_causal.md` + event assertions.
 **Fail action:** downgrade unsupported edges to HEURISTIC/UNKNOWN; do not claim causal proof.
 
 ---
@@ -94,6 +98,8 @@ Scope: SDK pin, modern/legacy paths, request-scoped SSE cancellation, and a **no
 - [ ] Three-lane timeline shows Agent, MCP and Backend events.
 - [ ] Reliability report shows contract verdict and actual effect count.
 - [ ] Replay runs only in a fresh registered sandbox (ASL-0604, P0).
+- [ ] Normal run `config_snapshot` values are sealed at creation and resealed after later metadata is appended; `GET /runs/{id}` and replay reject a seal mismatch, and the replay manifest records whether the source snapshot was sealed.
+- [ ] Replay restores the source configuration, including initial state, expected contract and (for LLM runs) the recorded model, sampling limits, pricing and budget; it records a canonical, SHA-256-verifiable replay manifest that also seals the replay snapshot body. Scenario-content or LLM code-identity drift is rejected with 409, and the API key is never sent to an endpoint other than the configured `ASL_LLM_BASE_URL`.
 - [ ] HTML/JSON/JUnit artifacts export successfully (ASL-0704, P0).
 - [ ] `GET /runs` list exists and is used by the Run list view.
 - [ ] `UNKNOWN` is never rendered as PASS.

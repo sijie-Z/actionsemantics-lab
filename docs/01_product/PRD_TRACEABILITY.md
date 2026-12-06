@@ -30,7 +30,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | FR | Gate | Task | Status | Evidence / gap |
 |---|---|---|---|---|
 | FR-020 Seeded deterministic schedule | 2 | ASL-0301 | DONE | scheduler fingerprint 10/10 |
-| FR-021 Fault layer separation | 2 | ASL-0301 | PARTIAL | proxy/reference/backend services exist; unified scheduler process not yet |
+| FR-021 Fault layer separation | 2 | ASL-0301 | PARTIAL | worker-controlled product faults + Proxy reference faults exist; Proxy-originated evidence/unified scheduler process still open |
 | FR-022 Before dispatch/drop | 2 | ASL-0302 | DONE | zero effects test |
 | FR-023 Gateway cancellation | 2 | ASL-0305 | PARTIAL | provider cancel + Gate 0 SSE cancel; combined chain open |
 | FR-024 Post-commit response loss | 2 | ASL-0303 | DONE | 1 effect, caller 504 |
@@ -100,7 +100,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | NFR | Status | Note |
 |---|---|---|
 | NFR-001 loopback/internal default | DONE | target allowlist; Compose localhost binding |
-| NFR-002 Oracle isolation | PARTIAL | role-level isolation and negative tests; API/worker holds Oracle URL |
+| NFR-002 Oracle isolation | DONE (Compose) | only standalone `oracle_service` receives Oracle DB URL; API/worker use scoped HTTP adapter with token/allowlist. Host-run local profile may still use direct DB adapter |
 | NFR-003 log redaction | PARTIAL | runtime token/log scans clean; no structured redaction middleware |
 | NFR-004 synthetic payment only | DONE | Payment Simulator only |
 | NFR-005 seeded reproducibility | DONE | seed + scheduler fingerprint; wall-clock report pending |
@@ -119,7 +119,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - Backend product slice: **DONE** — CRUD, scripted Worker run, events/timeline, JSON/HTML/JUnit, GET /runs, replay endpoint.
 - UI/BFF: **DONE for the local single-user slice** — Next.js workspace/run views, session/CSRF, fixed allowlist proxy, browser screenshots.
 - Gate 5 closure: fresh sandbox provisioning, executable Pytest export and evaluator-backed report are DONE. Remaining hardening: full real-stack browser e2e (current browser check uses a mock control API) and worker crash/restart tests.
-- Gate 6 remains PARTIAL: BFF baseline controls exist, but SSRF/DNS recheck, full Compose, CSP, secret scanning, container credential isolation and the browser negative matrix are not done.
+- Gate 6 is DONE for the implemented baseline: SSRF/DNS policy, full Compose, CSP baseline, secret scanning and Oracle service isolation are covered; missing-header/negative-browser cases remain in the audit backlog (issue #33).
 
 
 ## 11. Gate 6 status (2026-12-03)
@@ -130,8 +130,8 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - BFF Origin/Fetch-Metadata/CSRF/Host/cookie/CSP: **DONE** (CSP allows inline Next bootstrap; nonce/hash later).
 - Full Compose stack: **DONE** locally, including an isolated clean-volume stack and real-stack browser run.
 - Non-root, no Docker socket, loopback ports, token/log scans: **DONE**.
-- **GitHub-hosted CI: DONE** — private repo, issue #1, PR #2 merged at `2f12d2d`; all 7 Actions jobs green on PR and develop. Repository is public; branch protection is enabled on `develop` and `main` with the 7 CI checks as required contexts.
-- API/worker holds `ORACLE_DATABASE_URL`; Agent/Proxy/MCP/Payment/browser do not. Separate Oracle service is future hardening.
+- **GitHub-hosted CI: DONE as delivery evidence** — PR #2 merged at `2f12d2d`; its stored raw artifact (`_GATE_EVIDENCE/raw/github_ci.txt`) records seven successful jobs. The workflow later grew to eight and nine jobs; later runs are tracked in issue #33 and have no per-PR raw artifact in this pack. Branch protection uses nine required checks. Job count is CI delivery evidence, not the Gate 6 acceptance checklist.
+- Compose isolates Oracle in `oracle_service`; only that container receives `ORACLE_DATABASE_URL`. Host-run development can still use the direct PostgreSQL adapter.
 
 
 ## 12. Gate 7 parity (2026-12-03)
