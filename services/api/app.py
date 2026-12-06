@@ -13,7 +13,6 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -38,8 +37,10 @@ from services.agent.llm import (
 from services.api.export import render_pytest
 from services.api.replay_manifest import (
     build_replay_manifest,
+    seal_config_snapshot,
+    seal_replay_snapshot,
     sha256_hex,
-    verify_replay_manifest,
+    verify_snapshot_integrity,
 )
 from services.api.reporting import build_report, render_html, render_junit
 from services.api.repository import ConflictError, Repository
@@ -239,6 +240,9 @@ class InitialState(BaseModel):
     captured_amount_minor: int = Field(ge=1)
 
 
+MAX_JCS_SEED = 2**53 - 1  # RFC 8785 safe integer domain used by scenario hashes
+
+
 class ScenarioCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project_id: uuid.UUID
@@ -246,7 +250,7 @@ class ScenarioCreate(BaseModel):
     target_id: uuid.UUID
     contract_id: uuid.UUID
     protocol_profile: Literal["mcp-http-2026-07-28", "mcp-http-2025-11-25"]
-    seed: int = Field(ge=0)
+    seed: int = Field(ge=0, le=MAX_JCS_SEED)
     initial_state: InitialState
     fault_plan: list[dict[str, Any]]
     observation: dict[str, Any]
@@ -261,7 +265,7 @@ class ScenarioCreate(BaseModel):
 class FaultDryRunCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     fault_plan: list[dict[str, Any]]
-    seed: int = 0
+    seed: int = Field(default=0, ge=0, le=MAX_JCS_SEED)
     events: list[str] | None = None
     agent_profile: dict[str, Any] | None = None
 
@@ -278,39 +282,7 @@ class ReplayCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     replay_mode: Literal["same_seed", "modified_seed"] = "same_seed"
     target_override: uuid.UUID | None = None
-    seed: int | None = Field(default=None, ge=0, le=2**63 - 1)
-
-
-def _verify_llm_restore(source_llm: dict[str, Any], config: LLMConfig) -> None:
-    """Fail closed when an LLM replay cannot reproduce the source configuration."""
-    if str(source_llm.get("provider")) != MODEL_PROVIDER:
-        raise ValueError("LLM provider changed since the source run")
-    if str(source_llm.get("model")) != config.model:
-        raise ValueError("ASL_LLM_MODEL must match the source run model")
-    if str(source_llm.get("prompt_version")) != PROMPT_VERSION:
-        raise ValueError("prompt version changed since the source run")
-    if str(source_llm.get("tool_schema_sha256")) != TOOL_SCHEMA_SHA256:
-        raise ValueError("tool schema changed since the source run")
-    if str(source_llm.get("base_url")) != config.base_url:
-        raise ValueError("LLM base URL is missing from the source run or has changed")
-    source_params = source_llm.get("parameters")
-    if not isinstance(source_params, dict):
-        raise TypeError("source LLM parameters are missing")
-    current_params: dict[str, Any] = {
-        "max_tokens": config.max_tokens,
-        "timeout_seconds": config.timeout_seconds,
-        "input_usd_per_mtok": config.input_usd_per_mtok,
-        "output_usd_per_mtok": config.output_usd_per_mtok,
-    }
-    for key, current in current_params.items():
-        if key not in source_params:
-            raise ValueError(f"source LLM parameter {key} is missing")
-        try:
-            matches = Decimal(str(source_params[key])) == Decimal(str(current))
-        except ArithmeticError as exc:
-            raise ValueError(f"source LLM parameter {key} is invalid") from exc
-        if not matches:
-            raise ValueError(f"LLM parameter {key} changed since the source run")
+    seed: int | None = Field(default=None, ge=0, le=MAX_JCS_SEED)
 
 
 def _scenario_validator() -> Draft202012Validator:
@@ -1108,11 +1080,8 @@ def build_app(
                 raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
         elif adapter != "scripted":
             raise HTTPException(422, f"unsupported agent adapter: {adapter}")
-        expected = int(
-            (scenario_doc.get("expected_contract") or {}).get(
-                "expected_effect_count_for_this_arm", 1
-            )
-        )
+        expected_contract = dict(scenario_doc.get("expected_contract") or {})
+        expected = int(expected_contract.get("expected_effect_count_for_this_arm", 1))
         attempt_plan = compiled_faults.attempt_plan
         observation = dict(scenario_doc.get("observation") or {})
         proxy_faults = [dict(item.raw) for item in compiled_faults.proxy_items]
@@ -1143,6 +1112,8 @@ def build_app(
                 ],
             },
             "observation": observation,
+            "initial_state": dict(scenario_doc["initial_state"]),
+            "expected_contract": expected_contract,
         }
         model_provider: str | None = None
         model_name: str | None = None
@@ -1165,6 +1136,7 @@ def build_app(
                 "cost_budget_usd": str(llm_config.cost_budget_usd),
                 "parameters": model_parameters,
             }
+        config_snapshot = seal_config_snapshot(config_snapshot)
         run = repo.create_run(
             project_id=scenario["project_id"],
             scenario_id=scenario["id"],
@@ -1216,6 +1188,7 @@ def build_app(
                     "database": run_database_name(run["run_id"]),
                     "provider_instance": bool(os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL")),
                 }
+                config_snapshot = seal_config_snapshot(config_snapshot)
                 repo.update_run_config_snapshot(run["run_id"], config_snapshot)
             except Exception as exc:
                 logger.exception("failed to create run database for %s", run["run_id"])
@@ -1274,6 +1247,7 @@ def build_app(
             provider_profile=provider_profile,
             max_duration_seconds=body.max_duration_seconds,
             cost_budget_usd=body.cost_budget_usd,
+            llm_config=llm_config,
         )
         return JSONResponse(
             run,
@@ -1307,6 +1281,7 @@ def build_app(
         provider_profile: dict[str, Any] | None = None,
         max_duration_seconds: int = 180,
         cost_budget_usd: float | None = None,
+        llm_config: LLMConfig | None = None,
     ) -> None:
         store = RunStore()
         try:
@@ -1329,29 +1304,31 @@ def build_app(
                 )
                 try:
                     async with asyncio.timeout(max_duration_seconds):
-                        await worker(
-                            store,
-                            run_id=run_id,
-                            mcp_url=endpoint,
-                            initial_state=initial_state,
-                            expected_effect_count=expected_effect_count,
-                            idempotency_key=idempotency_key,
-                            attempts=attempts,
-                            attempt_origin=attempt_origin,
-                            same_idempotency_key=same_idempotency_key,
-                            parent_attempt_links=parent_attempt_links,
-                            concurrent=concurrent,
-                            crash_after_backend_success=crash_after_backend_success,
-                            protocol_profile=protocol_profile,
-                            fault_plan=fault_plan,
-                            proxy_fault=proxy_fault,
-                            component_evidence=component_evidence,
-                            observation=observation,
-                            strategy=strategy,
-                            strategy_config=strategy_config,
-                            provider_profile=provider_profile,
-                            cost_budget_usd=cost_budget_usd,
-                        )
+                        worker_kwargs: dict[str, Any] = {
+                            "run_id": run_id,
+                            "mcp_url": endpoint,
+                            "initial_state": initial_state,
+                            "expected_effect_count": expected_effect_count,
+                            "idempotency_key": idempotency_key,
+                            "attempts": attempts,
+                            "attempt_origin": attempt_origin,
+                            "same_idempotency_key": same_idempotency_key,
+                            "parent_attempt_links": parent_attempt_links,
+                            "concurrent": concurrent,
+                            "crash_after_backend_success": crash_after_backend_success,
+                            "protocol_profile": protocol_profile,
+                            "fault_plan": fault_plan,
+                            "proxy_fault": proxy_fault,
+                            "component_evidence": component_evidence,
+                            "observation": observation,
+                            "strategy": strategy,
+                            "strategy_config": strategy_config,
+                            "provider_profile": provider_profile,
+                            "cost_budget_usd": cost_budget_usd,
+                        }
+                        if llm_config is not None:
+                            worker_kwargs["llm_config"] = llm_config
+                        await worker(store, **worker_kwargs)
                 finally:
                     reset_oracle_evidence_channel(evidence_channel)
             # The worker's count/amount verdict is not the full contract
@@ -1421,11 +1398,11 @@ def build_app(
         if run is None:
             raise HTTPException(404, "run not found")
         snapshot = run.get("config_snapshot")
-        if isinstance(snapshot, dict) and isinstance(snapshot.get("replay_manifest"), dict):
+        if isinstance(snapshot, dict):
             try:
-                verify_replay_manifest(snapshot["replay_manifest"])
-            except ValueError as exc:
-                raise HTTPException(500, "replay manifest integrity check failed") from exc
+                verify_snapshot_integrity(snapshot)
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(500, "run config snapshot integrity check failed") from exc
         return run
 
     @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
@@ -1570,6 +1547,15 @@ def build_app(
             for key in ("agent_profile", "provider_profile", "observation", "attempt_plan")
         ) or not isinstance(source_snapshot.get("fault_plan"), list):
             raise HTTPException(409, "source run snapshot has invalid field types")
+        for optional_field in ("initial_state", "expected_contract"):
+            if optional_field in source_snapshot and not isinstance(
+                source_snapshot[optional_field], dict
+            ):
+                raise HTTPException(409, "source run snapshot has invalid field types")
+        try:
+            source_sealed = verify_snapshot_integrity(source_snapshot)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(409, "source run snapshot integrity check failed") from exc
         if str(source_snapshot["scenario_hash"]) != str(scenario["content_hash"]):
             raise HTTPException(
                 409,
@@ -1586,8 +1572,16 @@ def build_app(
                 raise HTTPException(422, "seed is only allowed with modified_seed")
             effective_seed = source_seed
         else:
-            effective_seed = body.seed if body.seed is not None else source_seed + 1
-        if effective_seed > 2**63 - 1:
+            if body.seed is not None:
+                effective_seed = body.seed
+            elif source_seed >= MAX_JCS_SEED:
+                raise HTTPException(
+                    422,
+                    "source seed is at the maximum; supply an explicit seed",
+                )
+            else:
+                effective_seed = source_seed + 1
+        if effective_seed > MAX_JCS_SEED:
             raise HTTPException(422, "seed is out of range")
 
         source_target_id = str(source_snapshot["target_ref"])
@@ -1661,18 +1655,20 @@ def build_app(
         if replay_adapter == "llm":
             if not isinstance(source_llm, dict):
                 raise HTTPException(409, "source LLM run has no LLM configuration to restore")
-            try:
-                replay_llm = LLMConfig.from_env()
-            except LLMConfigError as exc:
-                raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
-            try:
-                _verify_llm_restore(source_llm, replay_llm)
-            except (TypeError, ValueError) as exc:
-                raise HTTPException(409, str(exc)) from exc
             if source_cost_budget is None:
                 source_cost_budget = source_llm.get("cost_budget_usd")
             if source_cost_budget is None:
                 raise HTTPException(409, "source LLM run has no cost budget to restore")
+            try:
+                replay_llm = LLMConfig.from_recorded(
+                    source_llm,
+                    cost_budget_usd=source_cost_budget,
+                    environ=os.environ,
+                )
+            except LLMConfigError as exc:
+                if exc.code == "llm_config_missing_key":
+                    raise HTTPException(422, LLM_NOT_CONFIGURED_MESSAGE) from exc
+                raise HTTPException(409, str(exc)) from exc
         elif replay_adapter != "scripted":
             raise HTTPException(422, f"unsupported agent adapter: {replay_adapter}")
         if source_cost_budget is not None:
@@ -1689,9 +1685,20 @@ def build_app(
         replay_model_parameters: dict[str, Any] | None = None
         if replay_llm is not None and isinstance(source_llm, dict):
             replay_model_parameters = dict(source_llm.get("parameters") or {})
-            if replay_cost_budget is not None:
-                replay_model_parameters["cost_budget_usd"] = str(replay_cost_budget)
-        initial_state = scenario_doc["initial_state"]
+            replay_model_parameters["cost_budget_usd"] = str(replay_llm.cost_budget_usd)
+        fallbacks: list[str] = []
+        source_initial_state = source_snapshot.get("initial_state")
+        if isinstance(source_initial_state, dict) and source_initial_state:
+            initial_state = dict(source_initial_state)
+        else:
+            initial_state = dict(scenario_doc["initial_state"])
+            fallbacks.append("initial_state")
+        source_expected_contract = source_snapshot.get("expected_contract")
+        if isinstance(source_expected_contract, dict):
+            expected_contract = dict(source_expected_contract)
+        else:
+            expected_contract = dict(scenario_doc.get("expected_contract") or {})
+            fallbacks.append("expected_contract")
         sandbox_suffix = uuid.uuid4().hex[:12]
         try:
             if profile_enabled():
@@ -1700,11 +1707,7 @@ def build_app(
                 fresh_state = provision_sandbox(initial_state, sandbox_suffix)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(409, f"sandbox provisioning unavailable: {exc}") from exc
-        expected = int(
-            (scenario_doc.get("expected_contract") or {}).get(
-                "expected_effect_count_for_this_arm", 1
-            )
-        )
+        expected = int(expected_contract.get("expected_effect_count_for_this_arm", 1))
         source_component_required = bool(source_snapshot["component_evidence_required"])
         component_required = (
             env_flag("ASL_COMPONENT_EVIDENCE")
@@ -1730,6 +1733,8 @@ def build_app(
             "component_evidence_required": component_required,
             "fault_compiler": fault_compiler_view,
             "observation": observation,
+            "initial_state": initial_state,
+            "expected_contract": expected_contract,
         }
         if replay_llm is not None:
             replay_snapshot["llm"] = {
@@ -1738,7 +1743,7 @@ def build_app(
                 "base_url": replay_llm.base_url,
                 "prompt_version": PROMPT_VERSION,
                 "tool_schema_sha256": TOOL_SCHEMA_SHA256,
-                "cost_budget_usd": str(replay_cost_budget),
+                "cost_budget_usd": str(replay_llm.cost_budget_usd),
                 "parameters": replay_model_parameters,
             }
         restored = [
@@ -1754,6 +1759,9 @@ def build_app(
             "strategy",
             "strategy_config",
         ]
+        for field in ("initial_state", "expected_contract"):
+            if field not in fallbacks:
+                restored.append(field)
         overridden: list[str] = []
         if isinstance(source_compiler, dict):
             restored.append("fault_compiler")
@@ -1776,6 +1784,7 @@ def build_app(
             source_scenario_id=str(run["scenario_id"]),
             source_seed=source_seed,
             source_snapshot=source_snapshot,
+            source_sealed=source_sealed,
             replay_mode=body.replay_mode,
             seed=effective_seed,
             resolved={
@@ -1794,12 +1803,16 @@ def build_app(
                 "attempt_plan": attempt_plan,
                 "fault_plan": fault_plan,
                 "observation": observation,
+                "initial_state": initial_state,
+                "expected_contract": expected_contract,
                 "component_evidence_required": component_required,
                 "fault_compiler": fault_compiler_view,
                 "llm": replay_snapshot.get("llm"),
             },
             restored=restored,
             overridden=overridden,
+            fallbacks=fallbacks,
+            snapshot=replay_snapshot,
         )
         replay_snapshot["replay_manifest"] = replay_manifest
         replay = repo.create_run(
@@ -1854,6 +1867,7 @@ def build_app(
                 "database": created_database,
                 "provider_instance": bool(os.environ.get("PROVIDER_RUN_DATABASE_ADMIN_URL")),
             }
+            replay_snapshot = seal_replay_snapshot(replay_snapshot)
             repo.update_run_config_snapshot(replay["run_id"], replay_snapshot)
             sandbox_url = os.environ.get("SANDBOX_DATABASE_URL")
             if sandbox_url:
@@ -1895,6 +1909,9 @@ def build_app(
         replay_worker = runner or (
             execute_llm_refund if replay_adapter == "llm" else execute_scripted_refund
         )
+        # An explicit LLM config already carries the restored cost budget; do
+        # not round-trip it through a float override.
+        replay_worker_cost_budget = None if replay_llm is not None else replay_cost_budget
         background_tasks.add_task(
             _run_job_in_worker_thread,
             replay_worker,
@@ -1920,7 +1937,8 @@ def build_app(
             strategy_config=replay_strategy_config,
             provider_profile=replay_provider_profile,
             max_duration_seconds=max_duration_seconds,
-            cost_budget_usd=replay_cost_budget,
+            cost_budget_usd=replay_worker_cost_budget,
+            llm_config=replay_llm,
         )
         return JSONResponse(
             {**replay, "seed": effective_seed, "config_snapshot": replay_snapshot},

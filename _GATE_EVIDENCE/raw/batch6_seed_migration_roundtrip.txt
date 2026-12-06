@@ -1,0 +1,7 @@
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 0008_seed_jcs_bound -> 0007_producer_evidence, Bound run and scenario seeds to the RFC 8785 JCS safe integer maximum.
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 0007_producer_evidence -> 0008_seed_jcs_bound, Bound run and scenario seeds to the RFC 8785 JCS safe integer maximum.
+[('control.runs', 'ck_runs_seed_jcs'), ('control.scenarios', 'ck_scenarios_seed_jcs')]
