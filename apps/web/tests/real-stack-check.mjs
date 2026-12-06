@@ -161,6 +161,87 @@ try {
   const headlineBadge = await page.locator("h1 .badge").innerText();
   assert.equal(headlineBadge.trim(), "PASS");
 
+  // Q17: replay through the UI. The compose stack runs with
+  // ASL_COMPONENT_EVIDENCE=true, so run creation registers the payment
+  // evidence channel with the internal token and fails closed (503) if it
+  // cannot. The source run must therefore carry component_evidence_required,
+  // and the replay must restore it, re-register the channel and pass again.
+  const sourceRunId = page.url().split("/").pop();
+  const fetchRunJson = (runId) =>
+    page.evaluate(async (id) => {
+      const response = await fetch(`/api/control/runs/${id}`);
+      if (!response.ok) {
+        throw new Error(`run fetch failed: ${response.status}`);
+      }
+      return response.json();
+    }, runId);
+
+  const sourceRunJson = await fetchRunJson(sourceRunId);
+  assert.equal(
+    sourceRunJson.config_snapshot?.component_evidence_required,
+    true,
+    "compose run must require component evidence",
+  );
+
+  await page.waitForSelector("button:has-text('Replay'):not([disabled])", {
+    timeout: 20000,
+  });
+  await page.click("button:has-text('Replay')");
+  await page.waitForURL(
+    (url) =>
+      /^\/runs\/[0-9a-f-]{36}$/.test(url.pathname) &&
+      url.pathname.split("/").pop() !== sourceRunId,
+    { timeout: 30000 },
+  );
+  const replayRunId = new URL(page.url()).pathname.split("/").pop();
+  await page.waitForFunction(
+    () => document.querySelector("h1 .badge")?.textContent?.trim() === "PASS",
+    undefined,
+    { timeout: 60000 },
+  );
+  const replayRunJson = await fetchRunJson(replayRunId);
+  assert.equal(replayRunJson.state, "COMPLETED");
+  assert.equal(replayRunJson.result, "PASS");
+  assert.equal(replayRunJson.config_snapshot?.replay_of_run_id, sourceRunId);
+  assert.equal(
+    replayRunJson.config_snapshot?.component_evidence_required,
+    true,
+    "replay must re-register the component evidence channel",
+  );
+
+  // The page loads its events and report once; a replay run can reach a
+  // terminal state a moment before its provider evidence is delivered, so read
+  // the event stream and report through the BFF and poll until they are ready.
+  const fetchRunEvents = (runId) =>
+    page.evaluate(async (id) => {
+      const response = await fetch(`/api/control/runs/${id}/events`);
+      if (!response.ok) {
+        throw new Error(`events fetch failed: ${response.status}`);
+      }
+      return response.json();
+    }, runId);
+  const waitForEvent = async (runId, eventType, timeoutMs = 30000) => {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const events = await fetchRunEvents(runId);
+      if (events.some((event) => event.event_type === eventType)) return;
+      if (Date.now() >= deadline) {
+        throw new Error(`event ${eventType} not observed for ${runId}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  };
+  await waitForEvent(replayRunId, "provider.effect.committed");
+  const replayReport = await page.evaluate(async (id) => {
+    const response = await fetch(`/api/control/runs/${id}/report`);
+    if (!response.ok) {
+      throw new Error(`report fetch failed: ${response.status}`);
+    }
+    return response.json();
+  }, replayRunId);
+  assert.equal(replayReport.oracle_verdict?.outcome, "COMMITTED");
+  assert.equal(replayReport.oracle_verdict?.final_effect_count, 1);
+
   // Negative auth path: a wrong bootstrap token must stay on /login with a
   // visible error, and an unauthenticated run URL must redirect to /login.
   const badContext = await browser.newContext();
@@ -192,10 +273,12 @@ try {
   console.log(
     JSON.stringify(
       {
-        run_url: page.url(),
+        run_url: `${base}/runs/${sourceRunId}`,
+        replay_run_url: page.url(),
         screenshot: screenshotPath,
         real_stack: true,
         headline_result: headlineBadge.trim(),
+        component_evidence_required: true,
       },
       null,
       2,
