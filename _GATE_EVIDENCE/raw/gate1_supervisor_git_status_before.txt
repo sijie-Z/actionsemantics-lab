@@ -1,0 +1,5 @@
+Snapshot observed at clone/checkout time (2026-12-06T16:43:19Z, before uv sync and tests)
+clone: D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate1_review/repo
+HEAD: 71bc714676a5bbf39ec621e0df38b1d0a0d83e4c
+git status --porcelain:
+[empty - no output]

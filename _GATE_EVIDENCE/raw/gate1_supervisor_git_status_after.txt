@@ -1,0 +1,12 @@
+Snapshot taken at 2026-12-06T16:51:44Z
+clone: D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate1_review/repo
+HEAD: 71bc714676a5bbf39ec621e0df38b1d0a0d83e4c
+git status --porcelain:
+[end of porcelain; empty means clean]
+git status --ignored --porcelain (informational):
+!! .mypy_cache/
+!! .pytest_cache/
+!! .ruff_cache/
+!! .scratch/
+!! .venv/
+!! scripts/__pycache__/

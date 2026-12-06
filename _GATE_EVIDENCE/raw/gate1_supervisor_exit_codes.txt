@@ -1,0 +1,9 @@
+1	uv run pytest tests/integration/test_gate1.py -v	EXIT_CODE=0
+2	uv run pytest tests/integration/test_gate6_security.py -v	EXIT_CODE=0
+3	uv run pytest tests/integration/test_compose_isolation.py -v	EXIT_CODE=0
+4	uv run pytest tests/integration/test_oracle_coverage.py -v	EXIT_CODE=0
+5	uv run ruff check .	EXIT_CODE=0
+6	uv run ruff format --check .	EXIT_CODE=0
+7	uv run mypy services tests	EXIT_CODE=0
+8	python -I scripts/validate_specs.py	EXIT_CODE=0
+9	python -I scripts/validate_specs.py --check-manifest	EXIT_CODE=0

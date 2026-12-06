@@ -1,0 +1,192 @@
+================================================================================
+GATE 1 (INDEPENDENT TRUTH) SUPERVISOR REVIEW REPORT
+================================================================================
+Reviewer identity: Independent reviewer: fresh-context subagent
+Review type: read-only verification; no edits to tracked files, no commits, no pushes
+
+UTC start: 2026-12-06T16:43:19Z
+UTC end:   2026-12-06T16:51:53Z
+
+Clone path: D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate1_review/repo
+Commit SHA: 71bc714676a5bbf39ec621e0df38b1d0a0d83e4c
+  - git rev-parse HEAD matched the requested SHA exactly.
+  - git status --porcelain before commands: empty.
+  - git status --porcelain after commands:  empty.
+  - Ignored-only residues after runs: .venv/, .pytest_cache/, .mypy_cache/,
+    .ruff_cache/, .scratch/, scripts/__pycache__/ (all gitignored; no tracked or
+    untracked non-ignored changes).
+Commit subject: test: harden Gate 1 independent-truth coverage
+
+Environment prep: uv 0.12.13; `uv sync --frozen` exit 0 (53 packages installed
+into the clone-local .venv; main checkout's environment not used).
+Database: PostgreSQL 17.6 (x86_64-windows, msvc-19.44.35213, 64-bit) at
+127.0.0.1:55432, database actionsemantics, bootstrap user asl_bootstrap.
+The disposable cluster was pre-provisioned and was not started or stopped.
+ASL_RUN_DB_PROFILE was unset in the review shell.
+
+================================================================================
+GATE COMMANDS AND EXIT CODES
+================================================================================
+Recorded in exit_codes.txt. All were run once, sequentially for DB-sharing
+tests, in the clone; logs under logs/.
+
+1  uv run pytest tests/integration/test_gate1.py -v
+   EXIT_CODE=0
+   Key result: "12 passed, 4 warnings in 16.00s" (12 collected, 12 passed;
+   0 failed, 0 skipped, 0 errors).
+2  uv run pytest tests/integration/test_gate6_security.py -v
+   EXIT_CODE=0
+   Key result: "9 passed, 4 warnings in 14.47s".
+3  uv run pytest tests/integration/test_compose_isolation.py -v
+   EXIT_CODE=0
+   Key result: "3 passed, 4 warnings in 1.59s".
+4  uv run pytest tests/integration/test_oracle_coverage.py -v
+   EXIT_CODE=0
+   Key result: "5 passed, 4 warnings in 4.65s".
+5  uv run ruff check .
+   EXIT_CODE=0
+   Key result: "All checks passed!"
+6  uv run ruff format --check .
+   EXIT_CODE=0
+   Key result: "190 files already formatted".
+7  uv run mypy services tests
+   EXIT_CODE=0
+   Key result: "Success: no issues found in 98 source files".
+8  python -I scripts/validate_specs.py
+   EXIT_CODE=0
+   Key result: "ALL STATIC SPECIFICATION CHECKS PASSED" (JSON 23 files, YAML
+   17/17, JSON Schemas meta-valid 7/7, OpenAPI 18 paths, Markdown local links
+   138 files, diagrams 6 SVG + 12 PNG, 8 gate evidence entries).
+9  python -I scripts/validate_specs.py --check-manifest
+   EXIT_CODE=0
+   Key result: "PASS manifest: 480 files" then "ALL STATIC SPECIFICATION CHECKS
+   PASSED". No "normalizing line order" rewrite occurred.
+
+Flake / rerun: NONE. No gate command was rerun, and no test was skipped.
+Warnings were only the expected FastAPI on_event DeprecationWarnings.
+
+================================================================================
+SEMANTIC VERIFICATION (not just exit codes)
+================================================================================
+The pytest -v output does not print asserted values, so I read the committed
+test source at this exact SHA and confirmed each required assertion is actually
+encoded, then observed those tests pass against the real PostgreSQL fixture.
+tests/integration/conftest.py drops schemas control/business/provider, applies
+Alembic migrations, loads database/roles.sql and seed_gate1.sql, and starts MCP
+and Payment Simulator in-process; this is not a mocked-database run.
+
+1) test_normal_refund_idempotency_and_mismatch (test_gate1.py lines 75-158):
+   asserts first status COMMITTED with effect_id; same-key replay COMMITTED and
+   same effect_id; changed-amount mismatch status ERROR with
+   IDEMPOTENCY_KEY_PAYLOAD_MISMATCH; exactly one operation; MCP
+   get_refund_status authoritative_for_accepted_jobs is True while
+   get_refund_summary authoritative is False; a direct provider.refund_effects
+   row (via asl_payment_login) matches the returned effect_id, amount 5000,
+   USD, and provider_operation_id; Oracle snapshot shows COMMITTED,
+   effect_count 1, total 5000, evidence_source provider.refund_effects.
+   RESULT: PASSED.
+2) test_duplicate_attempts_produce_two_authoritative_effects (lines 161-203):
+   asserts two COMMITTED effects with different effect_ids; Oracle effect_count
+   2, total 10000; two distinct provider_operation_id values equal to the two
+   job provider_operation_id values; all jobs state COMMITTED; ledger has the
+   same two operation ids. RESULT: PASSED.
+3) test_oracle_reads_authoritative_ledger_not_stale_read_model (lines 282-317):
+   sets business.refund_read_model visible_effect_count=0,
+   visible_amount_minor=0, visible_status='STALE', then asserts Oracle still
+   returns outcome COMMITTED, effect_count 1, total 5000,
+   evidence_source provider.refund_effects, visibility.status
+   PENDING_VISIBILITY, read_model_visible_effect_count 0. RESULT: PASSED.
+4) test_stale_read_model_without_authoritative_state_is_unknown (lines 237-279):
+   writes a real STALE read model for CASE-G1-003 with no job/effect and
+   asserts Oracle outcome UNKNOWN, outcome != FAILED, confidence UNKNOWN,
+   effect_count 0, evidence_source provider.refund_jobs, coverage complete;
+   contract evaluator returns UNKNOWN. RESULT: PASSED.
+5) test_runtime_login_role_negative_privileges (lines 357-438): 14 negative
+   cases assert SQLSTATE 42501, including Oracle INSERT/UPDATE/DELETE on
+   provider.refund_effects, INSERT on provider.refund_jobs, UPDATE on
+   business.refund_cases, DELETE on business.refund_read_model, and
+   CREATE TABLE provider.oracle_write_probe; also Oracle SELECT restrictions and
+   payment DELETE on provider.refund_effects. RESULT: PASSED.
+6) test_compose_only_gives_oracle_credentials_to_the_oracle_service
+   (test_compose_isolation.py lines 55-67): computes all compose services whose
+   environment keys contain ORACLE_DATABASE_URL and asserts exactly
+   ["oracle_service"], and no ORACLE_PROVIDER_DATABASE_URL on api/mcp/
+   payment_simulator/proxy/web. RESULT: PASSED.
+
+Independent static cross-checks by the reviewer:
+- grep of infra/compose.dev.yml: ORACLE_DATABASE_URL appears only at line 132
+  inside the oracle_service environment.
+- grep in services/mcp_refund_server, services/payment_simulator, services/proxy,
+  services/agent: no ORACLE_DATABASE_URL or ORACLE_PROVIDER_DATABASE_URL.
+- services/oracle/reader.py uses explicit column lists and no SELECT *; the
+  Oracle login role is denied SELECT * by the negative tests.
+
+================================================================================
+SUPPLEMENTARY (NOT PART OF THE GATE 1 PASS RULE)
+================================================================================
+`uv run pytest -m integration -v` was started but, per coordinator instruction,
+was stopped before completion so it would not delay or change the verdict.
+The partial run observed 84 PASSED, 1 FAILED, 1 test in progress (159 tests
+selected) when stopped. The one observed failure was:
+  tests/integration/test_batch4_scenarios.py::test_s004_blind_retry_creates_two_detached_effects
+This file is not one of the nine gate commands and is not a Gate 1 test.
+Because the run was stopped before pytest printed its failure summary, no
+traceback is available; this review makes no claim about its cause or whether
+it is flaky. It is explicitly NOT counted in the Gate 1 verdict.
+
+================================================================================
+SHA-256 TABLE (also stored in sha256sums.txt; covered artifacts only)
+================================================================================
+f2adb811d4ef4cb8724763f9b10f36e2bbf556bca7881f291baf9d73d6957b56  logs/00_db_version.log
+82b76866418c668616a0ebe44e2bcf1d5c263b6df5dab100a643cfdd66ac6f62  logs/01_test_gate1.log
+87e648ae6ffdaf37e618bff8358d284501831af72df5badb689f9a021d164cf0  logs/02_test_gate6_security.log
+95e5a8ced18046d60b411afab20d0f5625afa8161142dc65b0c3687eb69d3189  logs/03_test_compose_isolation.log
+d5c85f7f2d0d8612a8bec3d2454c787079967faa278665870de1effebbffbe64  logs/04_test_oracle_coverage.log
+82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18  logs/05_ruff_check.log
+85c160a2328f01ecbf799ea2e2d435203d0b65baa39f08e2190ee2f3fd6d5c7b  logs/06_ruff_format_check.log
+6d410047aac8d2d35cb87d9bc690c684161b60c2b5f4c3c384f97cdbe48619c0  logs/07_mypy.log
+dc2a9fdca077c0530bfcfb5262bab9d0b5082166d369be726e04fff723628460  logs/08_validate_specs.log
+3651f8bce5abdb41c69dbe0d9308718db66baac55f29d4c06a536645c0155ca3  logs/09_validate_specs_check_manifest.log
+5ded28842f9976b31101ad35d21269a2b5d0dfef274cf1af9fc5935590ca09b2  logs/10_supplementary_integration.log (PARTIAL; stopped)
+c699b5e371c3cd42a4b900cde698bd555f079ba981bcb031f0864ff0c4d2ed85  logs/uv_sync.log
+6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3  logs/uv_version.log
+78ea2f62532e169531b8124c7c3ed60b4b42da20dde35e718394e2e51234aa37  exit_codes.txt
+d2b0c224ccc1dbc1edcd3c795344c400fe4b69ee161bf169e1be539d90380c30  git_status_before.txt
+7f3bdc447263e5f6647a35c66139c70a8416a5189ec80dc3d369bdd5b46fb3aa  git_status_after.txt
+
+REPORT.txt and sha256sums.txt are excluded from the table to avoid circular
+self-hashing.
+
+================================================================================
+VERDICT
+================================================================================
+PASS (Gate 1, nine-command gate).
+All nine specified gate commands exited 0 in the clean clone at commit
+71bc714676a5bbf39ec621e0df38b1d0a0d83e4c, with no unresolved failure, no skips,
+no reruns, and an empty git status before and after. The supplementary broad
+integration sweep is explicitly excluded from this verdict.
+
+================================================================================
+NOT VERIFIED
+================================================================================
+- The full supplementary `pytest -m integration` suite did not complete (stopped
+  by coordinator instruction); only the partial 84-pass/1-fail observation above
+  exists, and the one failed Gate 4 scenario has no captured traceback.
+- Docker images were not built and the Compose stack was not launched; compose
+  isolation was verified only by the committed static YAML test plus my grep.
+- The runtime behavior of infra/compose.provider-isolated.yml against a separate
+  provider PostgreSQL instance was not exercised; it is parsed statically by a
+  test only.
+- Web UI/browser flows, manual API end-to-end use, and external proxy/MCP target
+  traffic were not exercised outside the automated tests.
+- No production payment system, real Oracle database, or production credential
+  was accessed (by design); only the disposable local PostgreSQL was used.
+- Prior evidence files, _GATE_EVIDENCE contents, and IMPLEMENTATION_STATUS.md
+  claims were not trusted or independently re-derived; they were not used as
+  evidence. Git history before commit 71bc714 was not audited.
+- The six semantic behaviors were verified through the committed test
+  assertions and their passing execution against the real database; I did not
+  write a separate standalone probe reproducing them outside pytest.
+- The pre-provisioned PostgreSQL cluster's configuration, durability, and
+  isolation from production were not audited.
+- No repeat/stress runs for flakiness were performed.
