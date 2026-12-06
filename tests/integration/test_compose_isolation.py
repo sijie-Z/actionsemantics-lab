@@ -41,3 +41,26 @@ def test_oracle_network_is_separate_from_target_services() -> None:
         assert "asl-oracle" not in set(services[target]["networks"])
     assert "asl-oracle" in set(services["api"]["networks"])
     assert "asl-oracle" in set(services["postgres"]["networks"])
+
+
+def _environment_keys(service: dict[str, object]) -> set[str]:
+    environment = service.get("environment") or {}
+    if isinstance(environment, dict):
+        return set(environment)
+    if isinstance(environment, list):
+        return {str(item).split("=", 1)[0] for item in environment}
+    return set()
+
+
+def test_compose_only_gives_oracle_credentials_to_the_oracle_service() -> None:
+    compose = yaml.safe_load((ROOT / "infra/compose.dev.yml").read_text(encoding="utf-8"))
+    services = compose["services"]
+    holders = sorted(
+        name
+        for name, service in services.items()
+        if "ORACLE_DATABASE_URL" in _environment_keys(service)
+    )
+    assert holders == ["oracle_service"]
+    for target in ("api", "mcp", "payment_simulator", "proxy", "web"):
+        if target in services:
+            assert "ORACLE_PROVIDER_DATABASE_URL" not in _environment_keys(services[target])
