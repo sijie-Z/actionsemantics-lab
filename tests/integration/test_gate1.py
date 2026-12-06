@@ -409,7 +409,44 @@ def test_runtime_login_role_negative_privileges() -> None:
         (
             "asl_oracle_login",
             "local-oracle-only-change-me",
+            "UPDATE provider.refund_jobs SET state = 'COMMITTED'",
+        ),
+        (
+            "asl_oracle_login",
+            "local-oracle-only-change-me",
+            "DELETE FROM provider.refund_jobs",
+        ),
+        (
+            "asl_oracle_login",
+            "local-oracle-only-change-me",
+            (
+                "INSERT INTO business.refund_cases "
+                "(refund_case_id, order_id, requested_amount_minor, currency, state) "
+                "VALUES ('oracle-write-probe', 'ORDER-G1-001', 1, 'USD', 'OPEN')"
+            ),
+        ),
+        (
+            "asl_oracle_login",
+            "local-oracle-only-change-me",
+            "DELETE FROM business.refund_cases",
+        ),
+        (
+            "asl_oracle_login",
+            "local-oracle-only-change-me",
             "UPDATE business.refund_cases SET state = 'x'",
+        ),
+        (
+            "asl_oracle_login",
+            "local-oracle-only-change-me",
+            (
+                "INSERT INTO business.refund_read_model "
+                "(refund_case_id, visible_status) VALUES ('oracle-write-probe', 'STALE')"
+            ),
+        ),
+        (
+            "asl_oracle_login",
+            "local-oracle-only-change-me",
+            "UPDATE business.refund_read_model SET visible_status = 'STALE'",
         ),
         (
             "asl_oracle_login",
@@ -466,6 +503,31 @@ def test_agent_and_proxy_do_not_reference_oracle_credentials() -> None:
             source = path.read_text(encoding="utf-8")
             assert "ORACLE_DATABASE_URL" not in source, path
             assert "ORACLE_PROVIDER_DATABASE_URL" not in source, path
+
+
+def test_agent_and_proxy_import_without_oracle_environment() -> None:
+    """Process-start boundary: agent/proxy modules do not need Oracle credentials.
+
+    This proves the code starts in a process whose environment has neither Oracle
+    URL. The deployed Compose environment is checked statically in
+    ``test_compose_isolation.py``; real container-level isolation is Gate 6.
+    """
+    sanitized = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"ORACLE_DATABASE_URL", "ORACLE_PROVIDER_DATABASE_URL"}
+    }
+    assert "ORACLE_DATABASE_URL" not in sanitized
+    assert "ORACLE_PROVIDER_DATABASE_URL" not in sanitized
+    for module in ["services.agent.llm", "services.proxy"]:
+        subprocess.run(
+            [sys.executable, "-c", f"import {module}"],
+            cwd=ROOT,
+            env=sanitized,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
 
 
 def test_mcp_and_payment_import_without_oracle_environment() -> None:

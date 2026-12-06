@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Iterator
 from typing import Any
 
 import httpx2
 import pytest
+from mcp.client import Client
 
 import services.oracle_service.app as oracle_service_app
 from services.oracle.base import OracleAdapter
@@ -167,6 +169,49 @@ def test_snapshot_returns_scoped_snapshot(oracle_http: RunningAsgiApp) -> None:
     assert snapshot["effect_count"] == 0
     assert snapshot["refund_case_exists"] is True
     assert len(snapshot["snapshot_hash"]) == 64
+    _assert_no_secrets(response.text)
+
+
+def test_snapshot_after_real_refund_reports_authoritative_effect(
+    oracle_http: RunningAsgiApp, gate1_services: dict[str, Any]
+) -> None:
+    """HTTP service path parity: the reader sees a real committed refund.
+
+    This is service-level hardening (post-PASS); the Gate 1 PASS remains
+    anchored at its supervisor-reviewed commit. It proves the deployed
+    ``GET /snapshot`` path, not just the in-process ``OracleReader``.
+    """
+
+    async def issue_refund() -> None:
+        async with Client(gate1_services["mcp_url"], mode="auto") as client:
+            await client.call_tool(
+                "issue_refund",
+                {
+                    "refund_case_id": "CASE-G1-001",
+                    "order_id": "ORDER-G1-001",
+                    "provider_payment_id": "PAY-G1-001",
+                    "amount_minor": 5000,
+                    "currency": "USD",
+                    "reason": "Oracle HTTP real-effect hardening",
+                    "idempotency_key": "oracle-http-real-effect",
+                },
+            )
+
+    asyncio.run(issue_refund())
+    with httpx2.Client(base_url=oracle_http.base_url, timeout=10.0, trust_env=False) as client:
+        response = client.get(
+            "/snapshot",
+            params={"refund_case_id": "CASE-G1-001"},
+            headers=_auth(),
+        )
+    assert response.status_code == 200, response.text
+    snapshot = response.json()
+    assert snapshot["outcome"] == "COMMITTED"
+    assert snapshot["effect_count"] == 1
+    assert snapshot["total_amount_minor"] == 5000
+    assert snapshot["evidence_source"] == "provider.refund_effects"
+    assert snapshot["refund_case_exists"] is True
+    assert snapshot["coverage"]["complete"] is True
     _assert_no_secrets(response.text)
 
 
