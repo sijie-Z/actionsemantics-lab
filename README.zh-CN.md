@@ -16,10 +16,10 @@ ActionSemantics Lab 是一个 local-first 的开发者测试工作台，用来�
 它**不是** Agent 框架、通用 MCP Inspector、支付网关，也不承诺 exactly-once。它是一个
 使用合成退款环境的预生产测试工作台。
 
-**状态：** `v0.1.0` 已发布（2026-12-04）。  
-**开发包版本：** 1.0.8（2026-12-03）。`develop` 已包含 post-RC 工作
-（worker 崩溃恢复、real-stack Playwright CI、Reliability Matrix）。
-`v0.1.0` 已打 tag；发布后审计工作和剩余架构缺口记录在 issue #33。
+**状态：** `v0.2.0` 已发布（2026-12-06）。  
+**开发包版本：** 1.0.8（2026-12-03）。`main` 已包含 post-v0.1.0 的
+批次 1–6（run 隔离、producer evidence、replay integrity、seed 上界）。
+`v0.2.0` 已打 tag；剩余架构缺口记录在 issue #33。
 
 ![Real-stack run](_GATE_EVIDENCE/raw/ui-real-stack-postrc.png)
 
@@ -172,6 +172,7 @@ secret scanning、push protection、Dependabot 均已启用。
 - [实现状态](docs/IMPLEMENTATION_STATUS.md)
 - [发布清单](docs/09_delivery/RELEASE_CHECKLIST.md)
 - [供应链](docs/09_delivery/SUPPLY_CHAIN.md)
+- [v0.2.0 release notes](docs/09_delivery/RELEASE_NOTES_v0.2.0.md)
 - [v0.1.0 release notes](docs/09_delivery/RELEASE_NOTES_v0.1.0.md)
 - [Post-RC iteration 证据](_GATE_EVIDENCE/post_rc_iteration.md)
 - [Changelog](CHANGELOG.md)
@@ -187,7 +188,7 @@ Apache License 2.0。见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
 - 主机本地开发仍可能使用直连 DB Oracle adapter；Docker Compose 已由独立 `oracle_service` 隔离 Oracle 凭证。
 - CSP 目前使用 inline Next bootstrap；nonce/hash CSP 延后。
 - LIMBO 没有公开 harness；IdempotencyBench 真实模型 pilot 尚未运行。
-- `v0.1.0` 已打 tag；发布后审计项记录在 issue #33。
+- `v0.2.0` 已打 tag；剩余架构缺口记录在 issue #33。
 
 ---
 

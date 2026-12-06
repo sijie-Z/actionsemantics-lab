@@ -457,7 +457,7 @@ def build_app(
 
     app = FastAPI(
         title="ActionSemantics Lab API",
-        version="0.1.0",
+        version="0.2.0",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -557,7 +557,7 @@ def build_app(
 
     @app.get("/health")
     async def health() -> dict[str, str]:
-        return {"status": "ok", "version": "0.1.0"}
+        return {"status": "ok", "version": "0.2.0"}
 
     @app.post("/internal/run-proxy/{run_id}/mcp")
     async def internal_run_proxy(run_id: str, request: Request) -> Response:

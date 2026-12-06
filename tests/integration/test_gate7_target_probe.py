@@ -78,7 +78,7 @@ async def test_probe_persists_discovery_metadata(
         metadata = probed.json()
         assert metadata["id"] == target_id
         assert metadata["server_name"] == "asl-refund-reference"
-        assert metadata["server_version"] == "0.1.0"
+        assert metadata["server_version"] == "0.2.0"
         assert metadata["protocol_version"] == "2026-07-28"
         assert isinstance(metadata["capabilities"], dict)
         assert "tools" in metadata["capabilities"]
