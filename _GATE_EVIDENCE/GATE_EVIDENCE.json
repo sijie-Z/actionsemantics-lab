@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 1.1,
   "generated_at": "2026-12-05T00:00:00Z",
-  "source_note": "Executor-produced point-in-time evidence. No independent supervisor re-run artifact is attached to this pack, so no gate is recorded as PASS. Raw artifacts and sha256 values prove current bytes, not who ran the command.",
+  "source_note": "Executor-produced point-in-time evidence. No independent supervisor re-run artifact is attached to this pack, so no gate is recorded as PASS. Raw artifacts and sha256 values prove current bytes, not who ran the command. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
       "gate": "Gate 0",
@@ -19,7 +19,14 @@
           "sha256": "ed65aac82253cab4b981ec59ba2fb95009980f21ae70220268023075c55465cd"
         }
       ],
-      "notes": "Executor protocol evidence is present, but the required independent supervisor re-run artifact is not attached; the gate is recorded as UNVERIFIED rather than PASS."
+      "notes": "Executor protocol evidence is present, but the required independent supervisor re-run artifact is not attached; the gate is recorded as UNVERIFIED rather than PASS.",
+      "verification_level": "EXECUTOR_ONLY",
+      "verification": {
+        "executor": {
+          "kind": "agent",
+          "reference": "Coding Agent"
+        }
+      }
     },
     {
       "gate": "Gate 1",
@@ -37,7 +44,14 @@
           "sha256": "8ad6e66d591498cb8116f79d18fb52f50f2db1da815d4683ff633b445b488280"
         }
       ],
-      "notes": "Executor pytest artifact at the recorded commit; supervisor re-run is not attached, so the manifest does not claim PASS."
+      "notes": "Executor pytest artifact at the recorded commit; supervisor re-run is not attached, so the manifest does not claim PASS.",
+      "verification_level": "EXECUTOR_ONLY",
+      "verification": {
+        "executor": {
+          "kind": "agent",
+          "reference": "Coding Agent"
+        }
+      }
     },
     {
       "gate": "Gate 2",
@@ -55,7 +69,14 @@
           "sha256": "9db001a263986213bd9bbb8afbdfab4dc1d4a0056b8d62d4e8e1dc23d6581323"
         }
       ],
-      "notes": "Historical executor run showing eight Gate 2 tests; the suite has since grown. Supervisor re-run is not attached."
+      "notes": "Historical executor run showing eight Gate 2 tests; the suite has since grown. Supervisor re-run is not attached.",
+      "verification_level": "EXECUTOR_ONLY",
+      "verification": {
+        "executor": {
+          "kind": "agent",
+          "reference": "Coding Agent"
+        }
+      }
     },
     {
       "gate": "Gate 3",
@@ -73,7 +94,14 @@
           "sha256": "b869f188c74837bacf955ddce44d0c3b5504a45e820ae10525e74dddd9eacf56"
         }
       ],
-      "notes": "Unit contract evidence at the recorded commit; the integration portion is summarized in the evidence Markdown but not in this raw artifact."
+      "notes": "Unit contract evidence at the recorded commit; the integration portion is summarized in the evidence Markdown but not in this raw artifact.",
+      "verification_level": "EXECUTOR_ONLY",
+      "verification": {
+        "executor": {
+          "kind": "agent",
+          "reference": "Coding Agent"
+        }
+      }
     },
     {
       "gate": "Gate 4",
@@ -91,7 +119,14 @@
           "sha256": "ae4536a94e7fce306bc27a0da0441bf707ea3bb1c9e370550ddb3b69bc275a8b"
         }
       ],
-      "notes": "Executor causal-event pytest artifact; supervisor re-run is not attached."
+      "notes": "Executor causal-event pytest artifact; supervisor re-run is not attached.",
+      "verification_level": "EXECUTOR_ONLY",
+      "verification": {
+        "executor": {
+          "kind": "agent",
+          "reference": "Coding Agent"
+        }
+      }
     },
     {
       "gate": "Gate 5",
@@ -109,7 +144,14 @@
           "sha256": "b74e467c08fc1100ee0faa346a45f888d6ff9c7a9cbe3bcf0e2eff803067182b"
         }
       ],
-      "notes": "Historical four-test executor artifact; UI and report evidence are separate Markdown/PNG files. Supervisor re-run is not attached."
+      "notes": "Historical four-test executor artifact; UI and report evidence are separate Markdown/PNG files. Supervisor re-run is not attached.",
+      "verification_level": "EXECUTOR_ONLY",
+      "verification": {
+        "executor": {
+          "kind": "agent",
+          "reference": "Coding Agent"
+        }
+      }
     },
     {
       "gate": "Gate 6",
@@ -127,7 +169,14 @@
           "sha256": "cdbb127301430d6c6411d7dcc88d8c700899ae735a5339b9f0dc0c9a701171f7"
         }
       ],
-      "notes": "Gate 6 is the Security and packaging checklist, not the count of CI jobs. Compose/secret/isolation observations are in gate6_security.md and raw/gate6_compose.txt; supervisor re-run is not attached."
+      "notes": "Gate 6 is the Security and packaging checklist, not the count of CI jobs. Compose/secret/isolation observations are in gate6_security.md and raw/gate6_compose.txt; supervisor re-run is not attached.",
+      "verification_level": "EXECUTOR_ONLY",
+      "verification": {
+        "executor": {
+          "kind": "agent",
+          "reference": "Coding Agent"
+        }
+      }
     },
     {
       "gate": "Gate 7",
@@ -145,7 +194,14 @@
           "sha256": "9a921a4b212ecbd3400ee05988b6d382e7962884a1912f3cadb72e36435eeead"
         }
       ],
-      "notes": "Machine-readable self-check records 6/6 steps passed; competitor quickstarts are partially blocked by local Windows/network constraints documented in gate7_parity.md."
+      "notes": "Machine-readable self-check records 6/6 steps passed; competitor quickstarts are partially blocked by local Windows/network constraints documented in gate7_parity.md.",
+      "verification_level": "EXECUTOR_ONLY",
+      "verification": {
+        "executor": {
+          "kind": "agent",
+          "reference": "Coding Agent"
+        }
+      }
     }
   ],
   "delivery_ci": [

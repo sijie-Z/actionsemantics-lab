@@ -260,152 +260,19 @@ def check_manifest(write_manifest: bool) -> list[str]:
     return []
 
 
-GATE_EVIDENCE_FILES = {
-    "Gate 0": "_GATE_EVIDENCE/gate0_protocol.md",
-    "Gate 1": "_GATE_EVIDENCE/gate1_db_oracle.md",
-    "Gate 2": "_GATE_EVIDENCE/gate2_faults.md",
-    "Gate 3": "_GATE_EVIDENCE/gate3_contract.md",
-    "Gate 4": "_GATE_EVIDENCE/gate4_causal.md",
-    "Gate 5": "_GATE_EVIDENCE/gate5_e2e.md",
-    "Gate 6": "_GATE_EVIDENCE/gate6_security.md",
-    "Gate 7": "_GATE_EVIDENCE/gate7_parity.md",
-}
-
-
-def check_gate_evidence() -> list[str]:
-    """Validate the gate evidence manifest against schemas, bytes and claims.
-
-    A PASS is only accepted when an independent supervisor re-run is recorded,
-    every command exited 0, and every referenced artifact exists with the stated
-    SHA-256. Executor-only evidence stays PARTIAL/UNVERIFIED.
-    """
-    errors: list[str] = []
-    manifest_path = ROOT / "_GATE_EVIDENCE" / "GATE_EVIDENCE.json"
-    schema_path = SCHEMA_DIR / "gate-evidence.schema.json"
-    if not manifest_path.exists():
-        return ["_GATE_EVIDENCE/GATE_EVIDENCE.json is missing"]
-    if not schema_path.exists():
-        return ["docs/04_api/gate-evidence.schema.json is missing"]
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
-        Draft202012Validator(schema, format_checker=FormatChecker()).validate(manifest)
-    except Exception as exc:
-        return [f"Gate evidence manifest is invalid: {exc}"]
-
-    gates = manifest.get("gates", [])
-    expected_gates = [f"Gate {index}" for index in range(8)]
-    actual_gates = [gate.get("gate") for gate in gates]
-    if actual_gates != expected_gates:
-        errors.append(
-            f"Gate evidence must contain exactly Gate 0..Gate 7 in order; found {actual_gates}"
-        )
-
-    gate_map_path = ROOT / "docs" / "05_plan" / "GATE_MAP.md"
-    gate_map_text = gate_map_path.read_text(encoding="utf-8") if gate_map_path.is_file() else ""
-
-    def check_artifact(label: str, artifact: str, digest: str) -> None:
-        artifact_path = (ROOT / artifact).resolve()
-        try:
-            artifact_path.relative_to(ROOT.resolve())
-        except ValueError:
-            errors.append(f"{label}: artifact escapes the package: {artifact}")
-            return
-        if not artifact_path.is_file():
-            errors.append(f"{label}: artifact does not exist: {artifact}")
-            return
-        if sha256(artifact_path) != digest:
-            errors.append(f"{label}: artifact sha256 does not match: {artifact}")
-
-    for gate in gates:
-        label = gate.get("gate", "<unknown>")
-        evidence_md = gate.get("evidence_md", "")
-        expected_evidence = GATE_EVIDENCE_FILES.get(label)
-        if expected_evidence is None or evidence_md != expected_evidence:
-            errors.append(
-                f"{label}: evidence file must be the gate's canonical path "
-                f"{expected_evidence!r}, found {evidence_md!r}"
-            )
-        evidence_path = ROOT / evidence_md
-        if not evidence_path.is_file():
-            errors.append(f"{label}: evidence file does not exist: {evidence_md}")
-            evidence_text = ""
-        else:
-            evidence_text = evidence_path.read_text(encoding="utf-8")
-            if evidence_md not in gate_map_text:
-                errors.append(f"{label}: evidence file is not referenced by GATE_MAP.md")
-        short_commit = str(gate.get("commit", ""))[:7]
-        if short_commit and short_commit not in evidence_text:
-            errors.append(f"{label}: commit {short_commit} is not referenced in {evidence_md}")
-
-        for command in gate.get("commands", []):
-            check_artifact(label, command.get("artifact", ""), command.get("sha256", ""))
-
-        if gate.get("status") == "PASS":
-            if not gate.get("supervisor_verified"):
-                errors.append(f"{label}: PASS requires supervisor_verified=true")
-            supervisor_artifacts = gate.get("supervisor_artifacts") or []
-            if not supervisor_artifacts:
-                errors.append(
-                    f"{label}: PASS requires at least one hashed supervisor re-run artifact"
-                )
-            for artifact in supervisor_artifacts:
-                check_artifact(
-                    f"{label} supervisor",
-                    artifact.get("artifact", ""),
-                    artifact.get("sha256", ""),
-                )
-            if not gate.get("commands"):
-                errors.append(f"{label}: PASS requires at least one command")
-            for command in gate.get("commands", []):
-                if command.get("exit_code") != 0:
-                    errors.append(f"{label}: PASS requires exit_code 0 for every command")
-            lowered = evidence_text.lower()
-            for marker in (
-                "not claimed as verified",
-                "supervisor re-run is required",
-                "not attached",
-            ):
-                if marker in lowered:
-                    errors.append(
-                        f"{label}: PASS conflicts with evidence text marker {marker!r}"
-                    )
-                    break
-
-    for record in manifest.get("delivery_ci", []):
-        pull_request = record.get("pull_request")
-        if record.get("jobs_passed", 0) > record.get("jobs_total", 0):
-            errors.append(f"PR #{pull_request}: jobs_passed exceeds jobs_total")
-        artifact = record.get("artifact", "")
-        artifact_path = (ROOT / artifact).resolve()
-        try:
-            artifact_path.relative_to(ROOT.resolve())
-        except ValueError:
-            errors.append(f"PR #{pull_request}: CI artifact escapes the package: {artifact}")
-            continue
-        if not artifact_path.is_file():
-            errors.append(f"PR #{pull_request}: CI artifact does not exist: {artifact}")
-            continue
-        if sha256(artifact_path) != record.get("sha256"):
-            errors.append(f"PR #{pull_request}: CI artifact sha256 does not match")
-        if artifact_path.suffix.lower() in {".txt", ".md", ".json", ".jsonl", ".csv", ".log"}:
-            if str(record.get("merge_commit", ""))[:7] not in artifact_path.read_text(
-                encoding="utf-8"
-            ):
-                errors.append(
-                    f"PR #{pull_request}: merge commit is not recorded in the CI artifact"
-                )
-
-    if not errors:
-        print(f"PASS gate evidence: {len(gates)} gates, schema and artifact hashes checked")
-    return errors
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--write-manifest", action="store_true", help="regenerate MANIFEST.sha256")
     parser.add_argument("--check-manifest", action="store_true", help="verify MANIFEST.sha256")
+    parser.add_argument(
+        "--check-commits",
+        action="store_true",
+        help="verify recorded commits exist in the local git repository",
+    )
     args = parser.parse_args()
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gate_evidence import check_gate_evidence
 
     errors: list[str] = []
     files = all_files()
@@ -921,7 +788,7 @@ def main() -> int:
         print("Line endings: LF")
 
     # Gate evidence provenance: status, commands, artifacts and hashes.
-    errors.extend(check_gate_evidence())
+    errors.extend(check_gate_evidence(check_commits=args.check_commits))
 
     # Manifest handling last, so it can include all prior QA files.
     if args.write_manifest:
