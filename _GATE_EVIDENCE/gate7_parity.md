@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-07
 **Branch:** `feat/gate7-parity`
-**Self-check commit:** `573ea8be4142599c8b324f74c613fba218a491a4`
+**Self-check commit:** `1416ad102b669501dfb2d5ae56181c333c58d9e3`
 **Early probe (ASL-0007):** `_GATE_EVIDENCE/parity_probe_2026-12-03.md` (recorded before M1)
 **Verdict:** **GO (narrow/conditional).** No standalone novelty for the individual pieces. The integrated profile-scoped stateful write + request-level cancellation + post-commit response loss + detached late commit under read lag + independent durable Oracle + unified protocol/backend causal timeline is not covered at equal fidelity by the four primary projects or the two adjacent benchmarks.
 
@@ -97,13 +97,13 @@ Reports/replay:
 
 ## 4. Formal six-step self-check on ActionSemantics Lab
 
-Command at `573ea8be4142599c8b324f74c613fba218a491a4`:
+Command at `1416ad102b669501dfb2d5ae56181c333c58d9e3`:
 
 ```bash
 uv run python scripts/gate7_self_check.py
 ```
 
-Result: **6/6 PASS** (2026-12-07T12:18:06Z).
+Result: **6/6 PASS** (2026-12-07T13:26:33Z).
 
 | Step | Result | Test |
 |---|---|---|
