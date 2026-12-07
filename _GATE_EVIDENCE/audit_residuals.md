@@ -60,6 +60,57 @@ Screenshots refreshed under `_GATE_EVIDENCE/raw/`: `ui-login.png`,
   the replay report result is `PASS` rather than the stale sandbox identity
   causing a FAIL.
 
+## Independent review
+
+**Verdict: PASS.** Reviewed commit `f94c796c54d09d081336d77b53d7f889076fa0be`
+on branch `fix/audit-residuals`, from a fresh SSH clone that verified `HEAD`
+against `origin/fix/audit-residuals` before checkout. Review window
+2026-12-07T18:29:15Z–18:46:47Z UTC; host started at 74% CPU / 1.18 GB free RAM,
+12% CPU at pytest start. The clone ended clean; the reviewer made no commits or
+pushes.
+
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm install --frozen-lockfile` | 0 | 26 s |
+| `pnpm lint` | 0 | 20 s |
+| `pnpm --filter @asl/web test` | 0 | 23/23 passed (2.24 s) |
+| `pnpm --filter @asl/web build` | 0 | 43 s |
+| `pnpm --filter @asl/web browser-check` | 0 | 14 s; assertions below |
+| `uv run pytest -q` | 0 | **455 passed**, 5 warnings in 715.12 s |
+| `ruff check` / `ruff format --check` | 0 | clean |
+| `mypy services tests packages` | 0 | 114 files |
+| `validate_specs --check-commits` / `--check-manifest` | 0 | 8 gates; manifest 762 files |
+
+The reviewer read the full `origin/develop...HEAD` diff and independently
+confirmed from source and runtime: the lane partition matches
+`services/api/app.py`; every demo event is rendered (14 across 3 lanes); the
+browser check really self-hosts the mock API and Next and executes the claimed
+assertions; the `node` CI job runs it after build; M11 env names, M12
+ESLint/jsx-a11y and H4 replay-invariant scoping hold; no test was skipped and no
+security control changed.
+
+Non-blocking observations, addressed or accepted:
+
+- Two stale present-tense gate-status lines were found and fixed in this
+  addendum: `docs/09_delivery/RELEASE_NOTES_v0.2.0.md` and the top-level
+  `source_note` in `GATE_EVIDENCE.json`.
+- The demo-data assertion "every source maps to a lane" is now tautological;
+  the meaningful unknown→backend contract is covered explicitly by
+  `lanes.test.ts` and the browser check.
+- The wrong-token browser assertion checks that the alert is non-empty; the
+  observed runtime text was `invalid bootstrap token` and is recorded in the
+  browser-check log, but the script does not pin the string.
+- Regenerated `ui-run.png` / `ui-run-unknown.png` bytes differ run-to-run;
+  screenshots are not the pass criterion.
+- `validate_specs` skipped Graphviz checks because `dot` is unavailable on the
+  review host.
+
+Artifacts: `_GATE_EVIDENCE/raw/audit_residuals_supervisor_00_clone.txt` through
+`_GATE_EVIDENCE/raw/audit_residuals_supervisor_16_artifact_sha256.txt` (logs are
+LF-normalized copies) and
+`_GATE_EVIDENCE/raw/audit_residuals_supervisor_artifact_sha256.txt` with the
+hashes of the committed copies.
+
 ## Residuals still open (not claimed fixed)
 
 - Event/timeline UI is still capped at 1000 rows with client-side "raise the

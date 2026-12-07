@@ -1,0 +1,938 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 52c28a1..fd239f7 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -136,7 +136,7 @@ jobs:
+ 
+   node:
+     runs-on: ubuntu-latest
+-    timeout-minutes: 10
++    timeout-minutes: 15
+     steps:
+       - uses: actions/checkout@v4
+       - uses: pnpm/action-setup@v4
+@@ -149,6 +149,10 @@ jobs:
+       - run: pnpm install --frozen-lockfile
+       - run: pnpm lint
+       - run: pnpm --filter @asl/web build
++      - name: Run browser check against the mock control API
++        run: pnpm --filter @asl/web browser-check
++        env:
++          PLAYWRIGHT_CHROMIUM: /usr/bin/google-chrome
+       - run: pnpm --filter @asl/web test
+       - run: pnpm --filter @asl/web test:e2e
+ 
+diff --git a/MANIFEST.sha256 b/MANIFEST.sha256
+index b96a2f9..2e63d04 100644
+--- a/MANIFEST.sha256
++++ b/MANIFEST.sha256
+@@ -8,7 +8,7 @@ f8d9be9af5b484416e80f49adda430d8bb312266063a49e0e85291504c670300  .gitattributes
+ 1f103c6a9dd07cd13a9a6f17ace6b813f47747eb9cb7e00488cb2073caaf91bb  .github/ISSUE_TEMPLATE/config.yml
+ bc784af59dfa9c8df316874acec6d31d60e94267b26b824d8d0b649132b44950  .github/ISSUE_TEMPLATE/gate-task.yml
+ 4a255a0b83112928924b6919c7a2f05c166b3dc889dada77c66f4123b266a2cd  .github/pull_request_template.md
+-4afc6732b02b079a617f3d6185c45f5be923a118ab4d4afaab88297840151596  .github/workflows/ci.yml
++05e66abc33b8e90c68c222ff9a76fa2c97a8086697f607ff1dbc4b3530471cc3  .github/workflows/ci.yml
+ 2a3f2c444221ef59ef133f4f2d534358302b30c85c884768ab6a2c7f2abc2d52  .github/workflows/codeql.yml
+ 011ab677c08c26e881d72adce2c4189ef2430d3e6102bf3626fa6d4490b76cfe  .gitignore
+ 3b57ccb0290ae57726eb96a5316f7c565d1dc6d91dd56fd40f485a9277970840  .prettierignore
+@@ -31,6 +31,7 @@ df446a3ee308588a0a301c4e6f2304834b6e5991747818045696af189bf3bc0c  README.md
+ 0b0ddef4f78e9d37aef1c48746a5ca71551e65bf106ea1766b307259351e7104  _GATE_EVIDENCE/audit_fixes_batch1.md
+ 5833ee1a126fcc3a824abd4a9625106b9ecbb770845931405a2832f4bd5558c9  _GATE_EVIDENCE/audit_fixes_batch2.md
+ 40216fdb2de50764d733a542449f56621dc505aa8a5fcdb3475ee6dcc3ca66da  _GATE_EVIDENCE/audit_fixes_batch3.md
++759f6b3505b8c71e13642c5c3de12a6778dcb4cf1e01b14a6953bcda469ff301  _GATE_EVIDENCE/audit_residuals.md
+ 4b470321da0dd0efb606e4c5ad1a896b1b508796d602438f6477bdb5b51f00f6  _GATE_EVIDENCE/concurrent_attempts.md
+ 1de55d9cd8e2bf7866d8152d0a6d3fb20f931e715195e7dfe04778385faec9d4  _GATE_EVIDENCE/demo_matrix_depth.md
+ cb73890f19a3ccb58d4fa8d3f8695fa4543f0e546cb15eaca21b983e82a62102  _GATE_EVIDENCE/duplicate_attempts.md
+@@ -420,12 +421,15 @@ d07b7755a5433c580dd25bd4078cb2012fbacf6ec5a67c6e210bacbb4dd6ee0d  _GATE_EVIDENCE
+ 0af8da2f820d57816748360e4e891e074106abc2eb4db0c51d811bb73b65ecbf  _GATE_EVIDENCE/raw/raw_http_sse_capture.txt
+ 82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18  _GATE_EVIDENCE/raw/ruff_check.txt
+ b986f72e5fee819de817a2ad854b3a4e9213a918167065625b92daa2002369f0  _GATE_EVIDENCE/raw/ruff_format_check.txt
+-17f8d79f5354b57c797d64b7da9c589e0ad8d94cfcbb45afa3c82edd022c5f29  _GATE_EVIDENCE/raw/ui-dashboard.png
++e29355dd6336665de768e0546eecb39b7418592258bd141408b0a1ff830126a4  _GATE_EVIDENCE/raw/ui-dashboard.png
++5e708c7ef35b681ef0cd92f0e2d76193eb809c6e4ea0c1d7d5e4930fc01d2769  _GATE_EVIDENCE/raw/ui-demo.png
++5f06ce049e1d06eef6ba1009e18989910eda692e102ad2138089b50fd32c6956  _GATE_EVIDENCE/raw/ui-login-error.png
+ 6c6caad8187ede04da5c3eed16854ead3ed4dc4116e2ddadbecf19900f397abc  _GATE_EVIDENCE/raw/ui-login.png
+ 6839ae0cb6eade2787d318b5669d1e1e56ce9e50f89b05b36858489d0d62be59  _GATE_EVIDENCE/raw/ui-real-run.png
+ 542410bb8f5cd7fa6aee626b44930d3fce08cfd82bd75b5cb62fcbc29800ff70  _GATE_EVIDENCE/raw/ui-real-stack-postrc.png
+-61a262448e4c175eff204d2bcb1ab2f5bcccb0fc1b3299a632b74737cfc52a50  _GATE_EVIDENCE/raw/ui-run-unknown.png
+-09908b84b83d0c9f19226b740b681be48c3d62f676124497aadaeda79976225e  _GATE_EVIDENCE/raw/ui-run.png
++7604f2d38141f04bec6a95c83e28104f608e38451a3fa2865c8c764214f672b1  _GATE_EVIDENCE/raw/ui-run-error.png
++e2155f487946fdb4dc4e4c9fb36d09b6152988c5debe0020b02b4fbd04430de9  _GATE_EVIDENCE/raw/ui-run-unknown.png
++849e84e8360287acad4a0146fa97a0aa4764169cb7bd040f4f01f620a3a073fa  _GATE_EVIDENCE/raw/ui-run.png
+ 4f8e64c4afb141d5a429b125996db6779123c5adf701b7ce50e2db6d9e4a8775  _GATE_EVIDENCE/raw/validate_specs.txt
+ 3353591388770764010055e2dc53d4dceb43d96616d3d7a5a40a8fb435083170  _GATE_EVIDENCE/release_polish_2026-12-03.md
+ af5ab13968cedeac799a8a6c29ca4111a37e5b2d3acd39366e0e55bf18696f1a  _GATE_EVIDENCE/release_readiness_v0.1.0.md
+@@ -445,7 +449,7 @@ da15e4d9cfe11a6261484461ec21c85f10de7eb68d227c42ee05e8df1f5bfcd6  alembic.ini
+ 83b548e0e8e3c631297983e29b814a10e62717705f29e7602214ba21ef45a8c1  apps/web/app/api/auth/login/route.ts
+ 9ebf2c686bb93ae04530c9fb3dc97d4c848a3508896b9aad87cfaa485758f34a  apps/web/app/api/auth/logout/route.ts
+ 58f3d2f0b555fe32291d62795a4b8b5cd96a35ccd09884ec695abb4d1608f6c2  apps/web/app/api/control/[...path]/route.ts
+-5c835ee298188222920df61b9f25212397635dc6bf3599533785251fb7922486  apps/web/app/demo/[datasetId]/page.tsx
++83ce3a87af30e7cf3f323b905d89bd9178ae8736161a9aa8d3deb5dd3ff28a2d  apps/web/app/demo/[datasetId]/page.tsx
+ ce37522dccef51c5cfdd136ee838d2b07eba053a23c32538e1d514d67099c302  apps/web/app/demo/data/SOURCE.md
+ 888297c401d0913dfb846b8057a0606567ff8c3704f3b9f842bd04cd701c1571  apps/web/app/demo/data/datasets.ts
+ b810ff74f883681af8be7f4952c95cc4d6896b6634d5e190cb099e3b1b372ae8  apps/web/app/demo/data/events.json
+@@ -463,13 +467,14 @@ a9943d1950e8d53136b852f481243fbe4916d7be73a2bccd295e6c5581dafd3b  apps/web/app/d
+ cb99cdc757616277821a6acbad19184b2f0aed630489febb8ac14306d0adb788  apps/web/app/login/page.tsx
+ 773238f2370419fa462c2ee240ee28c7de8e60fc44741bdc348722680bf5bbc2  apps/web/app/matrix/page.tsx
+ d5c9c56d1b8da5b7156e768ada6b0748a058b0ecadec7010df18bbc82e72a8bb  apps/web/app/page.tsx
+-1a3cd76ff9c09261e28ed69a3845d3e348ad881511e67b370886b30fa0526141  apps/web/app/runs/[id]/page.tsx
++7cbaea7a541bb8d8ae8d8263bd47fa23b68aa7ff0b5b5b6bbf966ba2daf743e1  apps/web/app/runs/[id]/page.tsx
+ 815c67e06e347ead888795b3282b464e0a859b9c7611e476f8e685603a8d53f8  apps/web/app/runs/page.tsx
+ 17fff4204793351c2ac99ca28c6722e1f065c0d736efbbffb9a60772959f74b4  apps/web/components/logout-button.tsx
+ a9414f19b8793aed44bb40b2c486dfc612904a41bd9841158722862a454a7144  apps/web/lib/allowlist.ts
+ 05f7622825571ec908a95aecfd04809e03ac3a36ed72ee94c397bf10d2093276  apps/web/lib/client.ts
+ d029f7b76c0143e07f18fc42b5ab8b92591b4703399ad84f2fadbb6c26d35595  apps/web/lib/config.ts
+ d77e009520642f51109dc2ca260974eb123a3ada74cb3abdb0d81459427a7ba0  apps/web/lib/http.ts
++ce8e664f1a59d2f41a36441b6a62a97deb18351b457ee2de009864c58fac4aea  apps/web/lib/lanes.ts
+ bf2f7e8a8cb6b19831d8c745b2512f50d5b17a2e47e1e441171ddfecd9e7fc3d  apps/web/lib/rate-limit.ts
+ 8553aa3ddb9a1d0c86f2629de4f615a728b06295433fcd4b08ec03197b428e1c  apps/web/lib/session.ts
+ 1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b  apps/web/next-env.d.ts
+@@ -477,10 +482,11 @@ bf2f7e8a8cb6b19831d8c745b2512f50d5b17a2e47e1e441171ddfecd9e7fc3d  apps/web/lib/r
+ 1d3d7f9e79b6c9687feab76c5da72cef168e1f25d7c0cbbdb63c1c2a8b5de9a4  apps/web/package.json
+ fa4906a7636b4aeb00687ee62b3fabfa07c1901581239791ea36dc187cb375aa  apps/web/tests/allowlist.test.ts
+ 80edc0277bb08a8e402fd9fa7ebdf50f19cf62d2a494f60b5c6a05d9806c879f  apps/web/tests/bff-e2e.mjs
+-e4e1d4795f0d42e8ea2c47007b0c3a075fb3bf68ec05e39727cc6f3ba5e6ff8e  apps/web/tests/browser-check.mjs
+-18b7e116ec3974c02f19d88b05dbbb79d3a1faf6c1f2b4a9cd33befc581c9147  apps/web/tests/demo-data.test.ts
++6630af10df64450dfb2eeafa7597059929e8855faafb17d87bfdcfa98e8ce601  apps/web/tests/browser-check.mjs
++cbb65578f068e5bcd784376bf9719db8f7f6b05440d56167708ea9d121ca2114  apps/web/tests/demo-data.test.ts
+ 7a7ea5c825ce0514380a4b7fd936154f27d9bed282f46c5a654b726e3799e90f  apps/web/tests/http.test.ts
+-6c4fac101a1a84b153a86451842e1aec3a89baf1c5e835f42469478f4e1f108f  apps/web/tests/mock-api.mjs
++4ed044125dc020f1e0a58d6766de09333c1c22120fc0b55518807e9e6d5c47a8  apps/web/tests/lanes.test.ts
++2f852e4584650f57bfd682ba9b38ea771eefc6ed6d8e87dd9bfdaf9a4d32e840  apps/web/tests/mock-api.mjs
+ a3da965abc58b46876f73bf6c6c56d2a137f9a9dfb685e9a5b49349275ada394  apps/web/tests/real-stack-check.mjs
+ ff7f7afc78400b205d1ba6444a10cd01fb5cf4e42dc7d864a93fffc7f5181224  apps/web/tests/session.test.ts
+ 2d4a6233b5c57443436266a756971fb38a7f17898cb5a459092399e17244d662  apps/web/tsconfig.json
+@@ -574,7 +580,7 @@ d16636ae1edc1d35337be407c1fbc49ff236fc17925cd97014136bed2708936a  docs/04_api/ex
+ eb926a535e7e84c3a1d680724ce627941f663bcc47e8050b9bf263e0cc6e5c14  docs/04_api/scenario.schema.json
+ 51346ae0409f15c3798765f332affb74ed1b3bee45e58aec0c34fb0e9a98d4e7  docs/05_plan/7_day_poc.md
+ c11eb99570128227efcedd7b7f023b42d753dca6e088bae971c7c60c4fe9552e  docs/05_plan/GATE_MAP.md
+-7e019b893ee9cfb0a341e1a29bd8ebf7501c284c458d827cbe54c15fc92147f1  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++09aff35e19f096e8f98e929977089ba8a3a2baa2229005a5014878902e7366e3  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+ 21a74d4ef0479f9c70f937742cd6b70df6ce59ab5f25142f3bcc109c4a74bf1e  docs/05_plan/acceptance_gates.md
+ 7ab24cf15848e28054d572a4321d2f009d1e92465204780f85e9d023911ea8b5  docs/05_plan/benchmark_plan.md
+ 878af029a40dc035b21eee62059773017fc4ac137fee71f172f012bc383c9224  docs/05_plan/contract_freeze_2026-12-03.md
+@@ -591,7 +597,7 @@ d462224495af64a37da62f67a1fa939a73acf83ff5ba958259f3aa57502344be  docs/08_operat
+ d6e2f86d644311ed70900f1c308e68eb81b60bce757a8b973f3236aec41a6532  docs/09_delivery/CI_EVIDENCE.md
+ ec6cd8e8da130e7878e5f80c58305676b13327b2cd9d579206970699e5e147b3  docs/09_delivery/DEPENDENCY_REVIEW.md
+ c097ac257a88fef3234e0d01773bdee8dc3d01022f3896e539283a9a5ecdcb64  docs/09_delivery/ISSUE_PR_WORKFLOW.md
+-ec1f5a4e79c5bf9b686609d3d609fdc1d761ccf401d9d4baa03cfa3f331dd7ce  docs/09_delivery/RELEASE_CHECKLIST.md
++10edd9e9926476b0ec1afc7c30c99c90f97f51359eff81f31db5391179a50206  docs/09_delivery/RELEASE_CHECKLIST.md
+ 0697a49333d3ad7ef3b26bba17d5e75e1bb88b672b298646b8eb6c2f9fe30f68  docs/09_delivery/RELEASE_NOTES_v0.1.0.md
+ f2ff3cbfcb171cd67e5f9bff9bead39c7fe202533940bb05514990c952749887  docs/09_delivery/RELEASE_NOTES_v0.2.0.md
+ 278e5c069300f491077e1c009de16c6f87e55573d415d0216c26857f94e98af9  docs/09_delivery/SUPPLY_CHAIN.md
+@@ -600,7 +606,7 @@ f2ff3cbfcb171cd67e5f9bff9bead39c7fe202533940bb05514990c952749887  docs/09_delive
+ bd45328b32e3d68d7b107a78c81dee9a6f1714ab25da9e374f9124741db1be58  docs/09_delivery/sbom/python.cdx.json
+ 233d047349865119acf25b81b3f8243953a6a4887425b93aad0e18b450d670fd  docs/09_delivery/sbom/web-licenses.json
+ d5b1c3c251b17c5df62bd0eebd28dbfe52a1c5165cbd0db57ea1d003763b24f3  docs/FINAL_QA_AND_CHANGELOG.md
+-ae71ad557c4031f2f03a08bf203ef78863e30e2906fe82aa153ecf980f0f8306  docs/IMPLEMENTATION_STATUS.md
++37824f9f271d3b1bdefa2c8c3bb3133aeb5526dd0bf8dcb19c635d030a7c6da0  docs/IMPLEMENTATION_STATUS.md
+ 707cb7e73b010d098eaf619bc5dac0db8634f9344d499324e2c47ff060a3010e  docs/PROJECT_GLOSSARY.md
+ 80084ade62683fce7e0e75357dac98abeb0c425f962ad29778127cfa85ba6000  eslint.config.mjs
+ 169a51e86a0a22902ee4f23bb15bd8342997eb05ff10704952e3146b7a092c74  infra/Dockerfile.python
+diff --git a/_GATE_EVIDENCE/audit_residuals.md b/_GATE_EVIDENCE/audit_residuals.md
+new file mode 100644
+index 0000000..85eec24
+--- /dev/null
++++ b/_GATE_EVIDENCE/audit_residuals.md
+@@ -0,0 +1,85 @@
++# Issue #33 audit residuals — M9 / M10 / M11 / M12 / H4 / H5
++
++**Date:** 2026-12-08
++**Branch:** `fix/audit-residuals` (base `develop` `21f3712`)
++**Scope:** the issue #33 residual items selected for this batch after re-checking
++the issue's checklist against the current tree. This is not a new Gate: the gate
++matrix is unchanged and Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
++
++## Item matrix
++
++| Item | State before this batch | Result | Evidence |
++|---|---|---|---|
++| M9 static demo / lane parity | Demo page mapped sources locally; the test mapped `client` to the MCP lane while the page and API map it to Agent; unknown producers were dropped instead of falling into Backend. | **FIXED** | Shared `apps/web/lib/lanes.ts` mirrors `services/api/app.py`'s timeline partition; `apps/web/tests/lanes.test.ts` and `demo-data.test.ts` lock the canonical mapping and unknown→backend; browser check counts 3 lanes and all 14 demo events. |
++| M10 browser check dead in CI | `browser-check.mjs` existed but required an externally started mock API + Next server; the `node` job never ran it. | **FIXED** | The check now self-hosts the mock Control API and `next start` on free loopback ports (external `UI_BASE_URL` still supported), and `.github/workflows/ci.yml` runs it in the `node` job with `PLAYWRIGHT_CHROMIUM=/usr/bin/google-chrome`. |
++| H5 deterministic UNKNOWN fixture | UNKNOWN fixture and token-leak assertions existed but ran only locally. | **VERIFIED + CI-ENFORCED** | Same browser check asserts the UNKNOWN headline, IN_FLIGHT-only Oracle text, three lanes, and no PASS/FAIL/COMMITTED promotion on every PR. |
++| Browser/error e2e depth | No browser-level negative-auth, wrong-token, or upstream-error checks. | **FIXED** | Added anonymous redirect to `/login`, wrong-bootstrap error, and simulated upstream 500 (`dddddddd-…`) rendering an alert with no PASS badge. |
++| M11 Compose env names | Fixed in audit batch 1 (#34). | **VERIFIED CLOSED** | `.env.example` and `infra/compose.dev.yml` both use `ASL_ALLOWED_ORIGINS` / `ASL_ALLOWED_HOSTS`; compose defaults match the example values. |
++| M12 ESLint / jsx-a11y | Fixed in audit batch UI/DNS (#42–#43). | **VERIFIED CLOSED** | Root `lint` script is `prettier --check . && eslint apps/web`; CI `node` job runs `pnpm lint` before build. |
++| H4 replay/contract consistency | Fixed in batch 3 (#41): `field_equals` identity invariants are rewritten to the replay sandbox before evaluation. | **VERIFIED CLOSED** | `services/api/reporting.py::_scope_contract_for_run`; `tests/integration/test_gate5.py` replays a run and asserts the replay report result is `PASS` (lines 290–293). |
++| UI error accessibility (found while verifying) | The "run failed to load" branch rendered plain muted text with no alert role. | **FIXED** | `apps/web/app/runs/[id]/page.tsx` early-return error now uses `class="error" role="alert"`. |
++
++## Commands and results
++
++| Command | Exit | Result |
++|---|---|---|
++| `pnpm lint` | 0 | Prettier clean; ESLint + jsx-a11y clean |
++| `pnpm --filter @asl/web test` | 0 | 23 tests passed (includes new lane-parity tests) |
++| `pnpm --filter @asl/web build` | 0 | Next production build |
++| `pnpm --filter @asl/web browser-check` | 0 | Anonymous redirect, wrong-token error, PASS run, UNKNOWN run, upstream error, demo parity, no token leakage |
++| `uv run pytest -q` | 0 | 455 passed, 5 warnings in 699.83 s |
++| `uv run ruff check .` / `ruff format --check .` | 0 | All checks passed / formatted |
++| `uv run mypy services tests packages` | 0 | Success: no issues found |
++
++Browser-check output (2026-12-08, local Windows, Playwright Chromium):
++
++```json
++{
++  "anonymous_redirect": "http://127.0.0.1:<port>/login",
++  "wrong_bootstrap_error": "invalid bootstrap token",
++  "run_error_displayed": "simulated control API failure",
++  "localStorage_keys": [],
++  "sessionStorage_keys": [],
++  "control_token_in_html": false
++}
++```
++
++Screenshots refreshed under `_GATE_EVIDENCE/raw/`: `ui-login.png`,
++`ui-login-error.png`, `ui-dashboard.png`, `ui-run.png`, `ui-run-unknown.png`,
++`ui-run-error.png`, `ui-demo.png`.
++
++## Verification of the previously fixed items
++
++- **M11:** `.env.example` lines 51–52 define `ASL_ALLOWED_ORIGINS` and
++  `ASL_ALLOWED_HOSTS`; `infra/compose.dev.yml` lines 206–207 consume the same
++  names with matching defaults. No rename or drift found.
++- **M12:** `package.json` root `lint` = `prettier --check . && eslint apps/web`;
++  `pnpm lint` exits 0. `ci.yml` `node` job runs it.
++- **H4:** replay identity invariants are scoped by
++  `_scope_contract_for_run` using `config_snapshot.sandbox`; `test_gate5` asserts
++  the replay report result is `PASS` rather than the stale sandbox identity
++  causing a FAIL.
++
++## Residuals still open (not claimed fixed)
++
++- Event/timeline UI is still capped at 1000 rows with client-side "raise the
++  cap" slicing; no cursor pagination from the UI.
++- Per-route titles, route announcer, skip link, full keyboard/a11y pass, theme
++  contrast and stacked-table layouts remain incomplete.
++- Workspace probe/create requests can still race a project switch.
++- Standalone Compose proxy has no per-run evidence channel and buffers
++  responses; managed HA/failure domain is absent.
++- `control.runs.error_code` is selected and displayed but not yet populated by
++  the worker finalization paths.
++- No paid LLM call in CI; the real-stack smoke does not drive S-005/S-006 SSE
++  close scenarios end to end.
++
++## Limitations
++
++- The browser check runs against the mock Control API, not the Compose stack;
++  the `real-stack` job remains the live-topology gate.
++- The demo lane parity is asserted in TypeScript and end-to-end rendering; the
++  Python timeline partition remains the authoritative implementation and is
++  covered by its own API tests.
++- Screenshots are point-in-time local artifacts; the assertions, not the images,
++  are the pass criteria.
+diff --git a/_GATE_EVIDENCE/raw/ui-dashboard.png b/_GATE_EVIDENCE/raw/ui-dashboard.png
+index ec585dc..a5b4a5f 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-dashboard.png and b/_GATE_EVIDENCE/raw/ui-dashboard.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-demo.png b/_GATE_EVIDENCE/raw/ui-demo.png
+new file mode 100644
+index 0000000..98ace91
+Binary files /dev/null and b/_GATE_EVIDENCE/raw/ui-demo.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-login-error.png b/_GATE_EVIDENCE/raw/ui-login-error.png
+new file mode 100644
+index 0000000..028cbb0
+Binary files /dev/null and b/_GATE_EVIDENCE/raw/ui-login-error.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-run-error.png b/_GATE_EVIDENCE/raw/ui-run-error.png
+new file mode 100644
+index 0000000..b625476
+Binary files /dev/null and b/_GATE_EVIDENCE/raw/ui-run-error.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-run-unknown.png b/_GATE_EVIDENCE/raw/ui-run-unknown.png
+index 049dbb1..ef08389 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-run-unknown.png and b/_GATE_EVIDENCE/raw/ui-run-unknown.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-run.png b/_GATE_EVIDENCE/raw/ui-run.png
+index fe43f51..8002541 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-run.png and b/_GATE_EVIDENCE/raw/ui-run.png differ
+diff --git a/apps/web/app/demo/[datasetId]/page.tsx b/apps/web/app/demo/[datasetId]/page.tsx
+index fcb368d..e70d499 100644
+--- a/apps/web/app/demo/[datasetId]/page.tsx
++++ b/apps/web/app/demo/[datasetId]/page.tsx
+@@ -8,6 +8,7 @@ import {
+   type DemoDataset,
+   type DemoEvent,
+ } from "../data/datasets";
++import { laneForSource, type Lane } from "@/lib/lanes";
+ 
+ export const metadata: Metadata = {
+   title: "Static Replay Demo | ActionSemantics Lab",
+@@ -15,34 +16,24 @@ export const metadata: Metadata = {
+     "Read-only replay of a pre-recorded synthetic run. Not a live experiment; no target was executed.",
+ };
+ 
+-type Lane = "agent" | "mcp" | "backend";
++type LaneName = Lane;
+ 
+-const LANE_BY_SOURCE: Record<string, Lane> = {
+-  agent: "agent",
+-  mcp_server: "mcp",
+-  proxy: "mcp",
+-  client: "agent",
+-  client_sdk: "agent",
+-  test_driver: "agent",
+-  payment_simulator: "backend",
+-  business_backend: "backend",
+-  oracle: "backend",
+-  orchestrator: "backend",
+-};
+-
+-const LANE_ORDER: Lane[] = ["agent", "mcp", "backend"];
++const LANE_ORDER: LaneName[] = ["agent", "mcp", "backend"];
+ 
+-const LANE_LABELS: Record<Lane, string> = {
++const LANE_LABELS: Record<LaneName, string> = {
+   agent: "Agent",
+   mcp: "MCP",
+   backend: "Backend",
+ };
+ 
+-function eventsByLane(dataset: DemoDataset): Record<Lane, DemoEvent[]> {
+-  const lanes: Record<Lane, DemoEvent[]> = { agent: [], mcp: [], backend: [] };
++function eventsByLane(dataset: DemoDataset): Record<LaneName, DemoEvent[]> {
++  const lanes: Record<LaneName, DemoEvent[]> = {
++    agent: [],
++    mcp: [],
++    backend: [],
++  };
+   for (const event of dataset.events) {
+-    const lane = LANE_BY_SOURCE[event.source_component];
+-    if (lane) lanes[lane].push(event);
++    lanes[laneForSource(event.source_component)].push(event);
+   }
+   return lanes;
+ }
+diff --git a/apps/web/app/runs/[id]/page.tsx b/apps/web/app/runs/[id]/page.tsx
+index 70e9084..ef6d448 100644
+--- a/apps/web/app/runs/[id]/page.tsx
++++ b/apps/web/app/runs/[id]/page.tsx
+@@ -219,7 +219,13 @@ export default function RunDetailPage() {
+   if (!run) {
+     return (
+       <div className="panel">
+-        <p className="muted">{error ?? "Loading run…"}</p>
++        {error ? (
++          <p className="error" role="alert">
++            {error}
++          </p>
++        ) : (
++          <p className="muted">Loading run…</p>
++        )}
+         {error ? (
+           <div className="row">
+             <button type="button" onClick={() => void load()}>
+diff --git a/apps/web/lib/lanes.ts b/apps/web/lib/lanes.ts
+new file mode 100644
+index 0000000..799e55a
+--- /dev/null
++++ b/apps/web/lib/lanes.ts
+@@ -0,0 +1,21 @@
++export type Lane = "agent" | "mcp" | "backend";
++
++/**
++ * Source-component → timeline lane mapping.
++ *
++ * This mirrors the Control API's `/runs/{id}/timeline` partition in
++ * `services/api/app.py` exactly: agent/client/client_sdk/test_driver events are
++ * the agent lane, proxy/mcp_server events are the MCP lane, and every other
++ * producer (payment_simulator, business_backend, oracle, orchestrator, ...)
++ * falls into the backend lane. Unknown sources must not be dropped silently —
++ * the live API places them in the backend lane, and the static demo must render
++ * the same partition it would get from a live run.
++ */
++const AGENT_SOURCES = new Set(["agent", "client", "client_sdk", "test_driver"]);
++const MCP_SOURCES = new Set(["proxy", "mcp_server"]);
++
++export function laneForSource(source: string): Lane {
++  if (AGENT_SOURCES.has(source)) return "agent";
++  if (MCP_SOURCES.has(source)) return "mcp";
++  return "backend";
++}
+diff --git a/apps/web/tests/browser-check.mjs b/apps/web/tests/browser-check.mjs
+index b826bc0..47b26b5 100644
+--- a/apps/web/tests/browser-check.mjs
++++ b/apps/web/tests/browser-check.mjs
+@@ -1,13 +1,16 @@
+ import assert from "node:assert/strict";
+-import { execFileSync } from "node:child_process";
++import { execFileSync, spawn } from "node:child_process";
+ import fs from "node:fs";
++import net from "node:net";
+ import path from "node:path";
+ 
+ import { chromium } from "playwright-core";
+ 
+-const base = process.env.UI_BASE_URL ?? "http://127.0.0.1:3103";
++const appDir = path.resolve(import.meta.dirname, "..");
++const controlToken = "test-control-token";
+ const bootstrap = process.env.UI_BOOTSTRAP_TOKEN ?? "test-bootstrap-token";
+-const outputDir = path.resolve(process.cwd(), "../../_GATE_EVIDENCE/raw");
++const sessionSecret = "z".repeat(32);
++const outputDir = path.resolve(appDir, "../../_GATE_EVIDENCE/raw");
+ 
+ function which(command) {
+   try {
+@@ -63,100 +66,264 @@ function chromiumPath() {
+   throw new Error("No Chromium found; set PLAYWRIGHT_CHROMIUM");
+ }
+ 
+-const browser = await chromium.launch({
+-  executablePath: chromiumPath(),
+-  headless: true,
+-});
+-const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+-try {
+-  await page.goto(`${base}/login`, { waitUntil: "networkidle" });
+-  await page.screenshot({
+-    path: path.join(outputDir, "ui-login.png"),
+-    fullPage: true,
++function freePort() {
++  return new Promise((resolve, reject) => {
++    const server = net.createServer();
++    server.unref();
++    server.on("error", reject);
++    server.listen(0, "127.0.0.1", () => {
++      const address = server.address();
++      const { port } = address;
++      server.close(() => resolve(port));
++    });
+   });
+-  await page.fill("#bootstrap", bootstrap);
+-  await Promise.all([
+-    page.waitForURL(`${base}/`, { timeout: 15000 }),
+-    page.click('button[type="submit"]'),
+-  ]);
+-  await page.waitForSelector("h1:has-text('Workspace')", { timeout: 15000 });
+-  await page.waitForSelector(
+-    "#project-select option:has-text('Demo local refund lab')",
+-    { state: "attached", timeout: 15000 },
++}
++
++async function waitFor(url, timeoutMs = 30000) {
++  const deadline = Date.now() + timeoutMs;
++  while (Date.now() < deadline) {
++    try {
++      const response = await fetch(url, { redirect: "manual" });
++      if (response.status < 500) return;
++    } catch {
++      // not ready yet
++    }
++    await new Promise((resolve) => setTimeout(resolve, 250));
++  }
++  throw new Error(`server did not become ready: ${url}`);
++}
++
++async function startServers() {
++  const mockPort = await freePort();
++  const uiPort = await freePort();
++  const mock = spawn(
++    process.execPath,
++    [path.join(appDir, "tests/mock-api.mjs")],
++    {
++      cwd: appDir,
++      env: { ...process.env, MOCK_API_PORT: String(mockPort) },
++      stdio: ["ignore", "ignore", "inherit"],
++    },
+   );
+-  const selectedProject = await page
+-    .locator("#project-select option:checked")
+-    .innerText();
+-  assert.equal(selectedProject, "Demo local refund lab");
+-  await page.screenshot({
+-    path: path.join(outputDir, "ui-dashboard.png"),
+-    fullPage: true,
+-  });
++  const base = `http://127.0.0.1:${uiPort}`;
++  const next = spawn(
++    process.execPath,
++    [
++      path.join(appDir, "node_modules/next/dist/bin/next"),
++      "start",
++      "-p",
++      String(uiPort),
++      "-H",
++      "127.0.0.1",
++    ],
++    {
++      cwd: appDir,
++      env: {
++        ...process.env,
++        ASL_CONTROL_API_TOKEN: controlToken,
++        ASL_UI_BOOTSTRAP_TOKEN: bootstrap,
++        ASL_SESSION_SECRET: sessionSecret,
++        CONTROL_API_BASE_URL: `http://127.0.0.1:${mockPort}`,
++        ASL_ALLOWED_ORIGINS: base,
++        ASL_ALLOWED_HOSTS: "127.0.0.1,localhost",
++        ASL_HTTPS: "0",
++      },
++      stdio: ["ignore", "ignore", "inherit"],
++    },
++  );
++  try {
++    await waitFor(`http://127.0.0.1:${mockPort}/api/v1/projects`, 30000);
++    await waitFor(`${base}/login`, 90000);
++  } catch (error) {
++    mock.kill();
++    next.kill();
++    throw error;
++  }
++  return { base, children: [mock, next] };
++}
+ 
+-  const body = await page.locator("body").innerText();
+-  assert.match(body, /Workspace/);
+-  await page.goto(`${base}/runs/22222222-2222-4222-8222-222222222222`, {
+-    waitUntil: "networkidle",
+-  });
+-  await page.waitForSelector("h2:has-text('Three-lane effect timeline')", {
+-    timeout: 15000,
+-  });
+-  await page.screenshot({
+-    path: path.join(outputDir, "ui-run.png"),
+-    fullPage: true,
++async function main() {
++  let servers = null;
++  let base = process.env.UI_BASE_URL ?? null;
++  if (!base) {
++    servers = await startServers();
++    base = servers.base;
++    process.on("exit", () => {
++      for (const child of servers.children) child.kill();
++    });
++  }
++  const browser = await chromium.launch({
++    executablePath: chromiumPath(),
++    headless: true,
+   });
+-  const runBody = await page.locator("body").innerText();
+-  assert.match(runBody, /COMMITTED/);
+-  assert.match(runBody, /provider.effect.committed/);
++  try {
++    const anonContext = await browser.newContext();
++    const anonPage = await anonContext.newPage();
++    await anonPage.goto(`${base}/`, { waitUntil: "networkidle" });
++    await anonPage.waitForURL(`${base}/login`, { timeout: 20000 });
++    assert.equal(new URL(anonPage.url()).pathname, "/login");
++    await anonContext.close();
+ 
+-  await page.goto(`${base}/runs/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, {
+-    waitUntil: "networkidle",
+-  });
+-  await page.waitForSelector("h2:has-text('Three-lane effect timeline')", {
+-    timeout: 15000,
+-  });
+-  const unknownBadge = await page.locator("h1 .badge").innerText();
+-  assert.equal(unknownBadge.trim(), "UNKNOWN");
+-  const oracleText = await page
+-    .locator("section.panel:has(h2:text('Oracle verdict'))")
+-    .innerText();
+-  assert.match(oracleText, /IN_FLIGHT/);
+-  assert.doesNotMatch(oracleText, /\b(PASS|FAIL|COMMITTED)\b/);
+-  assert.equal(await page.locator(".lane").count(), 3);
+-  const backendLane = page
+-    .locator(".lane")
+-    .filter({ hasText: "custom.provider.effect.unknown" });
+-  assert.equal(await backendLane.count(), 1);
+-  assert.match(await backendLane.locator("h3").innerText(), /backend/i);
+-  assert.equal(await page.locator(".error").count(), 0);
+-  await page.screenshot({
+-    path: path.join(outputDir, "ui-run-unknown.png"),
+-    fullPage: true,
+-  });
++    const page = await browser.newPage({
++      viewport: { width: 1280, height: 900 },
++    });
++    await page.goto(`${base}/login`, { waitUntil: "networkidle" });
++    await page.screenshot({
++      path: path.join(outputDir, "ui-login.png"),
++      fullPage: true,
++    });
++    await page.fill("#bootstrap", "wrong-bootstrap-token");
++    await page.click('button[type="submit"]');
++    await page.waitForSelector("p.error[role='alert']", { timeout: 15000 });
++    const loginError = await page.locator("p.error[role='alert']").innerText();
++    assert.ok(loginError.trim().length > 0, "wrong token produced no error");
++    await page.screenshot({
++      path: path.join(outputDir, "ui-login-error.png"),
++      fullPage: true,
++    });
+ 
+-  const storage = await page.evaluate(() => ({
+-    local: Object.keys(localStorage),
+-    session: Object.keys(sessionStorage),
+-    html: document.documentElement.innerHTML,
+-  }));
+-  assert.deepEqual(storage.local, []);
+-  assert.deepEqual(storage.session, []);
+-  assert.equal(storage.html.includes("test-control-token"), false);
+-  console.log(
+-    JSON.stringify(
+-      {
+-        login_screenshot: path.join(outputDir, "ui-login.png"),
+-        dashboard_screenshot: path.join(outputDir, "ui-dashboard.png"),
+-        run_screenshot: path.join(outputDir, "ui-run.png"),
+-        unknown_run_screenshot: path.join(outputDir, "ui-run-unknown.png"),
+-        localStorage_keys: storage.local,
+-        sessionStorage_keys: storage.session,
+-        control_token_in_html: false,
+-      },
+-      null,
+-      2,
+-    ),
+-  );
+-} finally {
+-  await browser.close();
++    await page.fill("#bootstrap", bootstrap);
++    await Promise.all([
++      page.waitForURL(`${base}/`, { timeout: 15000 }),
++      page.click('button[type="submit"]'),
++    ]);
++    await page.waitForSelector("h1:has-text('Workspace')", { timeout: 15000 });
++    await page.waitForSelector(
++      "#project-select option:has-text('Demo local refund lab')",
++      { state: "attached", timeout: 15000 },
++    );
++    const selectedProject = await page
++      .locator("#project-select option:checked")
++      .innerText();
++    assert.equal(selectedProject, "Demo local refund lab");
++    await page.screenshot({
++      path: path.join(outputDir, "ui-dashboard.png"),
++      fullPage: true,
++    });
++
++    const body = await page.locator("body").innerText();
++    assert.match(body, /Workspace/);
++    await page.goto(`${base}/runs/22222222-2222-4222-8222-222222222222`, {
++      waitUntil: "networkidle",
++    });
++    await page.waitForSelector("h2:has-text('Three-lane effect timeline')", {
++      timeout: 15000,
++    });
++    await page.screenshot({
++      path: path.join(outputDir, "ui-run.png"),
++      fullPage: true,
++    });
++    const runBody = await page.locator("body").innerText();
++    assert.match(runBody, /COMMITTED/);
++    assert.match(runBody, /provider.effect.committed/);
++
++    await page.goto(`${base}/runs/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, {
++      waitUntil: "networkidle",
++    });
++    await page.waitForSelector("h2:has-text('Three-lane effect timeline')", {
++      timeout: 15000,
++    });
++    const unknownBadge = await page.locator("h1 .badge").innerText();
++    assert.equal(unknownBadge.trim(), "UNKNOWN");
++    const oracleText = await page
++      .locator("section.panel:has(h2:text('Oracle verdict'))")
++      .innerText();
++    assert.match(oracleText, /IN_FLIGHT/);
++    assert.doesNotMatch(oracleText, /\b(PASS|FAIL|COMMITTED)\b/);
++    assert.equal(await page.locator(".lane").count(), 3);
++    const backendLane = page
++      .locator(".lane")
++      .filter({ hasText: "custom.provider.effect.unknown" });
++    assert.equal(await backendLane.count(), 1);
++    assert.match(await backendLane.locator("h3").innerText(), /backend/i);
++    assert.equal(await page.locator(".error").count(), 0);
++    await page.screenshot({
++      path: path.join(outputDir, "ui-run-unknown.png"),
++      fullPage: true,
++    });
++
++    await page.goto(`${base}/runs/dddddddd-dddd-4ddd-8ddd-dddddddddddd`, {
++      waitUntil: "networkidle",
++    });
++    await page.waitForSelector("p.error[role='alert']", { timeout: 15000 });
++    const runError = await page.locator("p.error[role='alert']").innerText();
++    assert.match(runError, /simulated control API failure/i);
++    assert.equal(await page.locator(".badge.ok").count(), 0);
++    assert.doesNotMatch(await page.locator("body").innerText(), /PASS/);
++    await page.screenshot({
++      path: path.join(outputDir, "ui-run-error.png"),
++      fullPage: true,
++    });
++
++    await page.goto(`${base}/demo`, { waitUntil: "networkidle" });
++    await page.waitForSelector("h1:has-text('Replay demo')", {
++      timeout: 15000,
++    });
++    assert.equal(
++      await page.locator("a:has-text('Open replay')").count(),
++      3,
++      "demo index does not list fail, PASS and UNKNOWN datasets",
++    );
++    await page.goto(`${base}/demo/refund-fail-duplicate`, {
++      waitUntil: "networkidle",
++    });
++    await page.waitForSelector("h2:has-text('Three-lane effect timeline')", {
++      timeout: 15000,
++    });
++    assert.equal(await page.locator(".lane").count(), 3);
++    assert.equal(
++      await page.locator(".lane .event").count(),
++      14,
++      "static demo dropped events while building lanes",
++    );
++    const demoBackend = page
++      .locator(".lane")
++      .filter({ hasText: "provider.effect.committed" });
++    assert.equal(await demoBackend.count(), 1);
++    assert.match(await demoBackend.locator("h3").innerText(), /backend/i);
++    await page.screenshot({
++      path: path.join(outputDir, "ui-demo.png"),
++      fullPage: true,
++    });
++
++    const storage = await page.evaluate(() => ({
++      local: Object.keys(localStorage),
++      session: Object.keys(sessionStorage),
++      html: document.documentElement.innerHTML,
++    }));
++    assert.deepEqual(storage.local, []);
++    assert.deepEqual(storage.session, []);
++    assert.equal(storage.html.includes(controlToken), false);
++    console.log(
++      JSON.stringify(
++        {
++          anonymous_redirect: `${base}/login`,
++          wrong_bootstrap_error: loginError.trim(),
++          run_error_displayed: runError.trim(),
++          login_screenshot: path.join(outputDir, "ui-login.png"),
++          login_error_screenshot: path.join(outputDir, "ui-login-error.png"),
++          dashboard_screenshot: path.join(outputDir, "ui-dashboard.png"),
++          run_screenshot: path.join(outputDir, "ui-run.png"),
++          unknown_run_screenshot: path.join(outputDir, "ui-run-unknown.png"),
++          error_run_screenshot: path.join(outputDir, "ui-run-error.png"),
++          demo_screenshot: path.join(outputDir, "ui-demo.png"),
++          localStorage_keys: storage.local,
++          sessionStorage_keys: storage.session,
++          control_token_in_html: false,
++        },
++        null,
++        2,
++      ),
++    );
++  } finally {
++    await browser.close();
++    if (servers) {
++      for (const child of servers.children) child.kill();
++    }
++  }
+ }
++
++main().catch((error) => {
++  console.error(error);
++  process.exitCode = 1;
++});
+diff --git a/apps/web/tests/demo-data.test.ts b/apps/web/tests/demo-data.test.ts
+index d66566e..440f4f5 100644
+--- a/apps/web/tests/demo-data.test.ts
++++ b/apps/web/tests/demo-data.test.ts
+@@ -4,17 +4,7 @@ import test from "node:test";
+ import events from "../app/demo/data/events.json";
+ import report from "../app/demo/data/report.json";
+ import { DEMO_DATASETS } from "../app/demo/data/datasets";
+-
+-const LANE_BY_SOURCE = {
+-  agent: "agent",
+-  mcp_server: "mcp",
+-  proxy: "mcp",
+-  client: "mcp",
+-  payment_simulator: "backend",
+-  business_backend: "backend",
+-  oracle: "backend",
+-  orchestrator: "backend",
+-} as const;
++import { laneForSource } from "../lib/lanes";
+ 
+ test("demo index contains fail, pass and UNKNOWN datasets", () => {
+   assert.deepEqual(
+@@ -43,12 +33,9 @@ test("every event source maps to a known timeline lane", () => {
+   const knownLanes = ["agent", "mcp", "backend"];
+   for (const event of events) {
+     assert.ok(
+-      Object.hasOwn(LANE_BY_SOURCE, event.source_component),
++      knownLanes.includes(laneForSource(event.source_component)),
+       `unmapped source: ${event.source_component}`,
+     );
+-    const lane =
+-      LANE_BY_SOURCE[event.source_component as keyof typeof LANE_BY_SOURCE];
+-    assert.ok(knownLanes.includes(lane));
+   }
+ });
+ 
+@@ -63,7 +50,9 @@ for (const dataset of DEMO_DATASETS) {
+     for (const event of dataset.events) {
+       assert.equal(event.run_id, dataset.report.run_id);
+       assert.ok(
+-        Object.hasOwn(LANE_BY_SOURCE, event.source_component),
++        ["agent", "mcp", "backend"].includes(
++          laneForSource(event.source_component),
++        ),
+         `unmapped source: ${event.source_component}`,
+       );
+     }
+diff --git a/apps/web/tests/lanes.test.ts b/apps/web/tests/lanes.test.ts
+new file mode 100644
+index 0000000..042de31
+--- /dev/null
++++ b/apps/web/tests/lanes.test.ts
+@@ -0,0 +1,42 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++
++import { DEMO_DATASETS } from "../app/demo/data/datasets";
++import { laneForSource } from "../lib/lanes";
++
++test("lane mapping matches the Control API timeline partition", () => {
++  for (const source of ["agent", "client", "client_sdk", "test_driver"]) {
++    assert.equal(laneForSource(source), "agent", source);
++  }
++  for (const source of ["proxy", "mcp_server"]) {
++    assert.equal(laneForSource(source), "mcp", source);
++  }
++  for (const source of [
++    "payment_simulator",
++    "business_backend",
++    "oracle",
++    "orchestrator",
++  ]) {
++    assert.equal(laneForSource(source), "backend", source);
++  }
++});
++
++test("unknown producers fall into the backend lane instead of being dropped", () => {
++  for (const source of ["future_component", "external_sidecar", ""]) {
++    assert.equal(laneForSource(source), "backend", source);
++  }
++});
++
++test("every demo event lands in exactly one lane", () => {
++  for (const dataset of DEMO_DATASETS) {
++    const counts = { agent: 0, mcp: 0, backend: 0 };
++    for (const event of dataset.events) {
++      counts[laneForSource(event.source_component)] += 1;
++    }
++    assert.equal(
++      counts.agent + counts.mcp + counts.backend,
++      dataset.events.length,
++      dataset.id,
++    );
++  }
++});
+diff --git a/apps/web/tests/mock-api.mjs b/apps/web/tests/mock-api.mjs
+index 3f4cfba..03e939b 100644
+--- a/apps/web/tests/mock-api.mjs
++++ b/apps/web/tests/mock-api.mjs
+@@ -139,6 +139,14 @@ const unknownTimeline = {
+   ],
+ };
+ 
++const errorRun = {
++  ...run,
++  run_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
++  state: "ERROR",
++  result: "UNKNOWN",
++  error_code: "WORKER_TRANSPORT_ERROR",
++};
++
+ const unknownReport = {
+   ...report,
+   run_id: unknownRun.run_id,
+@@ -203,6 +211,16 @@ const server = http.createServer((request, response) => {
+     /^\/api\/v1\/runs\/([0-9a-f-]{36})(?:\/(events|timeline|report))?$/,
+   );
+   if (request.method === "GET" && runMatch) {
++    if (runMatch[1] === errorRun.run_id) {
++      response.statusCode = 500;
++      response.end(
++        JSON.stringify({
++          code: "INTERNAL",
++          message: "simulated control API failure",
++        }),
++      );
++      return;
++    }
+     const fixture = fixtures[runMatch[1]];
+     if (!fixture) {
+       response.statusCode = 404;
+diff --git a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+index 35ceeba..88d57d4 100644
+--- a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++++ b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+@@ -124,13 +124,21 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
+      `services/worker/runner.py`.
+ 
+ 9. **UI still has operational gaps.**
+-   - Event/timeline views are capped at 1000 rows; “show more” slices only the
+-     fetched page; no cursor pagination from the UI.
++   - PARTIAL (2026-12-08 audit-residuals batch). The static demo now uses the
++     same source→lane partition as the live Control API timeline (unknown
++     producers fall into backend instead of being dropped), and the
++     mock-backed browser check runs in the `node` CI job, covering anonymous
++     redirect, a wrong bootstrap token, an upstream error state, the UNKNOWN
++     fixture and the three-lane demo.
++   - Event/timeline views are still capped at 1000 rows; “show more” slices
++     only the fetched page; no cursor pagination from the UI.
+    - Per-route titles/route-announcer/focus management, skip link, full
+      keyboard/a11y pass, theme contrast and stacked-table layouts are incomplete.
+    - Some client requests (workspace probe/create) can still race a project
+      switch; run detail now sequences, other forms do not.
+-   - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`.
++   - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`,
++     `apps/web/lib/lanes.ts`, `apps/web/tests/browser-check.mjs`,
++     `_GATE_EVIDENCE/audit_residuals.md`.
+ 
+ 10. **Replay semantics are now configuration-faithful; network determinism is not claimed.**
+     - FIXED (Batch 5, 2026-12-05). Replay restores the source run’s agent
+@@ -163,9 +171,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
+       `services/api/repository.py`.
+ 
+ 13. **Docs/evidence still overstate acceptance in places.**
+-    - Gate 0 remains `UNVERIFIED` in `_GATE_EVIDENCE/GATE_EVIDENCE.json`: the
+-      supervisor re-run artifact is not attached, so the status table is
+-      executor-claimed. Gates 1–7 are `PARTIAL` for the same reason.
++    - FIXED (2026-12-08). Gate 0–7 are now `PASS`/`SUPERVISOR_REVIEWED` in
++      `_GATE_EVIDENCE/GATE_EVIDENCE.json` with independent supervisor artifacts;
++      the release checklist no longer claims `UNVERIFIED`/`PARTIAL`. Gate 7 is
++      a narrow GO with no broad novelty claim.
+     - The gate evidence manifest records commit, command, exit code, artifact and
+       SHA-256 per gate, but hashes prove current bytes only, not authorship or
+       environment reproducibility.
+diff --git a/docs/09_delivery/RELEASE_CHECKLIST.md b/docs/09_delivery/RELEASE_CHECKLIST.md
+index d6d2d67..59c4287 100644
+--- a/docs/09_delivery/RELEASE_CHECKLIST.md
++++ b/docs/09_delivery/RELEASE_CHECKLIST.md
+@@ -65,8 +65,8 @@ and then `main` through PR #63 (`735692c`, 2026-12-06); see
+ - [x] Release branch → `develop` PR #64: nine required checks green
+ - [x] `develop` → `main` release PR #65: nine required checks green
+ - [x] Tag `v0.2.0` from `main` (`8e55b3e`) and publish the GitHub release
+-- [x] Gate status recorded honestly: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`
+-  (no supervisor re-run artifact)
++- [x] Gate status recorded honestly: all gates 0–7 are `PASS` with independent
++  supervisor artifacts (updated 2026-12-08; see `_GATE_EVIDENCE/GATE_EVIDENCE.json`)
+ 
+ ## Release steps
+ 
+@@ -80,8 +80,8 @@ and then `main` through PR #63 (`735692c`, 2026-12-06); see
+    no full MCP conformance claim, no exactly-once guarantee.
+ 7. Verify `_GATE_EVIDENCE/GATE_EVIDENCE.json`: every Gate PASS has a full
+    commit, command, exit code, artifact path and SHA-256; PASS also requires the
+-   independent supervisor re-run marker. Gate 0 is currently `UNVERIFIED` and
+-   Gates 1–7 are `PARTIAL` because that supervisor artifact is not attached.
++   independent supervisor re-run marker. As of 2026-12-08, Gates 0–7 are
++   `PASS`/`SUPERVISOR_REVIEWED`.
+ 
+ ## Known limitations added for v0.2.0
+ 
+diff --git a/docs/IMPLEMENTATION_STATUS.md b/docs/IMPLEMENTATION_STATUS.md
+index 766155a..c90d1b4 100644
+--- a/docs/IMPLEMENTATION_STATUS.md
++++ b/docs/IMPLEMENTATION_STATUS.md
+@@ -64,6 +64,7 @@ Contract freeze (2026-12-03): docs/schemas/SQL-reference contradictions resolved
+ | v0.1.0 release readiness | DONE (v0.1.0 final release) | `_GATE_EVIDENCE/release_readiness_v0.1.0.md`; `docs/09_delivery/RELEASE_CHECKLIST.md` | Coding Agent | All P1 items implemented; 90 unit/protocol + 62 integration + 19 web tests; 9/9 checks green on PRs; CodeQL 0 open. Final tag/release approved and created from `main`. |
+ | Post-RC iteration (worker recovery / real-stack CI / CodeQL JS) | DONE (GitHub verified) | `_GATE_EVIDENCE/post_rc_iteration.md`; `tests/integration/test_worker_recovery.py`; commit `e1f917d` (integration branch) | Coding Agent | Orphaned runs are reconciled at API startup to `ERROR`/`UNKNOWN` with an append-only `run.recovered` event (4 tests; full integration 36 passed). `real-stack` GitHub Actions job green in PR #16 (1m54s); GitHub default setup covers `javascript-typescript` (PR #16 Analyze success); the advanced workflow is a disabled placeholder pending deletion approval. Branch protection now requires 9 checks (including `real-stack`). |
+ | Gate 7 / EPIC-09 Competitor / Release | DONE (narrow GO; no broad novelty; PASS, supervisor-reviewed) | `_GATE_EVIDENCE/gate7_parity.md`; `_GATE_EVIDENCE/raw/gate7_self_check.md`; `_GATE_EVIDENCE/raw/gate7_supervisor_*`; reviewed commit `82c821e` | Coding Agent + Independent reviewer | Formal 2026-12-07 re-run: five competitor HEADs re-pinned and quickstarts re-run (Agent Effects 0/6 fully + 1 partial c, CATT 2/6, MCP Failure Lab 0/6, AgentCheck 0/6); ASL self-check 6/6. Material gap = late-commit/read-lag + independent Oracle + unified timeline. Independent supervisor re-run at `82c821e` passed (455 tests in 648.62 s; self-check 6/6; five pins match; MCP Failure Lab quickstart reproduced); the first supervisor run at `96467db` failed on load-induced timing and the executor hardened the tests (D2 `1416ad1`) rather than re-running into a pass. Limitations: LIMBO has no public harness; IdempotencyBench pristine Windows checkout blocked (documented); real-model pilots not run; CATT sealing blocked on Windows; AgentCheck Explore-only. |
++| Issue #33 audit residuals (M9/M10/M11/M12/H4/H5) | DONE (browser e2e in CI; demo lane parity) | `_GATE_EVIDENCE/audit_residuals.md`; `apps/web/lib/lanes.ts`; `apps/web/tests/browser-check.mjs`; `.github/workflows/ci.yml` | Coding Agent | Static demo now uses the same source→lane partition as the Control API timeline (unknown producers fall into backend; `client` is Agent, not MCP); the mock-backed browser check self-hosts the mock API and `next start`, and runs in the `node` CI job covering anonymous redirect, wrong bootstrap token, upstream 500 error state, the deterministic UNKNOWN fixture and 3-lane/14-event demo parity. UI run-load failures now render `role="alert"`. M11 env names and M12 ESLint/jsx-a11y and H4 replay invariant scoping re-verified against the tree. Still open: 1000-row timeline cap/cursor pagination, route titles/skip link/focus depth, workspace race, proxy SSE scope, `error_code` population, HA. |
+ | Batch 6 test gaps (Q15–Q18) | DONE (test coverage) | `tests/integration/test_run_executor_faults.py`; `tests/integration/test_worker_recovery.py`; `apps/web/tests/real-stack-check.mjs`; PR #67; issue #33 | Coding Agent | Three integration tests cover Q15 (replay + component evidence + proxy fault) and Q16 (blank API-side payment token → 503 on create and replay). Q18's worker-recovery assertions now scope idempotency and ERROR/UNKNOWN checks to the runs the test created, so stale runs left by other tests in the shared database no longer fail the sweep. The real-stack check (Q17) replays the Compose run through the UI and asserts `replay_of_run_id`, `component_evidence_required` and a second PASS. Gate status at the time of this batch: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`. |
+ | Replay chain / target identity / sealed-source switch (ADR-007) | DONE | `_GATE_EVIDENCE/p0_batch7_replay_provenance.md`; `services/api/replay_manifest.py`; `services/api/app.py`; `tests/unit/test_replay_manifest.py`; `tests/integration/test_run_executor_faults.py`; `docs/03_architecture/adr/ADR-007-replay-chain-and-target-identity.md` | Coding Agent | Replay snapshots record `replay_chain` and manifests record `chain` (root/depth, cap 3); manifests record `target` source/resolved refs, environment profiles and `environment_changed`; `snapshot_sealed` plus `ASL_REQUIRE_SEALED_REPLAY=1` enforce sealed sources while legacy unsealed runs stay replayable by default. Tests cover chain continuation, depth/malformed rejection, environment-change recording and strict mode. |
+ 

@@ -1,7 +1,7 @@
 {
   "schema_version": 1.1,
   "generated_at": "2026-12-07T13:46:22Z",
-  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2, Gate 3, Gate 4, Gate 5 and Gate 6 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b, 18b94f1, 0e2b195, e311e68 and 7a09cd2 respectively; all have hashed artifacts. Gate 7 remains executor-only: no independent supervisor re-run artifact was produced for it, so it is not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
+  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gates 0-7 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b, 18b94f1, 0e2b195, e311e68, 7a09cd2 and 82c821e respectively; all have hashed artifacts. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
       "gate": "Gate 0",

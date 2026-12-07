@@ -90,8 +90,10 @@ the Compose MCP target `http://mcp:58001/mcp` with environment `docker_compose`.
 ## Known limitations
 
 - Local single-user workbench; no multi-tenant identity/RLS.
-- Gate 0 remains `UNVERIFIED` and Gates 1–7 `PARTIAL`; no independent
-  supervisor re-run artifact is attached.
+- At the v0.2.0 release, Gate 0 was `UNVERIFIED` and Gates 1–7 `PARTIAL`
+  because no independent supervisor artifact was attached. Superseded on
+  2026-12-07: Gates 0–7 are now `PASS`/`SUPERVISOR_REVIEWED` with hashed
+  artifacts in `_GATE_EVIDENCE/GATE_EVIDENCE.json`.
 - Run snapshot seals are tamper-evident, not tamper-proof. The digest is
   unkeyed, so database write access could recompute or delete a seal; without an
   external anchor that cannot be distinguished from a legacy run (ADR-006).
