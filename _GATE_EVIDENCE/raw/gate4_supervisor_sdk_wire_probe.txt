@@ -1,0 +1,32 @@
+StreamableHTTP session manager started
+HTTP Request: POST http://127.0.0.1:53641/mcp "HTTP/1.1 200 OK"
+HTTP Request: POST http://127.0.0.1:53641/mcp "HTTP/1.1 400 Bad Request"
+HTTP Request: POST http://127.0.0.1:53641/mcp "HTTP/1.1 200 OK"
+HTTP Request: POST http://127.0.0.1:53641/mcp "HTTP/1.1 200 OK"
+StreamableHTTP session manager shutting down
+protocol_version: 2026-07-28
+call_result: {'status': 'COMMITTED', 'amount_minor': 5000, 'currency': 'USD'}
+WIRE: [
+  {
+    "method": "tools/call",
+    "status": 400,
+    "jsonrpc_id": 2,
+    "mcp_param": null,
+    "error_code": -32020
+  },
+  {
+    "method": "tools/list",
+    "status": 200,
+    "jsonrpc_id": 3,
+    "mcp_param": null,
+    "error_code": null
+  },
+  {
+    "method": "tools/call",
+    "status": 200,
+    "jsonrpc_id": 4,
+    "mcp_param": "USD",
+    "error_code": null
+  }
+]
+HANDLER_INVOCATIONS: 1

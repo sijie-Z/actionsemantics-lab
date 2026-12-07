@@ -1,0 +1,7 @@
+run_events_owner: asl_bootstrap
+asl_bootstrap_role: ('asl_bootstrap', True, True, True, True)
+trigger trg_run_events_no_delete: tgenabled=O
+trigger trg_run_events_no_truncate: tgenabled=O
+trigger trg_run_events_no_update: tgenabled=O
+trigger trg_run_events_sequence: tgenabled=O
+current_user: asl_bootstrap

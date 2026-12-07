@@ -1,0 +1,5 @@
+== git rev-parse HEAD ==
+0e2b195a5e1d58f12f0b566a2cddcc835b025c74
+== git status --short --untracked-files=no ==
+== end ==
+EXIT_CODE=0

@@ -1,7 +1,7 @@
 {
   "schema_version": 1.1,
-  "generated_at": "2026-12-07T02:59:00Z",
-  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2 and Gate 3 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b and 18b94f1 respectively; all have hashed artifacts. Gates 4-7 remain executor-only: no independent supervisor re-run artifact was produced for them, so they are not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
+  "generated_at": "2026-12-07T06:26:05Z",
+  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2, Gate 3 and Gate 4 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b, 18b94f1 and 0e2b195 respectively; all have hashed artifacts. Gates 5-7 remain executor-only: no independent supervisor re-run artifact was produced for them, so they are not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
       "gate": "Gate 0",
@@ -513,25 +513,180 @@
     {
       "gate": "Gate 4",
       "title": "Causal evidence",
-      "status": "PARTIAL",
-      "commit": "44edc8066239a2ebc834a598c0c87ac530f7d058",
-      "captured_at": "2026-12-03T07:44:23Z",
+      "status": "PASS",
+      "commit": "0e2b195a5e1d58f12f0b566a2cddcc835b025c74",
+      "captured_at": "2026-12-07T06:26:05Z",
       "evidence_md": "_GATE_EVIDENCE/gate4_causal.md",
-      "supervisor_verified": false,
-      "commands": [
+      "supervisor_verified": true,
+      "supervisor_artifacts": [
         {
-          "command": "uv run pytest tests/integration/test_gate4.py -v",
-          "exit_code": 0,
-          "artifact": "_GATE_EVIDENCE/raw/gate4_pytest.txt",
-          "sha256": "ae4536a94e7fce306bc27a0da0441bf707ea3bb1c9e370550ddb3b69bc275a8b"
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_report.txt",
+          "sha256": "e12840f93b7044e3306aa8c0c7834f0f0c05bd95461ccef46e0f4bffa4d6e2f1",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_exit_codes.txt",
+          "sha256": "7ce0b246ebf9466a426774e9aa3abcfe888dd12a76b1d1d08501f0e46a2ec559",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_original_sha256sums.txt",
+          "sha256": "717559124fb1fd32aa0c1c305724dbe7534722b315cf4774e9ba6a01abf6abc4",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_git_status_before.txt",
+          "sha256": "c78cf0fb8dd5abd5c5515488724783d79b47c6495c40608b7bf88bc9f9cf46b9",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_git_status_after.txt",
+          "sha256": "c78cf0fb8dd5abd5c5515488724783d79b47c6495c40608b7bf88bc9f9cf46b9",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_uv_version.txt",
+          "sha256": "6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_uv_sync.txt",
+          "sha256": "4bcee93a19b9d339dffcc4a942dbb1d045ad88ac4410eacd24b55490ad964b7e",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_db_version.txt",
+          "sha256": "f9f02fc400c02787827ceb3e46d33261b8549010c56c684619427b1131f5ca6b",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_db_trigger_probe.txt",
+          "sha256": "a4cc570e4dcc33d9e25eb99288a456581e700a08630724ab7c921564a9ac7503",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_db_role_trigger_probe.txt",
+          "sha256": "741921f30f3e0781b2e1e5cf8c8ca5b7612d9a4895551c6cad10ab695d1a41f8",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_sdk_wire_probe.txt",
+          "sha256": "5aec19dc78994965f32b517f0418e58eb74d13a044ee43d279bd41975557ef1e",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_sdk_fault_compiler_probe.txt",
+          "sha256": "6d6c7f28fa50390449a76477aac3ab0a793991c33a69ff37aa1ab33968d12804",
+          "captured_at": "2026-12-07T06:26:05Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_collect_unit_protocol.txt",
+          "sha256": "f762d860cbfbb9aa623bc72316d4778d8b0e05ea00ef6bd04520eeffdf2eb78a",
+          "captured_at": "2026-12-07T06:26:05Z"
         }
       ],
-      "notes": "Executor causal-event pytest artifact; supervisor re-run is not attached.",
-      "verification_level": "EXECUTOR_ONLY",
+      "commands": [
+        {
+          "command": "uv sync --frozen",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_01_uv_sync.txt",
+          "sha256": "4bcee93a19b9d339dffcc4a942dbb1d045ad88ac4410eacd24b55490ad964b7e"
+        },
+        {
+          "command": "uv --version",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_02_uv_version.txt",
+          "sha256": "9d18ecc080c19784409e9015b0657e1d1a703ef84ec66bf3fc2c3bd3a852fb4f"
+        },
+        {
+          "command": "git rev-parse HEAD; git status --short --untracked-files=no",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_03_git_rev_parse_head.txt",
+          "sha256": "c59da51bcc61bdb5434bdfc83d200137703a6d79119f9582655838db8ab91373"
+        },
+        {
+          "command": "uv run pytest tests/unit/test_gate4_report_weakest.py tests/unit/test_gate4_reconciliation.py tests/unit/test_gate7_otel_identity_report.py -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_04_pytest_unit_gate4.txt",
+          "sha256": "72738229c10fe7eece9ab9ca3f16d3ab74be3b42fb2723db7ef9f3e739aec971"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_gate4.py tests/integration/test_gate4_causal_evidence.py tests/integration/test_gate4_event_api.py -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_05_pytest_integration_gate4.txt",
+          "sha256": "9a38c3b35e34924e8d539c89380f3f40963dff7f7b5e1382d9d87c9b5771486e"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_gate4_sdk_header_mismatch.py -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_06_pytest_gate4_sdk_header_mismatch.txt",
+          "sha256": "7019899366c7f674015cbde209b75f38c7f86d405dd952e63ea22d4b5f5de89a"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_gate5.py tests/integration/test_gate7_duplicate.py tests/integration/test_gate7_concurrent.py tests/integration/test_gate7_partial_commit.py tests/integration/test_run_verdicts.py tests/integration/test_worker_recovery.py tests/integration/test_component_evidence_ingest.py -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_07_pytest_regression_integration.txt",
+          "sha256": "ac5c63b19bc175928be064d09f2a25f467b5601a0ec4d0e0abe7cb3fb70fbace"
+        },
+        {
+          "command": "uv run pytest -m \"unit or protocol\" -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_08_pytest_unit_protocol.txt",
+          "sha256": "4c4d8adb7ea7082e0d461809bcbfbc9f9f7cd132f01dd5951027e8fdf387cc39"
+        },
+        {
+          "command": "uv run ruff check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_09_ruff_check.txt",
+          "sha256": "f2931df213da396d09ef3adbeaedc6c164700b0359a0b23341467549d1018940"
+        },
+        {
+          "command": "uv run ruff format --check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_10_ruff_format_check.txt",
+          "sha256": "a11b1d9ca3e2826d7d67380a4acf4d504c4dbdaef0d69e2b4c23ea20a5072b10"
+        },
+        {
+          "command": "uv run mypy services tests packages",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_11_mypy.txt",
+          "sha256": "d3c831404a3bf085e5325ccf36879bb784a0768195cd7ee076b3776dc6ce2829"
+        },
+        {
+          "command": "uv run python -I scripts/secret_scan.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_12_secret_scan.txt",
+          "sha256": "4bb8173cbabe9b3b5d1c6b6b86388cd7864e319de7cc757b14c4764c6863f1b9"
+        },
+        {
+          "command": "python -I scripts/validate_specs.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_13_validate_specs.txt",
+          "sha256": "8c7db4187c72e744de150bb203808a2e86f831ea0b0e91c03b6b5bfc6f11f379"
+        },
+        {
+          "command": "python -I scripts/validate_specs.py --check-manifest",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_14_validate_specs_manifest.txt",
+          "sha256": "b2e2da6c5f2cbb29acf6772594a91c35cbe544b552d35aaed50ef63ad3bd37a4"
+        },
+        {
+          "command": "git status --short --untracked-files=no",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate4_supervisor_15_git_status_after.txt",
+          "sha256": "c59da51bcc61bdb5434bdfc83d200137703a6d79119f9582655838db8ab91373"
+        }
+      ],
+      "notes": "Independent supervisor re-run at 0e2b195a5e1d58f12f0b566a2cddcc835b025c74 (fresh-context reviewer, isolated clone, 2026-12-07T06:16:12Z-06:26:05Z): 15/15 Gate 4 commands exited 0; 250 passed test executions across commands 4-8 (13 + 10 + 1 + 23 + 203; 237 distinct because command 4 overlaps command 8); ruff/format/mypy/secret-scan/validators/manifest exit 0; no skips, reruns or flake; tracked git status empty before and after; alembic 0010_events_no_truncate with all four run-event triggers. All eight Gate 4 acceptance items PASS. Branch CI run 47762043525 passed 9/9 required checks on the reviewed commit. Caveats: the SDK integration test asserts both tools/call statuses and tools/list method presence but not the tools/list HTTP status; the supervisor's supplementary SDK probe observed tools/list 200 with a stub tool result. SDK retry attribution is observer/test-driver based because the retry happens inside the client library; the fault compiler rejects sdk_header_mismatch_retry as a product-path fault. Report aggregation reads complete event history and persists the PASS->UNKNOWN weakest-link downgrade. Not covered: production payment systems, external targets, Docker/Compose, POSIX, or CI execution of these local commands.",
+      "verification_level": "SUPERVISOR_REVIEWED",
       "verification": {
         "executor": {
           "kind": "agent",
           "reference": "Coding Agent"
+        },
+        "supervisor": {
+          "kind": "agent",
+          "reference": "Independent reviewer: fresh-context subagent (isolated clone)"
         }
       }
     },
