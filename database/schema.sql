@@ -171,6 +171,46 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_run_events_client_event
     ON control.run_events(run_id, source_component, client_event_id)
     WHERE client_event_id IS NOT NULL;
 
+-- Append-only evidence: the API/store never update or delete events, and the
+-- application roles lack those grants. These triggers close the owner-role
+-- path too, and require each insert's sequence number to match the run's
+-- atomic watermark so a direct SQL writer cannot bypass the API ordering.
+CREATE OR REPLACE FUNCTION control.enforce_run_event_append_only() RETURNS trigger AS $$
+BEGIN
+    RAISE EXCEPTION 'control.run_events is append-only: UPDATE and DELETE are not permitted';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION control.enforce_run_event_sequence() RETURNS trigger AS $$
+DECLARE
+    watermark BIGINT;
+BEGIN
+    SELECT last_sequence INTO watermark FROM control.runs WHERE id = NEW.run_id;
+    IF watermark IS NULL THEN
+        RAISE EXCEPTION 'run event references a run that does not exist';
+    END IF;
+    IF NEW.sequence_no <> watermark THEN
+        RAISE EXCEPTION 'run event sequence must equal the run watermark';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_run_events_no_update ON control.run_events;
+CREATE TRIGGER trg_run_events_no_update
+BEFORE UPDATE ON control.run_events
+FOR EACH ROW EXECUTE FUNCTION control.enforce_run_event_append_only();
+
+DROP TRIGGER IF EXISTS trg_run_events_no_delete ON control.run_events;
+CREATE TRIGGER trg_run_events_no_delete
+BEFORE DELETE ON control.run_events
+FOR EACH ROW EXECUTE FUNCTION control.enforce_run_event_append_only();
+
+DROP TRIGGER IF EXISTS trg_run_events_sequence ON control.run_events;
+CREATE TRIGGER trg_run_events_sequence
+BEFORE INSERT ON control.run_events
+FOR EACH ROW EXECUTE FUNCTION control.enforce_run_event_sequence();
+
 -- Durable, run-scoped producer capabilities. Tokens are stored only as hashes;
 -- expiry (not process memory) revokes them.
 CREATE TABLE IF NOT EXISTS control.component_capabilities (

@@ -88,6 +88,14 @@ Each causal edge carries `link_method` and `confidence`. A report-level verdict 
 - `HEURISTIC` or `UNKNOWN` cannot support a definitive `PASS`; the verdict must be `UNKNOWN` or explicitly marked as heuristic evidence.
 - `trace_id`/`span_id` never participate in the aggregate; they are observation metadata only.
 
+A **contributing edge** is evidence the verdict actually uses:
+
+- the final Oracle snapshot always contributes (a weak final snapshot must be visible even though the evaluator already returns `UNKNOWN`);
+- the baseline snapshot contributes only when it is authoritative (`EXPLICIT`/`CONTRACT` with `HIGH`/`MEDIUM`). A pre-dispatch baseline for a fresh case is `UNKNOWN/UNKNOWN` by design (there is no dispatch fence), is not used for a delta, and therefore does not contribute;
+- an event carrying an `effect_id` contributes as the business-track edge that attributes a durable effect to the run.
+
+Diagnostic events without an effect, fault scheduling/firing, agent claims, orchestration markers and visibility observations do not contribute. A report whose weakest contributing edge is `HEURISTIC`/`UNKNOWN` (or whose weakest confidence is `LOW`/`UNKNOWN`) is downgraded from `PASS` to `UNKNOWN`; `metrics.contract_result` still records the evaluator result. Contract violations that depend on committed effects carry the contributing `evidence_event_ids`.
+
 `report.oracle_verdict.link_method` and `confidence` use this aggregate rule.
 
 ---

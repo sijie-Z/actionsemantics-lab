@@ -776,6 +776,13 @@ class RunStore:
             if effective_result == "PASS" and not _authoritative_final_snapshot_exists(cur, run_id):
                 effective_result = "UNKNOWN"
                 watermark += 1
+                # Advance the run watermark before the append: the database
+                # trigger requires every event row to match it, and the row is
+                # already locked by SELECT ... FOR UPDATE.
+                cur.execute(
+                    "UPDATE control.runs SET last_sequence = %s WHERE id = %s",
+                    (watermark, run_id),
+                )
                 _append_event_in_transaction(
                     cur,
                     run_id,
