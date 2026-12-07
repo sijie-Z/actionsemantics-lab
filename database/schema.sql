@@ -211,6 +211,19 @@ CREATE TRIGGER trg_run_events_sequence
 BEFORE INSERT ON control.run_events
 FOR EACH ROW EXECUTE FUNCTION control.enforce_run_event_sequence();
 
+-- Row triggers do not fire for TRUNCATE. Close the statement-level owner path
+-- as well, so a run's evidence cannot be erased wholesale.
+CREATE OR REPLACE FUNCTION control.prevent_run_event_truncate() RETURNS trigger AS $$
+BEGIN
+    RAISE EXCEPTION 'control.run_events is append-only: TRUNCATE is not permitted';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_run_events_no_truncate ON control.run_events;
+CREATE TRIGGER trg_run_events_no_truncate
+BEFORE TRUNCATE ON control.run_events
+FOR EACH STATEMENT EXECUTE FUNCTION control.prevent_run_event_truncate();
+
 -- Durable, run-scoped producer capabilities. Tokens are stored only as hashes;
 -- expiry (not process memory) revokes them.
 CREATE TABLE IF NOT EXISTS control.component_capabilities (

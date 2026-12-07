@@ -136,7 +136,9 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
     contract_record = repo.get_contract(scenario["contract_id"])
     if contract_record is None:
         raise KeyError(scenario["contract_id"])
-    events = repo.list_events(run_id)
+    # Report aggregation must see every causal edge, not just the first page
+    # exposed by the paged events endpoint.
+    events = repo.list_all_events(run_id)
     snapshots = repo.list_snapshots(run_id)
     baseline = _snapshot(snapshots, "baseline")
     final = _snapshot(snapshots, "final")

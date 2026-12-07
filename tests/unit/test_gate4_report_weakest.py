@@ -16,6 +16,7 @@ import pytest
 
 from packages.contracts.loader import load_raw
 from services.api.reporting import build_report
+from services.api.repository import Repository
 
 pytestmark = pytest.mark.unit
 
@@ -106,6 +107,9 @@ class _StubRepository:
         }
 
     def list_events(self, run_id: str) -> list[dict[str, Any]]:
+        raise AssertionError("build_report must read the complete event history")
+
+    def list_all_events(self, run_id: str) -> list[dict[str, Any]]:
         return self.events
 
     def list_fault_executions(self, run_id: str) -> list[dict[str, Any]]:
@@ -118,6 +122,28 @@ class _StubRepository:
 def _report(snapshots: list[dict[str, Any]], events: list[dict[str, Any]]) -> dict[str, Any]:
     repo = _StubRepository(snapshots, events)
     return build_report(cast(Any, repo), "00000000-0000-4000-8000-000000000000")
+
+
+def test_repository_reads_every_event_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = Repository("postgresql://unused")
+    rows = [{"sequence_no": number} for number in range(1, 6)]
+    calls: list[tuple[int, int]] = []
+
+    def fake_list_events(
+        run_id: str,
+        after_sequence: int = 0,
+        limit: int = 1000,
+    ) -> list[dict[str, Any]]:
+        calls.append((after_sequence, limit))
+        remaining = [row for row in rows if row["sequence_no"] > after_sequence]
+        return remaining[:limit]
+
+    monkeypatch.setattr(repo, "list_events", fake_list_events)
+
+    events = repo.list_all_events("run", page_size=2)
+
+    assert [event["sequence_no"] for event in events] == [1, 2, 3, 4, 5]
+    assert calls == [(0, 2), (2, 2), (4, 2)]
 
 
 def test_weakest_snapshot_edge_matches_state_model_example() -> None:

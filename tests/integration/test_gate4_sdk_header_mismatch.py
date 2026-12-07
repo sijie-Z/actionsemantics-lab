@@ -5,6 +5,14 @@ re-lists tools, and resends exactly once. This test drives that real wire
 sequence against an annotated tool that performs a real Payment Simulator
 write, records the second attempt as ``CLIENT_SDK`` with a parent link, and
 reads the Oracle back to prove the rejected call produced no business effect.
+
+The re-list/retry happens inside the client library, after the HTTP response
+leaves the server and outside the proxy's view. The test driver therefore
+records what it observed on the wire as the ``CLIENT_SDK`` attempt; the
+product's fault compiler deliberately rejects ``sdk_header_mismatch_retry`` as
+a product-path fault (see ``docs/03_architecture/fault_capability_matrix.md``).
+The persisted row still uses the normal attempt/event API, so the workbench can
+model and report this client-side retry once an observer records it.
 """
 
 from __future__ import annotations

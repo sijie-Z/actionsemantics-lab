@@ -17,14 +17,14 @@ pytestmark = pytest.mark.integration
 
 HOST = os.environ.get("ASL_PG_HOST", "127.0.0.1")
 PORT = os.environ.get("ASL_PG_PORT", "55432")
-POSTGRES_PASSWORD = os.environ.get("POSTGRES_PASSWORD", "local-only-change-me")
+BOOTSTRAP_PASSWORD = os.environ.get("POSTGRES_PASSWORD", "local-only-change-me")
 CONTROL_URL = os.environ.get(
     "DATABASE_URL",
     f"postgresql+psycopg://asl_control_login:local-control-only-change-me@{HOST}:{PORT}/actionsemantics",
 ).replace("postgresql+psycopg://", "postgresql://")
 BOOTSTRAP_URL = os.environ.get(
     "MIGRATION_DATABASE_URL",
-    f"postgresql+psycopg://asl_bootstrap:{POSTGRES_PASSWORD}@{HOST}:{PORT}/actionsemantics",
+    f"postgresql+psycopg://asl_bootstrap:{BOOTSTRAP_PASSWORD}@{HOST}:{PORT}/actionsemantics",
 ).replace("postgresql+psycopg://", "postgresql://")
 
 
@@ -100,6 +100,25 @@ def test_owner_role_cannot_update_or_delete_events() -> None:
         ]
 
 
+def test_owner_role_cannot_truncate_events() -> None:
+    store = RunStore(CONTROL_URL)
+    run_id = _new_run(store)
+    appended = _append(store, run_id, 0)
+
+    with psycopg.connect(BOOTSTRAP_URL, autocommit=True) as conn, conn.cursor() as cur:
+        with pytest.raises(psycopg.Error, match="TRUNCATE is not permitted"):
+            cur.execute("TRUNCATE control.run_events")
+
+        cur.execute(
+            "SELECT event_id::text, event_type, sequence_no FROM control.run_events "
+            "WHERE run_id = %s",
+            (run_id,),
+        )
+        assert cur.fetchall() == [
+            (appended["event_id"], "agent.action.created", appended["sequence_no"])
+        ]
+
+
 def test_insert_must_match_the_run_watermark() -> None:
     store = RunStore(CONTROL_URL)
     run_id = _new_run(store)
@@ -135,6 +154,35 @@ def test_insert_must_match_the_run_watermark() -> None:
             (run_id,),
         )
         assert cur.fetchall() == [(1,), (2,)]
+
+
+def test_report_read_is_not_capped_at_the_http_page_limit() -> None:
+    """The HTTP events endpoint defaults to 1000; report reads must cross it."""
+    store = RunStore(CONTROL_URL)
+    run_id = _new_run(store)
+
+    with psycopg.connect(BOOTSTRAP_URL, autocommit=True) as conn, conn.cursor() as cur:
+        for sequence_no in range(1, 1002):
+            cur.execute(
+                "UPDATE control.runs SET last_sequence = %s WHERE id = %s",
+                (sequence_no, run_id),
+            )
+            cur.execute(
+                "INSERT INTO control.run_events "
+                "(run_id, sequence_no, event_type, occurred_at, source_component, "
+                " attempt_origin, link_method, confidence, redacted, attributes) "
+                "VALUES (%s, %s, 'agent.action.created', now(), 'test_driver', "
+                "'TEST_DRIVER', 'EXPLICIT', 'HIGH', TRUE, '{}'::jsonb)",
+                (run_id, sequence_no),
+            )
+
+    repo = Repository(CONTROL_URL)
+    # The paged API surface still caps a single request at 1000 by default.
+    assert len(repo.list_events(run_id)) == 1000
+    events = repo.list_all_events(run_id)
+
+    assert len(events) == 1001
+    assert [event["sequence_no"] for event in events] == list(range(1, 1002))
 
 
 def test_event_routes_expose_no_mutation_methods(monkeypatch: pytest.MonkeyPatch) -> None:

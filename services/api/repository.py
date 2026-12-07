@@ -493,6 +493,23 @@ class Repository:
             )
             return list(cur.fetchall())
 
+    def list_all_events(self, run_id: str, page_size: int = 5000) -> list[dict[str, Any]]:
+        """Read a run's complete event history through the paged API surface.
+
+        ``list_events`` is deliberately bounded for the HTTP endpoint. Report
+        aggregation needs every edge, including one beyond the first page, so
+        this helper follows ``sequence_no`` until the stream is exhausted.
+        """
+        page_size = max(1, min(page_size, 5000))
+        events: list[dict[str, Any]] = []
+        after_sequence = 0
+        while True:
+            page = self.list_events(run_id, after_sequence=after_sequence, limit=page_size)
+            events.extend(page)
+            if len(page) < page_size:
+                return events
+            after_sequence = int(page[-1]["sequence_no"])
+
     def list_snapshots(self, run_id: str) -> list[dict[str, Any]]:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(

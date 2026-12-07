@@ -86,6 +86,9 @@ class _StubRepository:
     def list_events(self, run_id: str) -> list[dict[str, Any]]:
         return self.events
 
+    def list_all_events(self, run_id: str) -> list[dict[str, Any]]:
+        return self.events
+
     def list_fault_executions(self, run_id: str) -> list[dict[str, Any]]:
         return []
 

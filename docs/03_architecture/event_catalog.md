@@ -13,7 +13,7 @@
 | `agent.retry.decision` | Agent Adapter | Agent | Record policy and attempt origin; redact prompt content |
 | `agent.final_claim` | Agent Adapter | Agent | User-facing claim; never treated as business truth |
 | `client.timeout.observed` | MCP Client Adapter | Agent/Client | Client-side observation only |
-| `client_sdk.header_mismatch` | MCP SDK instrumentation | MCP | A rejected call must be verified to have zero effects before SDK retry |
+| `client_sdk.header_mismatch` | MCP SDK observer / test driver | MCP | SDK-internal re-list/retry observed on the wire; a rejected call must be verified to have zero effects before the retry. The product does not automatically instrument SDK internals. |
 | `proxy.request.received` | Proxy | MCP | Request received at proxy |
 | `proxy.headers.validated` | Proxy | MCP | Header syntax and profile validated |
 | `proxy.body.parsed` | Proxy | MCP | JSON-RPC envelope parsed |
@@ -56,7 +56,7 @@
 
 - Fault IDs are namespaced: `PM-F-*` (protocol matrix), `SC-F-*` (scenario catalog), `FC-*` (concrete scenario instance). A bare `F-###` is not a valid fault ID.
 - `fault_plan.trigger` must reference a canonical event above or a namespaced custom event `custom.<owner>.<event>` registered by a fixture.
-- `custom.run.result_reconciled` is emitted by the orchestrator when the contract report disagrees with the worker's count/amount verdict; `run.finalized` remains the worker event and the correction is append-only.
+- `custom.run.result_reconciled` is emitted by the orchestrator when the contract report disagrees with the worker's count/amount verdict, including a report-level PASS->UNKNOWN weakest-link downgrade; `run.finalized` remains the worker event and the correction is append-only. The corrected result is persisted as a new verdict version, never by rewriting the original.
 - `custom.run.verdict_downgraded` is emitted when a writer requests PASS without an authoritative final Oracle snapshot; the effective result is UNKNOWN and a new verdict version records the correction.
 - `control.run_verdicts` is append-only. `control.runs.result` is the projection of the latest verdict version; do not treat an older version as current.
 - `at_ms` is a delay after the matching trigger event; `delay_ms` is the induced delay applied by the fault. They are not interchangeable.
