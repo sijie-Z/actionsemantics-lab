@@ -1,0 +1,25 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate3_review\repo\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate3_review\repo
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 14 items
+
+tests/unit/test_gate3.py::test_load_example_and_gate1_contracts PASSED   [  7%]
+tests/unit/test_gate3.py::test_rfc8785_fingerprint_vectors PASSED        [ 14%]
+tests/unit/test_gate3.py::test_fingerprint_rejects_undeclared_and_unsafe_values PASSED [ 21%]
+tests/unit/test_gate3.py::test_ignored_fields_do_not_change_the_fingerprint PASSED [ 28%]
+tests/unit/test_gate3.py::test_effect_fields_change_the_fingerprint PASSED [ 35%]
+tests/unit/test_gate3.py::test_fingerprint_requires_declared_effect_fields_and_safe_integers PASSED [ 42%]
+tests/unit/test_gate3.py::test_contract_rejects_non_integer_or_inconsistent_invariant_values PASSED [ 50%]
+tests/unit/test_gate3.py::test_evaluator_never_upgrades_non_authoritative_evidence PASSED [ 57%]
+tests/unit/test_gate3.py::test_evaluator_missing_link_method_is_not_authoritative PASSED [ 64%]
+tests/unit/test_gate3.py::test_evaluator_contract_level_max_effects_fallback PASSED [ 71%]
+tests/unit/test_gate3.py::test_contract_schema_rejects_unknown_field_and_missing_key_field PASSED [ 78%]
+tests/unit/test_gate3.py::test_contract_version_is_immutable PASSED      [ 85%]
+tests/unit/test_gate3.py::test_evaluator_allows_multiple_effects_only_when_contract_permits PASSED [ 92%]
+tests/unit/test_gate3.py::test_evaluator_pass_fail_unknown_and_currency PASSED [100%]
+
+============================= 14 passed in 1.35s ==============================
