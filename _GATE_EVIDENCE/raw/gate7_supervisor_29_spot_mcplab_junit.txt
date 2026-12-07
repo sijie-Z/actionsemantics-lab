@@ -1,0 +1,14 @@
+2026-12-07T13:44:26Z
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts run examples/scenarios/duplicate-response.json --report junit
+
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="duplicate response leaves the client usable" tests="2" failures="0" errors="0" time="0.023310">
+  <testcase name="duplicate response leaves the client usable" classname="mcp-failure-lab.primary" time="0.017070"/>
+  <testcase name="duplicate response leaves the client usable (observer)" classname="mcp-failure-lab.observer" time="0.006240"/>
+</testsuite>
+JUNIT_EXIT=0
+STATUS:
+STATUS_EXIT=0
+2026-12-07T13:44:28Z

@@ -1,6 +1,6 @@
 {
   "schema_version": 1.1,
-  "generated_at": "2026-12-07T13:26:47Z",
+  "generated_at": "2026-12-07T13:46:22Z",
   "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2, Gate 3, Gate 4, Gate 5 and Gate 6 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b, 18b94f1, 0e2b195, e311e68 and 7a09cd2 respectively; all have hashed artifacts. Gate 7 remains executor-only: no independent supervisor re-run artifact was produced for it, so it is not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
@@ -1553,27 +1553,275 @@
     {
       "gate": "Gate 7",
       "title": "Competitive differentiation",
-      "status": "PARTIAL",
-      "commit": "1416ad102b669501dfb2d5ae56181c333c58d9e3",
-      "captured_at": "2026-12-07T13:26:47Z",
+      "status": "PASS",
+      "commit": "82c821e1262281755a96cd9fc0cf3bbbc68f5942",
+      "captured_at": "2026-12-07T13:46:22Z",
       "evidence_md": "_GATE_EVIDENCE/gate7_parity.md",
-      "supervisor_verified": false,
+      "supervisor_verified": true,
       "commands": [
         {
           "command": "uv run python scripts/gate7_self_check.py",
           "exit_code": 0,
           "artifact": "_GATE_EVIDENCE/raw/gate7_self_check.json",
           "sha256": "9b039c56b773351afa7e96e0b4819044e01fa5c74a61a0e8088b124470a59204"
+        },
+        {
+          "command": "uv run ruff check .; uv run ruff format --check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_06_ruff.txt",
+          "sha256": "e57084ff06019aca46594bb7c2f08fa0ad6d351989e613b8a7eb9511cea1e1c7"
+        },
+        {
+          "command": "uv run mypy services tests packages",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_07_mypy.txt",
+          "sha256": "c41015c6713dc766819196f0b2a9d8cb1216fe40720e4e34b62e7e62d2a7c7f6"
+        },
+        {
+          "command": "uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-commits; ... --check-manifest",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_08_validate_specs.txt",
+          "sha256": "c8070c6b93ec71e066f96e12b1d169c8611d3f723ede491f012cbb543fbe417c"
+        },
+        {
+          "command": "uv run pytest -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_09_pytest_full.txt",
+          "sha256": "0f9444a9bbc32e67d6abf4fc3a1bd91371ac8613e371955f15f091b6af2157b9"
+        },
+        {
+          "command": "git diff 96467db..1416ad1",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_10_hardening_diff.txt",
+          "sha256": "3acb027f81290c14894baff2fbc78c20530a54e6da2ccc2903326e86af3c9e2e"
+        },
+        {
+          "command": "git ls-remote git@github.com:<owner>/<repo>.git HEAD (five competitor repos)",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_11_competitor_pins.txt",
+          "sha256": "1c71cc5a9d81144b59d37b07793f2bba5e5a96653bd9d68f055aaa2bb7bd6905"
+        },
+        {
+          "command": "sha256sum of committed Gate 7 evidence at HEAD",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_19_committed_evidence_sha256.txt",
+          "sha256": "d2ef6599cfc7e4181ed8d4ff3ed2154be3b22f193567657e02a018507ff14db9"
+        },
+        {
+          "command": "uv run python scripts/gate7_self_check.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_20_self_check.txt",
+          "sha256": "b60dbbbc06256ea0b779691edade3791b3f6e16b96c0be736acce325174d1e0e"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_gate1.py::test_normal_refund_idempotency_and_mismatch tests/protocol/test_sse_cancel.py::test_modern_sse_stream_close_cancels_handler tests/integration/test_gate2.py::test_post_commit_response_loss_keeps_effect tests/integration/test_gate2.py::test_detached_late_commit_and_read_lag tests/integration/test_gate1.py::test_contract_evaluator_passes_real_normal_refund tests/integration/test_gate5.py::test_run_events_timeline_report_and_list -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_23_six_node_ids.txt",
+          "sha256": "f70d7bfa07df07db9fd6d4357380735b4ce0c53b6355cf76f0cf88fd3f4da6e6"
+        },
+        {
+          "command": "npm install --no-audit --no-fund (MCP Failure Lab spot check)",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_27_spot_mcplab_install.txt",
+          "sha256": "dc0ae9a2d7f90add77a5bed70d46aedd364cccb03a8053fa075014825f60df7b"
+        },
+        {
+          "command": "npm run dev -- demo (MCP Failure Lab spot check)",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_28_spot_mcplab_demo.txt",
+          "sha256": "a400178dd3b2720735011349dd8dcee6ae55c242b7635023564b3d6ebcf19b3e"
+        },
+        {
+          "command": "npm run dev -- run examples/scenarios/duplicate-response.json --report junit (MCP Failure Lab spot check)",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_29_spot_mcplab_junit.txt",
+          "sha256": "7d9c4b812d9bfd81d486730e2bbfe4a9dfb6d7a77ee7a1dfcc0f6bfc38d0cf32"
         }
       ],
-      "notes": "Self-check re-run at 1416ad102b669501dfb2d5ae56181c333c58d9e3 after test/product hardening (D2 1416ad1: wider fault-observation windows, cancellation evidence retry). Full suite 455 passed. Competitor pins and quickstart evidence from the 2026-12-07 re-run are unchanged (Agent Effects 1dcdc34, CATT 1c2abbe, MCP Failure Lab e8f525e, AgentCheck 2b89d2c, IdempotencyBench 8d1c19c). The first independent supervisor run at 96467db returned FAIL solely from load-induced timing failures; the executor hardened the tests rather than re-running into a pass. Independent supervisor re-review is pending.",
-      "verification_level": "EXECUTOR_ONLY",
+      "notes": "Gate 7 PASS at 82c821e1262281755a96cd9fc0cf3bbbc68f5942 (code tree 1416ad1 plus D3 evidence refresh). Independent supervisor re-run 2026-12-07T13:27:33Z-13:44:51Z: full suite 455 passed in 648.62 s; six-step self-check 6/6; explicit six node IDs 6 passed; ruff/format/mypy/validators exit 0; all five competitor HEAD pins match; MCP Failure Lab quickstart independently reproduced; IdempotencyBench pristine Windows checkout failed exactly as documented (colon-named paths, exit 128) and was stopped without repair. The first supervisor run at 96467db returned FAIL solely from load-induced timing failures; the executor hardened test windows and added a bounded retry to cancellation evidence (D2 1416ad1) rather than re-running into a pass, and the supervisor judged the hardening legitimate. Known limitations: Agent Effects step c is partial (in-process semantic fault, not a transport drop; corrected in D4), CATT/AgentCheck quickstarts rest on committed logs, LIMBO not run, and step a/b/d fidelity nuances are recorded in gate7_parity.md.",
+      "verification_level": "SUPERVISOR_REVIEWED",
       "verification": {
         "executor": {
           "kind": "agent",
           "reference": "Coding Agent"
+        },
+        "supervisor": {
+          "kind": "agent",
+          "reference": "Independent reviewer: fresh-context subagent, fresh SSH clone detached at the reviewed commit, artifacts outside the clone"
         }
-      }
+      },
+      "supervisor_artifacts": [
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_01_clone.txt",
+          "sha256": "598abda78f8ad0ca1a6f1b475ed817f49c7bff3d76f8054064b2b8f2fb9d39b6",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_02_checkout_verify.txt",
+          "sha256": "f61f09ed43d59a39e63f5bf599c4488adcb2d41956ffea96037cd12cc2e0236e",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_03_checkout_detach.txt",
+          "sha256": "45eada313a18e08e3190de9790d1215aa17d90d22bcde3b261534d868aec9bb3",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_04_uv_sync.txt",
+          "sha256": "e620eb9f30f4c3da202dbba82141912568628960408b338ba8606ebf030c6138",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_05_pnpm_install.txt",
+          "sha256": "ae5971ee5dac082599bf20c0cbfe68ddc14b3c496888b6dee163f7eee18e7710",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_06_ruff.txt",
+          "sha256": "e57084ff06019aca46594bb7c2f08fa0ad6d351989e613b8a7eb9511cea1e1c7",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_07_mypy.txt",
+          "sha256": "c41015c6713dc766819196f0b2a9d8cb1216fe40720e4e34b62e7e62d2a7c7f6",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_08_validate_specs.txt",
+          "sha256": "c8070c6b93ec71e066f96e12b1d169c8611d3f723ede491f012cbb543fbe417c",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_09_pytest_full.txt",
+          "sha256": "0f9444a9bbc32e67d6abf4fc3a1bd91371ac8613e371955f15f091b6af2157b9",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_10_hardening_diff.txt",
+          "sha256": "3acb027f81290c14894baff2fbc78c20530a54e6da2ccc2903326e86af3c9e2e",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_11_competitor_pins.txt",
+          "sha256": "1c71cc5a9d81144b59d37b07793f2bba5e5a96653bd9d68f055aaa2bb7bd6905",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_12_probe_chronology.txt",
+          "sha256": "d3d17495c1aee9246c1767b4b02c2e623707670927185831c6190ab8ec453078",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_13_m1_chronology.txt",
+          "sha256": "2a4a52120b576103cfa011665fdc2f6ff110bd9a7311681b4a68c82abea88f00",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_14_head_evidence_inspect.txt",
+          "sha256": "f13be43f705f8c363bacfa8a8ecabc37f752cabdbb303f35d0c184718e23b748",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_15_commit_chain.txt",
+          "sha256": "538d50a8c2ce693a739cf7fbf61ed25d5fbc8d38f722cf5596c2dbf0126932f2",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_16_hardening_commit_message.txt",
+          "sha256": "b970abc0e63df3a3c0cfd476c96a806065da08bc8fe037faae3fc728cd600da5",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_19_committed_evidence_sha256.txt",
+          "sha256": "d2ef6599cfc7e4181ed8d4ff3ed2154be3b22f193567657e02a018507ff14db9",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_20_self_check.txt",
+          "sha256": "b60dbbbc06256ea0b779691edade3791b3f6e16b96c0be736acce325174d1e0e",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_21_self_check_artifacts_restore.txt",
+          "sha256": "1c23f5fcb32f955548ddcef480faae9de5447f9ded3e5d1ac8abc83439c70ec8",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_23_six_node_ids.txt",
+          "sha256": "f70d7bfa07df07db9fd6d4357380735b4ce0c53b6355cf76f0cf88fd3f4da6e6",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_25_pin_csv_check.txt",
+          "sha256": "ff5c56384c80cd8ac8dd2c4e2b2e08adf6518b6278c9a5673d7fd30fe038bc94",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_26_spot_mcplab_clone.txt",
+          "sha256": "4e78792cae2443325d8bdc4aaa2985dda41f54f50a6a435f290713fee6cc355e",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_27_spot_mcplab_install.txt",
+          "sha256": "dc0ae9a2d7f90add77a5bed70d46aedd364cccb03a8053fa075014825f60df7b",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_28_spot_mcplab_demo.txt",
+          "sha256": "a400178dd3b2720735011349dd8dcee6ae55c242b7635023564b3d6ebcf19b3e",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_29_spot_mcplab_junit.txt",
+          "sha256": "7d9c4b812d9bfd81d486730e2bbfe4a9dfb6d7a77ee7a1dfcc0f6bfc38d0cf32",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_31_spot_idembench_clone.txt",
+          "sha256": "24ae4de3b20f95785c9c9b22618d36edc4c775ad7bf7f9f11edc2bbf8d642ddd",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_33_final_status_host.txt",
+          "sha256": "acac704a1da7f6c787307b6a2d2c13d3eee39f73ee759d512e9ccca8e850940f",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_34_artifacts_sha256.txt",
+          "sha256": "f06d9cbfa2a3de1f4a4b2a78dfc42c71bbc961e98d2ab3d2be48a9251d746cba",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_35_pytest_warning_inspect.txt",
+          "sha256": "6bf0fa06010e145c5b680839838fb377822fd3fc8a90ca957f6d8ef7d95acd5e",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_36_REPORT_sha256.txt",
+          "sha256": "03619be06da2f6f46e75c6936bc7ce50f9791ff2ca42ed3c8925fd0a19e0b77a",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_self_check.json",
+          "sha256": "c57178a239434b33fc21e1c5c652925c6ccbaa90b2abc570b03b2ce9f16f4e28",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_self_check.md",
+          "sha256": "1b9925302f70952e886e3046c0dc10e1e370e5922a45265269173a8e51c8d9d7",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_REPORT.txt",
+          "sha256": "9d33d66e8af2d1741c79616a84dbd815df55aba6f0be4c1008da3abd0dab98ba",
+          "captured_at": "2026-12-07T13:44:51Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate7_supervisor_artifact_sha256.txt",
+          "sha256": "889ba42cca3042f597293562785da0386c48d966e9b9add747951ebb06b9847a",
+          "captured_at": "2026-12-07T13:44:51Z"
+        }
+      ]
     }
   ],
   "delivery_ci": [

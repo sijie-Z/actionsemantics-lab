@@ -1,0 +1,4 @@
+HEAD is now at 82c821e docs(g7): refresh self-check evidence at hardened commit
+CHECKOUT_EXIT=0
+HEAD=82c821e1262281755a96cd9fc0cf3bbbc68f5942
+STATUS:

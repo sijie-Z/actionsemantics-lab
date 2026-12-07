@@ -3,6 +3,7 @@
 **Date:** 2026-12-07
 **Branch:** `feat/gate7-parity`
 **Self-check commit:** `1416ad102b669501dfb2d5ae56181c333c58d9e3`
+**Supervisor-reviewed commit:** `82c821e1262281755a96cd9fc0cf3bbbc68f5942` (PASS, 2026-12-07)
 **Early probe (ASL-0007):** `_GATE_EVIDENCE/parity_probe_2026-12-03.md` (recorded before M1)
 **Verdict:** **GO (narrow/conditional).** No standalone novelty for the individual pieces. The integrated profile-scoped stateful write + request-level cancellation + post-commit response loss + detached late commit under read lag + independent durable Oracle + unified protocol/backend causal timeline is not covered at equal fidelity by the four primary projects or the two adjacent benchmarks.
 
@@ -75,13 +76,13 @@ Legend: **YES** = implemented and exercised at the stated fidelity; **PARTIAL**
 |---|---|---|---|---|---|
 | a. Profile-scoped stateful write / idempotency | PARTIAL — stateful write, commit hook and idempotency-hit contracts; no profile/tenant scope | **YES** — fixture dedupes `create_booking` by `(account, idempotency_key)` with profile-parametrized lost-write tests; idempotency is fixture-side | NO — stateless fault tools; no write path | NO — canned `FixedScenarioMCPClient`; no state/profile | **YES** — contract + issuer/order/case scope; idempotency replay/mismatch |
 | b. Request-level stream close/cancel observation | NO — event-level cancellation contract only; no stream/transport code | PARTIAL — GET stream + DELETE-on-close; the connector client never sends `notifications/cancelled`; no in-flight cancel scenario | PARTIAL — `hang`/`response_after_cancellation`/`disconnect`/`truncated`; client-side transport faults, no request-level report event; cancellation faults not executed in this probe | NO — SSE reader only; no cancel/close handling | **YES** — modern SSE close → handler cancellation; explicit legacy notification; separate observation |
-| c. Post-commit response drop | YES (in-process semantic) — `TIMEOUT_AFTER_COMMIT` after `mark_committed`; observed as 2 refunds | YES — `lost-response` commits then withholds the reply; harness reconciles via oracle/read | NO — transport truncation only; no commit phase | NO — response replacement client-side | **YES** — proxy drops the response after upstream commit; Oracle sees 1 effect, caller 504 |
+| c. Post-commit response drop | PARTIAL (in-process semantic) — `TIMEOUT_AFTER_COMMIT` after `mark_committed`; the fault is raised inside the simulated operation, not by dropping a transport response | YES — `lost-response` commits then withholds the reply; harness reconciles via oracle/read | NO — transport truncation only; no commit phase | NO — response replacement client-side | **YES** — proxy drops the response after upstream commit; Oracle sees 1 effect, caller 504 |
 | d. Detached late commit / read lag | NO — synchronous commit, immediate same-World snapshot | PARTIAL — `slow-confirm` pending + durable deferred ops with `ready_at`; no read-lag/stale replica | NO — no backend | NO — B1 tool-level stale payload, not read lag | **YES** — detached durable job ACCEPTED → IN_FLIGHT → COMMITTED; read model remains NOT_VISIBLE |
 | e. Independent durable-effect Oracle | NO — same mutable World snapshot/contract; no separate credential | PARTIAL — independent private loopback/gated oracle, but in-memory in the connector lane; durable only in the API fixture SQLite | NO — in-session observer ping only | NO — clean-response cache is not an Oracle | **YES** — separate read-only Oracle role, column grants, baseline/final snapshots, UNKNOWN |
 | f. Unified protocol + backend causal timeline | PARTIAL — one ordered trace with COMMIT/FAULT markers; no protocol request/span IDs or cross-system join | PARTIAL — one sealed `events.jsonl` on a shared clock; 0/40 connector events carry `parent_id`; ordering only | NO — flat primary+observer JSON; no timeline | PARTIAL — agent/protocol trajectory + divergence; no backend events | **YES** — run/action/attempt/request/execution/effect IDs; three-lane Agent/MCP/Backend timeline |
 
-**Fully covered steps (of 6):** Agent Effects 1 (c); CATT 2 (a, c); MCP Failure
-Lab 0; AgentCheck 0; **ActionSemantics Lab 6**.
+**Fully covered steps (of 6):** Agent Effects 0 fully, 1 partial (c); CATT 2
+(a, c); MCP Failure Lab 0; AgentCheck 0; **ActionSemantics Lab 6**.
 
 Reports/replay:
 
@@ -187,11 +188,53 @@ workflow is the narrow gap.
   `_GATE_EVIDENCE/raw/gate7_reprobe_agentcheck.txt`,
   `_GATE_EVIDENCE/raw/gate7_reprobe_idempotencybench.txt`.
 - Filled matrix: `docs/02_research/competitor_parity_template.csv`.
+- Independent supervisor: `_GATE_EVIDENCE/raw/gate7_supervisor_REPORT.txt` and
+  `_GATE_EVIDENCE/raw/gate7_supervisor_*.txt` (34 artifacts, hashes in
+  `gate7_supervisor_artifact_sha256.txt`).
 - Early probe: `_GATE_EVIDENCE/parity_probe_2026-12-03.md`.
 
 ---
 
-## 8. Limitations
+## 8. Independent supervisor review
+
+Reviewed commit: `82c821e1262281755a96cd9fc0cf3bbbc68f5942` (branch tip; code tree
+= D2 `1416ad1` plus the D3 evidence refresh). The reviewer used a fresh SSH
+clone detached at that commit (not the executor's checkout) and wrote artifacts
+outside the clone; no tracked file was modified and the clone was left clean.
+
+| Check | Result |
+|---|---|
+| Checkout integrity (`rev-parse`, `status`, `ls-remote`) | PASS |
+| ruff / format / mypy / `validate_specs --check-commits` / `--check-manifest` | exit 0 |
+| Full suite `uv run pytest -q` | **455 passed**, 648.62 s, exit 0 |
+| Six-step self-check at the reviewed commit | **6/6 PASS**, exit 0 |
+| Explicit six node IDs | **6 passed**, 25.11 s, exit 0 |
+| Five competitor HEAD pins (SSH `ls-remote`) | all MATCH |
+| Independent MCP Failure Lab quickstart | install/demo/JUnit exit 0, `tests="2" failures="0"` |
+| Independent IdempotencyBench checkout | failed as documented (colon-named paths, exit 128); stopped without repair |
+| Hardening diff `96467db..1416ad1` | legitimate widening; no assertion removed or inverted |
+
+Verdict: **PASS** on all six Gate 7 acceptance items. Host at review start:
+CPU 51%, 754 MB free RAM; mid-run 45% / 505 MB — the suite still passed, which
+was the condition under which the first review failed.
+
+**Disclosed history.** The first independent supervisor run at `96467db`
+returned FAIL: four timing-sensitive tests failed while the host was at 100% CPU
+with 0.79 GB free RAM, and the same tests passed on the idle host. Rather than
+re-run into a pass, the executor hardened the observation windows and added a
+bounded retry to cancellation evidence at `1416ad1` (D2), then re-ran the
+self-check at that commit. The supervisor read the diff and judged it
+legitimate hardening, not assertion weakening.
+
+Report and per-command logs with real exit codes:
+`_GATE_EVIDENCE/raw/gate7_supervisor_REPORT.txt` and
+`_GATE_EVIDENCE/raw/gate7_supervisor_*.txt`. Copies are LF-normalized; the
+hashes of the committed copies are listed in
+`_GATE_EVIDENCE/raw/gate7_supervisor_artifact_sha256.txt`.
+
+---
+
+## 9. Limitations
 
 - Agent Effects/CATT quickstarts are Windows-sensitive: CATT's seal fails under
   the default cp936 locale and passes with `PYTHONUTF8=1`; the baseline run is
@@ -210,3 +253,14 @@ workflow is the narrow gap.
 - Clones are shallow; tag ancestry is not fully verifiable. Commits are
   authoritative. Competitor code can change after 2026-12-07; re-pin for a
   release.
+- Agent Effects step-c credit is partial: its fault is an in-process semantic
+  `TIMEOUT_AFTER_COMMIT`, not a dropped transport response. The CSV always said
+  so; the matrix and the fully-covered count now match it.
+- Test-fidelity nuances: step a's mapped test does not itself assert the
+  negotiated protocol version; step b's mapped test uses the Gate-0 fixture
+  server, with product-server cancellation covered elsewhere; step d's mapped
+  test permits the first post-commit read to be already VISIBLE, so the stale
+  window is evidenced by complementary tests rather than that single assertion.
+- One non-failing pytest warning is recorded: a detached-commit timer thread in
+  `test_run_db_retention` raced its dropped per-run database during teardown
+  (`gate7_supervisor_35_pytest_warning_inspect.txt`).

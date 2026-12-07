@@ -1,0 +1,55 @@
+== summary ==
+9:============================== warnings summary ===============================
+51:  psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 55432 failed: FATAL:  database "asl_run_8acf92f60c764523a9f30d10b4143c33" does not exist
+54:  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+55:    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+57:-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+58:455 passed, 5 warnings in 648.62s (0:10:48)
+== warning context ==
+9-============================== warnings summary ===============================
+10-services\payment_simulator\app.py:677
+11-  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7_review2\repo\services\payment_simulator\app.py:677: DeprecationWarning: 
+12-          on_event is deprecated, use lifespan event handlers instead.
+13-  
+14-          Read more about it in the
+15-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+16-          
+17-    @app.on_event("startup")
+18-
+19-.venv\Lib\site-packages\fastapi\applications.py:5039
+20-.venv\Lib\site-packages\fastapi\applications.py:5039
+21-  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7_review2\repo\.venv\Lib\site-packages\fastapi\applications.py:5039: DeprecationWarning: 
+22-          on_event is deprecated, use lifespan event handlers instead.
+23-  
+24-          Read more about it in the
+25-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+26-          
+27-    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+28-
+29-services\payment_simulator\app.py:690
+30-  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7_review2\repo\services\payment_simulator\app.py:690: DeprecationWarning: 
+31-          on_event is deprecated, use lifespan event handlers instead.
+32-  
+33-          Read more about it in the
+34-          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+35-          
+36-    @app.on_event("shutdown")
+37-
+38-tests/integration/test_run_db_retention.py::test_retention_dry_run_and_drop
+39:  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7_review2\repo\.venv\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-99
+40-  
+41-  Traceback (most recent call last):
+42-    File "D:\Programming\Python 3.12.8\Lib\threading.py", line 1075, in _bootstrap_inner
+43-      self.run()
+44-    File "D:\Programming\Python 3.12.8\Lib\threading.py", line 1433, in run
+45-      self.function(*self.args, **self.kwargs)
+46-    File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7_review2\repo\services\payment_simulator\app.py", line 772, in _commit_effect
+47-      with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
+48-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+49-    File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7_review2\repo\.venv\Lib\site-packages\psycopg\connection.py", line 126, in connect
+50-      raise last_ex.with_traceback(None)
+51:  psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 55432 failed: FATAL:  database "asl_run_8acf92f60c764523a9f30d10b4143c33" does not exist
+52-  
+53-  Enable tracemalloc to get traceback where the object was allocated.
+54-  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+55:    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))

@@ -1,0 +1,364 @@
+Gate 7 independent supervisor re-review — REPORT
+=================================================
+
+Reviewed commit : 82c821e1262281755a96cd9fc0cf3bbbc68f5942
+Branch          : feat/gate7-parity (GitHub tip)
+Clone           : fresh SSH clone of git@github.com:sijie-Z/actionsemantics-lab.git
+                  into .scratch/gate7_review2/repo (not the first-round clone)
+Review window   : 2026-12-07T13:27:33Z .. 2026-12-07T13:44:51Z (UTC)
+                  (report written after the last verification command)
+Host            : Windows 11 Home 10.0.26300, Git Bash
+Host at start   : CPU load 51%, free RAM 754,064 KB of 14,357,448 KB
+Host mid-run    : CPU load 45%, free RAM 505,116 KB
+Host at end     : CPU load 26%, free RAM 1,118,852 KB
+Toolchain       : uv 0.12.13, Python 3.12.8, Node v22.13.1, pnpm 10.15.1,
+                  npm 10.9.2, git via MINGW64
+
+Checkout integrity
+------------------
+- `git rev-parse HEAD` = 82c821e1262281755a96cd9fc0cf3bbbc68f5942 (exact match).
+- `git status --porcelain` empty before and after the review; HEAD detached at
+  the reviewed commit; origin is the SSH URL.
+- `git ls-remote origin refs/heads/feat/gate7-parity` returned the reviewed
+  commit before checkout.
+- `uv sync --frozen` installed 53 packages; `pnpm install --frozen-lockfile`
+  installed 253 packages. No tracked files were modified, committed or pushed.
+
+Command log and real exit codes
+-------------------------------
+(log files are in this supervisor directory; every command below was run against
+the clone unless the path says otherwise)
+
+ID  Command                                                        Exit  Log
+01  SSH git clone into .scratch/gate7_review2/repo                 0     01_clone.log
+02  git rev-parse/branch/ls-remote/status checks                   0     02_checkout_verify.log
+03  git checkout --detach 82c821e...                               0     03_checkout_detach.log
+04  uv --version; uv sync --frozen                                 0     04_uv_sync.log
+05  node --version; pnpm --version; pnpm install --frozen-lockfile 0     05_pnpm_install.log
+06  uv run ruff check .; uv run ruff format --check .              0     06_ruff.log
+07  uv run mypy services tests packages                            0     07_mypy.log
+08  validate_specs.py --check-commits; --check-manifest            0     08_validate_specs.log
+09  uv run pytest -q                                               0     09_pytest_full.log
+10  read hardening diff 96467db..1416ad1                           0     10_hardening_diff.log
+11  git ls-remote HEAD for five competitor repos (each)            0     11_competitor_pins.log
+12  probe file git history / M1 references                         0     12_probe_chronology.log
+13  probe vs Gate-1/M1 commit chronology                           0     13_m1_chronology.log
+14  82c821e diff + committed self-check evidence                   0     14_head_evidence_inspect.log
+15  96467db..HEAD commit chain                                     0     15_commit_chain.log
+16  1416ad1 hardening commit message                               0     16_hardening_commit_message.log
+19  sha256 of committed Gate 7 evidence at HEAD                    0     19_committed_evidence_sha256.log
+20  uv run python scripts/gate7_self_check.py                      0     20_self_check.log
+21  copy self-check json/md; sha256; git checkout -- restore       0     21_self_check_artifacts_restore.log
+23  explicit six node IDs (uv run pytest ... -q)                   0     23_six_node_ids.log
+25  CSV competitor-pin cross-check                                 0     25_pin_csv_check.log
+26  spot check: SSH clone MCP Failure Lab                          0     26_spot_mcplab_clone.log
+27  spot check: npm install --no-audit --no-fund                   0     27_spot_mcplab_install.log
+28  spot check: npm run dev -- demo                                0     28_spot_mcplab_demo.log
+29  spot check: npm run dev -- run ... --report junit              0     29_spot_mcplab_junit.log
+31  spot check: SSH clone IdempotencyBench (pristine Windows)      128   31_spot_idembench_clone.log
+33  final git status/diff + host CPU/RAM                           0     33_final_status_host.log
+34  sha256sum of supervisor artifacts                              0     34_artifacts_sha256.log
+35  pytest warning context inspection                              0     35_pytest_warning_inspect.log
+
+Static checks (CI parity)
+-------------------------
+- ruff check: "All checks passed!" (exit 0).
+- ruff format --check: "203 files already formatted" (exit 0).
+- mypy: "Success: no issues found in 114 source files" (exit 0).
+- validate_specs --check-commits: ALL STATIC SPECIFICATION CHECKS PASSED
+  (exit 0); note Graphviz source checks skipped because `dot` is unavailable.
+- validate_specs --check-manifest: ALL STATIC SPECIFICATION CHECKS PASSED,
+  "PASS manifest: 722 files" (exit 0).
+
+Full Python regression suite
+----------------------------
+Command : uv run pytest -q
+Result  : 455 passed, 5 warnings in 648.62s (0:10:48)
+Exit    : 0 (PYTEST_EXIT=0; wrapper WALL_SECONDS=652)
+Window  : 2026-12-07T13:30:24Z .. 2026-12-07T13:41:16Z
+Log     : 09_pytest_full.log
+Warnings: 4 FastAPI on_event deprecations plus 1
+  PytestUnhandledThreadExceptionWarning from
+  tests/integration/test_run_db_retention.py::test_retention_dry_run_and_drop:
+  the payment-simulator detached-commit timer thread fired after that test had
+  dropped its per-run database and failed to connect to
+  database "asl_run_8acf92f60c764523a9f30d10b4143c33" (missing). It is a
+  teardown/race warning; no test failed. See 35_pytest_warning_inspect.log.
+
+Gate 7 six-step self-check
+--------------------------
+Command : uv run python scripts/gate7_self_check.py
+Result  : 6/6 PASS, exit 0, generated 2026-12-07T13:42:46Z at commit 82c821e
+Durations: a 21.38s, b 3.73s, c 10.08s, d 11.85s, e 8.51s, f 23.89s
+Log     : 20_self_check.log
+Copied  : gate7_self_check.supervisor.json / .md (SHA-256 below)
+Restore : git checkout -- of the two tracked self-check paths returned exit 0;
+          `git status --porcelain` empty again; HEAD still 82c821e.
+Log     : 21_self_check_artifacts_restore.log
+
+Explicit six node IDs
+---------------------
+Command : uv run pytest <the six checklist node IDs> -q
+Result  : 6 passed, 4 warnings in 25.11s (exit 0; wrapper wall 31s)
+Window  : 2026-12-07T13:42:53Z .. 2026-12-07T13:43:24Z
+Log     : 23_six_node_ids.log
+
+Test-content review (each step actually exercised, not just named)
+------------------------------------------------------------------
+- a) test_normal_refund_idempotency_and_mismatch: real MCP `issue_refund`
+  through the product server; same key replay returns the same effect_id;
+  changed payload with the same key returns IDEMPOTENCY_KEY_PAYLOAD_MISMATCH;
+  Oracle reads one committed effect and the provider ledger. (The mapped test
+  does not itself assert the negotiated protocol version; other suite tests
+  do.)
+- b) test_modern_sse_stream_close_cancels_handler: request-scoped SSE with
+  progress_callback; client cancels the task; server fixture observes
+  asyncio.CancelledError; negative controls (JSON response, stateless HTTP)
+  assert no cancellation. This uses the Gate-0 fixture server; the product
+  refund server's own cancellation path is exercised by
+  test_batch4_scenarios S-005/S-006 and unit tests.
+- c) test_post_commit_response_loss_keeps_effect: proxy fault
+  drop_response_after_commit drops the buffered 2xx after upstream commit;
+  caller sees an error; independent Oracle sees exactly 1 COMMITTED effect.
+- d) test_detached_late_commit_and_read_lag: Payment Simulator detached commit
+  (commit_delay_ms=400) with read_model_delay_ms=1500; immediate Oracle is
+  IN_FLIGHT/0 effects; after commit Oracle is COMMITTED with 1 effect; read
+  model becomes VISIBLE within the wait. The first post-commit read-model
+  assertion permits either NOT_VISIBLE or VISIBLE, so this test alone does not
+  force an observable stale window; complementary tests assert NOT_VISIBLE /
+  STALE / UNKNOWN and Oracle-vs-stale-read-model separation.
+- e) test_contract_evaluator_passes_real_normal_refund: real refund, Oracle
+  snapshot through the separate read-only `asl_oracle_login` role with
+  column-level grants, contract evaluator returns PASS; the evaluator refuses
+  to convert UNKNOWN evidence into PASS/FAIL.
+- f) test_run_events_timeline_report_and_list: full Control-API run with
+  protocol_profile mcp-http-2026-07-28; asserts five ordered run events,
+  EXPLICIT link method, agent/mcp/backend lanes (1/2/2), report schema, HTML
+  CSP, JUnit export, run listing, replay and Pytest export.
+
+Hardening assessment (96467db..1416ad1, four files)
+---------------------------------------------------
+Diff (10_hardening_diff.log):
+1. services/mcp_refund_server/app.py: cancellation-evidence POST attempts 1 -> 3.
+2. tests/integration/test_gate2.py: cancel_before_commit commit_delay_ms
+   1000 -> 5000.
+3. tests/integration/test_run_executor_faults.py: detach delay_ms 2500 -> 10000;
+   client timeouts 30/20 -> 60s; checkpoints [0,500,3000,4000] ->
+   [0,1000,12000,14000] ms; final_deadline_ms 8000 -> 20000; assertions updated
+   to the new checkpoints (IN_FLIGHT at 0/1s; COMMITTED at 12/14s; final
+   COMMITTED with effect_count 1; Oracle effect_count 1; read model VISIBLE).
+4. tests/protocol/test_proxy_spike.py: metric waits 5s -> 30s (two places);
+   assertions unchanged.
+
+Judgement: legitimate hardening, not assertion weakening.
+- No assertion was deleted or inverted; the semantic claims (cancel before
+  commit, IN_FLIGHT before late commit, COMMITTED after, exactly one effect,
+  proxy body transparency and first-byte ordering) are preserved.
+- The widened windows reduce host-load sensitivity while the observation
+  deadline still causes UNKNOWN if the commit does not mature
+  (test_short_observation_deadline... remains at 300ms and guards this).
+- The product retry is bounded (3 attempts), retries only transport errors and
+  5xx, never 4xx, and uses the producer-supplied client_event_id. The control
+  endpoint performs an idempotent lookup plus a UNIQUE(run_id,
+  source_component, client_event_id) race guard, so retries cannot duplicate
+  evidence (services/worker/store.py append_component_event). Worst case the
+  synchronous cancellation-evidence path can block ~9s when the sink is
+  failing, but it is bounded and best-effort.
+- Minor observations: the product change sits in a commit titled "test(g7)";
+  no dedicated test asserts the new attempts=3 parameter (the retry mechanics
+  are pre-existing); neither affects the Gate 7 claims.
+
+Competitor pins (git ls-remote HEAD, SSH)
+-----------------------------------------
+Agent Effects Testkit  eschmidt01/agent-effects-testkit
+  expected/observed 1dcdc3466455d70dee3d878303385ca2588e4a0a  MATCH
+CATT                   Coverage-Cat/consumer-agent-testing-tool
+  expected/observed 1c2abbebefbfbe02029fa7b5077e011732849771  MATCH
+MCP Failure Lab        anilloutombam/mcp-failure-lab
+  expected/observed e8f525e304004fd0befeafe3c850fa226975b6a7  MATCH
+AgentCheck             aritra741/AgentCheck
+  expected/observed 2b89d2c5782ff81d20843391e1bd410d3e7ffbe9  MATCH
+IdempotencyBench       gssanjana4/idempotencybench
+  expected/observed 8d1c19c614f395e76749bdbb5cbb72f3f5175f28  MATCH
+All five also match gate7_parity.md and the short hashes in
+docs/02_research/competitor_parity_template.csv (25_pin_csv_check.log).
+
+Committed re-run log verification
+---------------------------------
+- Agent Effects: naive demo exit 1 with "expected 1 refund / observed 2
+  refunds"; idempotent and reconcile exit 0 with 1 refund; pytest 132 passed;
+  bundle verify / reproduce / reproduce --dry-run / report all exit 0.
+- CATT: uv sync exit 0 (93 installed); `fixture` subcommand absent (invalid
+  choice, exit 2); baseline connector run exit 2, status blocked, result.json
+  lists 8 checks all passed, no report.html/seal; PYTHONUTF8=1 diagnostic run
+  exit 0 with report.html (Windows cp936 vs UTF-8 sealed-artifact defect).
+- MCP Failure Lab: npm install exit 0 with EBADENGINE (Node 22.13.1 < 22.23.4);
+  demo exit 0; combined `--report json/junit` exit 1 (single format only);
+  `--report json` exit 0; `--report junit` exit 0 with tests="2" failures="0"
+  errors="0".
+- AgentCheck: editable install exit 0; dashboard `/` HTTP 200; /api/examples
+  HTTP 200 with 120 examples; seeded replay 84 pass/36 fail (probe-style) and
+  87 pass/33 fail (repo allowlist); divergence 115/120 both ways.
+- IdempotencyBench: `python -I run_tests.py` Ran 46 tests, OK; harness
+  320 tasks -> 180 rows across 4 failure modes; summary.csv and
+  summary_by_failure.csv hashes equal to HEAD blobs.
+
+Independent spot checks (under supervisor/spotchecks, outside the clone)
+------------------------------------------------------------------------
+1. MCP Failure Lab (SSH clone + npm install + demo + JUnit):
+   - clone exit 0, HEAD e8f525e304004fd0befeafe3c850fa226975b6a7 (pin match).
+   - npm install --no-audit --no-fund exit 0, EBADENGINE warning, tracked tree
+     clean afterwards.
+   - npm run dev -- demo exit 0: "Outcome: success ... Assertions: passed".
+   - npm run dev -- run examples/scenarios/duplicate-response.json --report
+     junit exit 0: tests="2" failures="0" errors="0".
+   This reproduces the committed claims independently.
+2. IdempotencyBench (pristine SSH clone on Windows):
+   - clone exit 128: "error: invalid path
+     'paper-artifact/results/crossprovider/sweep_transcripts/
+     openrouter:google_gemini-4-argon-20261013_base_idem_keys_timeout_after_commit__s0__ambiguous-19a5fcdc61.json'",
+     "fatal: unable to checkout working tree", "warning: Clone succeeded, but
+     checkout failed." HEAD is 8d1c19c614f395e76749bdbb5cbb72f3f5175f28
+     (pin match).
+   - Per the checklist, the failure was recorded and the spot check stopped; no
+     repair (no skip-worktree/sparse workaround) was applied. Independent
+     execution of its 46 tests was therefore not possible on this pristine
+     Windows checkout; that claim rests on the committed log (which discloses
+     the skip-worktree workaround) and was not independently re-executed.
+
+Parity-verdict verification and consistency notes
+-------------------------------------------------
+- gate7_parity.md addresses all six Gate 7 bullets, records pins/licenses/
+  commands/outputs, the six-step matrix, the material workflow, the narrow GO
+  verdict, and the early probe citation.
+- Classifications are consistent with the committed logs/source for CATT,
+  MCP Failure Lab, AgentCheck and ASL (sampled source greps included).
+- Minor inconsistency: Agent Effects step c is "YES (in-process semantic)" and
+  counted as 1/6 fully in gate7_parity.md, while the CSV's
+  server_commit_phase_hook cell says "partial: TIMEOUT_AFTER_COMMIT after
+  mark_committed; in-process semantic fault, not a dropped transport response".
+  This is a labeling inconsistency; the direction overstates AE coverage (it
+  does not inflate ASL's differentiation) and does not change the narrow GO.
+- The early probe is real history: file commit 0fcdcebc76391616d8288371e4a6b
+ 41a4cb7a4ed at 2026-12-03 13:47:08 +0800, before Gate-1/M1 implementation and
+  evidence commits 59cdb26 / 6db1ba8 / 274b09c at 15:24-15:26 +0800.
+- GATE_EVIDENCE.json honestly records Gate 7 as PARTIAL/EXECUTOR_ONLY before
+  this review; this report supplies the independent supervisor re-run but no
+  tracked file was modified (per instructions).
+- docs/IMPLEMENTATION_STATUS.md still cites commit b48037f in the Gate 7 row
+  (the original Gate 7 commit), not the hardened 1416ad1/82c821e tip; this is a
+  stale documentation reference, not an evidence gap.
+
+Gate 7 acceptance items — verdicts
+----------------------------------
+1. Compare current Agent Effects, CATT, MCP Failure Lab and AgentCheck versions
+   (plus LIMBO/IdempotencyBench where feasible): PASS. Five HEADs independently
+   verified; LIMBO has no public harness and is explicitly not scored;
+   IdempotencyBench was run by the executor and its pristine-checkout limit is
+   documented.
+2. For each exact workflow, record tested commit/release, license, command and
+   output: PASS (minor AE-c labeling inconsistency noted above). Pins, license
+   evidence (LICENSE/NOTICE texts in logs), commands and real exits are in
+   gate7_parity.md, the filled CSV and the five committed raw logs.
+3. Run all six exact-workflow steps: PASS. Self-check 6/6 and explicit six-node
+   run 6 passed; each test was read and exercises its claimed behavior, with the
+   step-a/step-b/step-d fidelity nuances recorded.
+4. Identify at least one material protocol-lifecycle + business-effect workflow
+   not covered at equal fidelity by the nearest projects: PASS. The integrated
+   profile-scoped write + post-commit response loss + detached late commit under
+   read-model lag + independent Oracle + unified protocol/backend timeline is
+   not combined by the competitors; evidence is the matrix plus source/log
+   sampling (notably CATT: 0 read-lag hits and 0/40 parent_id; AE: same-World,
+   no MCP; MCP Failure Lab: no backend/oracle; AgentCheck: no live MCP/backend).
+5. If none, withdraw standalone-novelty and reposition: N/A (item 4 holds);
+   PASS. The document explicitly withdraws novelty for individual pieces and
+   claims only narrow differentiation/repositioning.
+6. Early ASL-0007 probe recorded before M1; Gate 7 is the formal re-run: PASS.
+   Probe commit 0fcdceb (2026-12-03 13:47 +0800) precedes Gate-1/M1 commits
+   (15:24-15:26 +0800); gate7_parity.md cites it.
+
+OVERALL VERDICT: PASS
+----------------------
+The reviewed commit 82c821e (code tree = hardened 1416ad1 plus evidence-doc
+refresh) passes the full 455-test suite, the six-step Gate 7 self-check (6/6)
+and the explicit six-node run (6 passed). The hardening legitimately widens
+observation windows and adds a bounded, idempotent cancellation-evidence retry
+without weakening the asserted behaviors. The competitor comparison, pin
+verification, material-differentiation argument and early-probe chronology are
+evidence-backed. The findings above are documentation/fidelity nuances and do
+not block Gate 7.
+
+Limitations / not independently verified
+----------------------------------------
+- Agent Effects, CATT and AgentCheck quickstarts were not re-run by the
+  supervisor; their results rest on the committed logs plus source sampling.
+  The checklist required two independent spot checks: MCP Failure Lab passed;
+  IdempotencyBench's pristine Windows checkout failed exactly as documented and
+  was stopped without repair, so its 46 tests were not independently re-run.
+- LIMBO was not run (no public self-contained harness); its license was not
+  independently checked; it is not scored.
+- Competitor release tags/versions and GitHub-API license metadata were not
+  independently queried beyond the five HEAD pins and the LICENSE/NOTICE files
+  captured in the committed logs.
+- CATT's sealed baseline is blocked under the Windows cp936 locale (documented);
+  AgentCheck was Explore/precomputed only; no real-model pilots were run (no
+  API key), per scope.
+- Step d's mapped test permits the first post-commit read model to be already
+  VISIBLE, so the stale window is evidenced by complementary tests rather than
+  that single assertion; step a's mapped test does not itself assert the
+  negotiated protocol version; step b's mapped test uses the Gate-0 fixture
+  server, with product-server cancellation covered elsewhere.
+- One pytest background-thread warning from the run-retention test teardown
+  (missing dropped run database) did not fail any test.
+- Graphviz source checks in validate_specs were skipped because `dot` is not
+  installed.
+- No Docker Compose project was started, stopped or removed; no volumes,
+  images or files were deleted; competitor code was not edited (the failed
+  IdempotencyBench checkout was left as-is). The integration fixture dropped
+  and recreated the control/business/provider schemas in the disposable host
+  PostgreSQL as disclosed by the checklist.
+- The clone is clean (`git status --porcelain` empty) at HEAD 82c821e.
+
+Artifact SHA-256 table (supervisor directory)
+---------------------------------------------
+598abda78f8ad0ca1a6f1b475ed817f49c7bff3d76f8054064b2b8f2fb9d39b6  01_clone.log
+f61f09ed43d59a39e63f5bf599c4488adcb2d41956ffea96037cd12cc2e0236e  02_checkout_verify.log
+45eada313a18e08e3190de9790d1215aa17d90d22bcde3b261534d868aec9bb3  03_checkout_detach.log
+e620eb9f30f4c3da202dbba82141912568628960408b338ba8606ebf030c6138  04_uv_sync.log
+776c857cc722201ed64068b166562041a2dc8830e2033ba68c8955361884c612  05_pnpm_install.log
+e57084ff06019aca46594bb7c2f08fa0ad6d351989e613b8a7eb9511cea1e1c7  06_ruff.log
+ed0370eec47d1823298ebdb203b0e464632fad1ad97c2098ba2a07278096906b  07_mypy.log
+b9a1998ea3f440ba0af285facf6699877865ce7b03228c3564de9c49bb3e799d  08_validate_specs.log
+29a536e178fd8fbd0096c268629d8299dbe88ec257acd68daf303116ec4bbda5  09_pytest_full.log
+3acb027f81290c14894baff2fbc78c20530a54e6da2ccc2903326e86af3c9e2e  10_hardening_diff.log
+1c71cc5a9d81144b59d37b07793f2bba5e5a96653bd9d68f055aaa2bb7bd6905  11_competitor_pins.log
+d3d17495c1aee9246c1767b4b02c2e623707670927185831c6190ab8ec453078  12_probe_chronology.log
+2a4a52120b576103cfa011665fdc2f6ff110bd9a7311681b4a68c82abea88f00  13_m1_chronology.log
+f13be43f705f8c363bacfa8a8ecabc37f752cabdbb303f35d0c184718e23b748  14_head_evidence_inspect.log
+538d50a8c2ce693a739cf7fbf61ed25d5fbc8d38f722cf5596c2dbf0126932f2  15_commit_chain.log
+b970abc0e63df3a3c0cfd476c96a806065da08bc8fe037faae3fc728cd600da5  16_hardening_commit_message.log
+d2ef6599cfc7e4181ed8d4ff3ed2154be3b22f193567657e02a018507ff14db9  19_committed_evidence_sha256.log
+d8943dabc3e9d42667431de9f374c918209df59e044cf39851d307c4ee3775a2  20_self_check.log
+1c23f5fcb32f955548ddcef480faae9de5447f9ded3e5d1ac8abc83439c70ec8  21_self_check_artifacts_restore.log
+f1871e60c29f7ed42840c5fc28d78a735a6081f98dcd35d287e27bb6a24bde7b  23_six_node_ids.log
+1c03ab799f8cb97c946d77d0744194e652eef9b50588963b6c7adc60f0828622  25_pin_csv_check.log
+4e78792cae2443325d8bdc4aaa2985dda41f54f50a6a435f290713fee6cc355e  26_spot_mcplab_clone.log
+dc0ae9a2d7f90add77a5bed70d46aedd364cccb03a8053fa075014825f60df7b  27_spot_mcplab_install.log
+a400178dd3b2720735011349dd8dcee6ae55c242b7635023564b3d6ebcf19b3e  28_spot_mcplab_demo.log
+7d9c4b812d9bfd81d486730e2bbfe4a9dfb6d7a77ee7a1dfcc0f6bfc38d0cf32  29_spot_mcplab_junit.log
+24ae4de3b20f95785c9c9b22618d36edc4c775ad7bf7f9f11edc2bbf8d642ddd  31_spot_idembench_clone.log
+0201448c6d552fdeb88ab0b01ba44ddd5572d9f5e22f55c4253cb95c2037c3dc  33_final_status_host.log
+f06d9cbfa2a3de1f4a4b2a78dfc42c71bbc961e98d2ab3d2be48a9251d746cba  34_artifacts_sha256.log
+6bf0fa06010e145c5b680839838fb377822fd3fc8a90ca957f6d8ef7d95acd5e  35_pytest_warning_inspect.log
+c57178a239434b33fc21e1c5c652925c6ccbaa90b2abc570b03b2ce9f16f4e28  gate7_self_check.supervisor.json
+1b9925302f70952e886e3046c0dc10e1e370e5922a45265269173a8e51c8d9d7  gate7_self_check.supervisor.md
+
+Committed Gate 7 evidence hashes observed before the self-check overwrite
+(19_committed_evidence_sha256.log):
+9b039c56b773351afa7e96e0b4819044e01fa5c74a61a0e8088b124470a59204  _GATE_EVIDENCE/raw/gate7_self_check.json
+e9beaf372df67c8801530a6c9065bccf925c8fb8c821ff8bba6e59040437f4f5  _GATE_EVIDENCE/raw/gate7_self_check.md
+1bfeb4e8249ae0ecb18b16e8528dba78c506f541b017ab413a32ae9236593a5e  _GATE_EVIDENCE/raw/gate7_self_check_run.txt
+7119462070ed7c4a597c3c4345617f9d4ce209966f5aa2445e391011347763aa  _GATE_EVIDENCE/gate7_parity.md
+691017ab481dcb34d842c31086be2ac785ed0a60ed14a2572ba1437ba4fcd96f  docs/02_research/competitor_parity_template.csv
+
+END OF REPORT

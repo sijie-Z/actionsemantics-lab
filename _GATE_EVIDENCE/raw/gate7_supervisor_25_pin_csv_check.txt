@@ -1,0 +1,7 @@
+rows: 7
+Agent Effects Testkit: expected short 1dcdc34 present in CSV=True | cell=1dcdc34 (0.1.0a2; tag v0.1.0a1)
+CATT: expected short 1c2abbe present in CSV=True | cell=1c2abbe (0.4.0)
+MCP Failure Lab: expected short e8f525e present in CSV=True | cell=e8f525e (0.14.0; tag v0.14.0)
+AgentCheck: expected short 2b89d2c present in CSV=True | cell=2b89d2c (0.1.0; no tag)
+IdempotencyBench: expected short 8d1c19c present in CSV=True | cell=8d1c19c (1.0.1)
+ALL_CSV_PINS_MATCH: True

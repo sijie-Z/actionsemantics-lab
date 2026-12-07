@@ -1,0 +1,46 @@
+== gate1 evidence history (earliest) ==
+f7bfa75a124ee6d85ae6572981f28b72809d9dee 2026-12-07 00:55:03 +0800 docs: record Gate 1 supervisor evidence and PASS
+6db1ba84f74f2743d5d8a127f14e39f2cc67207e 2026-12-03 15:25:57 +0800 docs(g1): record Gate 1 evidence and status
+== all commits 2026-12-03..12-04 ==
+8381054 2026-12-03 11:15:39 +0800 chore: import development pack 1.0.8 baseline
+910c093 2026-12-03 11:15:42 +0800 docs: apply 2026-12-03 contract freeze
+de55773 2026-12-03 11:25:28 +0800 chore(g0): scaffold python/node workspaces and ci skeleton
+5414a3a 2026-12-03 11:37:07 +0800 test(g0): prove sdk, sse cancellation and transparent proxy spike
+b716eca 2026-12-03 11:53:01 +0800 fix(g0): align gate 0 evidence with adversarial review
+e5f68fd 2026-12-03 12:00:38 +0800 fix(g0): close remaining review precision findings
+a1eeefe 2026-12-03 12:05:10 +0800 docs(g0): mark Gate 0 partial pending ASL-0005/ASL-0007
+adb5586 2026-12-03 12:06:52 +0800 merge: ASL-G0-001 Gate 0 protocol/SDK feasibility (partial)
+13fbf4d 2026-12-03 12:08:45 +0800 docs(g0): correct client-timing evidence wording after final review
+0fcdceb 2026-12-03 13:47:08 +0800 docs(research): add early competitor parity probe (ASL-0007)
+45a4ba5 2026-12-03 13:47:21 +0800 merge: ASL-0007 early competitor parity probe (GO conditional)
+59cdb26 2026-12-03 15:24:47 +0800 feat(g1): implement refund sandbox, payment simulator and independent oracle
+6db1ba8 2026-12-03 15:25:57 +0800 docs(g1): record Gate 1 evidence and status
+274b09c 2026-12-03 15:26:30 +0800 merge: ASL-G1-001 Gate 1 refund sandbox and independent oracle
+d56d665 2026-12-03 15:33:00 +0800 feat(g2): add protocol-aware proxy and deterministic transport faults
+fe25d2d 2026-12-03 15:33:32 +0800 docs(g2): record Gate 2 fault reproducibility evidence
+1f28a2a 2026-12-03 15:33:40 +0800 merge: ASL-G2-001 Gate 2 protocol proxy and fault scheduler
+a02b39b 2026-12-03 15:38:58 +0800 feat(g3): add effect contract engine, RFC 8785 fingerprint and evaluator
+534877a 2026-12-03 15:39:26 +0800 docs(g3): record Gate 3 contract correctness evidence
+4e43205 2026-12-03 15:39:36 +0800 merge: ASL-G3-001 Gate 3 contract engine and evaluator
+44edc80 2026-12-03 15:44:23 +0800 feat(g4): add causal evidence store, worker and lineage tests
+ea47537 2026-12-03 15:44:51 +0800 docs(g4): record Gate 4 causal evidence and ID lineage
+5151755 2026-12-03 15:44:59 +0800 merge: ASL-G4-001 Gate 4 causal evidence and ID lineage
+0e77141 2026-12-03 17:07:11 +0800 feat(g5): add Control API, scripted run pipeline, timeline and reports
+1063837 2026-12-03 17:07:44 +0800 docs(g5): record Gate 5 backend evidence and honest UI/replay gaps
+7f68eeb 2026-12-03 17:07:48 +0800 merge: ASL-G5-001 Gate 5 Control API backend slice
+c36edc8 2026-12-03 17:11:53 +0800 chore(delivery): add CI parity, issue/PR templates, workflow and PRD traceability
+d2a3299 2026-12-03 17:12:06 +0800 docs(delivery): record ASL-0801 CI evidence and status
+1707a85 2026-12-03 17:13:10 +0800 merge: ASL-0801 CI, issue/PR workflow and PRD traceability
+84968af 2026-12-03 17:17:09 +0800 docs(delivery): record full local CI integration run
+6c1ddbc 2026-12-03 17:17:15 +0800 merge: ASL-0801 local CI integration evidence
+8beb15f 2026-12-03 17:39:41 +0800 feat(g5): add Next.js BFF and three-view UI
+745c8f6 2026-12-03 17:44:02 +0800 docs(g5): record UI/BFF evidence and update status
+82f3429 2026-12-03 17:44:07 +0800 merge: ASL-G5-002 Next.js BFF and three-view UI
+aa6dc6e 2026-12-03 18:10:54 +0800 feat(g5): finish Gate 5 replay sandbox, report verdict and pytest export
+ae0200d 2026-12-03 18:10:59 +0800 merge: ASL-G5-003 Gate 5 closure (replay sandbox, report verdict, pytest export)
+cf7f39c 2026-12-03 18:15:04 +0800 docs(g5): close Gate 5 with fresh replay, report verdict and pytest evidence
+5943cbc 2026-12-03 18:15:05 +0800 merge: ASL-G5-003 Gate 5 closure evidence
+4326f0b 2026-12-03 19:33:03 +0800 feat(g6): add SSRF policy, security matrix and full Compose stack
+94e3b0c 2026-12-03 19:48:06 +0800 docs(g6): record Gate 6 security and packaging evidence
+== probe commit ancestors ==
+PROBE_IS_ANCESTOR=0

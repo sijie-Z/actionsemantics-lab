@@ -1,0 +1,25 @@
+1416ad102b669501dfb2d5ae56181c333c58d9e3
+sijie-Z <zsj1683039482@gmail.com>
+2026-12-07 21:25:20 +0800
+
+test(g7): widen fault-observation windows under host load
+
+The first Gate 7 supervisor run saw four timing-sensitive failures on a host
+at 100% CPU / 0.79 GB free RAM: the cancel-before-commit test cancelled while
+the commit was already in flight, the detached-late-commit run hit its client
+timeout before the 2.5 s late commit matured, and the two proxy tests timed out
+waiting for the completed metric. Each test still passed on the idle host.
+
+Harden rather than re-run:
+- detached late commit: delay 2.5 s -> 10 s, checkpoints [0,1 s,12 s,14 s],
+  deadline 20 s, client timeouts 30/20 s -> 60 s; assertions now prove
+  IN_FLIGHT at 0/1 s and COMMITTED from 12 s.
+- cancel before commit: commit delay 1 s -> 5 s so cancellation lands before
+  the commit window closes under load.
+- proxy spike: metric waits 5 s -> 30 s (assertions unchanged).
+- MCP refund server: cancellation evidence POST retries 3x (was 1) so a busy
+  evidence sink no longer drops the cancellation record.
+
+Product change is the bounded retry only; all other edits are test timing.
+Verified: ruff/format/mypy clean, focused 10 passed, full suite 455 passed.
+

@@ -1,0 +1,35 @@
+2026-12-07T13:44:32Z
+Cloning into 'idempotencybench'...
+error: invalid path 'paper-artifact/results/crossprovider/sweep_transcripts/openrouter:google_gemini-4-argon-20261013_base_idem_keys_timeout_after_commit__s0__ambiguous-19a5fcdc61.json'
+fatal: unable to checkout working tree
+warning: Clone succeeded, but checkout failed.
+You can inspect what was checked out with 'git status'
+and retry with 'git restore --source=HEAD :/'
+
+CLONE_EXIT=128
+HEAD=8d1c19c614f395e76749bdbb5cbb72f3f5175f28
+REMOTE=origin	git@github.com:gssanjana4/idempotencybench.git (fetch)
+origin	git@github.com:gssanjana4/idempotencybench.git (push)
+STATUS:
+D  .gitignore
+D  CITATION.cff
+D  CONTRIBUTING.md
+D  LICENSE
+D  README.md
+D  docs/mcp.md
+D  figures/ivr_matrix.png
+D  figures/ivr_matrix_by_failure.png
+D  figures/ivr_matrix_paper.pdf
+D  figures/sweep_ivr.png
+D  figures/sweep_ivr_paper.pdf
+D  paper-artifact/LICENSE
+D  paper-artifact/README.md
+D  paper-artifact/analysis/e0_1_corrected_table.py
+D  paper-artifact/analysis/e0_2_key_usage.py
+D  paper-artifact/analysis/e0_3_matcher_audit.py
+D  paper-artifact/analysis/e0_4_retry_mode.py
+D  paper-artifact/analysis/e0_5_sampling_protocol.py
+D  paper-artifact/analysis/r2_wording.py
+D  paper-artifact/analysis/r3_wording.py
+STATUS_EXIT=0
+2026-12-07T13:44:39Z

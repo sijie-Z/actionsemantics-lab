@@ -1,0 +1,14 @@
+2026-12-07T13:44:21Z
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts demo
+
+MCP Failure Lab — Demo
+Running a real 500ms delay scenario...
+
+Scenario: Deterministic delay demo
+Outcome: success
+Duration: 530.51 ms
+Assertions: passed
+DEMO_EXIT=0
+2026-12-07T13:44:24Z
