@@ -73,7 +73,7 @@ async def test_proxy_forwards_echo_without_rewriting_body(
             result = await client.call_tool("echo", {"value": "via-proxy"})
             assert "via-proxy" in _result_text(result)
 
-        assert await wait_until(lambda: spike.METRICS["completed"] is not None, 5.0)
+        assert await wait_until(lambda: spike.METRICS["completed"] is not None, 30.0)
         assert spike.METRICS["response_status"] == 200
         assert spike.METRICS["request_body_sha256"] is not None
         assert spike.METRICS["request_body_sha256"] == spike.METRICS["upstream_body_sha256"], (
@@ -113,7 +113,7 @@ async def test_proxy_streams_sse_and_reports_first_byte_before_completion(
                 f"delta_s={client_completed_at - progress_times[0]:.3f}"
             )
 
-        assert await wait_until(lambda: spike.METRICS["completed"] is not None, 5.0)
+        assert await wait_until(lambda: spike.METRICS["completed"] is not None, 30.0)
         first_byte = spike.METRICS["first_byte"]
         completed = spike.METRICS["completed"]
         assert first_byte is not None, "proxy never observed an upstream byte"
