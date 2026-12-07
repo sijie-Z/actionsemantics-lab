@@ -1,0 +1,12 @@
+# SHA-256 of review inputs/evidence as found before supervisor run
+# captured 2026-12-07T07:57:26Z UTC from main checkout /d/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack
+7988866c5af48fa0aa283276a28ae6fe41cc3100fee6da6e805eba2dafea0f51 *_GATE_EVIDENCE/raw/gate5_real_stack.png
+c7bafc8dfefb82f987580c3c636ff38ac9bcc601947ccb6bf13a0af28f863970 *_GATE_EVIDENCE/gate5_e2e.md
+38bb9a380cb1180f6883c19e232e246a154ae495b9660b30b214962d8eff482e *.scratch/gate5/gate5_supervisor_checklist.md
+2582865e7ab32d57ea0d492cc098fc47c7a0329c3c2d6fea6171311e8a8a745c *MANIFEST.sha256
+# reviewed clone HEAD:
+e311e6889bf7537e7af8688f22d1061651cd227d
+# clone tree hash (git ls-tree -r HEAD | sha256sum):
+1bd3a3f6e29022bd3c03d20e8e928e200c5e01bf11bb8d48916db33ba629d77b *-
+# main checkout HEAD:
+e311e6889bf7537e7af8688f22d1061651cd227d
