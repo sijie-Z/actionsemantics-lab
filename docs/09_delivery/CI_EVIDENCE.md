@@ -109,3 +109,20 @@ for those later runs.
   the current workflow has nine. Job count is delivery evidence, not a Gate 6
   acceptance criterion.
 - CI uses test-only local passwords and a synthetic Payment Simulator; no production secrets.
+
+## Gate 6 closure run — 2026-12-07
+
+- PR #81 (`feat/gate6-security-closure` → `develop`), head
+  `f651e0f19375e78ca8be2c59b5c6ddb6cdd13cd0`; the branch also contains the
+  supervisor-reviewed implementation commit
+  `7a09cd22f92b7e3a1c0f3736375ce8d392d418a9`.
+- `ci.yml`: all nine jobs passed on both the push-event run `47804800624` and
+  the pull-request run `47804811341` — lint, typecheck, test, integration,
+  contract, compose, node, supply-chain and real-stack (1m53s on the PR run,
+  Playwright artifact uploaded).
+- GitHub CodeQL default setup (`actions`, `python`, `javascript-typescript`):
+  0 new alerts on the final commit. Earlier clear-text-logging alerts in the
+  intentional redaction unit tests and in a committed evidence probe script
+  were removed at their source; no code-scanning alert was dismissed.
+- The docs commit that records this section re-runs the same nine jobs; that
+  run is the pull request's final required-check state.
