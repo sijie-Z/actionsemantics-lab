@@ -1,6 +1,6 @@
 {
   "schema_version": 1.1,
-  "generated_at": "2026-12-07T10:49:31Z",
+  "generated_at": "2026-12-07T12:26:34Z",
   "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2, Gate 3, Gate 4, Gate 5 and Gate 6 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b, 18b94f1, 0e2b195, e311e68 and 7a09cd2 respectively; all have hashed artifacts. Gate 7 remains executor-only: no independent supervisor re-run artifact was produced for it, so it is not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
@@ -1554,8 +1554,8 @@
       "gate": "Gate 7",
       "title": "Competitive differentiation",
       "status": "PARTIAL",
-      "commit": "b48037f19e45f41a94f62fcc1c48894a3c1e390b",
-      "captured_at": "2026-12-03T12:27:04Z",
+      "commit": "573ea8be4142599c8b324f74c613fba218a491a4",
+      "captured_at": "2026-12-07T12:26:34Z",
       "evidence_md": "_GATE_EVIDENCE/gate7_parity.md",
       "supervisor_verified": false,
       "commands": [
@@ -1563,10 +1563,10 @@
           "command": "uv run python scripts/gate7_self_check.py",
           "exit_code": 0,
           "artifact": "_GATE_EVIDENCE/raw/gate7_self_check.json",
-          "sha256": "9a921a4b212ecbd3400ee05988b6d382e7962884a1912f3cadb72e36435eeead"
+          "sha256": "421c2abc6db04246d6dfe803bd9c25604c1a1e8f389f3deb8a28d323abbd7805"
         }
       ],
-      "notes": "Machine-readable self-check records 6/6 steps passed; competitor quickstarts are partially blocked by local Windows/network constraints documented in gate7_parity.md.",
+      "notes": "Formal 2026-12-07 re-run at 573ea8be4142599c8b324f74c613fba218a491a4: all competitor HEADs re-verified unchanged (Agent Effects 1dcdc34, CATT 1c2abbe, MCP Failure Lab e8f525e, AgentCheck 2b89d2c, IdempotencyBench 8d1c19c); all quickstarts re-run with the corrections recorded in gate7_parity.md; competitor_parity_template.csv filled; ASL six-step self-check 6/6. Verdict remains narrow GO: no standalone novelty, but the integrated read-lag/Oracle/unified-timeline workflow is not covered at equal fidelity. Independent supervisor review is pending.",
       "verification_level": "EXECUTOR_ONLY",
       "verification": {
         "executor": {

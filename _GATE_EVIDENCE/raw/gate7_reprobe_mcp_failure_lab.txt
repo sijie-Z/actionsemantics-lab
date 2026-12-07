@@ -1,0 +1,2242 @@
+
+##### PROBE RUN START 2026-12-07T12:13:19Z local=Mon Dec  7 20:13:19     2026 #####
+===== CMD: uname -a =====
+MINGW64_NT-10.0-26300 LAPTOP-NJATA6R4 3.5.7-463ebcdc.x86_64 2025-03-03 17:26 UTC x86_64 Msys
+[exit=0]
+===== CMD: git --version =====
+git version 2.49.0.windows.1
+[exit=0]
+===== CMD: node --version =====
+v22.13.1
+[exit=0]
+===== CMD: npm --version =====
+10.9.2
+[exit=0]
+===== CMD: test -d CLONE_DIR =====
+CLONE_DIR DOES NOT EXIST: D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/mcp-failure-lab
+[exit=0]
+===== CMD: ls -la parent competitors dir =====
+total 4
+drwxr-xr-x 1 lenovo 197121 0 Dec  7 20:13 ./
+drwxr-xr-x 1 lenovo 197121 0 Dec  7 20:12 ../
+drwxr-xr-x 1 lenovo 197121 0 Dec  7 20:13 agent-effects/
+drwxr-xr-x 1 lenovo 197121 0 Dec  7 20:13 agentcheck/
+drwxr-xr-x 1 lenovo 197121 0 Dec  7 20:13 catt/
+[exit=0]
+
+===== CMD: git clone --depth 1 git@github.com:anilloutombam/mcp-failure-lab.git CLONE_DIR =====
+Cloning into 'D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/mcp-failure-lab'...
+[exit=0] [elapsed_ms=6002]
+
+===== CMD: git -C CLONE rev-parse HEAD =====
+e8f525e304004fd0befeafe3c850fa226975b6a7
+[exit=0]
+===== CMD: git -C CLONE log -1 --format='%H %cs %s' =====
+e8f525e304004fd0befeafe3c850fa226975b6a7 2026-11-23 fix(deps): update vulnerable Hono and Faraday packages (#128)
+[exit=0]
+===== CMD: git -C CLONE status --short --branch =====
+## main...origin/main
+[exit=0]
+===== CMD: ls -la CLONE (root) =====
+total 155
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 ./
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 ../
+-rw-r--r-- 1 lenovo 197121   341 Dec  7 20:13 .coderabbit.yaml
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 .git/
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 .github/
+-rw-r--r-- 1 lenovo 197121   126 Dec  7 20:13 .gitignore
+-rw-r--r-- 1 lenovo 197121    50 Dec  7 20:13 .prettierignore
+-rw-r--r-- 1 lenovo 197121    96 Dec  7 20:13 .prettierrc.json
+-rw-r--r-- 1 lenovo 197121  1912 Dec  7 20:13 CODE_OF_CONDUCT.md
+-rw-r--r-- 1 lenovo 197121  4745 Dec  7 20:13 CONTRIBUTING.md
+-rw-r--r-- 1 lenovo 197121  1097 Dec  7 20:13 LICENSE
+-rw-r--r-- 1 lenovo 197121 13391 Dec  7 20:13 README.md
+-rw-r--r-- 1 lenovo 197121  2314 Dec  7 20:13 SECURITY.md
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 data/
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 docs/
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 examples/
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 experiments/
+-rw-r--r-- 1 lenovo 197121   100 Dec  7 20:13 glama.json
+-rw-r--r-- 1 lenovo 197121 85994 Dec  7 20:13 package-lock.json
+-rw-r--r-- 1 lenovo 197121  2596 Dec  7 20:13 package.json
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 scripts/
+-rw-r--r-- 1 lenovo 197121   957 Dec  7 20:13 server.json
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 src/
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:13 tests/
+-rw-r--r-- 1 lenovo 197121   544 Dec  7 20:13 tsconfig.json
+-rw-r--r-- 1 lenovo 197121   378 Dec  7 20:13 vitest.config.ts
+[exit=0]
+===== CMD: find LICENSE* NOTICE* COPYING* (maxdepth 2) =====
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/mcp-failure-lab/LICENSE
+[exit=0]
+===== CMD: cat package.json =====
+{
+  "name": "mcp-failure-lab",
+  "version": "0.14.0",
+  "mcpName": "io.github.anilloutombam/mcp-failure-lab",
+  "description": "Deterministic fault-injection server for testing how MCP clients handle failures and recover.",
+  "type": "module",
+  "bin": {
+    "mcp-failure-lab": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anilloutombam/mcp-failure-lab.git"
+  },
+  "bugs": {
+    "url": "https://github.com/anilloutombam/mcp-failure-lab/issues"
+  },
+  "homepage": "https://github.com/anilloutombam/mcp-failure-lab#readme",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "dev": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit && tsc --project tests/tsconfig.json",
+    "build": "npm run clean && tsc",
+    "postbuild": "node -e \"require('node:fs').chmodSync('dist/cli.js', 0o755)\"",
+    "start": "node dist/cli.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "registry:sync": "node scripts/sync-registry-version.mjs",
+    "registry:validate": "npm run registry:sync && mcp-publisher validate",
+    "observatory:prepare": "node scripts/prepare-observatory-report.mjs",
+    "observatory:validate": "node scripts/validate-observatory-manifest.mjs",
+    "example:client-recovery": "node examples/ci/client-timeout-recovery/run.mjs",
+    "test": "vitest run",
+    "pretest": "npm run build",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
+    "pretest:watch": "npm run build",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "package:validate": "node scripts/validate-package-contents.mjs",
+    "release:verify": "npm run format:check && npm run typecheck && npm test && npm run package:validate && npm run audit:prod",
+    "prepublishOnly": "npm run release:verify"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "testing",
+    "chaos-engineering",
+    "fault-injection",
+    "resilience"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.1.2",
+    "@vitest/coverage-v8": "^4.1.12",
+    "prettier": "^3.9.6",
+    "tsx": "^4.23.1",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/core": "^2.4.0",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.6.7"
+  }
+}
+[exit=0]
+
+===== CMD: cat LICENSE =====
+MIT License
+
+Copyright (c) 2026 L Anil Kumar Singha
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+[exit=0]
+===== CMD: cat server.json =====
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.anilloutombam/mcp-failure-lab",
+  "description": "Deterministic fault-injection server for testing how MCP clients handle failures and recover.",
+  "repository": {
+    "url": "https://github.com/anilloutombam/mcp-failure-lab",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://mcplab.dev/brand/mcp-failure-lab-light-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"],
+      "theme": "light"
+    },
+    {
+      "src": "https://mcplab.dev/brand/mcp-failure-lab-dark-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"],
+      "theme": "dark"
+    }
+  ],
+  "version": "0.14.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "mcp-failure-lab",
+      "version": "0.14.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
+[exit=0]
+
+===== CMD: npm --prefix CLONE install --no-audit --no-fund =====
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: 'mcp-failure-lab@0.14.0',
+npm warn EBADENGINE   required: { node: '>=22.23.4' },
+npm warn EBADENGINE   current: { node: 'v22.13.1', npm: '10.9.2' }
+npm warn EBADENGINE }
+
+added 89 packages in 1m
+npm notice
+npm notice New major version of npm available! 10.9.2 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+[exit=0] [elapsed_ms=95365]
+
+===== CMD: cd CLONE && npm run dev -- demo =====
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts demo
+
+MCP Failure Lab — Demo
+Running a real 500ms delay scenario...
+
+Scenario: Deterministic delay demo
+Outcome: success
+Duration: 577.00 ms
+Assertions: passed
+[exit=0] [elapsed_ms=10868]
+
+===== CMD: cd CLONE && npm run dev -- run examples/scenarios/duplicate-response.json --report json/junit =====
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts run examples/scenarios/duplicate-response.json --report json/junit
+
+--report must be console, json, or junit
+[exit=1] [elapsed_ms=4121]
+
+===== CMD: cd CLONE && npm run dev -- --help =====
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts --help
+
+
+MCP Failure Lab
+
+A chaos-engineering toolkit for testing MCP server resilience.
+
+Usage:
+mcp-failure-lab <command> [options]
+
+Commands:
+  serve       Start the MCP server (stdio by default)
+  run <file>  Run a JSON scenario against MCP Failure Lab
+  demo        Run a built-in deterministic delay scenario
+  help        Show this help message
+
+Options:
+  --transport <type>  Transport for serve: stdio or http (default: stdio)
+  --host <host>       HTTP bind host (default: 127.0.0.1)
+  --port <port>       HTTP bind port (default: 3000)
+  --path <path>       HTTP endpoint path (default: /mcp)
+  --report <format>   Report format for run: console, json, or junit (default: console)
+  --target <file>     Run against an HTTP or stdio MCP target configuration
+  -h, --help         Show this help message
+  -v, --version      Show the current version
+
+[exit=0]
+
+===== CMD: cd CLONE && npm run dev -- run --help =====
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts run --help
+
+Unknown run option: --help
+[exit=1]
+
+===== CMD: cd CLONE && npm run dev -- run examples/scenarios/duplicate-response.json --report json =====
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts run examples/scenarios/duplicate-response.json --report json
+
+{
+  "name": "duplicate response leaves the client usable",
+  "outcome": "success",
+  "durationMs": 42.31009999999992,
+  "passed": true,
+  "failures": [],
+  "result": {
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "mcp-failure-lab",
+        "version": "0.14.0"
+      }
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "duplicate response activated"
+      }
+    ]
+  },
+  "observer": {
+    "outcome": "success",
+    "durationMs": 13.480600000000095,
+    "passed": true,
+    "failures": [],
+    "result": {
+      "_meta": {
+        "io.modelcontextprotocol/serverInfo": {
+          "name": "mcp-failure-lab",
+          "version": "0.14.0"
+        }
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"status\":\"ok\",\"timestamp\":\"2026-12-07T12:16:33.294Z\"}"
+        }
+      ]
+    }
+  }
+}
+[exit=0] [elapsed_ms=9242]
+
+===== CMD: cd CLONE && npm run dev -- run examples/scenarios/duplicate-response.json --report junit =====
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts run examples/scenarios/duplicate-response.json --report junit
+
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="duplicate response leaves the client usable" tests="2" failures="0" errors="0" time="0.144022">
+  <testcase name="duplicate response leaves the client usable" classname="mcp-failure-lab.primary" time="0.132100"/>
+  <testcase name="duplicate response leaves the client usable (observer)" classname="mcp-failure-lab.observer" time="0.011923"/>
+</testsuite>
+[exit=0] [elapsed_ms=6464]
+
+===== CMD: git -C CLONE status --short --branch (post-run) =====
+## main...origin/main
+ M package-lock.json
+ M package.json
+[exit=0]
+===== CMD: find CLONE -maxdepth 2 -type f -newer package.json, excluding node_modules/.git =====
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/mcp-failure-lab/package-lock.json
+[exit=0]
+===== CMD: ls -la examples/scenarios =====
+total 17
+drwxr-xr-x 1 lenovo 197121   0 Dec  7 20:13 ./
+drwxr-xr-x 1 lenovo 197121   0 Dec  7 20:13 ../
+-rw-r--r-- 1 lenovo 197121 476 Dec  7 20:13 delay-observe-ping.json
+-rw-r--r-- 1 lenovo 197121 328 Dec  7 20:13 delay-result.json
+-rw-r--r-- 1 lenovo 197121 223 Dec  7 20:13 delay-success.json
+-rw-r--r-- 1 lenovo 197121 364 Dec  7 20:13 duplicate-response.json
+-rw-r--r-- 1 lenovo 197121 218 Dec  7 20:13 github-get-me.json
+-rw-r--r-- 1 lenovo 197121 296 Dec  7 20:13 gitlab-search-projects.json
+-rw-r--r-- 1 lenovo 197121 195 Dec  7 20:13 hang-timeout.json
+-rw-r--r-- 1 lenovo 197121 400 Dec  7 20:13 invalid-progress-after-completion.json
+-rw-r--r-- 1 lenovo 197121 397 Dec  7 20:13 invalid-progress-regressing.json
+-rw-r--r-- 1 lenovo 197121 406 Dec  7 20:13 invalid-progress-unknown-token.json
+-rw-r--r-- 1 lenovo 197121 424 Dec  7 20:13 malformed-message.json
+-rw-r--r-- 1 lenovo 197121 397 Dec  7 20:13 oversized-response.json
+-rw-r--r-- 1 lenovo 197121 504 Dec  7 20:13 protocol-ping-liveness.json
+[exit=0]
+===== CMD: cat examples/scenarios/duplicate-response.json =====
+{
+  "name": "duplicate response leaves the client usable",
+  "call": {
+    "tool": "duplicate_response",
+    "args": {}
+  },
+  "timeoutMs": 1000,
+  "expect": {
+    "outcome": "success"
+  },
+  "observe": {
+    "call": {
+      "tool": "ping",
+      "args": {}
+    },
+    "timeoutMs": 1000,
+    "expect": {
+      "outcome": "success"
+    }
+  }
+}
+[exit=0]
+===== CMD: find src -type f | sort =====
+src/boundedFile.ts
+src/cli.ts
+src/cliCommand.ts
+src/delay.ts
+src/demoCommand.ts
+src/disconnect.ts
+src/duplicateResponse.ts
+src/externalScenario.ts
+src/hang.ts
+src/httpServer.ts
+src/httpValidation.ts
+src/invalidProgress.ts
+src/junitReport.ts
+src/junitXml.ts
+src/legacyHttpSessions.ts
+src/malformedMessage.ts
+src/malformedMessageHttp.ts
+src/mcpTargetClientAdapter.ts
+src/oversizedResponse.ts
+src/ping.ts
+src/protocolPingLiveness.ts
+src/reporter.ts
+src/responseAfterCancellation.ts
+src/responseMessage.ts
+src/runArguments.ts
+src/scenario.ts
+src/scenarioCommand.ts
+src/serveArguments.ts
+src/server.ts
+src/sessionLoss.ts
+src/targetClientAdapter.ts
+src/targetClientRegistry.ts
+src/testing/deterministicFakeTargetClientAdapter.ts
+src/truncatedResponse.ts
+src/version.ts
+[exit=0]
+
+===== CMD: git -C CLONE diff -- package.json =====
+diff --git a/package.json b/package.json
+index c91b7c7..8099e6a 100644
+--- a/package.json
++++ b/package.json
+@@ -67,6 +67,7 @@
+     "@modelcontextprotocol/core": "^2.4.0",
+     "@modelcontextprotocol/node": "^2.1.2",
+     "@modelcontextprotocol/server": "^2.4.0",
++    "actionsemantics-lab": "file:../../../..",
+     "zod": "^4.6.7"
+   }
+ }
+[exit=0]
+===== CMD: git -C CLONE diff --stat =====
+ package-lock.json | 16 ++++++++++++++++
+ package.json      |  1 +
+ 2 files changed, 17 insertions(+)
+[exit=0]
+===== CMD: wc -l src/*.ts =====
+     9 src/version.ts
+    12 src/responseMessage.ts
+    21 src/disconnect.ts
+    21 src/httpValidation.ts
+    21 src/oversizedResponse.ts
+    28 src/boundedFile.ts
+    28 src/hang.ts
+    29 src/sessionLoss.ts
+    44 src/delay.ts
+    44 src/demoCommand.ts
+    44 src/ping.ts
+    58 src/targetClientRegistry.ts
+    61 src/runArguments.ts
+    80 src/server.ts
+    86 src/junitXml.ts
+    91 src/cliCommand.ts
+    92 src/duplicateResponse.ts
+    98 src/targetClientAdapter.ts
+   103 src/serveArguments.ts
+   112 src/junitReport.ts
+   113 src/reporter.ts
+   131 src/malformedMessage.ts
+   134 src/cli.ts
+   139 src/truncatedResponse.ts
+   158 src/protocolPingLiveness.ts
+   181 src/invalidProgress.ts
+   199 src/externalScenario.ts
+   203 src/httpServer.ts
+   242 src/malformedMessageHttp.ts
+   250 src/responseAfterCancellation.ts
+   261 src/scenario.ts
+   282 src/legacyHttpSessions.ts
+   350 src/mcpTargetClientAdapter.ts
+   368 src/scenarioCommand.ts
+  4093 total
+[exit=0]
+
+===== CMD: cat MAIN/package.json =====
+{
+  "name": "actionsemantics-lab",
+  "version": "0.2.0",
+  "private": true,
+  "packageManager": "pnpm@10.15.1",
+  "scripts": {
+    "lint": "prettier --check . && eslint apps/web"
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "8.46.0",
+    "eslint": "9.39.1",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "prettier": "3.10.1"
+  },
+  "license": "Apache-2.0"
+}
+[exit=0]
+===== CMD: git -C MAIN status --short (verify main checkout untouched) =====
+[exit=0]
+===== CMD: git -C CLONE diff -- package-lock.json (first 60 lines) =====
+diff --git a/package-lock.json b/package-lock.json
+index cdfff47..340c595 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -13,6 +13,7 @@
+         "@modelcontextprotocol/core": "^2.4.0",
+         "@modelcontextprotocol/node": "^2.1.2",
+         "@modelcontextprotocol/server": "^2.4.0",
++        "actionsemantics-lab": "file:../../../..",
+         "zod": "^4.6.7"
+       },
+       "bin": {
+@@ -30,6 +31,17 @@
+         "node": ">=22.23.4"
+       }
+     },
++    "../../../..": {
++      "name": "actionsemantics-lab",
++      "version": "0.2.0",
++      "license": "Apache-2.0",
++      "devDependencies": {
++        "@typescript-eslint/parser": "8.46.0",
++        "eslint": "9.39.1",
++        "eslint-plugin-jsx-a11y": "6.10.2",
++        "prettier": "3.10.1"
++      }
++    },
+     "node_modules/@babel/helper-string-parser": {
+       "version": "7.29.7",
+       "resolved": "https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.29.7.tgz",
+@@ -1429,6 +1441,10 @@
+         "url": "https://opencollective.com/vitest"
+       }
+     },
++    "node_modules/actionsemantics-lab": {
++      "resolved": "../../../..",
++      "link": true
++    },
+     "node_modules/assertion-error": {
+       "version": "2.0.1",
+       "resolved": "https://registry.npmjs.org/assertion-error/-/assertion-error-2.0.1.tgz",
+[pipe_exit=0]
+===== CMD: ls CLONE/node_modules for actionsemantics-lab and link target =====
+lrwxrwxrwx 1 lenovo 197121   115 Dec  7 20:14 actionsemantics-lab -> /d/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/
+[grep_exit=0]
+{
+  "name": "actionsemantics-lab",
+  "version": "0.2.0",
+  "private": true,
+  "packageManager": "pnpm@10.15.1",
+  "scripts": {
+    "lint": "prettier --check . && eslint apps/web"
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "8.46.0",
+    "eslint": "9.39.1",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "prettier": "3.10.1"
+  },
+  "license": "Apache-2.0"
+}
+===== CMD: npm prefix in MAIN cwd =====
+D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack
+[exit=0]
+
+===== RECOVERY: npm --prefix run contaminated clone manifests; backup then restore to HEAD =====
+[cp package.json exit=0]
+[cp package-lock.json exit=0]
+===== CMD: git -C CLONE checkout -- package.json package-lock.json =====
+[exit=0]
+===== CMD: git -C CLONE status --short --branch =====
+## main...origin/main
+?? package-lock.json.npm-prefix-run.bak
+?? package.json.npm-prefix-run.bak
+[exit=0]
+===== CMD: cd CLONE && npm prefix =====
+D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7\competitors\mcp-failure-lab
+[exit=0]
+
+===== CMD: cd CLONE && npm install --no-audit --no-fund (faithful reinstall) =====
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: 'mcp-failure-lab@0.14.0',
+npm warn EBADENGINE   required: { node: '>=22.23.4' },
+npm warn EBADENGINE   current: { node: 'v22.13.1', npm: '10.9.2' }
+npm warn EBADENGINE }
+
+removed 1 package in 8s
+[exit=0] [elapsed_ms=12889]
+===== CMD: git -C CLONE status --short --branch (after faithful install) =====
+## main...origin/main
+?? package-lock.json.npm-prefix-run.bak
+?? package.json.npm-prefix-run.bak
+[exit=0]
+
+##### RUNTIME RE-RUN ON FAITHFUL INSTALL 2026-12-07T12:17:56Z #####
+===== CMD: cd CLONE && npm run dev -- demo =====
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts demo
+
+MCP Failure Lab — Demo
+Running a real 500ms delay scenario...
+
+Scenario: Deterministic delay demo
+Outcome: success
+Duration: 539.06 ms
+Assertions: passed
+[exit=0] [elapsed_ms=4668]
+
+===== CMD: cd CLONE && npm run dev -- run examples/scenarios/duplicate-response.json --report json/junit (exact probe command) =====
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts run examples/scenarios/duplicate-response.json --report json/junit
+
+--report must be console, json, or junit
+[exit=1] [elapsed_ms=3713]
+
+===== CMD: cd CLONE && npm run dev -- run examples/scenarios/duplicate-response.json --report json =====
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts run examples/scenarios/duplicate-response.json --report json
+
+{
+  "name": "duplicate response leaves the client usable",
+  "outcome": "success",
+  "durationMs": 43.24170000000004,
+  "passed": true,
+  "failures": [],
+  "result": {
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "mcp-failure-lab",
+        "version": "0.14.0"
+      }
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "duplicate response activated"
+      }
+    ]
+  },
+  "observer": {
+    "outcome": "success",
+    "durationMs": 13.201399999999921,
+    "passed": true,
+    "failures": [],
+    "result": {
+      "_meta": {
+        "io.modelcontextprotocol/serverInfo": {
+          "name": "mcp-failure-lab",
+          "version": "0.14.0"
+        }
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"status\":\"ok\",\"timestamp\":\"2026-12-07T12:18:13.849Z\"}"
+        }
+      ]
+    }
+  }
+}
+[exit=0] [elapsed_ms=5547]
+
+===== CMD: cd CLONE && npm run dev -- run examples/scenarios/duplicate-response.json --report junit =====
+
+> mcp-failure-lab@0.14.0 dev
+> tsx src/cli.ts run examples/scenarios/duplicate-response.json --report junit
+
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="duplicate response leaves the client usable" tests="2" failures="0" errors="0" time="0.058786">
+  <testcase name="duplicate response leaves the client usable" classname="mcp-failure-lab.primary" time="0.043968"/>
+  <testcase name="duplicate response leaves the client usable (observer)" classname="mcp-failure-lab.observer" time="0.014817"/>
+</testsuite>
+[exit=0] [elapsed_ms=4439]
+===== CMD: git -C CLONE status --short --branch (report files check) =====
+## main...origin/main
+?? package-lock.json.npm-prefix-run.bak
+?? package.json.npm-prefix-run.bak
+[exit=0]
+===== CMD: find CLONE for junit/json report artifacts (exclude node_modules/.git, maxdepth 3) =====
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/mcp-failure-lab/data/observatory/compatibility-reports.json
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/mcp-failure-lab/experiments/java-sdk/pom.xml
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/mcp-failure-lab/src/junitReport.ts
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/mcp-failure-lab/src/junitXml.ts
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/mcp-failure-lab/tests/unit/junitReport.test.ts
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/mcp-failure-lab/tests/unit/junitXml.test.ts
+[exit=0]
+
+##### SOURCE EVIDENCE GREPS 2026-12-07T12:18:29Z #####
+===== CMD: cat src/server.ts =====
+import { McpServer } from "@modelcontextprotocol/server";
+import { registerDelayTool, type Sleeper } from "./delay.js";
+import { registerDisconnectTool, type Disconnect } from "./disconnect.js";
+import { registerHangTool } from "./hang.js";
+import {
+  registerDuplicateResponseTool,
+  type DuplicateResponseFaults,
+} from "./duplicateResponse.js";
+import { registerMalformedMessageTool, type MalformedMessageFaults } from "./malformedMessage.js";
+import { registerPingTool, type Clock } from "./ping.js";
+import { registerOversizedResponseTool } from "./oversizedResponse.js";
+import { registerInvalidProgressTool, type InvalidProgressFaults } from "./invalidProgress.js";
+import {
+  registerProtocolPingLivenessTool,
+  type LivenessSleeper,
+  type ProtocolPingRecorder,
+} from "./protocolPingLiveness.js";
+import {
+  registerResponseAfterCancellationTool,
+  type ResponseAfterCancellationFaults,
+} from "./responseAfterCancellation.js";
+import { registerSessionLossTool, type SessionLossController } from "./sessionLoss.js";
+import {
+  registerTruncatedResponseTool,
+  type TruncatedResponseFaults,
+} from "./truncatedResponse.js";
+import { VERSION } from "./version.js";
+
+export interface ServerDependencies {
+  clock?: Clock;
+  sleeper?: Sleeper;
+  disconnect?: Disconnect;
+  malformedMessageFaults?: MalformedMessageFaults;
+  duplicateResponseFaults?: DuplicateResponseFaults;
+  responseAfterCancellationFaults?: ResponseAfterCancellationFaults;
+  sessionLoss?: SessionLossController;
+  livenessSleeper?: LivenessSleeper;
+  protocolPingRecorder?: ProtocolPingRecorder;
+  invalidProgressFaults?: InvalidProgressFaults;
+  truncatedResponseFaults?: TruncatedResponseFaults;
+}
+
+export function createServer(dependencies: ServerDependencies = {}): McpServer {
+  const server = new McpServer({
+    name: "mcp-failure-lab",
+    version: VERSION,
+  });
+
+  registerPingTool(server, dependencies.clock);
+  registerOversizedResponseTool(server);
+  if (dependencies.invalidProgressFaults !== undefined) {
+    registerInvalidProgressTool(server, dependencies.invalidProgressFaults);
+  }
+  registerProtocolPingLivenessTool(
+    server,
+    dependencies.disconnect,
+    dependencies.livenessSleeper,
+    dependencies.protocolPingRecorder,
+  );
+  registerDelayTool(server, dependencies.sleeper);
+  registerHangTool(server);
+  registerDisconnectTool(server, dependencies.disconnect ?? (() => server.close()));
+  if (dependencies.malformedMessageFaults !== undefined) {
+    registerMalformedMessageTool(server, dependencies.malformedMessageFaults);
+  }
+  if (dependencies.duplicateResponseFaults !== undefined) {
+    registerDuplicateResponseTool(server, dependencies.duplicateResponseFaults);
+  }
+  if (dependencies.truncatedResponseFaults !== undefined) {
+    registerTruncatedResponseTool(server, dependencies.truncatedResponseFaults);
+  }
+  if (dependencies.responseAfterCancellationFaults !== undefined) {
+    registerResponseAfterCancellationTool(server, dependencies.responseAfterCancellationFaults);
+  }
+  if (dependencies.sessionLoss !== undefined) {
+    registerSessionLossTool(server, dependencies.sessionLoss);
+  }
+
+  return server;
+}
+[exit=0]
+
+===== CMD: grep protocol revisions in src/tests/package-lock =====
+src/responseAfterCancellation.ts:34:  private protocolVersion?: string;
+src/responseAfterCancellation.ts:95:        if (this.protocolVersion !== undefined && this.protocolVersion >= "2026-07-28") {
+src/responseAfterCancellation.ts:129:    this.protocolVersion = version;
+src/scenario.ts:35:  protocolVersion?: "2025-11-25" | "2026-07-28";
+src/scenarioCommand.ts:66:    protocolVersion: z.enum(["2025-11-25", "2026-07-28"]).optional(),
+src/scenarioCommand.ts:193:    ...(scenario.protocolVersion === undefined
+src/scenarioCommand.ts:195:      : { protocolVersion: scenario.protocolVersion }),
+src/scenarioCommand.ts:227:  if (scenario.protocolVersion === "2025-11-25") {
+src/scenarioCommand.ts:238:      { supportedProtocolVersions: ["2025-11-25"], versionNegotiation: { mode: "legacy" } },
+src/scenarioCommand.ts:314:  if (targetPath !== undefined && scenario.protocolVersion !== undefined) {
+src/scenarioCommand.ts:317:      "scenario protocolVersion is supported only by the built-in runner; external targets negotiate their own protocol",
+tests/e2e/httpDisconnect.e2e.test.ts:11:      supportedProtocolVersions: ["2025-11-25"],
+tests/e2e/serveShutdown.e2e.test.ts:166:            protocolVersion: "2025-11-25",
+tests/e2e/serveShutdown.e2e.test.ts:216:          "mcp-protocol-version": "2025-11-25",
+tests/e2e/serveShutdown.e2e.test.ts:223:            protocolVersion: "2025-11-25",
+tests/helpers/mcpTestClient.ts:5:export type TestProtocolVersion = "2025-11-25" | "2026-07-28";
+tests/helpers/mcpTestClient.ts:15:  protocolVersion: TestProtocolVersion = "2026-07-28",
+tests/helpers/mcpTestClient.ts:23:      supportedProtocolVersions: [protocolVersion],
+tests/helpers/mcpTestClient.ts:25:        protocolVersion === "2026-07-28" ? { mode: { pin: protocolVersion } } : { mode: "legacy" },
+tests/helpers/mcpTestClient.ts:28:  if (protocolVersion === "2025-11-25") {
+tests/integration/concurrentRequestIsolation.integration.test.ts:24:  { name: "legacy HTTP", connect: () => connectHttp("2025-11-25") },
+tests/integration/concurrentRequestIsolation.integration.test.ts:187:  protocolVersion: "2025-11-25" | "2026-07-28",
+tests/integration/concurrentRequestIsolation.integration.test.ts:199:    return await connect(transport, protocolVersion, server, malformedEvidence);
+tests/integration/concurrentRequestIsolation.integration.test.ts:208:  protocolVersion: "2025-11-25" | "2026-07-28",
+tests/integration/concurrentRequestIsolation.integration.test.ts:216:      supportedProtocolVersions: [protocolVersion],
+tests/integration/concurrentRequestIsolation.integration.test.ts:218:        protocolVersion === "2025-11-25" ? { mode: "legacy" } : { mode: { pin: protocolVersion } },
+tests/integration/httpServer.integration.test.ts:22:      supportedProtocolVersions: ["2025-11-25"],
+tests/integration/httpServer.integration.test.ts:245:  it.each(["2026-07-28", "2025-11-25"] as const)(
+tests/integration/httpServer.integration.test.ts:254:            version === "2025-11-25" ? { mode: "legacy" } : { mode: { pin: version } },
+tests/integration/httpServer.integration.test.ts:298:  it.each(["2026-07-28", "2025-11-25"] as const)(
+tests/integration/httpServer.integration.test.ts:307:            version === "2025-11-25" ? { mode: "legacy" } : { mode: { pin: version } },
+tests/integration/httpServer.integration.test.ts:424:      "mcp-protocol-version": "2025-11-25",
+tests/integration/httpServer.integration.test.ts:450:          "mcp-protocol-version": "2025-11-25",
+tests/integration/invalidProgress.integration.test.ts:63:      { supportedProtocolVersions: ["2025-11-25"], versionNegotiation: { mode: "legacy" } },
+tests/integration/invalidProgress.integration.test.ts:81:  it.each(["2025-11-25", "2026-07-28"] as const)(
+tests/integration/invalidProgress.integration.test.ts:83:    async (protocolVersion) => {
+tests/integration/invalidProgress.integration.test.ts:87:          supportedProtocolVersions: [protocolVersion],
+tests/integration/invalidProgress.integration.test.ts:89:            protocolVersion === "2025-11-25"
+tests/integration/invalidProgress.integration.test.ts:91:              : { mode: { pin: protocolVersion } },
+tests/integration/invalidProgress.integration.test.ts:140:      { supportedProtocolVersions: ["2025-11-25"], versionNegotiation: { mode: "legacy" } },
+[pipe_exit=0]
+
+===== CMD: grep -i 'commit' in src/tests/examples/docs =====
+docs/compatibility/everything-server-2026.8.31.md:13:- `modelcontextprotocol/servers` main commit inspected:
+docs/compatibility/github-mcp-server-1.12.2.md:8:- Release commit: `85598ba6e1256f7ebf4867b95d63b833c4549264`
+docs/compatibility/mcp-proxy-0.12.0.md:13:- `sparfenyuk/mcp-proxy` main commit inspected: `153a96a61fde2bf5a23961c64a3dd96b5e385108`
+docs/compatibility/punkpeye-mcp-proxy-6.7.19.md:11:- `punkpeye/mcp-proxy` main commit inspected: `7fbe09d7aa697a3b314af3016eb13ff10dc50b48`
+docs/compatibility/supergateway-4.0.0.md:13:- `supercorp-ai/supergateway` main commit inspected:
+docs/compatibility/tbxark-mcp-proxy-1.1.0.md:8:- Release commit: `a0e6dfb620020a729338e8c993aaa45667211de4`
+docs/compatibility/v0.9.0.md:9:- Commit: `6f1dad54d185a65a5fae284b817771f67b74339e`
+[pipe_exit=0]
+
+===== CMD: grep -i state/backend/idempotency/persistence in src tests examples docs =====
+src/targetClientAdapter.ts:70:   * Releases resources owned by this session. Implementations must make cleanup idempotent:
+tests/unit/targetClientAdapter.test.ts:31:  it("records setup, execution, observation, cancellation, and idempotent cleanup", async () => {
+docs/compatibility/README.md:32:- [`punkpeye/mcp-proxy` 6.7.19](punkpeye-mcp-proxy-6.7.19.md) — stateful Streamable
+docs/compatibility/supergateway-4.0.0.md:15:- Protocol negotiated during the stateful HTTP tests: `2025-11-25`
+docs/compatibility/supergateway-4.0.0.md:43:### stdio server through a stateful HTTP gateway
+docs/compatibility/supergateway-4.0.0.md:52:  --outputTransport streamableHttp --stateful \
+docs/compatibility/supergateway-4.0.0.md:66:| Scenario                                |           HTTP server through stdio gateway | stdio server through stateful HTTP gateway |
+docs/compatibility/supergateway-4.0.0.md:95:No Supergateway defect was reproduced. A stateful HTTP session is not restarted after its child
+[pipe_exit=0]
+
+===== CMD: grep -i oracle across repo (excl node_modules/.git) =====
+docs/compatibility/jev-1.13.md:24:status, and other test-oracle metadata were not included. This normalization prevents “the fault
+docs/compatibility/jev-1.13.md:29:abort the run. Test-oracle metadata was used only by this validation guard and was not included in
+[pipe_exit=0]
+
+===== CMD: grep -i read-lag/stale/eventual/propagation/detached/late-commit =====
+tests/unit/legacyHttpSessions.test.ts:40:    const staleRequest = initializeRequest(3, firstSessionId!);
+tests/unit/legacyHttpSessions.test.ts:41:    const staleResponse = await sessions.fetch(staleRequest);
+tests/unit/legacyHttpSessions.test.ts:42:    expect(staleResponse.status).toBe(404);
+tests/unit/legacyHttpSessions.test.ts:141:    const stale = await sessions.fetch(toolCallRequest(3, sessionId!, "ping"));
+tests/unit/legacyHttpSessions.test.ts:142:    expect(stale.status).toBe(404);
+docs/compatibility/v0.12.0.md:201:### Python: HTTP disconnect propagation
+[pipe_exit=0]
+
+===== CMD: grep -i causal/correlation/trace-id/request-id =====
+src/duplicateResponse.ts:4:  type RequestId,
+src/duplicateResponse.ts:14:  activate(requestId: RequestId): void;
+src/duplicateResponse.ts:15:  apply(message: JSONRPCMessage, relatedRequestId?: RequestId): readonly JSONRPCMessage[];
+src/duplicateResponse.ts:20:  private readonly pending = new Set<RequestId>();
+src/duplicateResponse.ts:22:  activate(requestId: RequestId): void {
+src/duplicateResponse.ts:23:    if (!this.pending.has(requestId) && this.pending.size >= MAX_PENDING_DUPLICATE_RESPONSES) {
+src/duplicateResponse.ts:26:    this.pending.add(requestId);
+src/duplicateResponse.ts:29:  apply(message: JSONRPCMessage, relatedRequestId?: RequestId): readonly JSONRPCMessage[] {
+src/duplicateResponse.ts:30:    const requestId = relatedRequestId ?? responseId(message);
+src/duplicateResponse.ts:31:    if (requestId === undefined || !this.pending.delete(requestId)) return [message];
+src/duplicateResponse.ts:58:    for (const response of this.faults.apply(message, options?.relatedRequestId)) {
+src/invalidProgress.ts:4:  type RequestId,
+src/invalidProgress.ts:21:    requestId: RequestId,
+src/invalidProgress.ts:36:  private readonly pending = new Map<RequestId, PendingProgressFault>();
+src/invalidProgress.ts:39:    requestId: RequestId,
+src/invalidProgress.ts:43:    if (this.pending.has(requestId)) {
+src/invalidProgress.ts:44:      throw new Error(`A progress fault is already pending for request ${String(requestId)}`);
+src/invalidProgress.ts:55:      fault.onAbort = () => this.remove(requestId);
+src/invalidProgress.ts:58:    this.pending.set(requestId, fault);
+src/invalidProgress.ts:62:    const requestId = responseId(message);
+src/invalidProgress.ts:63:    if (requestId === undefined) return undefined;
+src/invalidProgress.ts:64:    const fault = this.remove(requestId);
+src/invalidProgress.ts:69:    for (const requestId of this.pending.keys()) this.remove(requestId);
+src/invalidProgress.ts:72:  private remove(requestId: RequestId): PendingProgressFault | undefined {
+src/invalidProgress.ts:73:    const fault = this.pending.get(requestId);
+src/invalidProgress.ts:75:      this.pending.delete(requestId);
+src/malformedMessage.ts:4:  type RequestId,
+src/malformedMessage.ts:21:  activate(requestId: RequestId, variant: MalformedMessageVariant): void;
+src/malformedMessage.ts:22:  apply(message: JSONRPCMessage, relatedRequestId?: RequestId): JSONRPCMessage;
+src/malformedMessage.ts:27:  private readonly pending = new Map<RequestId, MalformedMessageVariant>();
+src/malformedMessage.ts:29:  activate(requestId: RequestId, variant: MalformedMessageVariant): void {
+src/malformedMessage.ts:30:    if (!this.pending.has(requestId) && this.pending.size >= MAX_PENDING_MALFORMED_MESSAGE_FAULTS) {
+src/malformedMessage.ts:33:    this.pending.set(requestId, variant);
+src/malformedMessage.ts:36:  apply(message: JSONRPCMessage, relatedRequestId?: RequestId): JSONRPCMessage {
+src/malformedMessage.ts:37:    const requestId = relatedRequestId ?? responseId(message);
+src/malformedMessage.ts:38:    if (requestId === undefined) {
+src/malformedMessage.ts:42:    const variant = this.pending.get(requestId);
+src/malformedMessage.ts:47:    this.pending.delete(requestId);
+src/malformedMessage.ts:74:    return this.transport.send(this.faults.apply(message, options?.relatedRequestId), options);
+src/protocolPingLiveness.ts:20:  requestId: string | number;
+src/protocolPingLiveness.ts:69:  record: (diagnostic: Omit<ProtocolPingDiagnostic, "requestId">) => void = () => undefined,
+src/protocolPingLiveness.ts:146:            requestId: context.mcpReq.id,
+src/responseAfterCancellation.ts:6:  type RequestId,
+src/responseAfterCancellation.ts:31:  private readonly pending = new Map<RequestId, PendingResponse>();
+src/responseAfterCancellation.ts:32:  private readonly completed = new Set<RequestId>();
+src/responseAfterCancellation.ts:38:  activate(requestId: RequestId, signal: AbortSignal): Promise<never> {
+src/responseAfterCancellation.ts:42:    if (this.pending.has(requestId) || this.completed.has(requestId)) {
+src/responseAfterCancellation.ts:43:      throw new Error(`A late response is already pending for request ${String(requestId)}`);
+src/responseAfterCancellation.ts:54:        const pending = this.pending.get(requestId);
+src/responseAfterCancellation.ts:58:        this.pending.delete(requestId);
+src/responseAfterCancellation.ts:60:      const onAbort = (): void => this.observeCancellation(requestId);
+src/responseAfterCancellation.ts:62:        const pending = this.pending.get(requestId);
+src/responseAfterCancellation.ts:71:      this.pending.set(requestId, {
+src/responseAfterCancellation.ts:84:  observeCancellation(requestId: RequestId): void {
+src/responseAfterCancellation.ts:85:    const pending = this.pending.get(requestId);
+src/responseAfterCancellation.ts:91:        if (this.closed || this.pending.get(requestId) !== pending) return false;
+src/responseAfterCancellation.ts:101:            id: requestId,
+src/responseAfterCancellation.ts:109:          if (this.pending.get(requestId) !== pending) return;
+src/responseAfterCancellation.ts:111:          this.pending.delete(requestId);
+src/responseAfterCancellation.ts:113:            this.completed.add(requestId);
+[pipe_exit=0]
+
+===== CMD: grep -i timeline/trace/span in src =====
+[pipe_exit=0]
+
+===== CMD: grep -i cancel/abort/close/drop in src =====
+src/boundedFile.ts:26:    await handle.close();
+src/cli.ts:18:  ResponseAfterCancellationFaults,
+src/cli.ts:19:  ResponseAfterCancellationTransport,
+src/cli.ts:20:} from "./responseAfterCancellation.js";
+src/cli.ts:55:    await serverHandle.close();
+src/cli.ts:80:): { close(): Promise<void> } {
+src/cli.ts:82:  const responseAfterCancellationFaults = new ResponseAfterCancellationFaults(stdioTransport);
+src/cli.ts:88:        responseAfterCancellationFaults,
+src/cli.ts:96:          new ResponseAfterCancellationTransport(
+src/cli.ts:101:            responseAfterCancellationFaults,
+src/cli.ts:110:    close: async () => {
+src/cli.ts:111:      responseAfterCancellationFaults.clear();
+src/cli.ts:114:      await handle.close();
+src/delay.ts:8:  wait(delayMs: number, signal: AbortSignal): Promise<void>;
+src/disconnect.ts:10:      description: "Close the MCP transport before this request can receive a response.",
+src/duplicateResponse.ts:46:  onclose?: () => void;
+src/duplicateResponse.ts:51:    this.transport.onclose = () => this.onclose?.();
+src/duplicateResponse.ts:63:  async close(): Promise<void> {
+src/duplicateResponse.ts:65:    await this.transport.close();
+src/externalScenario.ts:86:            const cancellationOperationId = operationIds.next("cancel");
+src/externalScenario.ts:89:              await captureAdapterOperation("cancel", cancellationOperationId, () =>
+src/externalScenario.ts:90:                session.cancel({
+src/externalScenario.ts:91:                  operationId: cancellationOperationId,
+src/hang.ts:4:export function waitForCancellation(signal: AbortSignal): Promise<never> {
+src/hang.ts:6:    const rejectWithAbort = () => {
+src/hang.ts:7:      reject(signal.reason ?? new DOMException("The request was cancelled.", "AbortError"));
+src/hang.ts:10:    if (signal.aborted) {
+src/hang.ts:11:      rejectWithAbort();
+src/hang.ts:15:    signal.addEventListener("abort", rejectWithAbort, { once: true });
+src/hang.ts:23:      description: "Never respond unless the MCP request is cancelled.",
+src/hang.ts:26:    async (_args, context) => waitForCancellation(context.mcpReq.signal),
+src/httpServer.ts:25:  close(): Promise<void>;
+src/httpServer.ts:96:    close: async () => {
+src/httpServer.ts:98:        modernHandler.close(),
+src/httpServer.ts:99:        legacyStatelessHandler.close(),
+src/httpServer.ts:100:        legacySessions.close(),
+src/httpServer.ts:117:        connection: "close",
+src/httpServer.ts:145:    await handler.close();
+src/httpServer.ts:154:  let closed = false;
+src/httpServer.ts:155:  let handlerClosed = false;
+src/httpServer.ts:156:  let listenerClosed = false;
+src/httpServer.ts:157:  let closePromise: Promise<void> | undefined;
+src/httpServer.ts:160:    close: async () => {
+src/httpServer.ts:161:      if (closed) return;
+src/httpServer.ts:162:      if (closePromise !== undefined) return closePromise;
+src/httpServer.ts:165:      const listenerCleanup = listenerClosed
+src/httpServer.ts:168:            server.close((error) => (error === undefined ? resolve() : reject(error)));
+src/httpServer.ts:169:            server.closeIdleConnections();
+src/httpServer.ts:171:            listenerClosed = true;
+src/httpServer.ts:173:      const handlerCleanup = handlerClosed
+src/httpServer.ts:175:        : handler.close().then(() => {
+src/httpServer.ts:176:            handlerClosed = true;
+src/httpServer.ts:179:      closePromise = Promise.all([listenerCleanup, handlerCleanup])
+src/httpServer.ts:182:          closed = true;
+src/httpServer.ts:185:          closePromise = undefined;
+src/httpServer.ts:186:          closing = listenerClosed || handlerClosed;
+src/httpServer.ts:190:      return closePromise;
+src/invalidProgress.ts:23:    signal?: AbortSignal,
+src/invalidProgress.ts:31:  signal?: AbortSignal;
+src/invalidProgress.ts:32:  onAbort?: () => void;
+src/invalidProgress.ts:41:    signal?: AbortSignal,
+src/invalidProgress.ts:49:    if (signal?.aborted) {
+src/invalidProgress.ts:50:      throw new Error("Request was cancelled before progress fault activation");
+src/invalidProgress.ts:55:      fault.onAbort = () => this.remove(requestId);
+src/invalidProgress.ts:56:      signal.addEventListener("abort", fault.onAbort, { once: true });
+src/invalidProgress.ts:76:      if (fault.signal !== undefined && fault.onAbort !== undefined) {
+src/invalidProgress.ts:77:        fault.signal.removeEventListener("abort", fault.onAbort);
+src/invalidProgress.ts:85:  onclose?: () => void;
+src/invalidProgress.ts:95:    this.delegate.onclose = () => {
+src/invalidProgress.ts:97:      this.onclose?.();
+src/invalidProgress.ts:112:  async close(): Promise<void> {
+src/invalidProgress.ts:114:    await this.delegate.close();
+src/legacyHttpSessions.ts:46:  closed: boolean;
+src/legacyHttpSessions.ts:54:  private closePromise: Promise<void> | undefined;
+src/legacyHttpSessions.ts:55:  private closed = false;
+src/legacyHttpSessions.ts:67:    if (this.closed) return sessionError(503, -32603, "Server shutting down");
+src/legacyHttpSessions.ts:78:  close(): Promise<void> {
+src/legacyHttpSessions.ts:79:    if (this.closePromise !== undefined) return this.closePromise;
+src/legacyHttpSessions.ts:80:    this.closed = true;
+src/legacyHttpSessions.ts:81:    this.closePromise = this.withAdmissionLock(async () => {
+[pipe_exit=0]
+
+===== CMD: grep registerTool names across src =====
+src/delay.ts:18:  server.registerTool(
+src/disconnect.ts:7:  server.registerTool(
+src/duplicateResponse.ts:81:  server.registerTool(
+src/hang.ts:20:  server.registerTool(
+src/invalidProgress.ts:130:  server.registerTool(
+src/malformedMessage.ts:95:  server.registerTool(
+src/oversizedResponse.ts:8:  server.registerTool(
+src/ping.ts:25:  server.registerTool(
+src/protocolPingLiveness.ts:125:  server.registerTool(
+src/responseAfterCancellation.ts:225:  server.registerTool(
+src/sessionLoss.ts:14:  server.registerTool(
+src/truncatedResponse.ts:128:  server.registerTool(
+[pipe_exit=0]
+
+===== CMD: cat src/disconnect.ts =====
+import type { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+
+export type Disconnect = () => Promise<void>;
+
+export function registerDisconnectTool(server: McpServer, disconnect: Disconnect): void {
+  server.registerTool(
+    "disconnect",
+    {
+      description: "Close the MCP transport before this request can receive a response.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      await disconnect();
+
+      return {
+        content: [{ type: "text", text: "transport disconnected" }],
+      };
+    },
+  );
+}
+[exit=0]
+===== CMD: cat src/duplicateResponse.ts =====
+import {
+  type JSONRPCMessage,
+  type McpServer,
+  type RequestId,
+  type Transport,
+  type TransportSendOptions,
+} from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { responseId } from "./responseMessage.js";
+
+export const MAX_PENDING_DUPLICATE_RESPONSES = 128;
+
+export interface DuplicateResponseFaults {
+  activate(requestId: RequestId): void;
+  apply(message: JSONRPCMessage, relatedRequestId?: RequestId): readonly JSONRPCMessage[];
+  clear(): void;
+}
+
+export class RequestScopedDuplicateResponseFaults implements DuplicateResponseFaults {
+  private readonly pending = new Set<RequestId>();
+
+  activate(requestId: RequestId): void {
+    if (!this.pending.has(requestId) && this.pending.size >= MAX_PENDING_DUPLICATE_RESPONSES) {
+      throw new Error("Too many pending duplicate-response faults");
+    }
+    this.pending.add(requestId);
+  }
+
+  apply(message: JSONRPCMessage, relatedRequestId?: RequestId): readonly JSONRPCMessage[] {
+    const requestId = relatedRequestId ?? responseId(message);
+    if (requestId === undefined || !this.pending.delete(requestId)) return [message];
+    return [message, structuredClone(message)];
+  }
+
+  clear(): void {
+    this.pending.clear();
+  }
+}
+
+export class DuplicateResponseTransport implements Transport {
+  constructor(
+    private readonly transport: Transport,
+    private readonly faults: DuplicateResponseFaults,
+  ) {}
+
+  onclose?: () => void;
+  onerror?: (error: Error) => void;
+  onmessage?: Transport["onmessage"];
+
+  async start(): Promise<void> {
+    this.transport.onclose = () => this.onclose?.();
+    this.transport.onerror = (error) => this.onerror?.(error);
+    this.transport.onmessage = (message, extra) => this.onmessage?.(message, extra);
+    await this.transport.start();
+  }
+
+  async send(message: JSONRPCMessage, options?: TransportSendOptions): Promise<void> {
+    for (const response of this.faults.apply(message, options?.relatedRequestId)) {
+      await this.transport.send(response, options);
+    }
+  }
+
+  async close(): Promise<void> {
+    this.faults.clear();
+    await this.transport.close();
+  }
+
+  setProtocolVersion(version: string): void {
+    this.transport.setProtocolVersion?.(version);
+  }
+
+  setSupportedProtocolVersions(versions: string[]): void {
+    this.transport.setSupportedProtocolVersions?.(versions);
+  }
+}
+
+export function registerDuplicateResponseTool(
+  server: McpServer,
+  faults: DuplicateResponseFaults,
+): void {
+  server.registerTool(
+    "duplicate_response",
+    {
+      description: "Return the same JSON-RPC response twice for this request.",
+      inputSchema: z.object({}),
+    },
+    async (_args, context) => {
+      faults.activate(context.mcpReq.id);
+      return { content: [{ type: "text", text: "duplicate response activated" }] };
+    },
+  );
+}
+[exit=0]
+
+===== CMD: grep -RIn 'observer\|observe' src =====
+src/externalScenario.ts:63:          const operation = isObserver ? "observe" : "execute";
+src/externalScenario.ts:68:              isObserver && scenario.observe !== undefined
+src/externalScenario.ts:69:                ? session.observe({
+src/externalScenario.ts:71:                    observation: scenario.observe.call,
+src/externalScenario.ts:73:                      scenario.observe.timeoutMs ?? DEFAULT_SCENARIO_TIMEOUT_MS,
+src/externalScenario.ts:195:  if (diagnostic.operation === "execute" || diagnostic.operation === "observe") {
+src/junitReport.ts:12:export type JUnitTestCaseSource = "primary" | "observer" | "execution";
+src/junitReport.ts:48:function observerTestCase(
+src/junitReport.ts:50:  observer: ScenarioObservationResult,
+src/junitReport.ts:53:    name: `${scenarioName} (observer)`,
+src/junitReport.ts:54:    source: "observer",
+src/junitReport.ts:55:    durationMs: observer.durationMs,
+src/junitReport.ts:56:    outcome: observationOutcome(observer.passed, observer.failures, observer.error),
+src/junitReport.ts:57:    diagnostics: observer.failures,
+src/junitReport.ts:88:  const observerFailureCount = result.observer?.failures.length ?? 0;
+src/junitReport.ts:89:  const primaryFailures = result.failures.slice(0, result.failures.length - observerFailureCount);
+src/junitReport.ts:99:  const observer =
+src/junitReport.ts:100:    result.observer === undefined ? undefined : observerTestCase(result.name, result.observer);
+src/junitReport.ts:105:    durationMs: execution?.durationMs ?? result.durationMs + (result.observer?.durationMs ?? 0),
+src/junitReport.ts:108:      ...(observer === undefined ? [] : [observer]),
+src/mcpTargetClientAdapter.ts:166:      observe: (request) =>
+src/mcpTargetClientAdapter.ts:170:          "observe",
+src/mcpTargetClientAdapter.ts:188:    operation: "execute" | "observe",
+src/reporter.ts:18:  observer?: {
+src/reporter.ts:42:    if (result.observer !== undefined) {
+src/reporter.ts:44:        `Observer outcome: ${result.observer.outcome}`,
+src/reporter.ts:45:        `Observer duration: ${result.observer.durationMs.toFixed(2)} ms`,
+src/reporter.ts:46:        `Observer assertions: ${result.observer.passed ? "passed" : "failed"}`,
+src/reporter.ts:86:      ...(result.observer === undefined
+src/reporter.ts:89:            observer: {
+src/reporter.ts:90:              outcome: result.observer.outcome,
+src/reporter.ts:91:              durationMs: result.observer.durationMs,
+src/reporter.ts:92:              passed: result.observer.passed,
+src/reporter.ts:93:              failures: [...result.observer.failures],
+src/reporter.ts:94:              ...(result.observer.progressValues?.length
+src/reporter.ts:95:                ? { progressValues: result.observer.progressValues }
+src/reporter.ts:97:              ...(result.observer.result === undefined ? {} : { result: result.observer.result }),
+src/reporter.ts:98:              ...(result.observer.error === undefined
+src/reporter.ts:100:                : { error: errorMessage(result.observer.error) }),
+src/responseAfterCancellation.ts:60:      const onAbort = (): void => this.observeCancellation(requestId);
+src/responseAfterCancellation.ts:69:        reject(new Error("Cancellation was not observed before the late-response deadline"));
+src/responseAfterCancellation.ts:84:  observeCancellation(requestId: RequestId): void {
+src/responseAfterCancellation.ts:188:          this.faults.observeCancellation(requestId);
+src/scenario.ts:39:  observe?: ScenarioObserver;
+src/scenario.ts:76:  observer?: ScenarioObservationResult;
+src/scenario.ts:220:  let observer: ScenarioObservationResult | undefined;
+src/scenario.ts:222:  if (scenario.observe !== undefined) {
+src/scenario.ts:223:    const observerObservation = await executeCall(
+src/scenario.ts:225:      scenario.observe.call,
+src/scenario.ts:226:      scenario.observe.timeoutMs,
+src/scenario.ts:229:    const observerFailures =
+src/scenario.ts:230:      observerObservation.error === undefined
+src/scenario.ts:231:        ? evaluateExpectation(scenario.observe.expect, observerObservation)
+src/scenario.ts:233:            observerObservation.outcome === "timeout"
+src/scenario.ts:234:              ? "observer execution timed out"
+src/scenario.ts:235:              : `observer execution failed: ${errorMessage(observerObservation.error)}`,
+src/scenario.ts:237:    observer = {
+src/scenario.ts:238:      ...observerObservation,
+src/scenario.ts:239:      passed: observerFailures.length === 0,
+src/scenario.ts:240:      failures: observerFailures,
+src/scenario.ts:241:      progressValues: observerObservation.progressValues,
+src/scenario.ts:247:    ...(observer?.failures.map((failure) => `observer: ${failure}`) ?? []),
+src/scenario.ts:259:    ...(observer === undefined ? {} : { observer }),
+src/scenarioCommand.ts:70:    observe: z
+src/scenarioCommand.ts:199:    ...(scenario.observe === undefined
+src/scenarioCommand.ts:202:          observe: {
+src/scenarioCommand.ts:203:            call: scenario.observe.call,
+src/scenarioCommand.ts:204:            timeoutMs: scenario.observe.timeoutMs ?? DEFAULT_SCENARIO_TIMEOUT_MS,
+src/scenarioCommand.ts:205:            expect: toScenarioExpectation(scenario.observe.expect),
+src/scenarioCommand.ts:326:      scenario.observe?.expect.progressValues !== undefined)
+src/targetClientAdapter.ts:12:export type TargetClientOperation = "setup" | "execute" | "observe" | "cancel" | "cleanup";
+src/targetClientAdapter.ts:64:  observe(
+src/testing/deterministicFakeTargetClientAdapter.ts:76:      observe: (observation) => this.observe(observation),
+src/testing/deterministicFakeTargetClientAdapter.ts:104:  private async observe(
+src/testing/deterministicFakeTargetClientAdapter.ts:107:    this.record("observe", request.operationId, request, request.observation);
+src/testing/deterministicFakeTargetClientAdapter.ts:109:      "observe",
+[pipe_exit=0]
+
+===== CMD: cat src/reporter.ts =====
+import type { ScenarioResult } from "./scenario.js";
+import { createJUnitScenarioReport } from "./junitReport.js";
+import { serializeJUnitReport } from "./junitXml.js";
+
+export interface ScenarioReporter {
+  report(result: ScenarioResult): string;
+}
+
+export interface JsonScenarioReport {
+  name: string;
+  outcome: ScenarioResult["outcome"];
+  durationMs: number;
+  passed: boolean;
+  failures: string[];
+  result?: ScenarioResult["result"];
+  error?: string;
+  progressValues?: number[];
+  observer?: {
+    outcome: ScenarioResult["outcome"];
+    durationMs: number;
+    passed: boolean;
+    failures: string[];
+    result?: ScenarioResult["result"];
+    error?: string;
+    progressValues?: number[];
+  };
+  execution?: ScenarioResult["execution"];
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export class ConsoleScenarioReporter implements ScenarioReporter {
+  report(result: ScenarioResult): string {
+    const lines = [
+      `Scenario: ${result.name}`,
+      `Outcome: ${result.outcome}`,
+      `Duration: ${result.durationMs.toFixed(2)} ms`,
+    ];
+
+    if (result.observer !== undefined) {
+      lines.push(
+        `Observer outcome: ${result.observer.outcome}`,
+        `Observer duration: ${result.observer.durationMs.toFixed(2)} ms`,
+        `Observer assertions: ${result.observer.passed ? "passed" : "failed"}`,
+      );
+    }
+    if (result.progressValues?.length) {
+      lines.push(`Progress values: ${result.progressValues.join(", ")}`);
+    }
+    if (result.execution !== undefined)
+      lines.push(
+        `Execution: external (${result.execution.adapter})`,
+        `Adapter lifecycle: ${result.execution.passed ? "passed" : "failed"}`,
+        ...result.execution.diagnostics.map(
+          (item) =>
+            `Adapter ${item.operation}: ${item.outcome} (${item.durationMs.toFixed(2)} ms)${
+              item.message === undefined ? "" : ` - ${item.message}`
+            }`,
+        ),
+      );
+
+    lines.push(`Assertions: ${result.passed ? "passed" : "failed"}`);
+
+    if (result.failures.length > 0) {
+      lines.push("Failures:", ...result.failures.map((failure) => `- ${failure}`));
+    }
+
+    return lines.join("\n");
+  }
+}
+
+export class JsonScenarioReporter implements ScenarioReporter {
+  report(result: ScenarioResult): string {
+    const report: JsonScenarioReport = {
+      name: result.name,
+      outcome: result.outcome,
+      durationMs: result.durationMs,
+      passed: result.passed,
+      failures: [...result.failures],
+      ...(result.progressValues?.length ? { progressValues: result.progressValues } : {}),
+      ...(result.execution === undefined ? {} : { execution: result.execution }),
+      ...(result.result === undefined ? {} : { result: result.result }),
+      ...(result.error === undefined ? {} : { error: errorMessage(result.error) }),
+      ...(result.observer === undefined
+        ? {}
+        : {
+            observer: {
+              outcome: result.observer.outcome,
+              durationMs: result.observer.durationMs,
+              passed: result.observer.passed,
+              failures: [...result.observer.failures],
+              ...(result.observer.progressValues?.length
+                ? { progressValues: result.observer.progressValues }
+                : {}),
+              ...(result.observer.result === undefined ? {} : { result: result.observer.result }),
+              ...(result.observer.error === undefined
+                ? {}
+                : { error: errorMessage(result.observer.error) }),
+            },
+          }),
+    };
+
+    return JSON.stringify(report, null, 2);
+  }
+}
+
+export class JUnitScenarioReporter implements ScenarioReporter {
+  report(result: ScenarioResult): string {
+    return serializeJUnitReport(createJUnitScenarioReport(result));
+  }
+}
+[exit=0]
+===== CMD: sed -n '1,120p' src/scenarioCommand.ts =====
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { z } from "zod";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
+import {
+  MalformedMessageTransport,
+  RequestScopedMalformedMessageFaults,
+} from "./malformedMessage.js";
+import {
+  DuplicateResponseTransport,
+  RequestScopedDuplicateResponseFaults,
+} from "./duplicateResponse.js";
+import { InvalidProgressTransport, RequestScopedInvalidProgressFaults } from "./invalidProgress.js";
+import { readBoundedTextFile } from "./boundedFile.js";
+
+import {
+  ConsoleScenarioReporter,
+  JUnitScenarioReporter,
+  JsonScenarioReporter,
+  type ScenarioReporter,
+} from "./reporter.js";
+import { serializeJUnitReport } from "./junitXml.js";
+import { createResponseFaultHttpHandler } from "./malformedMessageHttp.js";
+import {
+  DEFAULT_SCENARIO_TIMEOUT_MS,
+  runScenario,
+  type Scenario,
+  type ScenarioResult,
+} from "./scenario.js";
+import { createServer } from "./server.js";
+import { McpTargetClientAdapterProvider } from "./mcpTargetClientAdapter.js";
+import {
+  loadTargetClient,
+  TargetClientAdapterRegistry,
+  type ResolvedTargetClient,
+} from "./targetClientRegistry.js";
+
+export { DEFAULT_SCENARIO_TIMEOUT_MS } from "./scenario.js";
+
+const callSchema = z
+  .object({
+    tool: z.string().min(1),
+    args: z.record(z.string(), z.unknown()),
+  })
+  .strict();
+
+const resultExpectationSchema = z
+  .object({
+    isError: z.boolean().optional(),
+    textContains: z.string().optional(),
+    textBytes: z.number().int().nonnegative().optional(),
+  })
+  .strict();
+
+const expectationSchema = z
+  .object({
+    outcome: z.enum(["success", "error", "timeout"]),
+    maxDurationMs: z.number().nonnegative().optional(),
+    result: resultExpectationSchema.optional(),
+    progressValues: z.array(z.number().finite().nonnegative()).max(16).optional(),
+  })
+  .strict();
+
+const scenarioSchema = z
+  .object({
+    name: z.string().min(1),
+    protocolVersion: z.enum(["2025-11-25", "2026-07-28"]).optional(),
+    call: callSchema,
+    timeoutMs: z.number().int().positive().optional(),
+    expect: expectationSchema,
+    observe: z
+      .object({
+        call: callSchema,
+        timeoutMs: z.number().int().positive().optional(),
+        expect: expectationSchema,
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+type ValidatedExpectation = z.infer<typeof expectationSchema>;
+
+function toScenarioExpectation(expectation: ValidatedExpectation): Scenario["expect"] {
+  return {
+    outcome: expectation.outcome,
+    ...(expectation.maxDurationMs === undefined
+      ? {}
+      : { maxDurationMs: expectation.maxDurationMs }),
+    ...(expectation.result === undefined
+      ? {}
+      : {
+          result: {
+            ...(expectation.result.isError === undefined
+              ? {}
+              : { isError: expectation.result.isError }),
+            ...(expectation.result.textContains === undefined
+              ? {}
+              : { textContains: expectation.result.textContains }),
+            ...(expectation.result.textBytes === undefined
+              ? {}
+              : { textBytes: expectation.result.textBytes }),
+          },
+        }),
+    ...(expectation.progressValues === undefined
+      ? {}
+      : { progressValues: expectation.progressValues }),
+  };
+}
+
+export type ReportFormat = "console" | "json" | "junit";
+export type ScenarioCommandErrorCode =
+  "invalid_arguments" | "scenario_load_failed" | "target_load_failed" | "scenario_execution_failed";
+
+export interface ScenarioCommandOutput {
+  write(message: string): void;
+  writeError(message: string): void;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+[exit=0]
+===== CMD: sed -n '180,260p' src/scenarioCommand.ts =====
+      cause: error,
+    });
+  }
+
+  const validated = scenarioSchema.safeParse(parsed);
+  if (!validated.success) {
+    throw new Error(`scenario file ${path} is invalid: ${z.prettifyError(validated.error)}`);
+  }
+
+  const scenario = validated.data;
+
+  return {
+    name: scenario.name,
+    ...(scenario.protocolVersion === undefined
+      ? {}
+      : { protocolVersion: scenario.protocolVersion }),
+    call: scenario.call,
+    expect: toScenarioExpectation(scenario.expect),
+    timeoutMs: scenario.timeoutMs ?? DEFAULT_SCENARIO_TIMEOUT_MS,
+    ...(scenario.observe === undefined
+      ? {}
+      : {
+          observe: {
+            call: scenario.observe.call,
+            timeoutMs: scenario.observe.timeoutMs ?? DEFAULT_SCENARIO_TIMEOUT_MS,
+            expect: toScenarioExpectation(scenario.observe.expect),
+          },
+        }),
+  };
+}
+
+export function formatScenarioResult(result: ScenarioResult, format: ReportFormat): string {
+  let reporter: ScenarioReporter;
+  switch (format) {
+    case "json":
+      reporter = new JsonScenarioReporter();
+      break;
+    case "junit":
+      reporter = new JUnitScenarioReporter();
+      break;
+    default:
+      reporter = new ConsoleScenarioReporter();
+  }
+  return reporter.report(result);
+}
+
+export async function executeScenario(scenario: Scenario): Promise<ScenarioResult> {
+  if (scenario.protocolVersion === "2025-11-25") {
+    const malformedMessageFaults = new RequestScopedMalformedMessageFaults();
+    const duplicateResponseFaults = new RequestScopedDuplicateResponseFaults();
+    const invalidProgressFaults = new RequestScopedInvalidProgressFaults();
+    const server = createServer({
+      malformedMessageFaults,
+      duplicateResponseFaults,
+      invalidProgressFaults,
+    });
+    const client = new Client(
+      { name: "mcp-failure-lab-scenario-client", version: "0.1.0" },
+      { supportedProtocolVersions: ["2025-11-25"], versionNegotiation: { mode: "legacy" } },
+    );
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    try {
+      await server.connect(
+        new InvalidProgressTransport(
+          new MalformedMessageTransport(
+            new DuplicateResponseTransport(serverTransport, duplicateResponseFaults),
+            malformedMessageFaults,
+          ),
+          invalidProgressFaults,
+        ),
+      );
+      await client.connect(clientTransport);
+      return await runScenario(client, scenario);
+    } finally {
+      try {
+        await client.close();
+      } finally {
+        await server.close();
+      }
+    }
+  }
+[exit=0]
+
+===== CMD: sed -n '60,125p' src/cli.ts =====
+    void shutdown(signal).catch((error: unknown) => {
+      console.error(`Failed to shut down after ${signal}:`, error);
+      process.exitCode = 1;
+    });
+  }
+
+  process.once("SIGINT", () => {
+    requestShutdown("SIGINT");
+  });
+
+  process.once("SIGTERM", () => {
+    requestShutdown("SIGTERM");
+  });
+}
+
+function startStdioServer(
+  malformedMessageFaults: RequestScopedMalformedMessageFaults,
+  duplicateResponseFaults: RequestScopedDuplicateResponseFaults,
+  invalidProgressFaults: RequestScopedInvalidProgressFaults,
+  truncatedResponseFaults: RequestScopedTruncatedResponseFaults,
+): { close(): Promise<void> } {
+  const stdioTransport = new StdioServerTransport();
+  const responseAfterCancellationFaults = new ResponseAfterCancellationFaults(stdioTransport);
+  const handle = serveStdio(
+    () =>
+      createServer({
+        malformedMessageFaults,
+        duplicateResponseFaults,
+        responseAfterCancellationFaults,
+        invalidProgressFaults,
+        truncatedResponseFaults,
+      }),
+    {
+      legacy: "serve",
+      transport: new TruncatedStdioTransport(
+        new InvalidProgressTransport(
+          new ResponseAfterCancellationTransport(
+            new MalformedMessageTransport(
+              new DuplicateResponseTransport(stdioTransport, duplicateResponseFaults),
+              malformedMessageFaults,
+            ),
+            responseAfterCancellationFaults,
+          ),
+          invalidProgressFaults,
+        ),
+        truncatedResponseFaults,
+      ),
+    },
+  );
+  return {
+    close: async () => {
+      responseAfterCancellationFaults.clear();
+      invalidProgressFaults.clear();
+      truncatedResponseFaults.clear();
+      await handle.close();
+    },
+  };
+}
+
+const output = {
+  write: console.log,
+  writeError: console.error,
+};
+
+runCliCommand(process.argv.slice(2), output, {
+  serve,
+[exit=0]
+
+===== CMD: sed -n '1,160p' src/responseAfterCancellation.ts =====
+import {
+  isJSONRPCNotification,
+  isJSONRPCResponse,
+  type JSONRPCMessage,
+  type McpServer,
+  type RequestId,
+  type Transport,
+  type TransportSendOptions,
+} from "@modelcontextprotocol/server";
+import { z } from "zod";
+
+export const MAX_PENDING_LATE_RESPONSES = 128;
+export const LATE_RESPONSE_DEADLINE_MS = 5_000;
+
+export interface LateResponseSender {
+  send(message: JSONRPCMessage): Promise<void>;
+}
+
+interface PendingResponse {
+  signal: AbortSignal;
+  timer: ReturnType<typeof setTimeout>;
+  onAbort(): void;
+  reject(error: Error): void;
+  sending: boolean;
+  settled: boolean;
+  frameworkResponseConsumed: boolean;
+}
+
+/** Tracks calls waiting for cancellation and sends their responses over stdio. */
+export class ResponseAfterCancellationFaults {
+  private readonly pending = new Map<RequestId, PendingResponse>();
+  private readonly completed = new Set<RequestId>();
+  private closed = false;
+  private protocolVersion?: string;
+
+  constructor(private readonly sender: LateResponseSender) {}
+
+  activate(requestId: RequestId, signal: AbortSignal): Promise<never> {
+    if (this.closed) {
+      throw new Error("Late-response fault is closed");
+    }
+    if (this.pending.has(requestId) || this.completed.has(requestId)) {
+      throw new Error(`A late response is already pending for request ${String(requestId)}`);
+    }
+    if (this.pending.size + this.completed.size >= MAX_PENDING_LATE_RESPONSES) {
+      throw new Error("Too many pending late-response faults");
+    }
+    if (signal.aborted) {
+      throw new Error("Request was cancelled before late-response activation");
+    }
+
+    return new Promise<never>((_, reject) => {
+      const cleanup = (): void => {
+        const pending = this.pending.get(requestId);
+        if (pending === undefined) return;
+        clearTimeout(pending.timer);
+        signal.removeEventListener("abort", pending.onAbort);
+        this.pending.delete(requestId);
+      };
+      const onAbort = (): void => this.observeCancellation(requestId);
+      const timer = setTimeout(() => {
+        const pending = this.pending.get(requestId);
+        if (pending?.sending) {
+          pending.settled = true;
+          reject(new Error("Late response send did not complete before the deadline"));
+          return;
+        }
+        cleanup();
+        reject(new Error("Cancellation was not observed before the late-response deadline"));
+      }, LATE_RESPONSE_DEADLINE_MS);
+      this.pending.set(requestId, {
+        signal,
+        timer,
+        onAbort,
+        reject,
+        sending: false,
+        settled: false,
+        frameworkResponseConsumed: false,
+      });
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
+  observeCancellation(requestId: RequestId): void {
+    const pending = this.pending.get(requestId);
+    if (pending === undefined || pending.sending) return;
+    pending.sending = true;
+    pending.signal.removeEventListener("abort", pending.onAbort);
+    void Promise.resolve()
+      .then(() => {
+        if (this.closed || this.pending.get(requestId) !== pending) return false;
+        const result: Record<string, unknown> = {
+          content: [{ type: "text", text: "response sent after cancellation" }],
+        };
+        if (this.protocolVersion !== undefined && this.protocolVersion >= "2026-07-28") {
+          result.resultType = "complete";
+        }
+        return this.sender
+          .send({
+            jsonrpc: "2.0",
+            id: requestId,
+            result,
+          })
+          .then(() => true);
+      })
+      .then(
+        (sent) => {
+          if (!sent) return;
+          if (this.pending.get(requestId) !== pending) return;
+          clearTimeout(pending.timer);
+          this.pending.delete(requestId);
+          if (!pending.signal.aborted && !pending.frameworkResponseConsumed) {
+            this.completed.add(requestId);
+          }
+          if (!pending.settled) pending.reject(new Error("Late response sent after cancellation"));
+        },
+        (error: unknown) => {
+          if (this.pending.get(requestId) !== pending) return;
+          clearTimeout(pending.timer);
+          this.pending.delete(requestId);
+          if (!pending.settled) {
+            pending.reject(error instanceof Error ? error : new Error(String(error)));
+          }
+        },
+      );
+  }
+
+  setProtocolVersion(version: string): void {
+    this.protocolVersion = version;
+  }
+
+  clear(): void {
+    this.closed = true;
+    for (const [requestId, pending] of this.pending) {
+      clearTimeout(pending.timer);
+      pending.signal.removeEventListener("abort", pending.onAbort);
+      pending.reject(new Error(`Late-response fault closed for request ${String(requestId)}`));
+    }
+    this.pending.clear();
+    this.completed.clear();
+  }
+
+  consumeResponse(requestId: RequestId): boolean {
+    const pending = this.pending.get(requestId);
+    if (pending?.sending) {
+      pending.frameworkResponseConsumed = true;
+      return true;
+    }
+    return this.completed.delete(requestId);
+  }
+
+  cancel(requestId: RequestId): void {
+    const pending = this.pending.get(requestId);
+    if (pending === undefined || pending.sending) return;
+    clearTimeout(pending.timer);
+    pending.signal.removeEventListener("abort", pending.onAbort);
+    this.pending.delete(requestId);
+    pending.reject(new Error(`Late-response activation failed for request ${String(requestId)}`));
+  }
+
+[exit=0]
+
+===== CMD: sed -n '160,250p' src/responseAfterCancellation.ts =====
+
+  get pendingCount(): number {
+    return this.pending.size;
+  }
+}
+
+/** Handles stdio cancellation for every request ID, including zero. */
+export class ResponseAfterCancellationTransport implements Transport {
+  onclose?: () => void;
+  onerror?: (error: Error) => void;
+  onmessage?: Transport["onmessage"];
+
+  constructor(
+    private readonly delegate: Transport,
+    private readonly faults: ResponseAfterCancellationFaults,
+  ) {}
+
+  async start(): Promise<void> {
+    this.delegate.onclose = () => {
+      this.faults.clear();
+      this.onclose?.();
+    };
+    this.delegate.onerror = (error) => this.onerror?.(error);
+    this.delegate.onmessage = (message, extra) => {
+      this.onmessage?.(message, extra);
+      if (isJSONRPCNotification(message) && message.method === "notifications/cancelled") {
+        const requestId = message.params?.requestId;
+        if (typeof requestId === "string" || typeof requestId === "number") {
+          this.faults.observeCancellation(requestId);
+        }
+      }
+    };
+    await this.delegate.start();
+  }
+
+  send(message: JSONRPCMessage, options?: TransportSendOptions): Promise<void> {
+    if (
+      isJSONRPCResponse(message) &&
+      message.id !== undefined &&
+      this.faults.consumeResponse(message.id)
+    ) {
+      return Promise.resolve();
+    }
+    return this.delegate.send(message, options);
+  }
+
+  async close(): Promise<void> {
+    this.faults.clear();
+    await this.delegate.close();
+  }
+
+  setProtocolVersion(version: string): void {
+    this.faults.setProtocolVersion(version);
+    this.delegate.setProtocolVersion?.(version);
+  }
+
+  setSupportedProtocolVersions(versions: string[]): void {
+    this.delegate.setSupportedProtocolVersions?.(versions);
+  }
+}
+
+export function registerResponseAfterCancellationTool(
+  server: McpServer,
+  faults: ResponseAfterCancellationFaults,
+): void {
+  server.registerTool(
+    "response_after_cancellation",
+    {
+      description: "Send a response after this call is cancelled (stdio only).",
+      inputSchema: z.object({}),
+    },
+    async (_args, context) => {
+      const requestId = context.mcpReq.id;
+      const pending = faults.activate(requestId, context.mcpReq.signal);
+      const progressToken = context.mcpReq._meta?.progressToken;
+      if (progressToken !== undefined) {
+        try {
+          await context.mcpReq.notify({
+            method: "notifications/progress",
+            params: { progressToken, progress: 0, total: 1 },
+          });
+        } catch (error) {
+          faults.cancel(requestId);
+          await pending.catch(() => undefined);
+          throw error;
+        }
+      }
+      return pending;
+    },
+  );
+}
+[exit=0]
+
+===== CMD: cat src/sessionLoss.ts and head of src/truncatedResponse.ts =====
+import type { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+
+export type SessionLossActivation = "during_request" | "after_response";
+
+export interface SessionLossController {
+  lose(activation: SessionLossActivation): Promise<void>;
+}
+
+export function registerSessionLossTool(
+  server: McpServer,
+  controller: SessionLossController,
+): void {
+  server.registerTool(
+    "session_loss",
+    {
+      description: "Invalidate this HTTP session during or after the current request.",
+      inputSchema: z.object({
+        activation: z.enum(["during_request", "after_response"]),
+      }),
+    },
+    async ({ activation }) => {
+      await controller.lose(activation);
+      return {
+        content: [{ type: "text", text: `session loss activated ${activation}` }],
+      };
+    },
+  );
+}
+[exit=0]
+import type { Writable } from "node:stream";
+import type {
+  JSONRPCMessage,
+  McpServer,
+  RequestId,
+  Transport,
+  TransportSendOptions,
+} from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { responseId } from "./responseMessage.js";
+
+export const MAX_PENDING_TRUNCATED_RESPONSES = 128;
+export const MAX_TRUNCATED_PREFIX_BYTES = 256;
+export const TRUNCATION_POINT = "after-result-key";
+export const TRUNCATED_SSE_PREFIX = "event: message\ndata: ";
+
+export interface TruncatedResponseFaults {
+  activate(requestId: RequestId, signal?: AbortSignal): void;
+  take(message: JSONRPCMessage, relatedRequestId?: RequestId): string | undefined;
+  clear(): void;
+}
+
+interface PendingTruncation {
+  signal?: AbortSignal;
+  onAbort?: () => void;
+}
+
+export class RequestScopedTruncatedResponseFaults implements TruncatedResponseFaults {
+  private readonly pending = new Map<RequestId, PendingTruncation>();
+
+  constructor(private readonly options: { cancelOnAbort?: boolean } = {}) {}
+
+  activate(requestId: RequestId, signal?: AbortSignal): void {
+    if (
+      Buffer.byteLength(TRUNCATED_SSE_PREFIX + responsePrefix(requestId)) >
+      MAX_TRUNCATED_PREFIX_BYTES
+    ) {
+      throw new Error("Truncated-response prefix exceeds the byte limit");
+    }
+    if (!this.pending.has(requestId) && this.pending.size >= MAX_PENDING_TRUNCATED_RESPONSES) {
+      throw new Error("Too many pending truncated-response faults");
+    }
+    if (this.options.cancelOnAbort !== false && signal?.aborted) {
+      throw new Error("Request was cancelled before truncated-response activation");
+    }
+    this.remove(requestId);
+    const pending: PendingTruncation = {};
+    if (this.options.cancelOnAbort !== false && signal !== undefined) {
+      pending.signal = signal;
+      pending.onAbort = () => this.remove(requestId);
+    }
+    this.pending.set(requestId, pending);
+    if (signal !== undefined && pending.onAbort !== undefined) {
+      signal.addEventListener("abort", pending.onAbort, { once: true });
+    }
+  }
+
+  take(message: JSONRPCMessage, relatedRequestId?: RequestId): string | undefined {
+    const id = relatedRequestId ?? responseId(message);
+    if (id === undefined || !this.remove(id)) return undefined;
+[exit=0]
+
+===== CMD: grep fault-tool coverage in tests =====
+tests/e2e/httpDisconnect.e2e.test.ts
+tests/e2e/scenario.e2e.test.ts
+tests/integration/disconnect.integration.test.ts
+tests/integration/httpServer.integration.test.ts
+tests/integration/mcpTargetClientAdapter.integration.test.ts
+tests/integration/ping.integration.test.ts
+tests/integration/responseAfterCancellation.integration.test.ts
+tests/integration/server.integration.test.ts
+tests/integration/truncatedResponse.integration.test.ts
+tests/unit/hang.test.ts
+tests/unit/legacyHttpSessions.test.ts
+tests/unit/malformedMessageHttp.test.ts
+tests/unit/responseAfterCancellation.test.ts
+tests/unit/scenarioCommand.test.ts
+tests/unit/truncatedResponse.test.ts
+[pipe_exit=0]
+===== CMD: count test files =====
+tests/e2e/cli.test.ts
+tests/e2e/httpDisconnect.e2e.test.ts
+tests/e2e/scenario.e2e.test.ts
+tests/e2e/serveShutdown.e2e.test.ts
+tests/integration/concurrentRequestIsolation.integration.test.ts
+tests/integration/disconnect.integration.test.ts
+tests/integration/envFrom.integration.test.ts
+tests/integration/httpServer.integration.test.ts
+tests/integration/invalidProgress.integration.test.ts
+tests/integration/malformedMessage.integration.test.ts
+tests/integration/mcpTargetClientAdapter.integration.test.ts
+tests/integration/oversizedResponse.integration.test.ts
+tests/integration/ping.integration.test.ts
+tests/integration/protocolPingLiveness.integration.test.ts
+tests/integration/responseAfterCancellation.integration.test.ts
+tests/integration/scenario.integration.test.ts
+tests/integration/server.integration.test.ts
+tests/integration/truncatedResponse.integration.test.ts
+tests/unit/cli.test.ts
+tests/unit/cliCommand.test.ts
+tests/unit/delay.test.ts
+tests/unit/demoCommand.test.ts
+tests/unit/duplicateResponse.test.ts
+tests/unit/externalScenario.test.ts
+tests/unit/hang.test.ts
+tests/unit/httpValidation.test.ts
+tests/unit/junitReport.test.ts
+tests/unit/junitXml.test.ts
+tests/unit/legacyHttpSessions.test.ts
+tests/unit/malformedMessage.test.ts
+tests/unit/malformedMessageHttp.test.ts
+tests/unit/ping.test.ts
+tests/unit/protocolPingLiveness.test.ts
+tests/unit/reporter.test.ts
+tests/unit/responseAfterCancellation.test.ts
+tests/unit/runArguments.test.ts
+tests/unit/scenario.test.ts
+tests/unit/scenarioCommand.test.ts
+tests/unit/serveArguments.test.ts
+tests/unit/targetClientAdapter.test.ts
+tests/unit/targetClientRegistry.test.ts
+tests/unit/truncatedResponse.test.ts
+[exit=0]
+
+===== CMD: sed -n '260,340p' src/scenarioCommand.ts =====
+  }
+  const handler = createResponseFaultHttpHandler(
+    (responseFaults) =>
+      createServer({
+        malformedMessageFaults: responseFaults.malformedMessage,
+        duplicateResponseFaults: responseFaults.duplicateResponse,
+        invalidProgressFaults: responseFaults.invalidProgress,
+      }),
+    { legacy: "reject" },
+  );
+  const client = new Client(
+    {
+      name: "mcp-failure-lab-scenario-client",
+      version: "0.1.0",
+    },
+    {
+      versionNegotiation: { mode: { pin: "2026-07-28" } },
+    },
+  );
+  const transport = new StreamableHTTPClientTransport(new URL("http://mcp-failure-lab.local"), {
+    fetch: (input, init) => handler.fetch(new Request(input, init)),
+  });
+
+  try {
+    await client.connect(transport);
+    return await runScenario(client, scenario);
+  } finally {
+    await client.close();
+    await handler.close();
+  }
+}
+
+export async function runScenarioCommand(
+  path: string,
+  format: ReportFormat,
+  output: ScenarioCommandOutput,
+  targetPath?: string,
+  registry: TargetClientAdapterRegistry = createDefaultTargetClientRegistry(),
+): Promise<number> {
+  let scenario: Scenario;
+
+  try {
+    scenario = await loadScenario(path);
+  } catch (error) {
+    writeScenarioCommandError(
+      "scenario_load_failed",
+      `Failed to run scenario: ${errorMessage(error)}`,
+      format,
+      output,
+    );
+    return 1;
+  }
+
+  let target: ResolvedTargetClient | undefined;
+  if (targetPath !== undefined && scenario.protocolVersion !== undefined) {
+    writeScenarioCommandError(
+      "invalid_arguments",
+      "scenario protocolVersion is supported only by the built-in runner; external targets negotiate their own protocol",
+      format,
+      output,
+    );
+    return 1;
+  }
+  if (
+    targetPath !== undefined &&
+    (scenario.expect.progressValues !== undefined ||
+      scenario.observe?.expect.progressValues !== undefined)
+  ) {
+    writeScenarioCommandError(
+      "invalid_arguments",
+      "progressValues assertions are supported only by the built-in runner; external adapters do not report progress notifications",
+      format,
+      output,
+    );
+    return 1;
+  }
+  if (targetPath !== undefined) {
+    try {
+      target = await loadTargetClient(targetPath, registry);
+    } catch (error) {
+      writeScenarioCommandError(
+[exit=0]
+
+===== CMD: grep timeout/abort in src/scenario.ts =====
+6:export type ScenarioOutcome = "success" | "error" | "timeout";
+29:  timeoutMs?: number;
+37:  timeoutMs?: number;
+89:  return error instanceof SdkError && error.code === SdkErrorCode.RequestTimeout
+90:    ? "timeout"
+180:  timeoutMs: number | undefined,
+193:        ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
+218:  const primaryObservation = await executeCall(client, scenario.call, scenario.timeoutMs, clock);
+226:      scenario.observe.timeoutMs,
+233:            observerObservation.outcome === "timeout"
+[pipe_exit=0]
+
+===== CMD: grep durable/write/transaction/rollback/idempotency in src =====
+src/cliCommand.ts:16:  output.write(`
+src/cliCommand.ts:59:      output.write(VERSION);
+src/demoCommand.ts:30:    output.write("MCP Failure Lab — Demo");
+src/demoCommand.ts:31:    output.write("Running a real 500ms delay scenario...");
+src/demoCommand.ts:32:    output.write("");
+src/demoCommand.ts:36:    output.write(formatScenarioResult(result, "console"));
+src/scenarioCommand.ts:115:  write(message: string): void;
+src/scenarioCommand.ts:130:    output.write(
+src/scenarioCommand.ts:144:    output.write(
+src/scenarioCommand.ts:353:    output.write(formatScenarioResult(result, format));
+src/targetClientAdapter.ts:70:   * Releases resources owned by this session. Implementations must make cleanup idempotent:
+src/truncatedResponse.ts:105:      this.output.write(prefix, (error) => (error ? reject(error) : resolve()));
+[pipe_exit=0]
+===== CMD: grep legacyHttpSessions session-map lines =====
+50:  private readonly sessions = new Map<string, LegacySession>();
+69:    const sessionId = request.headers.get("mcp-session-id");
+70:    if (sessionId !== null) {
+71:      const session = this.sessions.get(sessionId);
+82:      const sessions = [...this.active];
+83:      this.sessions.clear();
+84:      await Promise.all(sessions.map((session) => this.closeSession(session)));
+97:      return sessionError(503, -32603, "Too many active sessions");
+102:      sessionIdGenerator: randomUUID,
+104:        this.sessions.set(id, session);
+107:        this.sessions.delete(id);
+118:        const id = transport.sessionId;
+119:        if (id !== undefined) this.sessions.delete(id);
+161:    if (transport.sessionId === undefined) await this.closeSession(session);
+270:    const id = session.transport.sessionId;
+271:    if (id !== undefined) this.sessions.delete(id);
+[pipe_exit=0]
+===== CMD: cat examples/scenarios/hang-timeout.json =====
+{
+  "name": "hanging tool times out",
+  "call": {
+    "tool": "hang",
+    "args": {}
+  },
+  "timeoutMs": 1000,
+  "expect": {
+    "outcome": "timeout",
+    "maxDurationMs": 1500
+  }
+}
+[exit=0]
+===== CMD: cat examples/scenarios/malformed-message.json =====
+{
+  "name": "missing JSON-RPC version is rejected",
+  "call": {
+    "tool": "malformed_message",
+    "args": {
+      "variant": "missing-jsonrpc"
+    }
+  },
+  "timeoutMs": 1000,
+  "expect": {
+    "outcome": "error",
+    "maxDurationMs": 1000
+  },
+  "observe": {
+    "call": {
+      "tool": "ping",
+      "args": {}
+    },
+    "timeoutMs": 1000,
+    "expect": {
+      "outcome": "success"
+    }
+  }
+}
+[exit=0]
+===== CMD: git -C CLONE status --short --branch (final) =====
+## main...origin/main
+?? package-lock.json.npm-prefix-run.bak
+?? package.json.npm-prefix-run.bak
+[exit=0]
+===== CMD: wc -l LOG; ls -la LOG =====
+2197 D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/probes/mcp-failure-lab.log
+-rw-r--r-- 1 lenovo 197121 87728 Dec  7 20:19 D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/probes/mcp-failure-lab.log
+[exit=0]
+##### PROBE RUN END 2026-12-07T12:19:21Z #####
+
+##### SUPPLEMENTARY EVIDENCE 2026-12-07T12:19:43Z #####
+===== CMD: grep test titles in responseAfterCancellation/truncatedResponse/hang/disconnect tests =====
+tests/integration/responseAfterCancellation.integration.test.ts:11:    it("sends one late response for the cancelled ID without settling a healthy call", async () => {
+tests/unit/responseAfterCancellation.test.ts:14:describe("response-after-cancellation faults", () => {
+tests/unit/responseAfterCancellation.test.ts:15:  it("rejects invalid activations", async () => {
+tests/unit/responseAfterCancellation.test.ts:36:  it("sends once for the cancelled request ID and consumes the activation", async () => {
+tests/unit/responseAfterCancellation.test.ts:62:  it("expires an activation if cancellation is never observed", async () => {
+tests/unit/responseAfterCancellation.test.ts:77:  it("clears pending activations and abort listeners on shutdown", async () => {
+tests/unit/responseAfterCancellation.test.ts:93:  it("bounds pending activations", async () => {
+tests/unit/responseAfterCancellation.test.ts:107:  it("keeps completed IDs until their SDK responses are handled", async () => {
+tests/unit/responseAfterCancellation.test.ts:127:  it("settles an activation if the connection closes during a send", async () => {
+tests/unit/responseAfterCancellation.test.ts:155:  it("does not start a queued send after the connection closes", async () => {
+tests/unit/responseAfterCancellation.test.ts:169:  it("settles a blocked send at the deadline but tracks it until completion", async () => {
+tests/unit/responseAfterCancellation.test.ts:194:  it("keeps a sending response tracked if activation cleanup races cancellation", async () => {
+tests/unit/responseAfterCancellation.test.ts:220:  it("does not keep a completed marker after a failed send", async () => {
+tests/unit/responseAfterCancellation.test.ts:234:  it("cancels an activation before sending", async () => {
+tests/unit/responseAfterCancellation.test.ts:245:  it("forwards healthy responses but suppresses the framework response for the fault", async () => {
+tests/unit/responseAfterCancellation.test.ts:287:  it("uses the result shape for the negotiated protocol version", async () => {
+tests/unit/responseAfterCancellation.test.ts:314:  it("forwards transport lifecycle events and supported versions", async () => {
+tests/unit/responseAfterCancellation.test.ts:341:  it("registers the tool and reports activation before cancellation", async () => {
+tests/unit/responseAfterCancellation.test.ts:360:  it("cleans up the activation when progress notification fails", async () => {
+tests/integration/truncatedResponse.integration.test.ts:21:describe("truncated stdio response", () => {
+tests/integration/truncatedResponse.integration.test.ts:22:  it("rejects the incomplete JSON line and starts a fresh session cleanly", async () => {
+tests/unit/truncatedResponse.test.ts:14:describe("truncated-response faults", () => {
+tests/unit/truncatedResponse.test.ts:15:  it("consumes only the matching response once", () => {
+tests/unit/truncatedResponse.test.ts:24:  it("bounds pending activations and emitted bytes", () => {
+tests/unit/truncatedResponse.test.ts:35:  it("releases only the cancelled request and removes signal listeners", () => {
+tests/unit/truncatedResponse.test.ts:59:  it("reclaims a pending slot after cancellation", () => {
+tests/unit/truncatedResponse.test.ts:69:  it("writes only the partial JSON bytes and closes stdio", async () => {
+tests/unit/truncatedResponse.test.ts:97:  it("forwards stdio callbacks and protocol versions", async () => {
+tests/unit/hang.test.ts:6:describe("waitForCancellation", () => {
+tests/unit/hang.test.ts:7:  it("remains pending until cancellation", async () => {
+tests/unit/hang.test.ts:21:  it("rejects immediately when already cancelled", async () => {
+tests/unit/hang.test.ts:28:  it("passes the request cancellation signal to the hang handler", async () => {
+tests/integration/disconnect.integration.test.ts:6:describe("disconnect MCP integration", () => {
+tests/integration/disconnect.integration.test.ts:7:  it("closes the transport before returning a tool response", async () => {
+[pipe_exit=0]
+===== LOG TAIL MARK =====
+2240 D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/probes/mcp-failure-lab.log
+[exit=0]

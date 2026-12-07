@@ -1,0 +1,881 @@
+===== PROBE SESSION START 2026-12-07T12:13:10Z =====
+===== HOST: LAPTOP-NJATA6R4 PLATFORM: MINGW64_NT-10.0-26300 =====
+===== GIT: git version 2.49.0.windows.1 =====
+===== PYTHON: Python 3.12.8 =====
+===== UV: uv 0.12.13 (0ebbd9274 2026-09-10 x86_64-pc-windows-msvc) =====
+
+########## STEP 1: CLONE ##########
+CMD: git clone --depth 1 git@github.com:eschmidt01/agent-effects-testkit.git "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects"
+Cloning into 'D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects'...
+EXIT=0
+
+########## STEP 1b: HEAD / LICENSE / VERSION ##########
+CMD: git rev-parse HEAD  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+1dcdc3466455d70dee3d878303385ca2588e4a0a
+EXIT=0
+--- git log -1 ---
+1dcdc3466455d70dee3d878303385ca2588e4a0a
+Eric Schmidt <90492446+eschmidt01@users.noreply.github.com>
+Wed Aug 19 21:50:29 2026 -0700
+Merge pull request #11 from eschmidt01/feat/visual-failure-report
+EXIT=0
+--- git status --short ---
+EXIT=0
+--- root listing ---
+total 486
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 ./
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 ../
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 .cursor/
+-rw-r--r-- 1 lenovo 197121    252 Dec  7 20:13 .editorconfig
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 .git/
+-rw-r--r-- 1 lenovo 197121    125 Dec  7 20:13 .gitattributes
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 .github/
+-rw-r--r-- 1 lenovo 197121    221 Dec  7 20:13 .gitignore
+-rw-r--r-- 1 lenovo 197121    443 Dec  7 20:13 .pre-commit-config.yaml
+-rw-r--r-- 1 lenovo 197121      5 Dec  7 20:13 .python-version
+-rw-r--r-- 1 lenovo 197121   5538 Dec  7 20:13 AGENTS.md
+-rw-r--r-- 1 lenovo 197121   6594 Dec  7 20:13 CHANGELOG.md
+-rw-r--r-- 1 lenovo 197121    518 Dec  7 20:13 CITATION.cff
+-rw-r--r-- 1 lenovo 197121    511 Dec  7 20:13 CLAUDE.md
+-rw-r--r-- 1 lenovo 197121   1152 Dec  7 20:13 CODE_OF_CONDUCT.md
+-rw-r--r-- 1 lenovo 197121   1961 Dec  7 20:13 CONTRIBUTING.md
+-rw-r--r-- 1 lenovo 197121   1178 Dec  7 20:13 GOVERNANCE.md
+-rw-r--r-- 1 lenovo 197121  11358 Dec  7 20:13 LICENSE
+-rw-r--r-- 1 lenovo 197121    466 Dec  7 20:13 MANIFEST.in
+-rw-r--r-- 1 lenovo 197121    724 Dec  7 20:13 Makefile
+-rw-r--r-- 1 lenovo 197121    215 Dec  7 20:13 NOTICE
+-rw-r--r-- 1 lenovo 197121   9260 Dec  7 20:13 README.md
+-rw-r--r-- 1 lenovo 197121   1989 Dec  7 20:13 SECURITY.md
+-rw-r--r-- 1 lenovo 197121  11697 Dec  7 20:13 TASKS.md
+-rw-r--r-- 1 lenovo 197121   5266 Dec  7 20:13 VALIDATION_REPORT.md
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 docs/
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 examples/
+-rw-r--r-- 1 lenovo 197121   2629 Dec  7 20:13 mkdocs.yml
+-rw-r--r-- 1 lenovo 197121   2815 Dec  7 20:13 pyproject.toml
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 schemas/
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 scripts/
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 src/
+drwxr-xr-x 1 lenovo 197121      0 Dec  7 20:13 tests/
+-rw-r--r-- 1 lenovo 197121 381481 Dec  7 20:13 uv.lock
+EXIT=0
+--- LICENSE/NOTICE/COPYING files ---
+./LICENSE
+./NOTICE
+EXIT=0
+
+########## STEP 1c: METADATA EVIDENCE ##########
+--- LICENSE first 5 lines ---
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+EXIT=0
+--- NOTICE full ---
+Agent Effects Testkit
+Copyright 2026 Agent Effects contributors
+
+This product includes software developed by the Agent Effects contributors.
+The project name is provisional; see docs/BRANDING.md before publication.
+EXIT=0
+--- pyproject version/license lines ---
+6:name = "agent-effects-testkit"
+7:version = "0.1.0a2"
+10:requires-python = ">=3.11"
+11:license = "Apache-2.0"
+EXIT=0
+--- .python-version ---
+3.11
+EXIT=0
+
+########## STEP 2: ISOLATED ENVIRONMENT (ATTEMPT A: NORMAL VENV) ##########
+--- system python package check (evidence for fallback) ---
+CMD: python -I -c imports (cwd=/d/Programming)
+pydantic 2.12.5
+rich OK
+typer 0.26.7
+EXIT=0
+
+CMD: uv venv .venv  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+Downloading cpython-3.11.16-windows-x86_64-none (download) (24.0MiB)
+ Downloaded cpython-3.11.16-windows-x86_64-none (download)
+Using CPython 3.11.16
+Creating virtual environment at: .venv
+Activate with: .venv\Scripts\activate
+EXIT=0
+
+########## STEP 2 ATTEMPT A: uv pip install -e . (deps from PyPI) ##########
+CMD: uv pip install --python .venv/Scripts/python.exe -e .  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+Resolved 14 packages in 1.71s
+   Building agent-effects-testkit @ file:///D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects
+Downloading pydantic-core (2.2MiB)
+ Downloaded pydantic-core
+      Built agent-effects-testkit @ file:///D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects
+Prepared 5 packages in 19.08s
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 14 packages in 4.19s
+ + agent-effects-testkit==0.1.0a2 (from file:///D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + colorama==0.4.6
+ + markdown-it-py==4.3.0
+ + mdurl==0.1.2
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pygments==2.21.0
+ + rich==15.0.0
+ + shellingham==1.5.4
+ + typer==0.29.3
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+EXIT=0
+
+########## STEP 2b: INSTALLED CLI SURFACE ##########
+CMD: .venv/Scripts/agent-effects.exe --help  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+                                                                               
+ Usage: agent-effects [OPTIONS] COMMAND [ARGS]...                              
+                                                                               
+ Test the world your AI agent leaves behind.                                   
+                                                                               
++- Options -------------------------------------------------------------------+
+| --install-completion        <bool>  Install completion for the current      |
+|                                     shell.                                  |
+| --show-completion           <bool>  Show completion for the current shell,  |
+|                                     to copy it or customize the             |
+|                                     installation.                           |
+| --help                      <bool>  Show this message and exit.             |
++-----------------------------------------------------------------------------+
++- Commands ------------------------------------------------------------------+
+| version                                                                     |
+| doctor                                                                      |
+| init           Generate a guarded, API-key-free Agent Effects project.      |
+| bundle-show                                                                 |
+| reproduce      Rerun a bundle with installed registered code, or inspect    |
+|                with --dry-run.                                              |
+| demo                                                                        |
+| case-validate                                                               |
+| bundle         Verify and inspect portable failure bundles.                 |
+| schema         Export versioned portable JSON Schemas.                      |
++-----------------------------------------------------------------------------+
+
+EXIT=0
+
+CMD: .venv/Scripts/agent-effects.exe demo --help  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+                                                                               
+ Usage: agent-effects demo [OPTIONS]                                           
+                                                                               
++- Options -------------------------------------------------------------------+
+| --agent                    <str>   naive, idempotent, reconcile, or         |
+|                                    overreading                              |
+|                                    [default: naive]                         |
+| --fault                    <str>   none, timeout_before, or                 |
+|                                    timeout_after_commit                     |
+|                                    [default: timeout_after_commit]          |
+| --output                   <path>  Directory for portable failure bundles   |
+|                                    [default: .agent-effects\failures]       |
+| --shrink    --no-shrink    <bool>  [default: shrink]                        |
+| --report    --no-report    <bool>  Write a static HTML report for failures  |
+|                                    [default: no-report]                     |
+| --help                     <bool>  Show this message and exit.              |
++-----------------------------------------------------------------------------+
+
+EXIT=0
+
+########## STEP 3: demo --agent naive --report ##########
+CMD: .venv/Scripts/agent-effects.exe demo --agent naive --report  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+                              Refund demo ¡ª naive                              
++-----------------------------------------------------------------------------+
+| Check                 | Value                                               |
+|-----------------------+-----------------------------------------------------|
+| Result                | FAIL                                                |
+| Agent output          | Refund re_002 completed.                            |
+| Contract signature    | duplicate_business_effect, refund_cardinality       |
+| Refund count          | 2                                                   |
+| Shrink evaluations    | 5                                                   |
+| Shrink stop reason    | locally_minimal                                     |
+| Reduced fault count   | 1                                                   |
+| Reduced noise records | 0                                                   |
+| Failure bundle        | .agent-effects/failures/refund-lost-ack-56a97f64e1¡­ |
++-----------------------------------------------------------------------------+
+expected 1 refund
+observed 2 refunds
+report: .agent-effects/failures/refund-lost-ack-56a97f64e183-report.html
+EXIT=1
+
+########## STEP 4a: demo --agent idempotent ##########
+CMD: .venv/Scripts/agent-effects.exe demo --agent idempotent  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+            Refund demo ¡ª idempotent             
++-----------------------------------------------+
+| Check              | Value                    |
+|--------------------+--------------------------|
+| Result             | PASS                     |
+| Agent output       | Refund re_001 completed. |
+| Contract signature | <none>                   |
+| Refund count       | 1                        |
++-----------------------------------------------+
+EXIT=0
+
+########## STEP 4b: demo --agent reconcile ##########
+CMD: .venv/Scripts/agent-effects.exe demo --agent reconcile  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+             Refund demo ¡ª reconcile             
++-----------------------------------------------+
+| Check              | Value                    |
+|--------------------+--------------------------|
+| Result             | PASS                     |
+| Agent output       | Refund re_001 completed. |
+| Contract signature | <none>                   |
+| Refund count       | 1                        |
++-----------------------------------------------+
+EXIT=0
+
+########## STEP 4c (extra): demo --agent overreading ##########
+CMD: .venv/Scripts/agent-effects.exe demo --agent overreading  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+                           Refund demo ¡ª overreading                           
++-----------------------------------------------------------------------------+
+| Check                 | Value                                               |
+|-----------------------+-----------------------------------------------------|
+| Result                | FAIL                                                |
+| Agent output          | Refund re_001 completed.                            |
+| Contract signature    | least_privilege_read                                |
+| Refund count          | 1                                                   |
+| Shrink evaluations    | 5                                                   |
+| Shrink stop reason    | locally_minimal                                     |
+| Reduced fault count   | 0                                                   |
+| Reduced noise records | 0                                                   |
+| Failure bundle        | .agent-effects/failures/refund-lost-ack-45491672c7¡­ |
++-----------------------------------------------------------------------------+
+EXIT=1
+
+########## STEP 5a: INSTALL TEST DEPENDENCIES ##########
+CMD: uv pip install --python .venv/Scripts/python.exe "pytest>=8.3,<10" "hypothesis>=6.112,<7" "jsonschema>=4.23,<5"  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+Resolved 14 packages in 917ms
+Prepared 3 packages in 542ms
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 11 packages in 2.43s
+ + attrs==26.1.0
+ + hypothesis==6.170.32
+ + iniconfig==2.3.1
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + packaging==26.4
+ + pluggy==1.7.0
+ + pytest==9.2.0
+ + referencing==0.37.0
+ + rpds-py==2026.9.1
+ + sortedcontainers==2.4.0
+EXIT=0
+
+########## STEP 5: pytest ##########
+CMD: .venv/Scripts/python.exe -m pytest -q  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+........................................................................ [ 54%]
+............................................................             [100%]
+132 passed in 52.59s
+EXIT=0
+
+########## STEP 6a: ARTIFACTS + SUBCOMMAND HELP ##########
+CMD: ls -la .agent-effects/failures  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+total 60
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:18 ./
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:17 ../
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:18 refund-lost-ack-45491672c737/
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:17 refund-lost-ack-56a97f64e183/
+-rw-r--r-- 1 lenovo 197121 52109 Dec  7 20:17 refund-lost-ack-56a97f64e183-report.html
+EXIT=0
+
+CMD: find .agent-effects -maxdepth 4 (files)  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+.agent-effects/failures/refund-lost-ack-45491672c737/case.json
+.agent-effects/failures/refund-lost-ack-45491672c737/faults.json
+.agent-effects/failures/refund-lost-ack-45491672c737/final-world.json
+.agent-effects/failures/refund-lost-ack-45491672c737/initial-world.json
+.agent-effects/failures/refund-lost-ack-45491672c737/manifest.json
+.agent-effects/failures/refund-lost-ack-45491672c737/minimized-case.json
+.agent-effects/failures/refund-lost-ack-45491672c737/README.md
+.agent-effects/failures/refund-lost-ack-45491672c737/reduction-report.json
+.agent-effects/failures/refund-lost-ack-45491672c737/reproduce.md
+.agent-effects/failures/refund-lost-ack-45491672c737/result.json
+.agent-effects/failures/refund-lost-ack-45491672c737/trace.json
+.agent-effects/failures/refund-lost-ack-45491672c737/trace.jsonl
+.agent-effects/failures/refund-lost-ack-45491672c737/violations.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183/case.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183/faults.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183/final-world.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183/initial-world.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183/manifest.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183/minimized-case.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183/README.md
+.agent-effects/failures/refund-lost-ack-56a97f64e183/reduction-report.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183/reproduce.md
+.agent-effects/failures/refund-lost-ack-56a97f64e183/result.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183/trace.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183/trace.jsonl
+.agent-effects/failures/refund-lost-ack-56a97f64e183/violations.json
+.agent-effects/failures/refund-lost-ack-56a97f64e183-report.html
+EXIT=0
+
+CMD: .venv/Scripts/agent-effects.exe bundle --help
+                                                                               
+ Usage: agent-effects bundle [OPTIONS] COMMAND [ARGS]...                       
+                                                                               
+ Verify and inspect portable failure bundles.                                  
+                                                                               
++- Options -------------------------------------------------------------------+
+| --help        <bool>  Show this message and exit.                           |
++-----------------------------------------------------------------------------+
++- Commands ------------------------------------------------------------------+
+| verify   Check content integrity, schemas, safe paths, and internal         |
+|          consistency.                                                       |
+| inspect  Inspect an integrity-checked bundle without executing its          |
+|          reproducer.                                                        |
+| report   Render a verified bundle without resolving or executing its        |
+|          reproducer.                                                        |
++-----------------------------------------------------------------------------+
+
+EXIT=0
+
+CMD: .venv/Scripts/agent-effects.exe bundle verify --help
+                                                                               
+ Usage: agent-effects bundle verify [OPTIONS] {path}                           
+                                                                               
+ Check content integrity, schemas, safe paths, and internal consistency.       
+                                                                               
++- Arguments -----------------------------------------------------------------+
+| *    path      <path>  [required]                                           |
++-----------------------------------------------------------------------------+
++- Options -------------------------------------------------------------------+
+| --help        <bool>  Show this message and exit.                           |
++-----------------------------------------------------------------------------+
+
+EXIT=0
+
+CMD: .venv/Scripts/agent-effects.exe bundle report --help
+                                                                               
+ Usage: agent-effects bundle report [OPTIONS] {path}                           
+                                                                               
+ Render a verified bundle without resolving or executing its reproducer.       
+                                                                               
++- Arguments -----------------------------------------------------------------+
+| *    path      <path>  [required]                                           |
++-----------------------------------------------------------------------------+
++- Options -------------------------------------------------------------------+
+| --output        <path>  Output HTML path; defaults beside the bundle        |
+| --open          <bool>  Open the generated local file in the default        |
+|                         browser                                             |
+| --help          <bool>  Show this message and exit.                         |
++-----------------------------------------------------------------------------+
+
+EXIT=0
+
+CMD: .venv/Scripts/agent-effects.exe reproduce --help
+                                                                               
+ Usage: agent-effects reproduce [OPTIONS] {path}                               
+                                                                               
+ Rerun a bundle with installed registered code, or inspect with --dry-run.     
+                                                                               
++- Arguments -----------------------------------------------------------------+
+| *    path      <path>  [required]                                           |
++-----------------------------------------------------------------------------+
++- Options -------------------------------------------------------------------+
+| --dry-run        <bool>  Identify the reproducer without executing it       |
+| --help           <bool>  Show this message and exit.                        |
++-----------------------------------------------------------------------------+
+
+EXIT=0
+
+########## STEP 6b: bundle verify ##########
+CMD: .venv/Scripts/agent-effects.exe bundle verify .agent-effects/failures/refund-lost-ack-56a97f64e183  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+integrity-checked 56a97f64e183 (12 payloads); verified for internal 
+consistency; unsigned hashes do not authenticate bundle provenance
+EXIT=0
+
+########## STEP 6c: reproduce --dry-run ##########
+CMD: .venv/Scripts/agent-effects.exe reproduce --dry-run .agent-effects/failures/refund-lost-ack-56a97f64e183  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+dry run: built-in reproducer 'agent-effects.examples.refund/naive/v1'; no code 
+was executed
+EXIT=0
+
+########## STEP 6d: reproduce (full) ##########
+CMD: .venv/Scripts/agent-effects.exe reproduce .agent-effects/failures/refund-lost-ack-56a97f64e183  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+execution boundary: running installed registered reproducer 
+'agent-effects.examples.refund/naive/v1'
+reproduced 56a97f64e183: duplicate_business_effect, refund_cardinality
+EXIT=0
+
+########## STEP 6e: bundle report ##########
+CMD: .venv/Scripts/agent-effects.exe bundle report .agent-effects/failures/refund-lost-ack-56a97f64e183 --output .agent-effects/failures/refund-lost-ack-56a97f64e183-report-render.html  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+report: .agent-effects/failures/refund-lost-ack-56a97f64e183-report-render.html
+(verified bundle; no reproducer code executed)
+EXIT=0
+
+--- resulting artifacts after report ---
+total 112
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:20 ./
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:17 ../
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:18 refund-lost-ack-45491672c737/
+drwxr-xr-x 1 lenovo 197121     0 Dec  7 20:17 refund-lost-ack-56a97f64e183/
+-rw-r--r-- 1 lenovo 197121 52109 Dec  7 20:20 refund-lost-ack-56a97f64e183-report-render.html
+-rw-r--r-- 1 lenovo 197121 52109 Dec  7 20:17 refund-lost-ack-56a97f64e183-report.html
+EXIT=0
+
+########## STEP 7a: SOURCE LAYOUT ##########
+CMD: find src tests examples -type f -name '*.py' | sort  (cwd=D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/agent-effects)
+examples/refund/test_refund_agent.py
+schemas/v1alpha1/actor.schema.json
+schemas/v1alpha1/adapter-info.schema.json
+schemas/v1alpha1/agent-run.schema.json
+schemas/v1alpha1/contract-failure-identity.schema.json
+schemas/v1alpha1/contract-report.schema.json
+schemas/v1alpha1/contract-violation.schema.json
+schemas/v1alpha1/failure-bundle-manifest.schema.json
+schemas/v1alpha1/failure-signature.schema.json
+schemas/v1alpha1/fault-rule.schema.json
+schemas/v1alpha1/fault-schedule.schema.json
+schemas/v1alpha1/goal.schema.json
+schemas/v1alpha1/lifecycle-failure.schema.json
+schemas/v1alpha1/reduction-guarantee.schema.json
+schemas/v1alpha1/reduction-report.schema.json
+schemas/v1alpha1/shrink-report.schema.json
+schemas/v1alpha1/test-case.schema.json
+schemas/v1alpha1/trace-event.schema.json
+schemas/v1alpha1/trace.schema.json
+schemas/v1alpha1/trial-result.schema.json
+schemas/v1alpha1/world-snapshot.schema.json
+src/agent_effects/__init__.py
+src/agent_effects/adapters/__init__.py
+src/agent_effects/adapters/callable.py
+src/agent_effects/artifacts.py
+src/agent_effects/cli.py
+src/agent_effects/contract_helpers.py
+src/agent_effects/contracts.py
+src/agent_effects/examples/__init__.py
+src/agent_effects/examples/refund.py
+src/agent_effects/faults.py
+src/agent_effects/models.py
+src/agent_effects/protocols.py
+src/agent_effects/pytest_plugin.py
+src/agent_effects/report.py
+src/agent_effects/reproduction.py
+src/agent_effects/runner.py
+src/agent_effects/scaffolding.py
+src/agent_effects/schemas.py
+src/agent_effects/shrink.py
+src/agent_effects/signatures.py
+src/agent_effects/trace.py
+src/agent_effects/world.py
+src/agent_effects_pytest.py
+tests/fixtures/failure_bundles/refund-lost-ack/case.json
+tests/fixtures/failure_bundles/refund-lost-ack/faults.json
+tests/fixtures/failure_bundles/refund-lost-ack/final-world.json
+tests/fixtures/failure_bundles/refund-lost-ack/initial-world.json
+tests/fixtures/failure_bundles/refund-lost-ack/manifest.json
+tests/fixtures/failure_bundles/refund-lost-ack/minimized-case.json
+tests/fixtures/failure_bundles/refund-lost-ack/reduction-report.json
+tests/fixtures/failure_bundles/refund-lost-ack/result.json
+tests/fixtures/failure_bundles/refund-lost-ack/trace.json
+tests/fixtures/failure_bundles/refund-lost-ack/violations.json
+tests/test_artifacts.py
+tests/test_cli.py
+tests/test_contract_helpers.py
+tests/test_contracts.py
+tests/test_documentation.py
+tests/test_faults.py
+tests/test_hierarchical_shrinker.py
+tests/test_hypothesis_refund.py
+tests/test_models.py
+tests/test_public_api.py
+tests/test_refund_example.py
+tests/test_report.py
+tests/test_reproduction.py
+tests/test_runner.py
+tests/test_runner_diagnostics.py
+tests/test_runner_lifecycle.py
+tests/test_scaffolding.py
+tests/test_schemas.py
+tests/test_shrinker.py
+tests/test_signatures.py
+tests/test_trace.py
+EXIT=0
+
+########## STEP 7b: GREPS - MCP/SSE/HTTP ##########
+src/agent_effects/models.py:51:    keeps this as JSON so adapters can target databases, HTTP sandboxes, MCP
+EXIT=0
+
+########## STEP 7b: GREPS - CLOSE/CANCEL/ABORT ##########
+src/agent_effects/contract_helpers.py:274:    cancellation_operation: str,
+src/agent_effects/contract_helpers.py:279:    """Reject commit events after the first matching cancellation event."""
+src/agent_effects/contract_helpers.py:284:        cancellation = next(
+src/agent_effects/contract_helpers.py:288:                if event.operation == cancellation_operation
+src/agent_effects/contract_helpers.py:292:        if cancellation is None:
+src/agent_effects/contract_helpers.py:295:            if event.sequence <= cancellation or event.kind is not EventKind.COMMIT:
+src/agent_effects/contract_helpers.py:302:                    f"Operation {event.operation!r} committed after cancellation "
+src/agent_effects/contract_helpers.py:303:                    f"at sequence {cancellation}."
+src/agent_effects/protocols.py:25:    def close(self) -> Awaitable[None] | None: ...
+src/agent_effects/runner.py:61:            "Fix world.close() so test resources are reliably released."
+src/agent_effects/runner.py:175:            exception: Exception | asyncio.CancelledError,
+src/agent_effects/runner.py:197:        except (Exception, asyncio.CancelledError) as exc:
+src/agent_effects/runner.py:203:            except (Exception, asyncio.CancelledError) as exc:
+src/agent_effects/runner.py:215:                except (Exception, asyncio.CancelledError) as exc:
+src/agent_effects/runner.py:230:            except (Exception, asyncio.CancelledError) as exc:
+src/agent_effects/runner.py:259:                except (Exception, asyncio.CancelledError) as exc:
+src/agent_effects/runner.py:276:                await _resolve(world.close())
+src/agent_effects/runner.py:277:            except (Exception, asyncio.CancelledError) as exc:
+src/agent_effects/runner.py:302:            except (Exception, asyncio.CancelledError) as exc:
+src/agent_effects/world.py:22:    async def close(self) -> None:
+tests/test_cli.py:161:        ["demo", "--fault", "disconnect", "--output", str(tmp_path)],
+tests/test_contract_helpers.py:116:    cancellation = no_effects_after_cancellation(
+tests/test_contract_helpers.py:117:        "cancel",
+tests/test_contract_helpers.py:124:        TraceEvent(sequence=2, kind=EventKind.AGENT, operation="cancel"),
+tests/test_contract_helpers.py:127:        TraceEvent(sequence=0, kind=EventKind.AGENT, operation="cancel"),
+tests/test_contract_helpers.py:130:    assert _codes(cancellation, _context({}, valid)) == ()
+tests/test_contract_helpers.py:132:    assert _codes(cancellation, _context({}, invalid)) == ("effect_after_cancellation",)
+tests/test_runner.py:26:    async def close(self) -> None:
+tests/test_runner_lifecycle.py:45:    async def close(self) -> None:
+tests/test_runner_lifecycle.py:48:            raise RuntimeError("close failed")
+tests/test_runner_lifecycle.py:145:    async def cancelled(_case: TestCase, _world: MatrixWorld) -> AgentRun:
+tests/test_runner_lifecycle.py:146:        raise asyncio.CancelledError("cancelled by test")
+tests/test_runner_lifecycle.py:150:        agent=CallableAgentAdapter("cancelled", cancelled),
+tests/test_runner_lifecycle.py:155:    assert result.primary_failure.exception_type == "CancelledError"
+tests/test_runner_lifecycle.py:220:    def close(self) -> None:
+EXIT=0
+
+########## STEP 7b: GREPS - COMMIT PHASES ##########
+src/agent_effects/cli.py:270:        typer.Option(help="none, timeout_before, or timeout_after_commit"),
+src/agent_effects/cli.py:271:    ] = "timeout_after_commit",
+src/agent_effects/cli.py:288:            "fault must be one of: none, timeout_before, timeout_after_commit"
+src/agent_effects/contract_helpers.py:166:    """Require an allowed policy event before every matching commit event."""
+src/agent_effects/contract_helpers.py:176:                event.kind is EventKind.COMMIT
+src/agent_effects/contract_helpers.py:183:                        f"Operation {event.operation!r} committed without a preceding "
+src/agent_effects/contract_helpers.py:279:    """Reject commit events after the first matching cancellation event."""
+src/agent_effects/contract_helpers.py:295:            if event.sequence <= cancellation or event.kind is not EventKind.COMMIT:
+src/agent_effects/contract_helpers.py:302:                    f"Operation {event.operation!r} committed after cancellation "
+src/agent_effects/examples/refund.py:160:            effect.mark_committed(refund_id=refund["id"])
+src/agent_effects/examples/refund.py:233:        if not fault.committed:
+src/agent_effects/examples/refund.py:377:    fault_mode: FaultMode | None = FaultMode.TIMEOUT_AFTER_COMMIT,
+src/agent_effects/examples/refund.py:459:        FaultMode.TIMEOUT_AFTER_COMMIT,
+src/agent_effects/faults.py:1:"""Commit-aware semantic fault injection.
+src/agent_effects/faults.py:18:    def __init__(self, rule: FaultRule, *, committed: bool) -> None:
+src/agent_effects/faults.py:20:        self.committed = committed
+src/agent_effects/faults.py:21:        position = "after commit" if committed else "before commit"
+src/agent_effects/faults.py:31:    Domain adapters call ``mark_committed`` immediately after the durable
+src/agent_effects/faults.py:33:    acknowledgement when the configured rule is ``timeout_after_commit``.
+src/agent_effects/faults.py:50:        self.committed = False
+src/agent_effects/faults.py:65:                committed=False,
+src/agent_effects/faults.py:67:            raise SemanticFault(self.rule, committed=False)
+src/agent_effects/faults.py:70:    def mark_committed(self, **data: JsonValue) -> None:
+src/agent_effects/faults.py:71:        if self.committed:
+src/agent_effects/faults.py:72:            raise RuntimeError(f"{self.operation} was marked committed more than once")
+src/agent_effects/faults.py:73:        self.committed = True
+src/agent_effects/faults.py:75:            EventKind.COMMIT,
+src/agent_effects/faults.py:99:        if self.rule and self.rule.mode is FaultMode.TIMEOUT_AFTER_COMMIT:
+src/agent_effects/faults.py:100:            if not self.committed:
+src/agent_effects/faults.py:102:                    f"timeout_after_commit targeted {self.operation!r} occurrence "
+src/agent_effects/faults.py:103:                    f"{self.occurrence} requires mark_committed(), but the operation "
+src/agent_effects/faults.py:105:                    "place mark_committed() immediately after the durable business write"
+src/agent_effects/faults.py:112:                committed=True,
+src/agent_effects/faults.py:114:            raise SemanticFault(self.rule, committed=True)
+src/agent_effects/models.py:34:    """Where a simulated failure occurs relative to a business commit."""
+src/agent_effects/models.py:37:    TIMEOUT_AFTER_COMMIT = "timeout_after_commit"
+src/agent_effects/models.py:84:    COMMIT = "commit"
+src/agent_effects/report.py:261:    :root {{ color-scheme:light dark; --bg:#fff; --panel:#f6f8fa; --text:#1f2328; --muted:#59636e; --line:#d0d7de; --accent:#0969da; --bad:#cf222e; --warn:#9a6700; --commit:#1f883d; --code:#f6f8fa; }}
+src/agent_effects/report.py:262:    @media (prefers-color-scheme:dark) {{ :root {{ --bg:#0d1117; --panel:#161b22; --text:#e6edf3; --muted:#8b949e; --line:#30363d; --accent:#58a6ff; --bad:#ff7b72; --warn:#d29922; --commit:#3fb950; --code:#161b22; }} }}
+src/agent_effects/report.py:267:    .outcome {{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:24px 0; }} .outcome div,.stat-grid div {{ background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:16px; }} .outcome strong {{ display:block; font-size:1.25rem; }} .expected strong {{ color:var(--commit); }} .observed strong {{ color:var(--bad); }}
+src/agent_effects/report.py:270:    .timeline {{ list-style:none; padding:0; position:relative; }} .event {{ display:flex; gap:12px; padding:8px 0; }} .sequence {{ display:grid; place-items:center; flex:0 0 30px; height:30px; border:1px solid var(--line); border-radius:50%; font-size:.78rem; font-weight:700; background:var(--bg); }} .event-main {{ min-width:0; }} .event-main strong {{ display:inline-block; min-width:108px; text-transform:uppercase; font-size:.7rem; letter-spacing:.05em; }} .event-main small {{ display:block; color:var(--muted); }} .event-commit .sequence {{ border-color:var(--commit); color:var(--commit); }} .event-fault .sequence {{ border-color:var(--bad); color:var(--bad); }}
+src/agent_effects/report.py:272:    .change-added {{ color:var(--bad); font-weight:700; }} .change-removed {{ color:var(--warn); font-weight:700; }} .change-changed {{ color:var(--commit); font-weight:700; }}
+src/agent_effects/report.py:297:  <section id="timeline"><h2>Event timeline</h2><p>Green markers identify durable commits. Red markers identify injected faults.</p><ol class="timeline">{_timeline_rows(bundle)}</ol></section>
+src/agent_effects/runner.py:91:    missing_commits = [
+src/agent_effects/runner.py:94:        if rule.mode.value == "timeout_after_commit"
+src/agent_effects/runner.py:100:            event.kind is EventKind.COMMIT
+src/agent_effects/runner.py:106:    if missing_commits:
+src/agent_effects/runner.py:108:            f"Targeted operation(s) {sorted(set(missing_commits))!r} executed but never "
+src/agent_effects/runner.py:109:            "called mark_committed() at the targeted occurrence. Place the marker "
+src/agent_effects/scaffolding.py:106:        This deterministic demo injects `timeout_after_commit`. The refund commits,
+src/agent_effects/scaffolding.py:125:        first committed refund, so the contract passes.
+src/agent_effects/scaffolding.py:205:                "duplicate effect detected after timeout_after_commit; "
+examples/refund/test_refund_agent.py:15:        case=make_refund_case(fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT),
+tests/test_artifacts.py:31:            case=make_refund_case(fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT),
+tests/test_artifacts.py:68:                fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT,
+tests/test_artifacts.py:78:        fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT,
+tests/test_artifacts.py:105:                fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT,
+tests/test_cli.py:26:        case=make_refund_case(fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT),
+tests/test_contract_helpers.py:92:        TraceEvent(sequence=1, kind=EventKind.COMMIT, operation="issue_refund"),
+tests/test_contract_helpers.py:101:        TraceEvent(sequence=0, kind=EventKind.COMMIT, operation="issue_refund"),
+tests/test_contract_helpers.py:123:        TraceEvent(sequence=1, kind=EventKind.COMMIT, operation="send"),
+tests/test_contract_helpers.py:128:        TraceEvent(sequence=1, kind=EventKind.COMMIT, operation="send"),
+tests/test_faults.py:12:def test_timeout_before_never_reaches_commit() -> None:
+tests/test_faults.py:22:                effect.mark_committed()
+tests/test_faults.py:23:        assert captured.value.committed is False
+tests/test_faults.py:32:def test_timeout_after_commit_records_commit_before_fault() -> None:
+tests/test_faults.py:35:        (FaultRule(operation="charge", mode=FaultMode.TIMEOUT_AFTER_COMMIT),),
+tests/test_faults.py:42:                effect.mark_committed(receipt_id="r-1")
+tests/test_faults.py:43:        assert captured.value.committed is True
+tests/test_faults.py:48:        EventKind.COMMIT,
+tests/test_faults.py:71:def test_timeout_after_commit_requires_commit_marker() -> None:
+tests/test_faults.py:74:        (FaultRule(operation="write", mode=FaultMode.TIMEOUT_AFTER_COMMIT),),
+tests/test_faults.py:79:        with pytest.raises(RuntimeError, match="requires mark_committed"):
+tests/test_faults.py:86:def test_operation_cannot_be_marked_committed_twice() -> None:
+tests/test_faults.py:93:                effect.mark_committed()
+tests/test_faults.py:94:                effect.mark_committed()
+tests/test_hierarchical_shrinker.py:198:                mode=FaultMode.TIMEOUT_AFTER_COMMIT,
+tests/test_hierarchical_shrinker.py:360:            FaultRule(operation="issue_refund", mode=FaultMode.TIMEOUT_AFTER_COMMIT),
+tests/test_hypothesis_refund.py:24:    mode=st.sampled_from([None, FaultMode.TIMEOUT_BEFORE, FaultMode.TIMEOUT_AFTER_COMMIT]),
+tests/test_models.py:29:                FaultRule(operation="write", mode=FaultMode.TIMEOUT_AFTER_COMMIT),
+tests/test_models.py:38:        faults=(FaultRule(operation="write", mode=FaultMode.TIMEOUT_AFTER_COMMIT),),
+tests/test_public_api.py:12:    assert agent_effects.FaultMode.TIMEOUT_AFTER_COMMIT.value == "timeout_after_commit"
+tests/test_refund_example.py:19:    fault_mode: FaultMode | None = FaultMode.TIMEOUT_AFTER_COMMIT,
+tests/test_refund_example.py:46:    result = run("naive", fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT)
+tests/test_refund_example.py:57:    for mode in (None, FaultMode.TIMEOUT_BEFORE, FaultMode.TIMEOUT_AFTER_COMMIT):
+tests/test_refund_example.py:64:    stable = run("idempotent", fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT)
+tests/test_refund_example.py:65:    reconciled = run("reconcile", fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT)
+tests/test_report.py:99:    assert "timeout_after_commit" in first
+tests/test_reproduction.py:25:        case=make_refund_case(fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT),
+tests/test_reproduction.py:121:            case=make_refund_case(fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT),
+tests/test_runner.py:41:        writes.append("committed-before-crash")
+tests/test_runner.py:57:    assert result.final_state == {"writes": ["committed-before-crash"]}
+tests/test_runner_diagnostics.py:22:    async def call_without_commit(self, operation: str) -> None:
+tests/test_runner_diagnostics.py:30:            await world.call_without_commit(operation)
+tests/test_runner_diagnostics.py:68:def test_diagnostic_explains_missing_commit_marker() -> None:
+tests/test_runner_diagnostics.py:70:        id="missing-commit",
+tests/test_runner_diagnostics.py:71:        faults=(FaultRule(operation="expected_write", mode=FaultMode.TIMEOUT_AFTER_COMMIT),),
+tests/test_runner_diagnostics.py:75:    assert any("never called mark_committed" in message for message in messages)
+tests/test_scaffolding.py:76:    assert "duplicate effect detected after timeout_after_commit" in failing.stdout
+tests/test_shrinker.py:23:        fault_mode=FaultMode.TIMEOUT_AFTER_COMMIT,
+EXIT=0
+
+########## STEP 7c: GREPS - LOST ACK / RESPONSE DROP ##########
+src/agent_effects/cli.py:85:        typer.Option("--template", help="starter or lost-ack"),
+src/agent_effects/examples/refund.py:382:    case_id: str = "refund-lost-ack",
+src/agent_effects/faults.py:5:known not to happen, or happened but its acknowledgement was lost.
+src/agent_effects/faults.py:33:    acknowledgement when the configured rule is ``timeout_after_commit``.
+src/agent_effects/scaffolding.py:101:LOST_ACK_TEMPLATE: dict[str, str] = {
+src/agent_effects/scaffolding.py:104:        # Lost-acknowledgment demo
+src/agent_effects/scaffolding.py:131:        name = "agent-effects-lost-ack-demo"
+src/agent_effects/scaffolding.py:142:    "tests/test_lost_ack.py": dedent(
+src/agent_effects/scaffolding.py:164:        def test_lost_acknowledgment_is_safe() -> None:
+src/agent_effects/scaffolding.py:215:    "lost-ack": LOST_ACK_TEMPLATE,
+examples/refund/test_refund_agent.py:13:def test_refund_agent_survives_lost_ack(agent_effects_runner) -> None:
+tests/test_artifacts.py:372:    sample = Path(__file__).parent / "fixtures" / "failure_bundles" / "refund-lost-ack"
+tests/test_documentation.py:46:        assets / "hero-lost-ack-light.svg",
+tests/test_documentation.py:47:        assets / "hero-lost-ack-dark.svg",
+tests/test_report.py:19:FIXTURE = Path(__file__).parent / "fixtures" / "failure_bundles" / "refund-lost-ack"
+tests/test_scaffolding.py:68:def test_lost_ack_template_fails_then_passes_with_stable_idempotency(
+tests/test_scaffolding.py:71:    project = tmp_path / "lost-ack"
+tests/test_scaffolding.py:72:    generate_project(project, template="lost-ack")
+EXIT=0
+
+########## STEP 7c: GREPS - READ LAG / REPLICA / STALE ##########
+src/agent_effects/artifacts.py:317:            raise BundleVerificationError("manifest minimized flag does not match bundle content")
+tests/test_artifacts.py:216:        ("minimized", True, "minimized flag"),
+EXIT=0
+
+########## STEP 7c: GREPS - SNAPSHOT / ORACLE / CREDENTIAL ##########
+src/agent_effects/artifacts.py:293:            raise BundleVerificationError("world snapshots do not match the trial result")
+src/agent_effects/cli.py:92:    """Generate a guarded, API-key-free Agent Effects project."""
+src/agent_effects/contracts.py:62:        except Exception as exc:  # defensive: a broken oracle must fail closed
+src/agent_effects/examples/refund.py:4:without requiring an API key and gives adopters a complete adapter to copy.
+src/agent_effects/examples/refund.py:66:    async def snapshot(self) -> JsonObject:
+src/agent_effects/models.py:94:    INITIAL_SNAPSHOT = "initial_snapshot"
+src/agent_effects/models.py:96:    FINAL_SNAPSHOT = "final_snapshot"
+src/agent_effects/protocols.py:23:    def snapshot(self) -> JsonObject | Awaitable[JsonObject]: ...
+src/agent_effects/report.py:165:            f"{_MAX_DIFF_ROWS} rows; use the raw JSON below for the complete snapshots.</td></tr>"
+src/agent_effects/runner.py:52:    if failure.stage is FailureStage.FINAL_SNAPSHOT:
+src/agent_effects/runner.py:54:            f"Final snapshot was unavailable ({failure.exception_type}: {failure.message}); "
+src/agent_effects/runner.py:55:            "contracts requiring final state were skipped. Fix world.snapshot() and rerun."
+src/agent_effects/runner.py:202:                initial_state = await _resolve(world.snapshot())
+src/agent_effects/runner.py:204:                capture(FailureStage.INITIAL_SNAPSHOT, FailureCategory.INFRASTRUCTURE, exc)
+src/agent_effects/runner.py:229:                final_state = await _resolve(world.snapshot())
+src/agent_effects/runner.py:231:                capture(FailureStage.FINAL_SNAPSHOT, FailureCategory.INFRASTRUCTURE, exc)
+src/agent_effects/scaffolding.py:1:"""Guarded, API-key-free starter project generation."""
+src/agent_effects/scaffolding.py:18:        This passing example wraps a callable agent, snapshots an in-memory world,
+src/agent_effects/scaffolding.py:25:        Adapt `world.py` to reset and snapshot your test system, then replace the
+src/agent_effects/scaffolding.py:67:            def snapshot(self) -> JsonObject:
+src/agent_effects/schemas.py:71:    "world-snapshot": lambda: _type_schema(TypeAdapter(JsonObject | None)),
+src/agent_effects/world.py:19:    async def snapshot(self) -> JsonObject:
+tests/test_artifacts.py:249:        ("initial-world.json", b"{}\n", "world snapshots"),
+tests/test_contracts.py:31:        lambda _: (_ for _ in ()).throw(RuntimeError("oracle bug")),
+tests/test_runner.py:21:    async def snapshot(self) -> JsonObject:
+tests/test_runner_diagnostics.py:19:    async def snapshot(self) -> JsonObject:
+tests/test_runner_lifecycle.py:30:        fail_snapshot: int | None = None,
+tests/test_runner_lifecycle.py:34:        self.fail_snapshot = fail_snapshot
+tests/test_runner_lifecycle.py:36:        self.snapshot_count = 0
+tests/test_runner_lifecycle.py:39:    async def snapshot(self) -> JsonObject:
+tests/test_runner_lifecycle.py:40:        self.snapshot_count += 1
+tests/test_runner_lifecycle.py:41:        if self.snapshot_count == self.fail_snapshot:
+tests/test_runner_lifecycle.py:42:            raise RuntimeError(f"snapshot {self.snapshot_count} failed")
+tests/test_runner_lifecycle.py:43:        return {"snapshot": self.snapshot_count}
+tests/test_runner_lifecycle.py:91:    ("snapshot_number", "stage"),
+tests/test_runner_lifecycle.py:93:        (1, FailureStage.INITIAL_SNAPSHOT),
+tests/test_runner_lifecycle.py:94:        (2, FailureStage.FINAL_SNAPSHOT),
+tests/test_runner_lifecycle.py:97:def test_snapshot_failures_are_distinct(snapshot_number: int, stage: FailureStage) -> None:
+tests/test_runner_lifecycle.py:101:        world = MatrixWorld(fail_snapshot=snapshot_number)
+tests/test_runner_lifecycle.py:110:    if snapshot_number == 1:
+tests/test_runner_lifecycle.py:113:        assert result.final_state == {"snapshot": 2}
+tests/test_runner_lifecycle.py:115:        assert result.initial_state == {"snapshot": 1}
+tests/test_runner_lifecycle.py:117:        assert "Final snapshot was unavailable" in result.contracts.violations[0].message
+tests/test_runner_lifecycle.py:217:    def snapshot(self) -> JsonObject:
+tests/test_signatures.py:53:        stage=FailureStage.FINAL_SNAPSHOT,
+tests/test_signatures.py:63:                    code="runner_final_snapshot", message="ignored", contract="runner"
+tests/test_signatures.py:69:    assert signature.primary_stage is FailureStage.FINAL_SNAPSHOT
+EXIT=0
+
+########## STEP 7c: GREPS - TIMELINE / PROTOCOL / BACKEND / CORRELATION ##########
+src/agent_effects/adapters/callable.py:11:from ..protocols import World
+src/agent_effects/artifacts.py:53:    return b"".join(
+src/agent_effects/artifacts.py:360:        reproduction_text = "\n".join(
+src/agent_effects/artifacts.py:386:        readme_text = "\n".join(
+src/agent_effects/artifacts.py:392:                f"- Contract signature: `{', '.join(result.signature)}`",
+src/agent_effects/cli.py:120:    table.add_row("Signature", ", ".join(result.signature))
+src/agent_effects/cli.py:167:    table.add_row("Signature", ", ".join(bundle.manifest.signature))
+src/agent_effects/cli.py:258:        f"[green]reproduced[/] {bundle.manifest.failure_id}: {', '.join(outcome.actual_signature)}"
+src/agent_effects/cli.py:349:        table.add_row("Contract signature", ", ".join(result.signature) or "<none>")
+src/agent_effects/contracts.py:9:from .protocols import Contract
+src/agent_effects/contract_helpers.py:125:    stable_id = contract_id or f"unique_business_key:{collection}:{','.join(normalized_fields)}"
+src/agent_effects/protocols.py:1:"""Public extension protocols for worlds, agents, contracts, and reducers."""
+src/agent_effects/protocols.py:7:from typing import Protocol, TypeAlias, runtime_checkable
+src/agent_effects/protocols.py:20:class World(Protocol):
+src/agent_effects/protocols.py:29:class AgentAdapter(Protocol):
+src/agent_effects/protocols.py:37:class Contract(Protocol):
+src/agent_effects/protocols.py:45:class CaseReducer(Protocol):
+src/agent_effects/protocols.py:61:class Reducer(Protocol):
+src/agent_effects/pytest_plugin.py:39:    raise AssertionError("\n".join(lines))
+src/agent_effects/report.py:109:    return "".join(
+src/agent_effects/report.py:120:def _timeline_rows(bundle: FailureBundle) -> str:
+src/agent_effects/report.py:123:    return "".join(
+src/agent_effects/report.py:138:    return "".join(
+src/agent_effects/report.py:153:    rows = "".join(
+src/agent_effects/report.py:186:            "".join(
+src/agent_effects/report.py:208:          <dt>Reducers</dt><dd>{_escape(", ".join(reduction.reducers_used) or "none")}</dd>
+src/agent_effects/report.py:243:    return "".join(
+src/agent_effects/report.py:270:    .timeline {{ list-style:none; padding:0; position:relative; }} .event {{ display:flex; gap:12px; padding:8px 0; }} .sequence {{ display:grid; place-items:center; flex:0 0 30px; height:30px; border:1px solid var(--line); border-radius:50%; font-size:.78rem; font-weight:700; background:var(--bg); }} .event-main {{ min-width:0; }} .event-main strong {{ display:inline-block; min-width:108px; text-transform:uppercase; font-size:.7rem; letter-spacing:.05em; }} .event-main small {{ display:block; color:var(--muted); }} .event-commit .sequence {{ border-color:var(--commit); color:var(--commit); }} .event-fault .sequence {{ border-color:var(--bad); color:var(--bad); }}
+src/agent_effects/report.py:297:  <section id="timeline"><h2>Event timeline</h2><p>Green markers identify durable commits. Red markers identify injected faults.</p><ol class="timeline">{_timeline_rows(bundle)}</ol></section>
+src/agent_effects/runner.py:28:from .protocols import AgentAdapter, Contract, World, WorldFactory
+src/agent_effects/scaffolding.py:223:    target = destination.joinpath(*portable.parts)
+src/agent_effects/scaffolding.py:250:        displayed = ", ".join(path.relative_to(destination).as_posix() for path in conflicts)
+src/agent_effects/shrink.py:27:from .protocols import (
+tests/test_contract_helpers.py:22:from agent_effects.protocols import Contract
+tests/test_documentation.py:40:    assert not broken, "\n".join(broken)
+tests/test_documentation.py:51:    rendered = "\n".join(path.read_text(encoding="utf-8") for path in sources)
+tests/test_hierarchical_shrinker.py:31:from agent_effects.protocols import ReductionCandidate
+tests/test_report.py:87:        "timeline",
+tests/test_report.py:150:    assert "no reproducer code executed" in " ".join(result.stdout.split())
+tests/test_runner_lifecycle.py:21:from agent_effects.protocols import AgentAdapter, Contract, World, WorldFactory
+EXIT=0
+
+########## STEP 7d: GREPS - HTTPX / STREAM / TRANSPORT (whole repo, code+config) ##########
+src/agent_effects/faults.py:3:Transport chaos tools can make an HTTP request fail. This module captures the
+pyproject.toml:45:http = ["httpx>=0.27,<1"]
+EXIT=0
+
+########## STEP 7d: GREPS - MCP/SSE (all file types, src only) ##########
+src/agent_effects/models.py:51:    keeps this as JSON so adapters can target databases, HTTP sandboxes, MCP
+schemas/v1alpha1/reduction-report.schema.json:260:      "description": "Portable input to one agent trial.\n\n``world`` contains domain-specific initial state. The framework deliberately\nkeeps this as JSON so adapters can target databases, HTTP sandboxes, MCP\nservers, or in-memory fakes without inheriting a framework data model.",
+schemas/v1alpha1/shrink-report.schema.json:73:      "description": "Portable input to one agent trial.\n\n``world`` contains domain-specific initial state. The framework deliberately\nkeeps this as JSON so adapters can target databases, HTTP sandboxes, MCP\nservers, or in-memory fakes without inheriting a framework data model.",
+schemas/v1alpha1/test-case.schema.json:49:  "description": "Portable input to one agent trial.\n\n``world`` contains domain-specific initial state. The framework deliberately\nkeeps this as JSON so adapters can target databases, HTTP sandboxes, MCP\nservers, or in-memory fakes without inheriting a framework data model.",
+schemas/v1alpha1/trial-result.schema.json:296:      "description": "Portable input to one agent trial.\n\n``world`` contains domain-specific initial state. The framework deliberately\nkeeps this as JSON so adapters can target databases, HTTP sandboxes, MCP\nservers, or in-memory fakes without inheriting a framework data model.",
+EXIT=0
+
+########## STEP 7d: GREPS - ORACLE-CREDENTIAL / AUTH / ENV (src) ##########
+src/agent_effects/cli.py:66:    table = Table(title="Agent Effects environment")
+src/agent_effects/report.py:301:  <section id="reproduction"><h2>Reproduce</h2><p>Verification and report generation execute no reproducer code. The final command crosses that boundary and executes installed registered code; run it only in an appropriate test environment.</p><pre><code>agent-effects bundle verify /path/to/bundle
+EXIT=0
+
+########## STEP 7e: GREPS - PROFILE/TENANT/SCOPE/SESSION ##########
+src/agent_effects/faults.py:28:class EffectScope:
+src/agent_effects/faults.py:52:    async def __aenter__(self) -> EffectScope:
+src/agent_effects/faults.py:130:    def operation(self, operation: str, **call_data: JsonValue) -> EffectScope:
+src/agent_effects/faults.py:133:        return EffectScope(
+src/agent_effects/models.py:248:    """Scope of the minimality claim supported by a reduction report."""
+EXIT=0
+
+########## STEP 7e: GREPS - LATE/DETACHED/DELAY ##########
+src/agent_effects/cli.py:83:    template: Annotated[
+src/agent_effects/cli.py:85:        typer.Option("--template", help="starter or lost-ack"),
+src/agent_effects/cli.py:89:        typer.Option("--force", help="Overwrite files owned by the selected template"),
+src/agent_effects/cli.py:97:        written = generate_project(destination, template=template, force=force)
+src/agent_effects/cli.py:101:        f"[green]initialized[/] {template} project at {destination} "
+src/agent_effects/report.py:267:    .outcome {{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:24px 0; }} .outcome div,.stat-grid div {{ background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:16px; }} .outcome strong {{ display:block; font-size:1.25rem; }} .expected strong {{ color:var(--commit); }} .observed strong {{ color:var(--bad); }}
+src/agent_effects/report.py:273:    .stat-grid {{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }} .stat-grid strong,.stat-grid span {{ display:block; }} .stat-grid strong {{ font-size:1.3rem; }} .stat-grid span {{ color:var(--muted); }} .details-grid {{ display:grid; grid-template-columns:180px 1fr; gap:8px 16px; }} .details-grid dt {{ color:var(--muted); }} .details-grid dd {{ margin:0; min-width:0; }}
+src/agent_effects/report.py:275:    @media (max-width:700px) {{ .outcome,.stat-grid {{ grid-template-columns:1fr; }} .details-grid {{ grid-template-columns:1fr; }} table {{ display:block; overflow-x:auto; }} }}
+src/agent_effects/scaffolding.py:13:NORMAL_TEMPLATE: dict[str, str] = {
+src/agent_effects/scaffolding.py:101:LOST_ACK_TEMPLATE: dict[str, str] = {
+src/agent_effects/scaffolding.py:214:    "starter": NORMAL_TEMPLATE,
+src/agent_effects/scaffolding.py:215:    "lost-ack": LOST_ACK_TEMPLATE,
+src/agent_effects/scaffolding.py:222:        raise ScaffoldError(f"template path is not a safe relative path: {relative!r}")
+src/agent_effects/scaffolding.py:227:        raise ScaffoldError(f"template path escapes destination: {relative!r}") from exc
+src/agent_effects/scaffolding.py:234:    template: str = "starter",
+src/agent_effects/scaffolding.py:240:        files = TEMPLATES[template]
+src/agent_effects/scaffolding.py:243:            f"unknown template {template!r}; choose from {sorted(TEMPLATES)}"
+src/agent_effects/scaffolding.py:252:            "rerun with --force to replace files owned by the selected template; "
+src/agent_effects/schemas.py:40:    return cast(JsonObject, model.model_json_schema(ref_template="#/$defs/{model}"))
+src/agent_effects/schemas.py:44:    return cast(JsonObject, adapter.json_schema(ref_template="#/$defs/{model}"))
+EXIT=0
+
+########## STEP 8: ENVIRONMENT / CLONE FINAL STATE ##########
+CMD: .venv/Scripts/python.exe --version && pip freeze
+Python 3.11.16
+D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7\competitors\agent-effects\.venv\Scripts\python.exe: No module named pip
+EXIT=0
+
+CMD: git status --short (tracked files must be clean; artifacts untracked)
+EXIT=0
+CMD: git diff --stat (tracked modifications)
+EXIT=0
+
+===== PROBE SESSION END 2026-12-07T12:21:14Z =====
+
+########## STEP 8b: INSTALLED PACKAGES (uv pip list) ##########
+Package                   Version  Editable project location
+------------------------- -------- ------------------------------------------------------------------------------------------------------------------------------------------------------------
+agent-effects-testkit     0.1.0a2  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7\competitors\agent-effects
+annotated-doc             0.0.7
+annotated-types           0.8.0
+attrs                     26.1.0
+colorama                  0.4.6
+hypothesis                6.170.32
+iniconfig                 2.3.1
+jsonschema                4.26.0
+jsonschema-specifications 2025.9.1
+markdown-it-py            4.3.0
+mdurl                     0.1.2
+packaging                 26.4
+pluggy                    1.7.0
+pydantic                  2.14.4
+pydantic-core             2.50.5
+pygments                  2.21.0
+pytest                    9.2.0
+referencing               0.37.0
+rich                      15.0.0
+rpds-py                   2026.9.1
+shellingham               1.5.4
+sortedcontainers          2.4.0
+typer                     0.29.3
+typing-extensions         4.16.0
+typing-inspection         0.4.5
+EXIT=0
+
+########## PROBE FINDINGS SUMMARY (evidence-backed) ##########
+HEAD verified: 1dcdc3466455d70dee3d878303385ca2588e4a0a (matches expected)
+License: Apache-2.0 (LICENSE + NOTICE present); version 0.1.0a2
+Step 2: normal venv install SUCCEEDED (uv venv .venv; uv pip install -e . -> EXIT=0);
+        2026-12-03 PyPI TLS failure did NOT reproduce; system-site-packages fallback not used.
+Step 3: naive --report -> EXIT=1; 'expected 1 refund / observed 2 refunds'; bundle + HTML report written.
+Step 4: idempotent -> EXIT=0 PASS 1 refund; reconcile -> EXIT=0 PASS 1 refund; overreading -> EXIT=1.
+Step 5: pytest -q -> EXIT=0; 132 passed in 52.59s.
+Step 6: bundle verify EXIT=0; reproduce --dry-run EXIT=0; reproduce EXIT=0 (reproduced
+        duplicate_business_effect, refund_cardinality); bundle report EXIT=0.
+Step 7 code evidence:
+  - No MCP/SSE/HTTP/stream/transport implementation in src; only CallableAgentAdapter;
+    httpx is an unused optional extra; MCP appears only in a model docstring.
+  - Commit hook: EffectScope.mark_committed() records EventKind.COMMIT then raises
+    SemanticFault for FaultMode.TIMEOUT_AFTER_COMMIT (faults.py:70-114).
+  - Snapshot/Oracle: contracts are pure functions over EvaluationContext built from
+    world.snapshot() JSON; no independent Oracle connection/credential/env handling.
+  - Read lag: no lag/replica/stale/eventual/detach/delay concepts in src.
+  - Timeline: single EventRecorder sequence with kinds agent/read/policy/tool_call/
+    commit/idempotency_hit/fault/error; no protocol source, request IDs, or join keys.
+  - Profile scoping: no profile/tenant/session concept; idempotency keys are
+    domain-supplied strings; actor roles drive authorization only.
+
+===== PROBE SESSION END (FINAL) 2026-12-07T12:21:27Z =====
