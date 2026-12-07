@@ -61,6 +61,7 @@ type Report = {
     duration_ms?: number | null;
     attempt_count?: number;
     duplicate_effect_count?: number | null;
+    contract_result?: string | null;
   };
   oracle_verdict: {
     outcome: string;
@@ -334,6 +335,18 @@ export default function RunDetailPage() {
               <table style={{ marginTop: 12 }}>
                 <tbody>
                   <tr>
+                    <th>Contract result</th>
+                    <td>
+                      {report.metrics?.contract_result ? (
+                        <span className={badge(report.metrics.contract_result)}>
+                          {report.metrics.contract_result}
+                        </span>
+                      ) : (
+                        "UNKNOWN"
+                      )}
+                    </td>
+                  </tr>
+                  <tr>
                     <th>Final effects</th>
                     <td>
                       {report.oracle_verdict.final_effect_count ?? "UNKNOWN"}
@@ -360,6 +373,14 @@ export default function RunDetailPage() {
                 </tbody>
               </table>
               <div className="row" style={{ marginTop: 14 }}>
+                <a
+                  className="button secondary"
+                  href={`/api/control/runs/${runId}/report?format=json`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  JSON evidence
+                </a>
                 <a
                   className="button secondary"
                   href={`/api/control/runs/${runId}/report?format=html`}

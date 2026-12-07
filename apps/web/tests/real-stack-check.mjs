@@ -145,6 +145,51 @@ try {
     () =>
       [...document.querySelectorAll("table tr")].some(
         (row) =>
+          row.querySelector("th")?.textContent?.trim() === "Contract result" &&
+          row.querySelector("td")?.textContent?.trim() === "PASS",
+      ),
+    undefined,
+    { timeout: 30000 },
+  );
+  // Three-lane timeline: each lane lists events and the backend lane carries
+  // the committed provider effect.
+  assert.equal(await page.locator(".lane").count(), 3);
+  for (let index = 0; index < 3; index += 1) {
+    const lane = page.locator(".lane").nth(index);
+    assert.match(
+      (await lane.locator("h3").innerText()).trim(),
+      /^(agent|mcp|backend)$/i,
+    );
+    assert.ok(
+      (await lane.locator("button.event").count()) > 0,
+      "each lane must list events",
+    );
+  }
+  const committedLane = page
+    .locator(".lane")
+    .filter({ hasText: "provider.effect.committed" });
+  assert.equal(await committedLane.count(), 1);
+  assert.match(
+    (await committedLane.locator("h3").innerText()).trim(),
+    /backend/i,
+  );
+  // Every report artifact is reachable from the run page.
+  for (const label of [
+    "JSON evidence",
+    "HTML evidence",
+    "JUnit XML",
+    "Pytest case",
+  ]) {
+    assert.equal(
+      await page.locator(`a:has-text("${label}")`).count(),
+      1,
+      label,
+    );
+  }
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("table tr")].some(
+        (row) =>
           row.querySelector("th")?.textContent?.trim() === "Isolation" &&
           row
             .querySelector("td")
@@ -194,6 +239,7 @@ try {
     { timeout: 30000 },
   );
   const replayRunId = new URL(page.url()).pathname.split("/").pop();
+  const replayRunUrl = `${base}/runs/${replayRunId}`;
   await page.waitForFunction(
     () => document.querySelector("h1 .badge")?.textContent?.trim() === "PASS",
     undefined,
@@ -242,6 +288,15 @@ try {
   assert.equal(replayReport.oracle_verdict?.outcome, "COMMITTED");
   assert.equal(replayReport.oracle_verdict?.final_effect_count, 1);
 
+  // GET /runs drives the Run list view; both runs must be listed.
+  await page.goto(`${base}/runs`, { waitUntil: "networkidle" });
+  await page.waitForSelector(`a[href="/runs/${sourceRunId}"]`, {
+    timeout: 20000,
+  });
+  await page.waitForSelector(`a[href="/runs/${replayRunId}"]`, {
+    timeout: 20000,
+  });
+
   // Negative auth path: a wrong bootstrap token must stay on /login with a
   // visible error, and an unauthenticated run URL must redirect to /login.
   const badContext = await browser.newContext();
@@ -274,7 +329,7 @@ try {
     JSON.stringify(
       {
         run_url: `${base}/runs/${sourceRunId}`,
-        replay_run_url: page.url(),
+        replay_run_url: replayRunUrl,
         screenshot: screenshotPath,
         real_stack: true,
         headline_result: headlineBadge.trim(),

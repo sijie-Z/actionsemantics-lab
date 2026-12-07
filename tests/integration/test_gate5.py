@@ -274,7 +274,10 @@ async def test_run_events_timeline_report_and_list(
         replay_run_id = replay.json()["run_id"]
         replay_run = await _wait_run(client, replay_run_id)
         assert replay_run["config_snapshot"]["replay_of_run_id"] == run_id
-        assert replay_run["config_snapshot"]["sandbox"]["refund_case_id"].startswith("CASE-REPLAY-")
+        sandbox = replay_run["config_snapshot"]["sandbox"]
+        assert sandbox["refund_case_id"].startswith("CASE-REPLAY-")
+        assert sandbox["order_id"].startswith("ORDER-REPLAY-")
+        assert sandbox["provider_payment_id"].startswith("PAY-REPLAY-")
         manifest = replay_run["config_snapshot"]["replay_manifest"]
         assert manifest["source"]["run_id"] == run_id
         assert manifest["replay"]["seed"] == replay_run["seed"]

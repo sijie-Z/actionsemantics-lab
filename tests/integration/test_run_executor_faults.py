@@ -21,8 +21,10 @@ import pytest
 from psycopg.types.json import Jsonb
 
 from packages.contracts.loader import load_raw
+from services.api.replay_manifest import seal_config_snapshot, verify_snapshot_integrity
 from services.faults.compiler import FaultCompileError, compile_fault_plan
 from services.oracle.reader import OracleReader
+from services.worker.store import RunStore
 
 pytestmark = pytest.mark.integration
 
@@ -225,6 +227,7 @@ def _insert_terminal_run(
     fault_plan: list[dict[str, Any]] | None = None,
     scenario_hash: str | None = None,
     overrides: dict[str, Any] | None = None,
+    seal: bool = False,
 ) -> str:
     """Create a terminal run with the replayable source snapshot replay checks."""
     with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
@@ -277,6 +280,8 @@ def _insert_terminal_run(
                             for item in compiled.items
                         ],
                     }
+        if seal:
+            snapshot = seal_config_snapshot(snapshot)
         cur.execute(
             "INSERT INTO control.runs "
             "(project_id, scenario_id, state, result, protocol_profile, "
@@ -1452,6 +1457,100 @@ async def test_normal_run_snapshots_are_sealed_and_tamper_evident(
         await _wait_run(client, legacy.json()["run_id"])
 
 
+async def test_get_run_rejects_a_non_object_config_snapshot(api_factory: Any) -> None:
+    """A malformed snapshot is not a legacy unsealed snapshot; fail closed."""
+    api_url = api_factory()
+    run_id = RunStore(CONTROL_URL).create_fixture_run()["run_id"]
+    with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE control.runs SET config_snapshot = '[]'::jsonb WHERE id = %s",
+            (run_id,),
+        )
+
+    async with httpx2.AsyncClient(base_url=api_url, timeout=10.0) as client:
+        rejected = await client.get(f"/api/v1/runs/{run_id}", headers=_headers())
+
+    assert rejected.status_code == 500, rejected.text
+    assert "integrity check failed" in rejected.json()["message"]
+
+
+async def test_replay_rejects_a_non_integer_expected_effect_count(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    """A malformed restored expected count is a replay conflict, not a crash."""
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        run_id = _insert_terminal_run(
+            scenario_id,
+            overrides={
+                "expected_contract": {"expected_effect_count_for_this_arm": "not-an-int"},
+            },
+            seal=True,
+        )
+        rejected = await client.post(f"/api/v1/runs/{run_id}/replay", headers=_headers(), json={})
+
+    assert rejected.status_code == 409, rejected.text
+    assert "expected_effect_count_for_this_arm" in rejected.json()["message"]
+
+
+class _FinalizeUnknownRunner:
+    """Finalize without MCP so a creation-time test needs no real target."""
+
+    async def __call__(self, store: Any, **kwargs: Any) -> dict[str, Any]:
+        store.finalize_run(kwargs["run_id"], state="COMPLETED", result="UNKNOWN")
+        return {"result": "UNKNOWN"}
+
+
+async def test_run_snapshot_is_resealed_after_isolation_metadata(
+    api_factory: Any,
+    gate1_services: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The database isolation block must be inside the persisted seal."""
+    monkeypatch.setattr("services.api.app.run_database_name", lambda run_id: "asl_run_test")
+    monkeypatch.setattr("services.api.app.create_run_database", lambda run_id: "asl_run_test")
+    monkeypatch.setattr(
+        "services.api.app.create_provider_run_database", lambda run_id: "asl_run_test"
+    )
+    monkeypatch.setattr("services.api.app.ensure_sandbox_scope", lambda **kwargs: None)
+    api_url = api_factory(runner=_FinalizeUnknownRunner())
+
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+        started = await client.post(
+            "/api/v1/runs", headers=_headers(), json={"scenario_id": scenario_id}
+        )
+        assert started.status_code == 202, started.text
+        # GET verifies the seal, so a successful wait also proves the route
+        # resealed after appending the isolation metadata.
+        run = await _wait_run(client, started.json()["run_id"])
+
+    snapshot = run["config_snapshot"]
+    assert snapshot["isolation"]["profile"] == "database"
+    assert verify_snapshot_integrity(snapshot) is True
+
+
 async def test_replay_prefers_snapshot_state_and_falls_back_for_legacy_runs(
     api_factory: Any, gate1_services: dict[str, Any]
 ) -> None:
@@ -1667,6 +1766,65 @@ async def test_replay_target_override_records_environment_change(
         same_profile_target = same_profile.json()["config_snapshot"]["replay_manifest"]["target"]
         assert same_profile_target["environment_changed"] is False
         await _wait_run(client, same_profile.json()["run_id"])
+
+
+async def test_replay_rejects_a_non_local_or_missing_target(
+    api_factory: Any, gate1_services: dict[str, Any]
+) -> None:
+    api_url = api_factory()
+    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+        scenario_id = await _create_scenario(
+            client,
+            gate1_services["mcp_url"],
+            fault_plan=[],
+            expected_effect_count=1,
+            observation={
+                "oracle_checkpoints_ms": [0],
+                "final_deadline_ms": 15000,
+                "unknown_if_deadline_exceeded": True,
+            },
+        )
+
+        # A target that no longer exists is not a registered local sandbox.
+        missing_target_run = _insert_terminal_run(
+            scenario_id, overrides={"target_ref": str(uuid.uuid4())}
+        )
+        missing = await client.post(
+            f"/api/v1/runs/{missing_target_run}/replay", headers=_headers(), json={}
+        )
+        assert missing.status_code == 403, missing.text
+        assert "registered local sandbox" in missing.json()["message"]
+
+        # A target moved off the local profiles is rejected too.
+        with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT project_id FROM control.scenarios WHERE id = %s",
+                (scenario_id,),
+            )
+            row = cur.fetchone()
+            assert row is not None
+            project_id = str(row[0])
+        target = await client.post(
+            "/api/v1/targets",
+            headers=_headers(),
+            json={
+                "project_id": project_id,
+                "name": "staging-target",
+                "endpoint": gate1_services["mcp_url"],
+                "protocol_profile": "mcp-http-2026-07-28",
+            },
+        )
+        assert target.status_code == 201, target.text
+        target_id = target.json()["id"]
+        with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+            cur.execute(
+                "UPDATE control.targets SET environment_profile = 'approved_staging' WHERE id = %s",
+                (target_id,),
+            )
+        staged_run = _insert_terminal_run(scenario_id, overrides={"target_ref": target_id})
+        staged = await client.post(f"/api/v1/runs/{staged_run}/replay", headers=_headers(), json={})
+        assert staged.status_code == 403, staged.text
+        assert "registered local sandbox" in staged.json()["message"]
 
 
 async def test_replay_can_require_a_sealed_source(

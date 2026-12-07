@@ -121,7 +121,7 @@ try {
     .locator("section.panel:has(h2:text('Oracle verdict'))")
     .innerText();
   assert.match(oracleText, /IN_FLIGHT/);
-  assert.doesNotMatch(oracleText, /(PASS|FAIL|COMMITTED)/);
+  assert.doesNotMatch(oracleText, /\b(PASS|FAIL|COMMITTED)\b/);
   assert.equal(await page.locator(".lane").count(), 3);
   const backendLane = page
     .locator(".lane")

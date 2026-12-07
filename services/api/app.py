@@ -1377,11 +1377,14 @@ def build_app(
         if run is None:
             raise HTTPException(404, "run not found")
         snapshot = run.get("config_snapshot")
-        if isinstance(snapshot, dict):
-            try:
-                verify_snapshot_integrity(snapshot)
-            except (TypeError, ValueError) as exc:
-                raise HTTPException(500, "run config snapshot integrity check failed") from exc
+        # A run snapshot is always an object. A list/scalar value is malformed,
+        # not a legacy unsealed snapshot, so it must not be served unverified.
+        if not isinstance(snapshot, dict):
+            raise HTTPException(500, "run config snapshot integrity check failed")
+        try:
+            verify_snapshot_integrity(snapshot)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(500, "run config snapshot integrity check failed") from exc
         return run
 
     @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
@@ -1714,7 +1717,12 @@ def build_app(
                 fresh_state = provision_sandbox(initial_state, sandbox_suffix)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(409, f"sandbox provisioning unavailable: {exc}") from exc
-        expected = int(expected_contract.get("expected_effect_count_for_this_arm", 1))
+        try:
+            expected = int(expected_contract.get("expected_effect_count_for_this_arm", 1))
+        except (OverflowError, TypeError, ValueError) as exc:
+            raise HTTPException(
+                409, "source run has an invalid expected_effect_count_for_this_arm"
+            ) from exc
         source_component_required = bool(source_snapshot["component_evidence_required"])
         component_required = (
             env_flag("ASL_COMPONENT_EVIDENCE")
