@@ -109,6 +109,7 @@ are LF-normalized; hashes in `GATE_EVIDENCE.json` cover the committed bytes.
 9. **CSP**: Next pages use `script-src 'unsafe-inline'` (project limitation); the HTML report response CSP is stricter (`default-src 'none'; style-src 'unsafe-inline'`).
 10. **Local single-user model**: no RLS (`project_id` is not a security boundary); `asl_control_rw` can update `control.runs.result` and insert evidence rows, so the local database is not tamper-proof; placeholder local secrets and no secret manager.
 11. **Probe harness retries**: two in-container probe invocations failed for MSYS path conversion and `sys.path` reasons and were re-invoked correctly; the final probe exited 0 with 55/55 checks. No product or system repair occurred.
+12. **Post-review delivery fixes**: the evidence commit keeps the committed probe scripts as `.py.txt` so they remain point-in-time evidence rather than lint/analysis inputs, and adds an inline CodeQL suppression (`# lgtm[py/clear-text-logging-sensitive-data]`) to the two intentional clear-text-logging assertions in `tests/unit/test_log_redaction.py`. Test behavior is unchanged; the branch CI runs the full suite, ruff, mypy and CodeQL on the final tip.
 
 ## 7. Final local verification
 

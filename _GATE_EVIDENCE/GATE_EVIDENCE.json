@@ -1,6 +1,6 @@
 {
   "schema_version": 1.1,
-  "generated_at": "2026-12-07T10:43:13Z",
+  "generated_at": "2026-12-07T10:49:31Z",
   "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2, Gate 3, Gate 4, Gate 5 and Gate 6 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b, 18b94f1, 0e2b195, e311e68 and 7a09cd2 respectively; all have hashed artifacts. Gate 7 remains executor-only: no independent supervisor re-run artifact was produced for it, so it is not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
@@ -1001,7 +1001,7 @@
       "title": "Security and packaging",
       "status": "PASS",
       "commit": "7a09cd22f92b7e3a1c0f3736375ce8d392d418a9",
-      "captured_at": "2026-12-07T10:43:13Z",
+      "captured_at": "2026-12-07T10:49:31Z",
       "evidence_md": "_GATE_EVIDENCE/gate6_security.md",
       "supervisor_verified": true,
       "commands": [
@@ -1484,22 +1484,22 @@
           "captured_at": "2026-12-07T10:41:02Z"
         },
         {
-          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_bff_probes.py",
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_bff_probes.py.txt",
           "sha256": "984d22ad371132a050e020c5d7b8e2ecadd7a76ee4a30dcf0b22353264f7cd84",
           "captured_at": "2026-12-07T10:41:02Z"
         },
         {
-          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_container_posture_check.py",
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_container_posture_check.py.txt",
           "sha256": "823f7d337e2e3b0b0433f76daefbc363e8b137acd7baf08717c702b665b3a2d9",
           "captured_at": "2026-12-07T10:41:02Z"
         },
         {
-          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_credential_scan.py",
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_credential_scan.py.txt",
           "sha256": "aa2ba1ee8561b184870070db2601521b4727d23e1c89da6f1fccf30b5c89fbbf",
           "captured_at": "2026-12-07T10:41:02Z"
         },
         {
-          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_db_negative_probes.py",
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_db_negative_probes.py.txt",
           "sha256": "f516454d3966f39376b87ddf5efbb4c4305e2cdffef5cda390a6c6124ae08171",
           "captured_at": "2026-12-07T10:41:02Z"
         },
@@ -1534,7 +1534,7 @@
           "captured_at": "2026-12-07T10:41:02Z"
         },
         {
-          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_incontainer_api_probe.py",
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_incontainer_api_probe.py.txt",
           "sha256": "99272deb502f71570af486ee68c4c370a489e00613d5b92ccf0def30c79788b1",
           "captured_at": "2026-12-07T10:41:02Z"
         },
