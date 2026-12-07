@@ -1,0 +1,13 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.8, pytest-9.2.0, pluggy-1.7.0 -- D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate3_review\repo\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate3_review\repo
+configfile: pyproject.toml
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 2 items
+
+tests/unit/test_api_validation.py::test_scenario_seed_accepts_the_jcs_safe_integer_maximum PASSED [ 50%]
+tests/unit/test_api_validation.py::test_scenario_seed_rejects_values_above_the_jcs_safe_integer_range PASSED [100%]
+
+============================== 2 passed in 2.10s ==============================

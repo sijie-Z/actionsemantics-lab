@@ -1301,6 +1301,14 @@ async def test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed(
         assert rejected.status_code == 422, rejected.text
         assert "explicit seed" in rejected.json()["message"]
 
+        for bad_seed in (2**53, -1):
+            out_of_range = await client.post(
+                f"/api/v1/runs/{source['run_id']}/replay",
+                headers=_headers(),
+                json={"replay_mode": "modified_seed", "seed": bad_seed},
+            )
+            assert out_of_range.status_code == 422, (bad_seed, out_of_range.text)
+
         explicit = await client.post(
             f"/api/v1/runs/{source['run_id']}/replay",
             headers=_headers(),

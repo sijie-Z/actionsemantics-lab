@@ -1,7 +1,7 @@
 {
   "schema_version": 1.1,
-  "generated_at": "2026-12-06T18:38:35Z",
-  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1 and Gate 2 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714 and 33ef06b respectively; all have hashed artifacts. Gates 3-7 remain executor-only: no independent supervisor re-run artifact was produced for them, so they are not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
+  "generated_at": "2026-12-07T02:59:00Z",
+  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2 and Gate 3 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b and 18b94f1 respectively; all have hashed artifacts. Gates 4-7 remain executor-only: no independent supervisor re-run artifact was produced for them, so they are not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
       "gate": "Gate 0",
@@ -371,25 +371,142 @@
     {
       "gate": "Gate 3",
       "title": "Contract correctness",
-      "status": "PARTIAL",
-      "commit": "a02b39b9db1101935cd5c052c878d5a85f64c18a",
-      "captured_at": "2026-12-03T07:38:58Z",
+      "status": "PASS",
+      "commit": "18b94f1bdd994792a2bbcccb5146b4ceea62f5e1",
+      "captured_at": "2026-12-07T02:57:58Z",
       "evidence_md": "_GATE_EVIDENCE/gate3_contract.md",
-      "supervisor_verified": false,
+      "supervisor_verified": true,
+      "supervisor_artifacts": [
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_report.txt",
+          "sha256": "d492e9945e532b9c73d37e5796b947d83e7484af0e1b8928e19f18e819c0e9fa",
+          "captured_at": "2026-12-07T02:57:58Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_exit_codes.txt",
+          "sha256": "865ebf7c4fa791bc663b7818814874784a4312f164dc3a204f68a85e738d0cf6",
+          "captured_at": "2026-12-07T02:57:58Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_db_version.txt",
+          "sha256": "110c42cb412b6d407f219c02f073820bcd37b651329b27df97b79128550ca89d",
+          "captured_at": "2026-12-07T02:57:58Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_git_status_before.txt",
+          "sha256": "ed6446e9e2e488d047e8d50d0570aa14cb73a97609a78d05734eeb0d293e56b6",
+          "captured_at": "2026-12-07T02:57:58Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_git_status_after.txt",
+          "sha256": "f491a0da99edd55f5e0489f833f81d5982fc23a515b1c25e234740a41be61ce9",
+          "captured_at": "2026-12-07T02:57:58Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_original_sha256sums.txt",
+          "sha256": "51ee8844252d784bb0a0d4f276acb18bfc8282ffb734bd17cbe435731e5c84a8",
+          "captured_at": "2026-12-07T02:57:58Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_uv_sync.txt",
+          "sha256": "7224822189ebd290fb367847f067726faf64f6d38f5a375cbefd4af31a463d32",
+          "captured_at": "2026-12-07T02:57:58Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_uv_version.txt",
+          "sha256": "6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3",
+          "captured_at": "2026-12-07T02:57:58Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_db_constraint_probe.txt",
+          "sha256": "810017a7f243c34904f4e09dfb27182600f895459c55e25f08c1f4cbc016b00f",
+          "captured_at": "2026-12-07T02:57:58Z"
+        }
+      ],
       "commands": [
         {
           "command": "uv run pytest tests/unit/test_gate3.py -v",
           "exit_code": 0,
-          "artifact": "_GATE_EVIDENCE/raw/gate3_pytest.txt",
-          "sha256": "b869f188c74837bacf955ddce44d0c3b5504a45e820ae10525e74dddd9eacf56"
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_test_gate3.txt",
+          "sha256": "0cbb18696d0d8771a2042a3919a48918e9e84fc7bf9c6953ebd22ac89a611595"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_gate3_contract.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_test_gate3_contract.txt",
+          "sha256": "fc8cd19ef120b5efb6afcf33d02d63b16540394ea53280eff50eca8ef426f41c"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_gate1.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_test_gate1.txt",
+          "sha256": "0602873c78235936dfd85f97e8e87a15fc7339d9f7e8bfe405bc0d82035d6b4f"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_gate7_duplicate.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_test_gate7_duplicate.txt",
+          "sha256": "fd766390b5f51380be8083c3356c59cdf2d823c9e20447ea2eb82b1974e9566b"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_run_executor_faults.py -k \"jcs_seed or database_rejects_seeds_above or changed_payload_retry\" -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_test_run_executor_faults_subset.txt",
+          "sha256": "0de07001763c62e1576c22351fddc4206ded71ca7bc665cf61383461e22a91d6"
+        },
+        {
+          "command": "uv run pytest tests/unit/test_api_validation.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_test_api_validation.txt",
+          "sha256": "823d4aa6c95d2ea078a788658dc580ef123327c31d9e3047adb77c7e2b88a4f1"
+        },
+        {
+          "command": "uv run pytest tests/unit/test_gate7_otel_identity_report.py -v",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_test_gate7_otel_identity_report.txt",
+          "sha256": "2ba0bfedd8a41269b354637a5cd0c7f46ec8a18c6c741c954a204a40c41bb0f6"
+        },
+        {
+          "command": "uv run ruff check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_ruff_check.txt",
+          "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+        },
+        {
+          "command": "uv run ruff format --check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_ruff_format.txt",
+          "sha256": "41a62d87511b8bcc0118c99cb88aa7540d6658c1e2577dab1f347074aa566664"
+        },
+        {
+          "command": "uv run mypy services tests",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_mypy.txt",
+          "sha256": "36dda6f9cde9c4724b81d27ea2de1d55f45a24bcb058ea63cdcf553e01f019e1"
+        },
+        {
+          "command": "python -I scripts/validate_specs.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_validate_specs.txt",
+          "sha256": "4724886558392b8e8488099848a8fdbcfc39e3b0099aaa550650ef5618fb0aee"
+        },
+        {
+          "command": "python -I scripts/validate_specs.py --check-manifest",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate3_supervisor_manifest.txt",
+          "sha256": "cd4e1dfc51d410745e5309bfeb29f347333bd21efec8d957e3796aab18a07cdc"
         }
       ],
-      "notes": "Unit contract evidence at the recorded commit; the integration portion is summarized in the evidence Markdown but not in this raw artifact.",
-      "verification_level": "EXECUTOR_ONLY",
+      "notes": "Independent supervisor re-run at 18b94f1bdd994792a2bbcccb5146b4ceea62f5e1 (fresh-context reviewer, isolated clone, 2026-12-07T02:52:32Z-02:57:58Z): 12/12 Gate 3 commands exited 0; 43 tests passed (14 unit contract, 8 Gate 3 integration, 13 Gate 1, 2 Gate 7 duplicate, 3 executor-fault subset, 2 API validation, 1 OTel report); ruff/format/mypy/validators exit 0; no skips, reruns or flake; git status empty before and after. Windows CRLF logs were normalized to LF; reviewer originals are in gate3_supervisor_original_sha256sums.txt and all JSON hashes are of the committed bytes. Caveats: Decimal is rejected rather than supported (integer minor units only); result_status_matches is skipped without an agent claim; violations lack evidence event IDs and the report does not yet aggregate weakest-link labels (Gate 4); the provider idempotency hash is sorted JSON over five effect fields, not packages.contracts.canonical; identity_fields grouping and idempotency.required keyless rejection are not implemented; RFC 8785 conformance is limited to three frozen vectors. Not covered: POSIX/container/CI runs, Docker Compose stacks, web UI, external targets, or any production system.",
+      "verification_level": "SUPERVISOR_REVIEWED",
       "verification": {
         "executor": {
           "kind": "agent",
           "reference": "Coding Agent"
+        },
+        "supervisor": {
+          "kind": "agent",
+          "reference": "Independent reviewer: fresh-context subagent (isolated clone)"
         }
       }
     },

@@ -38,7 +38,7 @@ def evaluate_contract(
     """
     outcome = snapshot.get("outcome")
     confidence = snapshot.get("confidence", "UNKNOWN")
-    link_method = snapshot.get("link_method", "CONTRACT")
+    link_method = snapshot.get("link_method", "UNKNOWN")
     effect_count = int(snapshot.get("effect_count") or 0)
     amount = int(snapshot.get("total_amount_minor") or 0)
     currency = snapshot.get("currency")

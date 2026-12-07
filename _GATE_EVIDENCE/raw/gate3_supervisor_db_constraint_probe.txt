@@ -1,0 +1,7 @@
+captured_at_utc: 2026-12-07T02:57:05Z
+-- pg_constraint definitions --
+ck_runs_seed_jcs | CHECK (((seed >= 0) AND (seed <= '9007199254740991'::bigint)))
+ck_scenarios_seed_jcs | CHECK (((seed >= 0) AND (seed <= '9007199254740991'::bigint)))
+-- column types --
+runs.seed bigint
+scenarios.seed bigint

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+from decimal import Decimal
 from typing import Any
 
 import rfc8785
@@ -19,6 +20,8 @@ def canonical_bytes(value: Any) -> bytes:
 def _reject_unsafe_numbers(value: Any) -> None:
     if isinstance(value, bool):
         return
+    if isinstance(value, Decimal):
+        raise TypeError("Decimal is not allowed in effect payloads; use integer minor units")
     if isinstance(value, float):
         raise TypeError("float is not allowed in effect payloads")
     if isinstance(value, int):
@@ -41,8 +44,11 @@ def effect_payload(payload: dict[str, Any], contract: EffectContract) -> dict[st
     declared = allowed | set(contract.identity_fields) | set(contract.ignored_fields)
     undeclared = set(payload) - declared
     if undeclared:
-        raise ValueError(f"undeclared payload fields: {sorted(undeclared)}")
-    selected = {field: payload[field] for field in contract.effect_fields if field in payload}
+        raise ValueError(f"undeclared payload fields: {sorted(map(repr, undeclared))}")
+    missing = [field for field in contract.effect_fields if field not in payload]
+    if missing:
+        raise ValueError(f"missing effect fields: {missing}")
+    selected = {field: payload[field] for field in contract.effect_fields}
     for field in contract.optional_effect_fields:
         if field in payload:
             selected[field] = payload[field]

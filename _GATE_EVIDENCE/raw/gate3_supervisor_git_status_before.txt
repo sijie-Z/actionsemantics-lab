@@ -1,0 +1,8 @@
+clone: /d/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate3_review/repo
+git rev-parse HEAD:
+18b94f1bdd994792a2bbcccb5146b4ceea62f5e1
+git status --porcelain:
+---
+main checkout HEAD: 18b94f1bdd994792a2bbcccb5146b4ceea62f5e1
+main checkout status --porcelain:
+captured_at_utc: 2026-12-07T02:53:05Z
