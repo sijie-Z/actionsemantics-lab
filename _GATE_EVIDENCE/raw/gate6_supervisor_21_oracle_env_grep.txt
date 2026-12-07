@@ -1,0 +1,1 @@
+ORACLE_DATABASE_URL=postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@postgres:5432/actionsemantics

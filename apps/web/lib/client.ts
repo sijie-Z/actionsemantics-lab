@@ -33,11 +33,34 @@ export async function ensureCsrf(): Promise<string> {
   return csrfToken;
 }
 
+function loginCsrfToken(): string {
+  const existing = document.cookie
+    .split("; ")
+    .find((item) => item.startsWith("asl_login_csrf="));
+  if (existing) {
+    return decodeURIComponent(existing.slice("asl_login_csrf=".length));
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const value = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  document.cookie = `asl_login_csrf=${value}; Path=/; SameSite=Strict`;
+  return value;
+}
+
 export async function login(bootstrapToken: string): Promise<void> {
+  // Double-submit CSRF for the login ceremony: the value is generated in the
+  // browser, stored in a SameSite=Strict cookie and echoed in a header that a
+  // cross-site form or fetch cannot set.
+  const csrf = loginCsrfToken();
   const response = await fetch("/api/auth/login", {
     method: "POST",
     credentials: "same-origin",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      "x-asl-csrf": csrf,
+    },
     body: JSON.stringify({ bootstrap_token: bootstrapToken }),
   });
   if (!response.ok) {

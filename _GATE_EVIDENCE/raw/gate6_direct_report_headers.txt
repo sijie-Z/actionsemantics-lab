@@ -1,0 +1,6 @@
+status 200
+csp default-src 'none'; style-src 'unsafe-inline'
+xfo DENY
+nosniff nosniff
+cache no-store
+has_token False

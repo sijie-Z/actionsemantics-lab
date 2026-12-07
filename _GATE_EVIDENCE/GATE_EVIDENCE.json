@@ -1,7 +1,7 @@
 {
   "schema_version": 1.1,
-  "generated_at": "2026-12-07T08:06:29Z",
-  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2, Gate 3, Gate 4 and Gate 5 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b, 18b94f1, 0e2b195 and e311e68 respectively; all have hashed artifacts. Gates 6-7 remain executor-only: no independent supervisor re-run artifact was produced for them, so they are not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
+  "generated_at": "2026-12-07T10:49:31Z",
+  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2, Gate 3, Gate 4, Gate 5 and Gate 6 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b, 18b94f1, 0e2b195, e311e68 and 7a09cd2 respectively; all have hashed artifacts. Gate 7 remains executor-only: no independent supervisor re-run artifact was produced for it, so it is not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
       "gate": "Gate 0",
@@ -999,27 +999,556 @@
     {
       "gate": "Gate 6",
       "title": "Security and packaging",
-      "status": "PARTIAL",
-      "commit": "4326f0b9ba4871ec8509f2f0704da95a35b902da",
-      "captured_at": "2026-12-03T11:33:03Z",
+      "status": "PASS",
+      "commit": "7a09cd22f92b7e3a1c0f3736375ce8d392d418a9",
+      "captured_at": "2026-12-07T10:49:31Z",
       "evidence_md": "_GATE_EVIDENCE/gate6_security.md",
-      "supervisor_verified": false,
+      "supervisor_verified": true,
       "commands": [
         {
-          "command": "uv run pytest tests/integration/test_gate6_security.py tests/unit/test_gate6_target_policy.py tests/unit/test_gate6_report.py -v",
+          "command": "uv sync --frozen",
           "exit_code": 0,
-          "artifact": "_GATE_EVIDENCE/raw/gate6_pytest.txt",
-          "sha256": "cdbb127301430d6c6411d7dcc88d8c700899ae735a5339b9f0dc0c9a701171f7"
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_01_uv_sync.txt",
+          "sha256": "9eae623aeac92df44273d664d58e5637e9e3196a685628071582d363996e8d53"
+        },
+        {
+          "command": "uv --version",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_02_uv_version.txt",
+          "sha256": "6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3"
+        },
+        {
+          "command": "pnpm install --frozen-lockfile",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_04_pnpm_install.txt",
+          "sha256": "52a31ea4c8d6037b57f20d898ddda614ad826e8b78998bfe3f6d13495d9aa2ef"
+        },
+        {
+          "command": "uv run ruff check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_07_ruff_check.txt",
+          "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+        },
+        {
+          "command": "uv run ruff format --check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_08_ruff_format_check.txt",
+          "sha256": "b5440adc36860e6f7ae6b6ce188412d110e98814ba4cd83bc02324d2121e27be"
+        },
+        {
+          "command": "uv run mypy services tests packages",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_09_mypy.txt",
+          "sha256": "0d9882f1f6dd71fa523924801fe936e3519a4e0c1d8ed1d296b549cc336dbcbc"
+        },
+        {
+          "command": "uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-commits",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_10_validate_specs_check_commits.txt",
+          "sha256": "9d341216725cf6fb3430fc089832c116be4f5f4789e66472f937d575a5436fe2"
+        },
+        {
+          "command": "uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-manifest",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_11_validate_specs_check_manifest.txt",
+          "sha256": "122fcd7e424f0b7eb7b5000369950e79d8c123f5abb78e112bcb5792d6fec811"
+        },
+        {
+          "command": "uv run pytest -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_12_pytest_full.txt",
+          "sha256": "5d69d010c107b5607e8607ea2421d7f8413a97ad89832a3f80509c40592d2bdb"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_gate6_security.py tests/unit/test_gate6_target_policy.py tests/unit/test_log_redaction.py tests/unit/test_dns_pin.py tests/integration/test_compose_isolation.py tests/integration/test_oracle_service.py -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_13_pytest_security.txt",
+          "sha256": "c2abb2b770049d82806989f0d7410e29f01221a552cb52a06c80aae16cf62163"
+        },
+        {
+          "command": "docker compose --env-file .env.example -p asl-g6sup -f infra/compose.dev.yml -f infra/compose.provider-isolated.yml up -d --build --wait",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_15_compose_up.txt",
+          "sha256": "68e29283264f4524905a110be4d21f06602f1ed89252e31cebbc49dfe91818a4"
+        },
+        {
+          "command": "uv run python scripts/verify_compose_security.py --project asl-g6sup",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_18_verify_compose_security.txt",
+          "sha256": "45518dd46db52472d12536d89b73e82cd97884731527bae376d7341c7d193552"
+        },
+        {
+          "command": "uv run python container_posture_check.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_19_container_posture.txt",
+          "sha256": "863f0aecba345e1b4b6bd8079ac4ea12902a0c34707952105902275cde7800fe"
+        },
+        {
+          "command": "docker compose -p asl-g6sup cp incontainer_api_probe.py api:/tmp/ && MSYS_NO_PATHCONV=1 docker compose -p asl-g6sup exec -T -e PYTHONPATH=/app api python /tmp/incontainer_api_probe.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_23_incontainer_api_probe.txt",
+          "sha256": "038274193054f41a5dc6be5ef1c8d375f951c1ee4a49b6dde5f4cace4d1c8345"
+        },
+        {
+          "command": "pnpm --filter @asl/web real-stack-check",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_24_real_stack.txt",
+          "sha256": "cb1a32869f2f3112ad9297b4a0375ddb0c7b48115052731619a7b15cd69f567d"
+        },
+        {
+          "command": "uv run python bff_probes.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_26_bff_probes.txt",
+          "sha256": "1d50b3af999b3f68dadcd5faed652887d9c72858bb9d4dd47858de37732b179c"
+        },
+        {
+          "command": "node storage_token_probe.mjs",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_25_storage_token_probe.txt",
+          "sha256": "84e4fecec6eb497b0d8eaee4422a3cd9bab6ed62fd6ce51a688e66ad9839ffd1"
+        },
+        {
+          "command": "uv run python credential_scan.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_32_credential_scan.txt",
+          "sha256": "6befa2c5734a0e1e380b3662f2fdaa22038fb8d303c6583e1e49902bfa60d76b"
+        },
+        {
+          "command": "uv run pytest -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate6_executor_pytest.txt",
+          "sha256": "00572a1498a9f664960fabd1b2fa11a7398801ca671f83130d5166c264d39f44"
         }
       ],
-      "notes": "Gate 6 is the Security and packaging checklist, not the count of CI jobs. Compose/secret/isolation observations are in gate6_security.md and raw/gate6_compose.txt; supervisor re-run is not attached.",
-      "verification_level": "EXECUTOR_ONLY",
+      "notes": "Gate 6 is the Security and packaging checklist, not the count of CI jobs. Independent supervisor run 2 at 7a09cd22f92b7e3a1c0f3736375ce8d392d418a9 passed all sixteen acceptance items (455 passed full suite; 44 passed focused; 29/29 DB denials; fresh asl-g6sup stack all healthy on loopback ports; 55 live API checks; 26 BFF checks; 28 browser checks; Playwright run+replay PASS; no clear-text credentials). Disclosed deviations: the literal asl_% role query includes the privileged disposable asl_bootstrap migration owner; 88 Turbopack server-side maps are not browser-served; psql unavailable so psycopg was used; Graphviz dot skipped; the commit message's CI claim for verify_compose_security.py is inaccurate (the workflow edit was omitted for token-scope reasons and the script ran manually). The supervisor's first static pass at d51102c rejected a newly added test for a mypy narrowing error; it was fixed at this commit before the complete re-run. The supervisor stack was stopped with volumes retained; the executor stack was left running untouched.",
+      "verification_level": "SUPERVISOR_REVIEWED",
       "verification": {
         "executor": {
           "kind": "agent",
           "reference": "Coding Agent"
+        },
+        "supervisor": {
+          "kind": "agent",
+          "reference": "Independent reviewer: fresh-context subagent (isolated clone, detached at the reviewed commit)"
         }
-      }
+      },
+      "supervisor_artifacts": [
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_01_uv_sync.txt",
+          "sha256": "9eae623aeac92df44273d664d58e5637e9e3196a685628071582d363996e8d53",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_02_uv_version.txt",
+          "sha256": "6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_03_python_version.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_03b_uv_python_version.txt",
+          "sha256": "e55cc531440b2fc2f0cb402829c0ffd3a4729acd95a238badab9b8be261070c6",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_04_pnpm_install.txt",
+          "sha256": "52a31ea4c8d6037b57f20d898ddda614ad826e8b78998bfe3f6d13495d9aa2ef",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_05_node_version.txt",
+          "sha256": "87715ca2db16107592b6a0477a1068d25029bb13282b7307cf9f73a64c98134d",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_06_pnpm_version.txt",
+          "sha256": "ae5895e922e216eeea40fd6e339cee97c94d541902e06289c17cc5bf7983075a",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_07_ruff_check.txt",
+          "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_08_ruff_format_check.txt",
+          "sha256": "b5440adc36860e6f7ae6b6ce188412d110e98814ba4cd83bc02324d2121e27be",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_09_mypy.txt",
+          "sha256": "0d9882f1f6dd71fa523924801fe936e3519a4e0c1d8ed1d296b549cc336dbcbc",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_10_validate_specs_check_commits.txt",
+          "sha256": "9d341216725cf6fb3430fc089832c116be4f5f4789e66472f937d575a5436fe2",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_11_validate_specs_check_manifest.txt",
+          "sha256": "122fcd7e424f0b7eb7b5000369950e79d8c123f5abb78e112bcb5792d6fec811",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_12_pytest_full.end_utc",
+          "sha256": "083f5235f05f979047365dec325a7ecf763e46bf45a660215cee1e6680df6ff8",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_12_pytest_full.exit",
+          "sha256": "b249f74e8cd28537b2f7712224cb8bf325af3a0846125c7830962d361cb44747",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_12_pytest_full.txt",
+          "sha256": "5d69d010c107b5607e8607ea2421d7f8413a97ad89832a3f80509c40592d2bdb",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_12_pytest_full.start_utc",
+          "sha256": "d74bdb60038f29fc27ed53c997a525852bb67c3391efa5ca754e6b296cc2ffcf",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_12b_compose_config.err",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_12b_compose_config.json.tmp",
+          "sha256": "5d9e6048a925f1db818ecfa7e5a1f1790902128312103927e4be8c788f7d19d3",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_12b_compose_config_summary.txt",
+          "sha256": "4aa9a589d030c0cb08cbd396f20d3c74d9047e92e254299847c3da1eca81ab43",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_13_pytest_security.end_utc",
+          "sha256": "2e4e332d8db2aab71efb1ddb2e778d217db0f172e6622f1e98474ff2dde4ffdb",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_13_pytest_security.exit",
+          "sha256": "bc72fe7f9d3b021efd5f75becefbcdac12d40b2e6b6f05290a7420b53f77ef58",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_13_pytest_security.txt",
+          "sha256": "c2abb2b770049d82806989f0d7410e29f01221a552cb52a06c80aae16cf62163",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_13_pytest_security.start_utc",
+          "sha256": "2189e58a6246e613fee510ed3a7e228743ff94be1b7019a866b90363d01953d9",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_14_db_negative_probes.exit",
+          "sha256": "d583fcc7413a466c6e623fda0aef8865e1fb03df53ea083653e242ab41ceda81",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_14_db_negative_probes.txt",
+          "sha256": "ce585965be286c85e0213893e595d4a7d467a7650d11d33c7ab6d93a55a56482",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_15_compose_up.end_utc",
+          "sha256": "3917f13f39ad134a6b79260d6e2f4f66dee93d1bdc511315c07eb494ad021eda",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_15_compose_up.exit",
+          "sha256": "4cb63fbe8c2ad41f8a01de33e5abf38551cc80eec43e9af96a7d25598c46a330",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_15_compose_up.txt",
+          "sha256": "68e29283264f4524905a110be4d21f06602f1ed89252e31cebbc49dfe91818a4",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_15_compose_up.start_utc",
+          "sha256": "0a218e61a8a6befed397abdbde4ed1ef7f0b8d2e55001139831a5b88fac4061a",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_16_compose_ps.txt",
+          "sha256": "071ed4b9e975601940f1173ddfad3f33b5180e024d7180d2e85e23d083850692",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_17_compose_ps_json.txt",
+          "sha256": "8ab5c18a3871f234fb7d141046f8cc9b8dcef21a25b4dba0b2dd2003d57577f2",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_18_verify_compose_security.txt",
+          "sha256": "45518dd46db52472d12536d89b73e82cd97884731527bae376d7341c7d193552",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_19_container_posture.txt",
+          "sha256": "863f0aecba345e1b4b6bd8079ac4ea12902a0c34707952105902275cde7800fe",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_20_api_env.err",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_20_api_env.exit",
+          "sha256": "ac0c31f6be52b5841293d5af0bd0379fef2f4e6acdd0e0157baa8d70d17b409d",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_20_api_env_grep.txt",
+          "sha256": "757a111c1f4cdd751e36464b5186378a10fa9b43bbd14d426778de4328af331c",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_21_oracle_env.err",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_21_oracle_env.exit",
+          "sha256": "d6d0a1743eae44055004d1a173b3106256d092259ce8105a113e03dffb030fa3",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_21_oracle_env_grep.txt",
+          "sha256": "362b292949df87a1939063bb51ed675d0d236411545072e9971a269cc3946c31",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_22_compose_cp.txt",
+          "sha256": "aa0b7390b9c752d642304f78c0a0a917800d619d7b62a4b78070444b0f733d36",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_23_incontainer_api_probe.exit",
+          "sha256": "e9c0169fc4fdbaa9efaa19ca010a08a193fe0e7bd336bfd8917c25fd9fbf74bf",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_23_incontainer_api_probe.txt",
+          "sha256": "038274193054f41a5dc6be5ef1c8d375f951c1ee4a49b6dde5f4cace4d1c8345",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_24_real_stack.end_utc",
+          "sha256": "90031834a190ccebde4f30eeeba51165bce831705d4e48a72891529572e7e60c",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_24_real_stack.exit",
+          "sha256": "6b529ac89322356d4aff393f7a71fea9d7aaa4ebd8377dae7031d0fafa7e07b8",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_24_real_stack.txt",
+          "sha256": "cb1a32869f2f3112ad9297b4a0375ddb0c7b48115052731619a7b15cd69f567d",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_24_real_stack.start_utc",
+          "sha256": "394a8ab9e7cf09f949da0e9f2a5b02a238a56dc6919ad2df547b797b9595bc42",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_ui_real_run.png",
+          "sha256": "cff73628ec88bef06ff0fe7be1c5149cc534f832bf94afc40f8841410d6d7ec5",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_24_ui-real-run-ci.sha256",
+          "sha256": "ceee941d060d9a2a317ea7c393dd0b5a033af014b3b2dea2a74f7ac5350cd2e1",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_25_storage_token_probe.exit",
+          "sha256": "5f63cca96982eb3fbbb804b49463722b5173732d55699fa380304daab7f51392",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_25_storage_token_probe.txt",
+          "sha256": "84e4fecec6eb497b0d8eaee4422a3cd9bab6ed62fd6ce51a688e66ad9839ffd1",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_26_bff_probes.exit",
+          "sha256": "65410d9d11c3eb4669ebef8ec2e1880c41bf153699a71db2faa659c6c44ccb3c",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_26_bff_probes.txt",
+          "sha256": "1d50b3af999b3f68dadcd5faed652887d9c72858bb9d4dd47858de37732b179c",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_27_demo_page.headers",
+          "sha256": "da6702f9ef2a8c6bbdf0ebf1374403881ab6443fbefc74a215d13037a2d49fde",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_27_demo_page.html",
+          "sha256": "1087cfbb8bc94650fccff6a180f206366a9229c2ca3e115ce3a30908f1f1a54f",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_27_login_page.headers",
+          "sha256": "3a8ade183578fb42d4cbbe5ea813bc8b97de894fc7ed328485a6547ca1f6953e",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_27_login_page.html",
+          "sha256": "b9479ab462119ed513e7ad15580c7de7957f0c64c8b0bc80d88b83fbd5ddf800",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_28_web_bundle_scan.exit",
+          "sha256": "fc3a6145a6ce0856893db76f12298260f24c094e543c43910972a556a994d5ec",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_28_web_bundle_scan.txt",
+          "sha256": "3c7b19e559d1f7643da9b0a60d264c23c3084c4b8f521bdf8fad7fbfbe297cff",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_29_web_sourcemap_analysis.exit",
+          "sha256": "51a68cdb26d2243717b260f9c40b5a640e8e9b84b36356a9996ea217a96fe4c1",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_29_web_sourcemap_analysis.txt",
+          "sha256": "e357b0b9ab95a6d36097cdf77fbbc87a33bcaef5fae2099262e4329a74336611",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_30_server_map_http_probes.txt",
+          "sha256": "f02ff5be0c3df11e8f82097c8022611b770735232eb3c593ee419e7fe0d2e1bd",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_31_compose_logs.exit",
+          "sha256": "1f1d5fed8594d6087e30426cf77d17591b66500ea611371a7bc4e6e2b28ef62e",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_31_compose_logs.txt",
+          "sha256": "c0a31e89a46f259be7641b401a4dec7412519a622562eb1ae8c2c2b86635bfa6",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_31_proxy_token_values.txt",
+          "sha256": "e6d7b0cfefc3b38de191c04bdbfffc665baeb02af565ad558be23bb8f7cbaa83",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_32_credential_scan.exit",
+          "sha256": "0874b3c73c2967d6259fd1ffe9052d3af2398fc645d9d76acd2a933da2e250d9",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_32_credential_scan.txt",
+          "sha256": "6befa2c5734a0e1e380b3662f2fdaa22038fb8d303c6583e1e49902bfa60d76b",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_33_compose_stop.exit",
+          "sha256": "92146e18fb3e30e517b1774d415edf1624a2d63dbcc55b375fb75d7761689c3a",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_33_compose_stop.txt",
+          "sha256": "ade71b776819cd885be7294947bfc435c2c1fb1959584629663b75079a2daee7",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_sha256sums.txt",
+          "sha256": "5a603b3489435fbe50a4e106030acf1580f0cb060f3f41aaedd81437ca3ee2db",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_99_end_utc.txt",
+          "sha256": "873b7ff07fe4e6972b6ee957bc1a17ba5b4690e291e047907a63b6e7a96ed0ea",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_bff_probes.py.txt",
+          "sha256": "984d22ad371132a050e020c5d7b8e2ecadd7a76ee4a30dcf0b22353264f7cd84",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_container_posture_check.py.txt",
+          "sha256": "823f7d337e2e3b0b0433f76daefbc363e8b137acd7baf08717c702b665b3a2d9",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_credential_scan.py.txt",
+          "sha256": "aa2ba1ee8561b184870070db2601521b4727d23e1c89da6f1fccf30b5c89fbbf",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_db_negative_probes.py.txt",
+          "sha256": "f516454d3966f39376b87ddf5efbb4c4305e2cdffef5cda390a6c6124ae08171",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_exit_codes.txt",
+          "sha256": "069ee739469e3408e1926e37a2708e82625ee9040be5c9d0a4abe2c89787c13d",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_exported_report.html",
+          "sha256": "f0048bbb17c5fd752ab123d92f82c962ce870724b72eb0bb8876b0c0f9d0dabd",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_exported_report.json",
+          "sha256": "8125d5e90e984d22bef131df9fd9b97b2e7345f2945a88b32aaff8987b6a2f7b",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_git_head_after.txt",
+          "sha256": "73d2669431dbfcffa52fe93b6c7a3db364d8e1a040175adb1f5ee0d64c33e0dd",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_git_status_after_real_stack.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_git_status_final.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_incontainer_api_probe.py.txt",
+          "sha256": "99272deb502f71570af486ee68c4c370a489e00613d5b92ccf0def30c79788b1",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_report.txt",
+          "sha256": "e1050b1321777f14fbe79e6e736f7c707a998dc84df3c0d8ca19ceaea3096f4d",
+          "captured_at": "2026-12-07T10:41:02Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate6_supervisor_storage_token_probe.mjs",
+          "sha256": "fea92358585355a9784de29b76912aefdfbaacc8a8388e1a98691b8dc7c211ef",
+          "captured_at": "2026-12-07T10:41:02Z"
+        }
+      ]
     },
     {
       "gate": "Gate 7",

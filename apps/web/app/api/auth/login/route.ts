@@ -36,6 +36,11 @@ export async function POST(request: NextRequest): Promise<Response> {
       "same-origin Fetch Metadata required",
     );
   }
+  const csrf = request.headers.get("x-asl-csrf") ?? "";
+  const csrfCookie = request.cookies.get("asl_login_csrf")?.value ?? "";
+  if (!csrf || !csrfCookie || !constantTimeEquals(csrf, csrfCookie)) {
+    return jsonError(403, "BAD_CSRF", "missing or invalid CSRF token");
+  }
   const loginKey = `login:${clientKey(request)}`;
   if (!checkRateLimit(loginKey)) {
     const response = jsonError(429, "RATE_LIMITED", "too many login attempts");
@@ -81,5 +86,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     { headers: { "cache-control": "no-store" } },
   );
   response.cookies.set(sessionCookieName(), token, sessionCookieOptions());
+  response.cookies.set("asl_login_csrf", "", {
+    httpOnly: false,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
   return response;
 }

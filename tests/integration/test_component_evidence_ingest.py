@@ -209,8 +209,8 @@ async def test_expired_or_finalized_capability_is_rejected(
             },
         )
 
-    assert expired.status_code == 403
-    assert finalized.status_code == 403
+    assert expired.status_code == 401
+    assert finalized.status_code == 401
     assert oracle_still_allowed.status_code == 200
 
 
@@ -241,8 +241,8 @@ async def test_producer_capability_cannot_append_another_producers_event(
         )
         events = await _events(client, run_id)
 
-    assert provider_with_server_token.status_code == 403
-    assert server_with_payment_token.status_code == 403
+    assert provider_with_server_token.status_code == 401
+    assert server_with_payment_token.status_code == 401
     assert oracle_event.status_code == 200, oracle_event.text
     created = [event for event in events if event["event_type"] == "oracle.snapshot.completed"]
     assert len(created) == 1
@@ -279,7 +279,7 @@ async def test_ingest_rejects_invalid_payloads_without_leaking_supported_types(
             json={"event_type": "server.downstream.accepted", "attributes": {}},
         )
 
-    assert missing_token.status_code == 403
+    assert missing_token.status_code == 401
     assert unsupported.status_code == 422
     assert no_timezone.status_code == 422
     assert invalid_run.status_code == 422

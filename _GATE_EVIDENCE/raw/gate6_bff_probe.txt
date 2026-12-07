@@ -1,0 +1,27 @@
+PASS login without CSRF rejected 403
+PASS login with mismatched CSRF rejected 403
+PASS login with Origin: null rejected
+PASS login with wrong Origin rejected
+PASS login without same-origin Fetch Metadata rejected
+PASS login with non-allowlisted Host rejected 400
+PASS login with wrong bootstrap token rejected
+PASS login succeeds 200
+PASS session cookie is HttpOnly
+PASS session cookie is SameSite=Strict
+PASS session cookie Path=/
+PASS session cookie Max-Age<=8h
+PASS session cookie not Secure on HTTP
+PASS login response is no-store
+PASS login clears the pre-auth CSRF cookie
+PASS session CSRF returned
+PASS mutation without X-ASL-CSRF rejected
+PASS mutation with wrong X-ASL-CSRF rejected
+PASS mutation with wrong Origin rejected
+PASS authenticated mutation succeeds {"id":"154d1415-0c81-4441-8adb-166afced0c75","name":"gate6-probe-8cb9a816","description":"","created_at":"2026-12-07T09:47:23.436773+00:00"}
+PASS mutation response is no-store
+PASS payment simulator target rejected 400 {"code":"400","message":"target host is not in the local allowlist"}
+PASS metadata target rejected 400
+PASS authenticated read succeeds 200
+PASS home HTML does not contain the control bearer
+PASS home HTML does not contain the bootstrap token
+BFF_PROBE_EXIT=0

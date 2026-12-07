@@ -1,0 +1,13 @@
+
+> @asl/web@0.2.0 real-stack-check D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\apps\web
+> node tests/real-stack-check.mjs
+
+{
+  "run_url": "http://127.0.0.1:13002/runs/b1a67113-3866-4774-b3c7-681af23cd55b",
+  "replay_run_url": "http://127.0.0.1:13002/runs/e8c1e549-9926-4997-bf44-eadcc3ec86df",
+  "screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\_GATE_EVIDENCE\\raw\\ui-real-run-ci.png",
+  "real_stack": true,
+  "headline_result": "PASS",
+  "component_evidence_required": true
+}
+REAL_STACK_EXIT=0

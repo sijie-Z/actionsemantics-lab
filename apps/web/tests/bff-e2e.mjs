@@ -22,6 +22,21 @@ function startMockApi() {
         authorization: request.headers.authorization,
         body,
       });
+      const pathname = request.url.split("?")[0];
+      if (
+        request.method === "GET" &&
+        /^\/api\/v1\/runs\/[^/]+\/report$/.test(pathname)
+      ) {
+        response.setHeader("content-type", "text/html; charset=utf-8");
+        response.setHeader(
+          "content-security-policy",
+          "default-src 'none'; style-src 'unsafe-inline'",
+        );
+        response.setHeader("x-frame-options", "DENY");
+        response.setHeader("x-content-type-options", "nosniff");
+        response.end("<html>report</html>");
+        return;
+      }
       response.setHeader("content-type", "application/json");
       if (request.method === "GET" && request.url === "/api/v1/projects") {
         response.end(JSON.stringify([]));
@@ -94,31 +109,37 @@ test("BFF login, CSRF, allowlist and bearer isolation", async () => {
       "sec-fetch-site": "same-origin",
       "content-type": "application/json",
     };
+    const loginCsrf = "e2e-login-csrf-token";
+    const loginCsrfHeaders = {
+      "x-asl-csrf": loginCsrf,
+      cookie: `asl_login_csrf=${loginCsrf}`,
+    };
+    const loginHeaders = { ...browserHeaders, ...loginCsrfHeaders };
 
     const wrong = await fetch(`${base}/api/auth/login`, {
       method: "POST",
-      headers: browserHeaders,
+      headers: loginHeaders,
       body: JSON.stringify({ bootstrap_token: "wrong" }),
     });
     assert.equal(wrong.status, 401);
 
     const nullOrigin = await fetch(`${base}/api/auth/login`, {
       method: "POST",
-      headers: { ...browserHeaders, origin: "null" },
+      headers: { ...loginHeaders, origin: "null" },
       body: JSON.stringify({ bootstrap_token: BOOTSTRAP }),
     });
     assert.equal(nullOrigin.status, 403);
 
     const noFetchMetadata = await fetch(`${base}/api/auth/login`, {
       method: "POST",
-      headers: { ...browserHeaders, "sec-fetch-site": "" },
+      headers: { ...loginHeaders, "sec-fetch-site": "" },
       body: JSON.stringify({ bootstrap_token: BOOTSTRAP }),
     });
     assert.equal(noFetchMetadata.status, 403);
 
     const login = await fetch(`${base}/api/auth/login`, {
       method: "POST",
-      headers: browserHeaders,
+      headers: loginHeaders,
       body: JSON.stringify({ bootstrap_token: BOOTSTRAP }),
     });
     assert.equal(login.status, 200);
@@ -133,6 +154,27 @@ test("BFF login, CSRF, allowlist and bearer isolation", async () => {
     assert.equal(cookie.includes("Secure"), false);
     const { csrf } = await login.json();
     assert.ok(csrf.length >= 32);
+
+    // Login is itself a mutation: a missing or mismatched double-submit CSRF
+    // pair must be rejected. The successful login above cleared the rate-limit
+    // bucket, so these two attempts start a fresh window.
+    const loginMissingCsrf = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { ...browserHeaders, cookie: `asl_login_csrf=${loginCsrf}` },
+      body: JSON.stringify({ bootstrap_token: BOOTSTRAP }),
+    });
+    assert.equal(loginMissingCsrf.status, 403);
+
+    const loginMismatchedCsrf = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: {
+        ...browserHeaders,
+        "x-asl-csrf": "different-value",
+        cookie: `asl_login_csrf=${loginCsrf}`,
+      },
+      body: JSON.stringify({ bootstrap_token: BOOTSTRAP }),
+    });
+    assert.equal(loginMismatchedCsrf.status, 403);
 
     const csrfResponse = await fetch(`${base}/api/auth/csrf`, {
       headers: { cookie: cookie.split(";")[0] },
@@ -172,6 +214,7 @@ test("BFF login, CSRF, allowlist and bearer isolation", async () => {
       body: JSON.stringify({ name: "BFF E2E" }),
     });
     assert.equal(created.status, 201);
+    assert.equal(created.headers.get("cache-control"), "no-store");
     assert.equal((await created.json()).name, "BFF E2E");
     const upstreamCreate = mock.seen.find(
       (entry) => entry.method === "POST" && entry.url === "/api/v1/projects",
@@ -179,6 +222,21 @@ test("BFF login, CSRF, allowlist and bearer isolation", async () => {
     assert.ok(upstreamCreate);
     assert.equal(upstreamCreate.authorization, `Bearer ${CONTROL}`);
     assert.equal(JSON.parse(upstreamCreate.body).name, "BFF E2E");
+
+    const report = await fetch(
+      `${base}/api/control/runs/00000000-0000-4000-8000-000000000000/report?format=html`,
+      { headers: cookieHeader },
+    );
+    assert.equal(report.status, 200);
+    // Next's global security headers apply to the BFF path; the API's stricter
+    // report CSP is asserted on direct API access in the backend suite.
+    assert.match(
+      report.headers.get("content-security-policy") ?? "",
+      /frame-ancestors 'none'/,
+    );
+    assert.equal(report.headers.get("x-frame-options"), "DENY");
+    assert.equal(report.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(report.headers.get("cache-control"), "no-store");
 
     const arbitrary = await fetch(`${base}/api/control/admin`, {
       headers: cookieHeader,

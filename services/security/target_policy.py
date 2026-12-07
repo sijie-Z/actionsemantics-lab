@@ -16,6 +16,25 @@ METADATA_IPS = {
     ipaddress.ip_address("fd00:ec2::254"),
 }
 
+# The product's own Payment Simulator must never be a test target. The Compose
+# service name is rejected even when the allowlist is misconfigured, and the
+# configured base URL is rejected by host and port for host-run deployments.
+PAYMENT_SIMULATOR_HOSTS = {"payment_simulator", "payment-sim", "payment-simulator"}
+
+
+def _payment_simulator_origin() -> tuple[str, int] | None:
+    raw = os.environ.get("PAYMENT_SIM_BASE_URL", "").strip()
+    if not raw:
+        return None
+    parsed = urlsplit(raw)
+    if not parsed.hostname:
+        return None
+    try:
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    except ValueError:
+        return None
+    return parsed.hostname.lower().rstrip("."), port
+
 
 def _allowed_hosts() -> set[str]:
     raw = os.environ.get("ASL_ALLOWED_TARGET_HOSTS", "127.0.0.1,localhost,::1")
@@ -46,7 +65,10 @@ def _address_allowed(
     if environment_profile == "local":
         return address.is_loopback
     if environment_profile == "docker_compose":
-        return address.is_loopback or address.is_private
+        # Compose networks are RFC1918/ULA only. Loopback is deliberately not
+        # allowed here: a service that resolves to loopback is an escape, not
+        # a fixture. Host-run local targets use the ``local`` profile instead.
+        return address.is_private and not address.is_loopback
     if environment_profile == "approved_staging":
         return any(address in network for network in _staging_networks())
     return False
@@ -75,7 +97,15 @@ def validate_target_endpoint(
     hostname = parsed.hostname.lower().rstrip(".")
     if hostname not in _allowed_hosts():
         raise ValueError("target host is not in the local allowlist")
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    except ValueError as exc:
+        raise ValueError("target endpoint has an invalid port") from exc
+    simulator = _payment_simulator_origin()
+    if hostname in PAYMENT_SIMULATOR_HOSTS or (
+        simulator is not None and (hostname, port) == simulator
+    ):
+        raise ValueError("the payment simulator is not a valid target")
     try:
         records = resolver(hostname, port, type=socket.SOCK_STREAM)
     except OSError as exc:

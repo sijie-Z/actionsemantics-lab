@@ -1,0 +1,12 @@
+compose project asl-g6: 8 running container(s)
+  asl-g6-proxy-1 (service=proxy, user=app)
+  asl-g6-web-1 (service=web, user=node)
+  asl-g6-api-1 (service=api, user=app)
+  asl-g6-mcp-1 (service=mcp, user=app)
+  asl-g6-oracle_service-1 (service=oracle_service, user=app)
+  asl-g6-payment_simulator-1 (service=payment_simulator, user=app)
+  asl-g6-postgres-1 (service=postgres, user=image-default)
+    note: postgres uses the upstream image entrypoint drop
+  asl-g6-postgres_provider-1 (service=postgres_provider, user=image-default)
+PASS: no Docker socket, no privileged container, loopback-only ports, app non-root
+VERIFY_EXIT=0

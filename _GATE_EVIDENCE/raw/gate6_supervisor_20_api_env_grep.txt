@@ -1,0 +1,8 @@
+ASL_ORACLE_ADAPTER=http
+SANDBOX_DATABASE_URL=postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@postgres:5432/actionsemantics
+ASL_ORACLE_HTTP_TOKEN=local-only-oracle-http-token
+DATABASE_URL=postgresql+psycopg://asl_control_login:local-control-only-change-me@postgres:5432/actionsemantics
+ASL_ORACLE_HTTP_ALLOWED_HOSTS=oracle_service,localhost,127.0.0.1
+PROVIDER_SANDBOX_DATABASE_URL=postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@postgres_provider:5432/actionsemantics
+ASL_ORACLE_HTTP_URL=http://oracle_service:58004
+ASL_CONTROL_API_TOKEN=local-only-generate-a-random-32-byte-secret

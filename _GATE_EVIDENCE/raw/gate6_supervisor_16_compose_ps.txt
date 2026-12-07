@@ -1,0 +1,9 @@
+NAME                            IMAGE                              COMMAND                   SERVICE             CREATED          STATUS                    PORTS
+asl-g6sup-api-1                 actionsemantics-lab/python:local   "uvicorn services.ap…"   api                 43 seconds ago   Up 23 seconds (healthy)   
+asl-g6sup-mcp-1                 actionsemantics-lab/python:local   "uvicorn services.mc…"   mcp                 43 seconds ago   Up 23 seconds (healthy)   
+asl-g6sup-oracle_service-1      actionsemantics-lab/python:local   "uvicorn services.or…"   oracle_service      43 seconds ago   Up 30 seconds (healthy)   
+asl-g6sup-payment_simulator-1   actionsemantics-lab/python:local   "uvicorn services.pa…"   payment_simulator   43 seconds ago   Up 30 seconds (healthy)   
+asl-g6sup-postgres-1            postgres:17.6                      "docker-entrypoint.s…"   postgres            44 seconds ago   Up 41 seconds (healthy)   127.0.0.1:65435->5432/tcp
+asl-g6sup-postgres_provider-1   postgres:17.6                      "docker-entrypoint.s…"   postgres_provider   44 seconds ago   Up 42 seconds (healthy)   5432/tcp
+asl-g6sup-proxy-1               actionsemantics-lab/python:local   "uvicorn services.pr…"   proxy               43 seconds ago   Up 17 seconds (healthy)   
+asl-g6sup-web-1                 actionsemantics-lab/web:local      "docker-entrypoint.s…"   web                 43 seconds ago   Up 16 seconds (healthy)   127.0.0.1:13003->3000/tcp

@@ -1,0 +1,228 @@
+{
+  "results": [
+    {
+      "check": "login without x-asl-csrf -> 403 BAD_CSRF",
+      "result": "PASS",
+      "detail": {
+        "status": 403,
+        "code": "BAD_CSRF"
+      }
+    },
+    {
+      "check": "login with mismatched cookie/header CSRF -> 403 BAD_CSRF",
+      "result": "PASS",
+      "detail": {
+        "status": 403,
+        "code": "BAD_CSRF"
+      }
+    },
+    {
+      "check": "login Origin: null -> 403 BAD_ORIGIN",
+      "result": "PASS",
+      "detail": {
+        "status": 403,
+        "code": "BAD_ORIGIN"
+      }
+    },
+    {
+      "check": "login wrong Origin -> 403 BAD_ORIGIN",
+      "result": "PASS",
+      "detail": {
+        "status": 403,
+        "code": "BAD_ORIGIN"
+      }
+    },
+    {
+      "check": "login missing Sec-Fetch-Site -> 403 BAD_FETCH_METADATA",
+      "result": "PASS",
+      "detail": {
+        "status": 403,
+        "code": "BAD_FETCH_METADATA"
+      }
+    },
+    {
+      "check": "login non-allowlisted Host -> 400 BAD_HOST",
+      "result": "PASS",
+      "detail": {
+        "status": 400,
+        "code": "BAD_HOST"
+      }
+    },
+    {
+      "check": "valid login -> 200",
+      "result": "PASS",
+      "detail": {
+        "status": 200,
+        "body": "{\"csrf\":\"OGFlTgPcVS1GDwhS5xaXuPwRAdZ6VnEuFSbjMXzsW4c\"}"
+      }
+    },
+    {
+      "check": "login response Cache-Control: no-store",
+      "result": "PASS",
+      "detail": {
+        "cache-control": "no-store"
+      }
+    },
+    {
+      "check": "login response returns session CSRF",
+      "result": "PASS",
+      "detail": {
+        "length": 43
+      }
+    },
+    {
+      "check": "login sets asl_session",
+      "result": "PASS",
+      "detail": "asl_session=eyJzaWQiOiJxY2J4cXlVcVNNUTlTUkREOUVZV2tkUmRPOHNxLU1nTyIsImNzcmYiOiJPR0ZsVGdQY1ZTMUdEd2hTNXhhWHVQd1JBZFo2Vm5FdUZTYmpNWHpzVzRjIiwiZXhwIjoxNzk2NjY4NTUzfQ.0Pn87ScMHc9kxYdZMV322Id8qy4ZiAgeGCbm_oLhfro; Path=/; Expires=Mon, 07 Dec 2026 18:35:53 GMT; Max-Age=28800; HttpOnly; SameSite=strict"
+    },
+    {
+      "check": "asl_session HttpOnly",
+      "result": "PASS",
+      "detail": {
+        "asl_session": "eyJzaWQiOiJxY2J4cXlVcVNNUTlTUkREOUVZV2tkUmRPOHNxLU1nTyIsImNzcmYiOiJPR0ZsVGdQY1ZTMUdEd2hTNXhhWHVQd1JBZFo2Vm5FdUZTYmpNWHpzVzRjIiwiZXhwIjoxNzk2NjY4NTUzfQ.0Pn87ScMHc9kxYdZMV322Id8qy4ZiAgeGCbm_oLhfro",
+        "path": "/",
+        "expires": "Mon, 07 Dec 2026 18:35:53 GMT",
+        "max-age": "28800",
+        "httponly": "true",
+        "samesite": "strict"
+      }
+    },
+    {
+      "check": "asl_session SameSite=Strict",
+      "result": "PASS",
+      "detail": {
+        "asl_session": "eyJzaWQiOiJxY2J4cXlVcVNNUTlTUkREOUVZV2tkUmRPOHNxLU1nTyIsImNzcmYiOiJPR0ZsVGdQY1ZTMUdEd2hTNXhhWHVQd1JBZFo2Vm5FdUZTYmpNWHpzVzRjIiwiZXhwIjoxNzk2NjY4NTUzfQ.0Pn87ScMHc9kxYdZMV322Id8qy4ZiAgeGCbm_oLhfro",
+        "path": "/",
+        "expires": "Mon, 07 Dec 2026 18:35:53 GMT",
+        "max-age": "28800",
+        "httponly": "true",
+        "samesite": "strict"
+      }
+    },
+    {
+      "check": "asl_session Path=/",
+      "result": "PASS",
+      "detail": {
+        "asl_session": "eyJzaWQiOiJxY2J4cXlVcVNNUTlTUkREOUVZV2tkUmRPOHNxLU1nTyIsImNzcmYiOiJPR0ZsVGdQY1ZTMUdEd2hTNXhhWHVQd1JBZFo2Vm5FdUZTYmpNWHpzVzRjIiwiZXhwIjoxNzk2NjY4NTUzfQ.0Pn87ScMHc9kxYdZMV322Id8qy4ZiAgeGCbm_oLhfro",
+        "path": "/",
+        "expires": "Mon, 07 Dec 2026 18:35:53 GMT",
+        "max-age": "28800",
+        "httponly": "true",
+        "samesite": "strict"
+      }
+    },
+    {
+      "check": "asl_session Max-Age <= 28800",
+      "result": "PASS",
+      "detail": {
+        "max-age": "28800"
+      }
+    },
+    {
+      "check": "asl_session no Secure on HTTP",
+      "result": "PASS",
+      "detail": {
+        "secure_present": false
+      }
+    },
+    {
+      "check": "login clears pre-auth CSRF cookie (Max-Age=0)",
+      "result": "PASS",
+      "detail": {
+        "cookie": "asl_login_csrf=; Path=/; Max-Age=0; SameSite=strict"
+      }
+    },
+    {
+      "check": "authenticated mutation without X-ASL-CSRF -> 403 BAD_CSRF",
+      "result": "PASS",
+      "detail": {
+        "status": 403,
+        "code": "BAD_CSRF"
+      }
+    },
+    {
+      "check": "authenticated mutation with wrong X-ASL-CSRF -> 403 BAD_CSRF",
+      "result": "PASS",
+      "detail": {
+        "status": 403,
+        "code": "BAD_CSRF"
+      }
+    },
+    {
+      "check": "authenticated mutation with wrong Origin -> 403 BAD_ORIGIN",
+      "result": "PASS",
+      "detail": {
+        "status": 403,
+        "code": "BAD_ORIGIN"
+      }
+    },
+    {
+      "check": "authenticated mutation missing Sec-Fetch-Site -> 403 BAD_FETCH_METADATA",
+      "result": "PASS",
+      "detail": {
+        "status": 403,
+        "code": "BAD_FETCH_METADATA"
+      }
+    },
+    {
+      "check": "valid authenticated mutation -> 201",
+      "result": "PASS",
+      "detail": {
+        "status": 201,
+        "body": "{\"id\":\"7e8404c5-ed65-4291-87c5-12f26f14a65b\",\"name\":\"supervisor-probe-be9e73d3\",\"description\":\"\",\"created_at\":\"2026-12-07T10:35:53.679920+00:00\"}"
+      }
+    },
+    {
+      "check": "mutation response Cache-Control: no-store",
+      "result": "PASS",
+      "detail": {
+        "cache-control": "no-store"
+      }
+    },
+    {
+      "check": "BFF HTML report -> 200 text/html",
+      "result": "PASS",
+      "detail": {
+        "status": "200",
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        "x-frame-options": "DENY",
+        "cache-control": "no-store"
+      }
+    },
+    {
+      "check": "BFF HTML report CSP present",
+      "result": "PASS",
+      "detail": {
+        "status": "200",
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        "x-frame-options": "DENY",
+        "cache-control": "no-store"
+      }
+    },
+    {
+      "check": "BFF HTML report X-Frame-Options: DENY",
+      "result": "PASS",
+      "detail": {
+        "status": "200",
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        "x-frame-options": "DENY",
+        "cache-control": "no-store"
+      }
+    },
+    {
+      "check": "BFF HTML report Cache-Control: no-store",
+      "result": "PASS",
+      "detail": {
+        "status": "200",
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        "x-frame-options": "DENY",
+        "cache-control": "no-store"
+      }
+    }
+  ],
+  "failures": []
+}

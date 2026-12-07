@@ -1,0 +1,404 @@
+{
+  "results": [
+    {
+      "check": "containers found for project",
+      "result": "PASS",
+      "detail": [
+        "asl-g6sup-proxy-1",
+        "asl-g6sup-web-1",
+        "asl-g6sup-api-1",
+        "asl-g6sup-mcp-1",
+        "asl-g6sup-oracle_service-1",
+        "asl-g6sup-payment_simulator-1",
+        "asl-g6sup-migrate_provider-1",
+        "asl-g6sup-migrate-1",
+        "asl-g6sup-postgres-1",
+        "asl-g6sup-postgres_provider-1"
+      ]
+    },
+    {
+      "check": "asl-g6sup-proxy-1: not privileged",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-proxy-1: no Docker socket mount",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-proxy-1: no-new-privileges:true",
+      "result": "PASS",
+      "detail": [
+        "no-new-privileges:true"
+      ]
+    },
+    {
+      "check": "asl-g6sup-proxy-1: cap_drop ALL",
+      "result": "PASS",
+      "detail": [
+        "ALL"
+      ]
+    },
+    {
+      "check": "asl-g6sup-proxy-1: runs as non-root 'app'",
+      "result": "PASS",
+      "detail": {
+        "user": "app",
+        "expected": "app"
+      }
+    },
+    {
+      "check": "asl-g6sup-web-1: not privileged",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-web-1: no Docker socket mount",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-web-1: no-new-privileges:true",
+      "result": "PASS",
+      "detail": [
+        "no-new-privileges:true"
+      ]
+    },
+    {
+      "check": "asl-g6sup-web-1: cap_drop ALL",
+      "result": "PASS",
+      "detail": [
+        "ALL"
+      ]
+    },
+    {
+      "check": "asl-g6sup-web-1: runs as non-root 'node'",
+      "result": "PASS",
+      "detail": {
+        "user": "node",
+        "expected": "node"
+      }
+    },
+    {
+      "check": "asl-g6sup-api-1: not privileged",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-api-1: no Docker socket mount",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-api-1: no-new-privileges:true",
+      "result": "PASS",
+      "detail": [
+        "no-new-privileges:true"
+      ]
+    },
+    {
+      "check": "asl-g6sup-api-1: cap_drop ALL",
+      "result": "PASS",
+      "detail": [
+        "ALL"
+      ]
+    },
+    {
+      "check": "asl-g6sup-api-1: runs as non-root 'app'",
+      "result": "PASS",
+      "detail": {
+        "user": "app",
+        "expected": "app"
+      }
+    },
+    {
+      "check": "asl-g6sup-mcp-1: not privileged",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-mcp-1: no Docker socket mount",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-mcp-1: no-new-privileges:true",
+      "result": "PASS",
+      "detail": [
+        "no-new-privileges:true"
+      ]
+    },
+    {
+      "check": "asl-g6sup-mcp-1: cap_drop ALL",
+      "result": "PASS",
+      "detail": [
+        "ALL"
+      ]
+    },
+    {
+      "check": "asl-g6sup-mcp-1: runs as non-root 'app'",
+      "result": "PASS",
+      "detail": {
+        "user": "app",
+        "expected": "app"
+      }
+    },
+    {
+      "check": "asl-g6sup-oracle_service-1: not privileged",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-oracle_service-1: no Docker socket mount",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-oracle_service-1: no-new-privileges:true",
+      "result": "PASS",
+      "detail": [
+        "no-new-privileges:true"
+      ]
+    },
+    {
+      "check": "asl-g6sup-oracle_service-1: cap_drop ALL",
+      "result": "PASS",
+      "detail": [
+        "ALL"
+      ]
+    },
+    {
+      "check": "asl-g6sup-oracle_service-1: runs as non-root 'app'",
+      "result": "PASS",
+      "detail": {
+        "user": "app",
+        "expected": "app"
+      }
+    },
+    {
+      "check": "asl-g6sup-payment_simulator-1: not privileged",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-payment_simulator-1: no Docker socket mount",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-payment_simulator-1: no-new-privileges:true",
+      "result": "PASS",
+      "detail": [
+        "no-new-privileges:true"
+      ]
+    },
+    {
+      "check": "asl-g6sup-payment_simulator-1: cap_drop ALL",
+      "result": "PASS",
+      "detail": [
+        "ALL"
+      ]
+    },
+    {
+      "check": "asl-g6sup-payment_simulator-1: runs as non-root 'app'",
+      "result": "PASS",
+      "detail": {
+        "user": "app",
+        "expected": "app"
+      }
+    },
+    {
+      "check": "asl-g6sup-migrate_provider-1: not privileged",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-migrate_provider-1: no Docker socket mount",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-migrate_provider-1: no-new-privileges:true",
+      "result": "PASS",
+      "detail": [
+        "no-new-privileges:true"
+      ]
+    },
+    {
+      "check": "asl-g6sup-migrate_provider-1: cap_drop ALL",
+      "result": "PASS",
+      "detail": [
+        "ALL"
+      ]
+    },
+    {
+      "check": "asl-g6sup-migrate_provider-1: runs as non-root 'app'",
+      "result": "PASS",
+      "detail": {
+        "user": "app",
+        "expected": "app"
+      }
+    },
+    {
+      "check": "asl-g6sup-migrate_provider-1: one-shot migrate exited 0",
+      "result": "PASS",
+      "detail": {
+        "status": "exited",
+        "exit_code": 0
+      }
+    },
+    {
+      "check": "asl-g6sup-migrate-1: not privileged",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-migrate-1: no Docker socket mount",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-migrate-1: no-new-privileges:true",
+      "result": "PASS",
+      "detail": [
+        "no-new-privileges:true"
+      ]
+    },
+    {
+      "check": "asl-g6sup-migrate-1: cap_drop ALL",
+      "result": "PASS",
+      "detail": [
+        "ALL"
+      ]
+    },
+    {
+      "check": "asl-g6sup-migrate-1: runs as non-root 'app'",
+      "result": "PASS",
+      "detail": {
+        "user": "app",
+        "expected": "app"
+      }
+    },
+    {
+      "check": "asl-g6sup-migrate-1: one-shot migrate exited 0",
+      "result": "PASS",
+      "detail": {
+        "status": "exited",
+        "exit_code": 0
+      }
+    },
+    {
+      "check": "asl-g6sup-postgres-1: not privileged",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-postgres-1: no Docker socket mount",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-postgres-1: no-new-privileges:true",
+      "result": "PASS",
+      "detail": [
+        "no-new-privileges:true"
+      ]
+    },
+    {
+      "check": "asl-g6sup-postgres-1: upstream image cap_drop exception recorded",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-postgres-1: upstream image documented root exception",
+      "result": "PASS",
+      "detail": {
+        "user": ""
+      }
+    },
+    {
+      "check": "asl-g6sup-postgres_provider-1: not privileged",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-postgres_provider-1: no Docker socket mount",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-postgres_provider-1: no-new-privileges:true",
+      "result": "PASS",
+      "detail": [
+        "no-new-privileges:true"
+      ]
+    },
+    {
+      "check": "asl-g6sup-postgres_provider-1: upstream image cap_drop exception recorded",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "asl-g6sup-postgres_provider-1: upstream image documented root exception",
+      "result": "PASS",
+      "detail": {
+        "user": ""
+      }
+    },
+    {
+      "check": "ORACLE_DATABASE_URL only in oracle_service",
+      "result": "PASS",
+      "detail": [
+        "oracle_service"
+      ]
+    },
+    {
+      "check": "ORACLE_PROVIDER_DATABASE_URL only in oracle_service",
+      "result": "PASS",
+      "detail": [
+        "oracle_service"
+      ]
+    },
+    {
+      "check": "api ASL_ORACLE_ADAPTER=http",
+      "result": "PASS",
+      "detail": "http"
+    },
+    {
+      "check": "api ASL_ORACLE_HTTP_URL=http://oracle_service:58004",
+      "result": "PASS",
+      "detail": "http://oracle_service:58004"
+    },
+    {
+      "check": "api has no ORACLE_DATABASE_URL",
+      "result": "PASS",
+      "detail": false
+    },
+    {
+      "check": "asl-g6sup-web-1: published port 3000/tcp loopback-only",
+      "result": "PASS",
+      "detail": "127.0.0.1:13003"
+    },
+    {
+      "check": "asl-g6sup-postgres-1: published port 5432/tcp loopback-only",
+      "result": "PASS",
+      "detail": "127.0.0.1:65435"
+    },
+    {
+      "check": "published host ports are exactly postgres:65435 and web:13003",
+      "result": "PASS",
+      "detail": [
+        [
+          "postgres",
+          "65435"
+        ],
+        [
+          "web",
+          "13003"
+        ]
+      ]
+    }
+  ],
+  "failures": []
+}

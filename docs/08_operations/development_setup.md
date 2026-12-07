@@ -88,7 +88,7 @@ For host-run development, use the host-loopback profile from `.env.example` and
 | `BUSINESS_DATABASE_URL` | MCP Server 本地业务状态 DB | Yes | Yes |
 | `PAYMENT_DATABASE_URL` | Payment Simulator / provider-effect writer | Yes | Yes |
 | `ORACLE_DATABASE_URL` | Oracle read-only DB connection | Yes | Yes |
-| `ASL_ALLOWED_TARGET_HOSTS` | Exact allowed target origins (`scheme://host:port`); server additionally resolves and pins approved IPs | Yes | No |
+| `ASL_ALLOWED_TARGET_HOSTS` | Exact allowed target hostnames (no scheme or port; any port on the host, except the Payment Simulator origin); server resolves every address against the profile policy and pins approved IPs | Yes | No |
 | `PAYMENT_IDEMPOTENCY_HMAC_SECRET` | Payment Simulator only; minimum 32 random bytes, local disposable value in `.env.example` | Yes | Yes |
 | `ASL_ALLOWED_ORIGINS` | Exact browser origins permitted to call state-changing local BFF routes | Yes | No |
 | `ASL_ALLOWED_HOSTS` | Exact Host allowlist (comma-separated) for DNS-rebinding defense | Yes | No |
