@@ -136,7 +136,7 @@ jobs:
 
   node:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -149,6 +149,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm --filter @asl/web build
+      - name: Run browser check against the mock control API
+        run: pnpm --filter @asl/web browser-check
+        env:
+          PLAYWRIGHT_CHROMIUM: /usr/bin/google-chrome
       - run: pnpm --filter @asl/web test
       - run: pnpm --filter @asl/web test:e2e
 

@@ -219,7 +219,13 @@ export default function RunDetailPage() {
   if (!run) {
     return (
       <div className="panel">
-        <p className="muted">{error ?? "Loading run…"}</p>
+        {error ? (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        ) : (
+          <p className="muted">Loading run…</p>
+        )}
         {error ? (
           <div className="row">
             <button type="button" onClick={() => void load()}>
