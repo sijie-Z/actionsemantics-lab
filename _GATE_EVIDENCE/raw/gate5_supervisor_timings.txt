@@ -1,0 +1,42 @@
+2026-12-07T07:57:42Z START 01_uv_sync
+2026-12-07T07:57:55Z END 01_uv_sync rc=0
+2026-12-07T07:57:55Z START 02_uv_version
+2026-12-07T07:57:56Z END 02_uv_version rc=0
+2026-12-07T07:57:56Z START 03_git_before
+2026-12-07T07:57:56Z END 03_git_before rc=0
+2026-12-07T07:57:56Z START 04_pytest_replay_units
+2026-12-07T07:58:02Z END 04_pytest_replay_units rc=0
+2026-12-07T07:58:02Z START 05_pytest_gate5_integration
+2026-12-07T07:58:34Z END 05_pytest_gate5_integration rc=0
+2026-12-07T07:58:34Z START 06_pytest_run_executor_faults
+2026-12-07T08:02:04Z END 06_pytest_run_executor_faults rc=0
+2026-12-07T08:02:04Z START 07_pytest_llm_api
+2026-12-07T08:02:22Z END 07_pytest_llm_api rc=0
+2026-12-07T08:02:22Z START 08_pytest_unit_protocol
+2026-12-07T08:03:15Z END 08_pytest_unit_protocol rc=0
+2026-12-07T08:03:15Z START 09_ruff_check
+2026-12-07T08:03:17Z END 09_ruff_check rc=0
+2026-12-07T08:03:17Z START 10_ruff_format_check
+2026-12-07T08:03:17Z END 10_ruff_format_check rc=0
+2026-12-07T08:03:17Z START 11_mypy
+2026-12-07T08:03:34Z END 11_mypy rc=0
+2026-12-07T08:03:34Z START 12_secret_scan
+2026-12-07T08:03:37Z END 12_secret_scan rc=0
+2026-12-07T08:03:37Z START 13_validate_specs
+2026-12-07T08:03:39Z END 13_validate_specs rc=0
+2026-12-07T08:03:39Z START 14_validate_specs_check_manifest
+2026-12-07T08:03:42Z END 14_validate_specs_check_manifest rc=0
+2026-12-07T08:03:42Z START 15_pnpm_install
+2026-12-07T08:04:04Z END 15_pnpm_install rc=0
+2026-12-07T08:04:04Z START 16_pnpm_lint
+2026-12-07T08:04:37Z END 16_pnpm_lint rc=0
+2026-12-07T08:04:37Z START 17_pnpm_web_build
+2026-12-07T08:05:15Z END 17_pnpm_web_build rc=0
+2026-12-07T08:05:15Z START 18_pnpm_web_test
+2026-12-07T08:05:18Z END 18_pnpm_web_test rc=0
+2026-12-07T08:05:18Z START 19_pnpm_web_test_e2e
+2026-12-07T08:05:21Z END 19_pnpm_web_test_e2e rc=0
+2026-12-07T08:05:21Z START 20_db_version
+2026-12-07T08:05:23Z END 20_db_version rc=0
+2026-12-07T08:05:24Z START 21_git_after
+2026-12-07T08:05:24Z END 21_git_after rc=0

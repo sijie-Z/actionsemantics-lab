@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from services.api.reporting import render_html, render_junit
+from services.api.reporting import REPORT_LIMITATIONS, render_html, render_junit
 
 pytestmark = pytest.mark.unit
 
@@ -30,14 +30,18 @@ def _report(result: str) -> dict[str, object]:
             "baseline_snapshot_id": None,
             "final_snapshot_id": None,
         },
-        "limitations": ["UNKNOWN is not a pass."],
+        "limitations": list(REPORT_LIMITATIONS),
     }
 
 
 def test_html_unknown_is_not_pass() -> None:
     html = render_html(_report("UNKNOWN"))
     assert "UNKNOWN" in html
-    assert "PASS" not in html
+    assert "<p>Result: <strong>UNKNOWN</strong></p>" in html
+    assert "<p>Result: <strong>PASS</strong></p>" not in html
+    # The production limitations text mentions PASS in a negated sentence; that
+    # must not be mistaken for a passing result.
+    assert any("PASS" in item for item in REPORT_LIMITATIONS)
 
 
 def test_junit_unknown_is_skipped_not_pass() -> None:

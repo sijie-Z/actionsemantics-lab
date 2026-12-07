@@ -1,5 +1,11 @@
 # UI evidence batch + DNS revalidation
 
+> **Correction (2026-12-07):** the "no PASS/FAIL promotion" browser assertion
+> described below used literal backspace bytes instead of `\b` and was
+> therefore vacuous. The regex was fixed in `e311e68`, the mock browser check
+> was re-run and passed, and Gate 5 status is now recorded from the
+> supervisor-reviewed `gate5_e2e.md`.
+
 **Branch:** `feature/ui-batch`
 **Issue:** #33
 

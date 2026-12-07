@@ -1,5 +1,13 @@
 # Gate 5 UI / BFF evidence
 
+> **Status note (2026-12-07):** this file is a point-in-time snapshot at
+> `8beb15f`; gate status is now recorded in `gate5_e2e.md` at
+> `e311e6889bf7537e7af8688f22d1061651cd227d` (supervisor-reviewed). Since this
+> snapshot, the run page shows the contract result and a JSON export link, the
+> real-stack Playwright check asserts three lanes, all export links and the
+> `/runs` list, and the mock browser check's UNKNOWN regex was fixed and
+> re-run.
+
 **Commit:** `8beb15f9f93735357ca573fe230db4e83d690c41` (`feat(g5): add Next.js BFF and three-view UI`)
 **Date:** 2026-12-03
 **Environment:** Node 22.13.1, pnpm 10.15.1, Next.js 16.5.0, React 19.3.1, Windows 11.

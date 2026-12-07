@@ -1,0 +1,286 @@
+ActionSemantics Lab - Gate 5 independent supervisor report
+===========================================================
+
+Verdict: PASS
+Reviewed commit: e311e6889bf7537e7af8688f22d1061651cd227d
+  (isolated clone HEAD, detached; main checkout HEAD is the same SHA)
+Review start (UTC): 2026-12-07T07:56:37Z (first recon); command driver started 07:57:42Z
+Review end (UTC):   2026-12-07T08:06:29Z (report finalization)
+Isolated clone: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate5_review\repo
+Artifacts dir:  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate5_review
+Checklist:      .scratch\gate5\gate5_supervisor_checklist.md (SHA-256 38bb9a38... recorded below)
+
+No tracked files were modified, no commit was made, and nothing was pushed. All test
+commands ran sequentially in the clone against the disposable PostgreSQL database.
+
+
+Environment
+-----------
+- uv: 0.12.13 (0ebbd9274 2026-09-10 x86_64-pc-windows-msvc)
+- Python: CPython 3.12.8; `uv sync --frozen` created the clone-local .venv (53 packages).
+  uv warned that hardlinking was unavailable and fell back to full copies (no impact).
+- Node: v22.13.1; pnpm: 10.15.1
+- PostgreSQL 17.6 reachable at 127.0.0.1:55432, database `actionsemantics`; bootstrap role
+  `asl_bootstrap`. The integration fixture dropped/recreated control/business/provider
+  schemas and re-ran Alembic to head.
+- `psql` is not installed on this host. The DB probe therefore used the clone venv:
+  `uv run python -I -c "... psycopg ... SELECT version_num FROM alembic_version"`,
+  connecting as `asl_bootstrap` to the same database.
+- pytest was run strictly sequentially, never concurrently. One log per command.
+- Commands 13/14 used the checklist-literal `python` (system CPython 3.12.8) with
+  PyYAML/jsonschema/lxml/Pillow available, not the uv venv.
+
+
+Commands and real exit codes
+----------------------------
+Exit codes were captured from `PIPESTATUS[0]` by the driver; one log per command is under
+`.scratch\gate5_review\logs\`. Checklist command numbering is used; the DB probe is an
+additional step, and the post-run git status is checklist item 20 (logged as step 21).
+
+ #  Command                                                                   Log                                    Exit  Result / test totals
+ 1  uv sync --frozen                                                          01_uv_sync.txt                         0     .venv created; 53 packages installed
+ 2  uv --version                                                              02_uv_version.txt                      0     uv 0.12.13
+ 3  git rev-parse HEAD; git status --short --untracked-files=no               03_git_before.txt                      0     HEAD e311e688...; tracked status empty
+ 4  uv run pytest tests/unit/test_replay_manifest.py tests/unit/test_replay_llm_restore.py -q   04_pytest_replay_units.txt   0  61 passed in 1.59s
+ 5  uv run pytest tests/integration/test_gate5.py -q                          05_pytest_gate5_integration.txt        0    2 passed in 19.63s (4 warnings)
+ 6  uv run pytest tests/integration/test_run_executor_faults.py -q            06_pytest_run_executor_faults.txt      0    35 passed in 203.23s (4 warnings)
+ 7  uv run pytest tests/integration/test_llm_api.py -q                        07_pytest_llm_api.txt                  0    5 passed in 10.96s (4 warnings)
+ 8  uv run pytest -m "unit or protocol" -q                                    08_pytest_unit_protocol.txt            0    203 passed, 238 deselected in 51.13s
+ 9  uv run ruff check .                                                      09_ruff_check.txt                      0    All checks passed
+10  uv run ruff format --check .                                             10_ruff_format_check.txt               0    200 files already formatted
+11  uv run mypy services tests packages                                      11_mypy.txt                            0    Success: no issues found in 111 source files
+12  uv run python -I scripts/secret_scan.py                                  12_secret_scan.txt                     0    578 tracked files, no high-confidence patterns
+13  python -I scripts/validate_specs.py                                      13_validate_specs.txt                  0    ALL STATIC SPECIFICATION CHECKS PASSED
+14  python -I scripts/validate_specs.py --check-manifest                     14_validate_specs_check_manifest.txt   0    PASS manifest: 577 files; ALL CHECKS PASSED
+15  pnpm install --frozen-lockfile                                           15_pnpm_install.txt                    0    Lockfile up to date; 253 packages; Done in 20.7s
+16  pnpm lint                                                                16_pnpm_lint.txt                       0    Prettier style OK; ESLint exited 0
+17  pnpm --filter @asl/web build                                             17_pnpm_web_build.txt                  0    Next.js 16.5.0 compiled; TypeScript OK; 13 routes
+18  pnpm --filter @asl/web test                                              18_pnpm_web_test.txt                   0    20 tests, 20 pass, 0 fail
+19  pnpm --filter @asl/web test:e2e                                          19_pnpm_web_test_e2e.txt               0    1 test, 1 pass, 0 fail
+20  git status --short --untracked-files=no (after)                          21_git_after.txt                       0    empty (tracked files clean)
+--  DB probe: SELECT version_num FROM alembic_version (bootstrap role)        20_db_version.txt                      0    0010_events_no_truncate
+--  git_status_before.txt / git_status_after.txt                             (root of review dir)                   --    both 0 bytes (clean tracked state)
+
+Driver completion: exit code 0, "ALL_COMMANDS_PASSED 2026-12-07T08:05:24Z" in exit_codes.txt.
+No command failed or flaked; the stop-on-first-failure rule was not triggered.
+
+
+Git state
+---------
+- Clone: `git status --short --untracked-files=no` empty before and after; HEAD unchanged at
+  e311e6889bf7537e7af8688f22d1061651cd227d.
+- Main checkout: `git status --short --untracked-files=no` empty after the review; HEAD also
+  e311e6889bf7537e7af8688f22d1061651cd227d.
+- Only untracked review artifacts were written, under the main checkout's `.scratch/gate5_review/`
+  (outside the clone). The clone's own `.venv`, `node_modules`, `.next` and `.scratch` are
+  git-ignored by the repository.
+
+
+Gate 5 acceptance items (11 semantic checks)
+--------------------------------------------
+1. PASS - CRUD. `tests/integration/test_gate5.py::test_auth_health_docs_and_crud`
+   (lines 88-161) creates a project (201), rejects a non-allowlisted target
+   `http://example.com/mcp` with 400, registers the local MCP target (201), creates a
+   contract (201), rejects same-version/different-content with 409, creates a scenario
+   (201) and reads back `initial_state.refund_case_id == CASE-G1-001`. Executed in
+   command 5 (2 passed). Workspace create controls also exist in
+   `apps/web/app/page.tsx` (Create project / Register target / Validate and create
+   contract / Create scenario / Start scripted run).
+
+2. PASS - Scripted run through the Worker. `test_run_events_timeline_report_and_list`
+   (test_gate5.py:164-289): `POST /runs` returns 202; run reaches COMPLETED/PASS; the
+   run-scoped Oracle snapshot reports 1 effect while an unrelated run scope reports
+   0 effects and confidence UNKNOWN; events are exactly sequence 1..5, include
+   `server.execution.accepted`, and end with `run.finalized`; timeline lanes are
+   agent=1, mcp=2, backend=2; the report validates against
+   `docs/04_api/report.schema.json` and has result PASS, `final_effect_count == 1`,
+   `metrics.contract_result == PASS`, no violations; HTML and JUnit exports succeed;
+   `GET /runs` lists the run; an unauthenticated events call returns 401; cancel on a
+   completed run returns 409. Implementation: `services/api/app.py` create_run
+   (1043-1259) dispatches `execute_scripted_refund` through
+   `_run_job_in_worker_thread` (1361-1371, 1224-1254).
+
+3. PASS - Report verdict is Oracle/contract-derived, never the Agent claim.
+   `services/api/reporting.py` build_report (129-304) calls
+   `evaluate_contract(contract, final_json, agent_claim=None)` (177) on the final
+   Oracle snapshot; `packages/contracts/evaluator.py` (28-72, 160-172) returns UNKNOWN
+   unless the snapshot is authoritative (terminal outcome + HIGH/MEDIUM confidence +
+   EXPLICIT/CONTRACT link), so PASS requires an authoritative final snapshot. A weak
+   aggregate causal edge downgrades a contract PASS to UNKNOWN (reporting.py:197-214).
+   The test enforces the JSON schema with `Draft202012Validator(REPORT_SCHEMA)`
+   (test_gate5.py:27, 241).
+
+4. PASS - Three-lane timeline. The API test proves lane membership
+   (test_gate5.py:231-236); server-side mapping is in app.py get_timeline
+   (1415-1433: agent/client/client_sdk/test_driver -> agent; proxy/mcp_server -> mcp;
+   rest -> backend). `apps/web/app/runs/[id]/page.tsx` renders the lanes
+   (531-618, `.lane` blocks) and the Oracle verdict/report metrics
+   (321-380: contract result, final effects, amount, delta, link method).
+
+5. PASS - Fresh replay sandbox only. `test_run_events_timeline_report_and_list`
+   (test_gate5.py:272-289) proves `config_snapshot.replay_of_run_id`, a sandbox whose
+   ids start with CASE-REPLAY-/ORDER-REPLAY-/PAY-REPLAY-, replay result PASS, and that
+   the original case CASE-G1-001 still has exactly 1 effect. Replay target validation:
+   app.py replay_run requires the target to exist and have environment_profile
+   local/docker_compose (1583-1587) and applies the allowlist/SSRF policy
+   `_validate_target` -> `services/security/target_policy.py::validate_target_endpoint`
+   (321-325). `test_replay_rejects_a_non_local_or_missing_target` (executed in command 6)
+   proves 403 for a missing and for a non-local target. Sandbox provisioning writes
+   through SANDBOX_DATABASE_URL (`services/sandbox/reset.py:16-20, 76-107`,
+   app.py:1712-1719); `database/roles.sql:176-183` grants `asl_sandbox_writer` only
+   SELECT+INSERT on business.orders, business.refund_cases and
+   provider.payment_authorizations (no UPDATE/DELETE), and the role is revoked from the
+   control/business/payment/oracle logins.
+
+6. PASS - Sealing. Unit tests in `tests/unit/test_replay_manifest.py` prove creation
+   sealing and tamper detection (217-230), reseal after later metadata (233-243),
+   detection of edits to sibling snapshot fields (107-132), rejection of both seals
+   (259-264), replay-cannot-seal (267-269), source seal status recording (162-164), and
+   fail-closed malformed seals (246-256). Integration tests in
+   `tests/integration/test_run_executor_faults.py` prove `GET /runs/{id}` rejects a
+   tampered replay snapshot with 500 (1375-1404) and that a normal run snapshot is
+   sealed (`snapshot_seal`), resealed after isolation metadata, and tamper-evident on
+   GET/replay (1407-1457). Implementation: `services/api/replay_manifest.py`
+   (seal/verify functions), GET verification at app.py:1373-1388, replay source
+   verification at app.py:1537-1545.
+
+7. PASS - Replay restore/drift and LLM restore. All named integration tests exist and
+   ran in command 6 (35 passed): restore source config + modified seed (1061-1144),
+   stale scenario hash 409 (1147-1167), source snapshot wins over current scenario
+   (1170-1207), configuration drift / invalid snapshots 409 (1210-1242), seed larger
+   than 32 bits (1245-1279), JCS maximum requires an explicit seed (1282-1324),
+   GET rejects a tampered replay snapshot (1375-1404), sealed-source requirement
+   (1830-1871), replay-of-replay chain (1615-1671), chain depth/malformed metadata
+   (1674-1712), target override records environment change (1715-1768). LLM:
+   `tests/unit/test_replay_llm_restore.py` (command 4) and
+   `tests/integration/test_llm_api.py` (command 7) prove model, max_tokens,
+   timeout, pricing and budget are restored from the snapshot without model/budget
+   environment variables, the recorded endpoint must match ASL_LLM_BASE_URL (409 on
+   mismatch), identity drift is rejected, and a missing server key returns 422.
+   `services/agent/llm.py::LLMConfig.from_recorded` (290-404) reads only
+   ANTHROPIC_API_KEY from the environment, rejects userinfo/query/fragment URLs and
+   non-loopback http (`_validated_base_url` 142-174), and pins the recorded base URL
+   to the configured endpoint.
+
+8. PASS - Exports. The Gate 5 integration test asserts the schema-valid JSON report,
+   an HTML export with CSP/nosniff/no-store headers, and a JUnit testsuite
+   (test_gate5.py:238-259); it also downloads the generated Pytest regression file,
+   writes it under the clone's `.scratch/exports/`, executes it in a subprocess
+   (returncode must be 0) and asserts the generated `def test_regression_...`
+   (test_gate5.py:291-326). Command 5 passed; generated file
+   `repo/.scratch/exports/test_56b620cf_dd75_4cc4_aa7c_13a79eaef2d8.py`
+   (SHA-256 652a2073...) remains as evidence.
+
+9. PASS - GET /runs and UI run list. app.py `list_runs` (1025-1032) returns run rows
+   with optional project/state filters; test_gate5.py:261-265 proves listing. The UI
+   `apps/web/app/runs/page.tsx` fetches `/runs` through `apiJson` (`lib/client.ts`
+   prefixes `/api/control`); the BFF route
+   `apps/web/app/api/control/[...path]/route.ts` enforces `isAllowed` and forwards the
+   server-side bearer token; `apps/web/lib/allowlist.ts` allows GET /runs and the
+   allowlist unit test asserts it. Command 19 (BFF e2e) passed.
+
+10. PASS - UNKNOWN never PASS. `apps/web/tests/browser-check.mjs` (112-135) asserts an
+   UNKNOWN run renders headline badge `UNKNOWN`, shows IN_FLIGHT evidence, and the
+   Oracle panel contains no PASS/FAIL/COMMITTED tokens, with 3 lanes and no error.
+   `tests/unit/test_gate5_report.py` asserts HTML renders UNKNOWN (never PASS) and
+   JUnit marks UNKNOWN as skipped, not a pass; `tests/unit/test_gate4_report_weakest.py`
+   proves a weak edge downgrades a contract PASS to UNKNOWN; the Pytest exporter embeds
+   the report result as EXPECTED_RESULT (never upgrades). Commands 4 and 8 passed.
+   Limitation: browser-check.mjs itself is not part of the supervisor command set; its
+   assertions were read and its executor-run evidence is `_GATE_EVIDENCE/raw/ui-run-unknown.png`
+   (not re-executed by this supervisor).
+
+11. PASS on documented evidence - real-stack Playwright. The executor-provided
+   `_GATE_EVIDENCE/raw/gate5_real_stack.png` exists, SHA-256
+   7988866c5af48fa0aa283276a28ae6fe41cc3100fee6da6e805eba2dafea0f51 (unchanged from the
+   pre-review hash; visually inspected: Run PASS, COMPLETED, Oracle PASS/COMMITTED/
+   confidence HIGH, final effects 1, contract result PASS, three lanes with
+   provider.effect.committed in backend, isolation "database ... separate provider
+   instance"). `apps/web/tests/real-stack-check.mjs` asserts the browser drives project
+   creation, docker_compose target registration, contract creation, scenario creation,
+   a scripted run, the PASS badge plus final effects 1 and contract result PASS, three
+   populated lanes, artifact links, isolation, a UI replay that reaches PASS with
+   replay_of_run_id and restored component evidence, the /runs list showing both runs,
+   and negative auth behavior. `.github/workflows/ci.yml` contains the `real-stack` job
+   that brings up the Compose stack and runs `pnpm --filter @asl/web real-stack-check`.
+   Provenance: the browser run itself was executor/CI executed, not supervisor executed;
+   this reviewer did not run Docker or Compose, and did not independently verify a
+   specific CI run instance for this commit.
+
+
+SHA-256 evidence table
+----------------------
+Paths relative to the main checkout for _GATE_EVIDENCE/ and to the review dir for logs.
+Evidence inputs were hashed before and after the run; they are identical.
+
+Evidence artifact                                                         SHA-256
+_GATE_EVIDENCE/raw/gate5_real_stack.png                                   7988866c5af48fa0aa283276a28ae6fe41cc3100fee6da6e805eba2dafea0f51
+_GATE_EVIDENCE/gate5_e2e.md                                               c7bafc8dfefb82f987580c3c636ff38ac9bcc601947ccb6bf13a0af28f863970
+.scratch/gate5/gate5_supervisor_checklist.md                              38bb9a380cb1180f6883c19e232e246a154ae495b9660b30b214962d8eff482e
+MANIFEST.sha256                                                           2582865e7ab32d57ea0d492cc098fc47c7a0329c3c2d6fea6171311e8a8a745c
+
+Review artifact                                                           SHA-256
+exit_codes.txt                                                            68e72360f910e94a44dc7f33e30e293b78ed125109d3ca511936b90b3ada08e9
+db_version.txt                                                            6a4284604a156b90300c2cb7b412c86405e9002d61d9a9ac92ec5924ff8db60e
+git_status_before.txt                                                     e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 (empty)
+git_status_after.txt                                                      e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 (empty)
+timings.txt                                                               9c9aab0ca487e7c2851be14093b07187a8398f61f57daac88015071e5ab57b67
+uv_sync.txt                                                               c7135b6ae4431e34e5dbdce21b8ba6248ae04a2f70199876598cd60d7fa67de8
+uv_version.txt                                                            6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3
+original_sha256sums.txt                                                   1857d4bef553380902fbd2051c992993811137288959cfc955f7012d638e5c23
+logs/01_uv_sync.txt                                                       c7135b6ae4431e34e5dbdce21b8ba6248ae04a2f70199876598cd60d7fa67de8
+logs/02_uv_version.txt                                                    6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3
+logs/03_git_before.txt                                                    b623cc7b79e83bea216fbffc34d403f298c3139e408529737c29441728bf5209
+logs/04_pytest_replay_units.txt                                           fcbd2668960f683ee68b308409e4b55ad56fc8480488e158e6c12d20846c273f
+logs/05_pytest_gate5_integration.txt                                      7fe9becc6da9d0887b171ab8996211caa71351cb4072675699cd2dd12d65692f
+logs/06_pytest_run_executor_faults.txt                                    21994230a5be7535eab4bf698dbbc9a75a2565151121fed5620fd21b3038c5b2
+logs/07_pytest_llm_api.txt                                                0f16eb04a74589ba9805799444ff01fad51decf54aba73bd6cba8218d29042c7
+logs/08_pytest_unit_protocol.txt                                          152fb066375b99a0cad9aa4e3169c09cbc0797d1e9627a2605083fd7142abbed
+logs/09_ruff_check.txt                                                    82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18
+logs/10_ruff_format_check.txt                                             34eedbe65445e7f6ccc1c0c018c97937c191b040532a97b36912e423fb30c028
+logs/11_mypy.txt                                                          020a7b875d28c9d735226bb0c8bd487f45a1c471b6333ec2fc90282695db94f0
+logs/12_secret_scan.txt                                                   1fcc456fab8639722da4181f9e1b934cfa1436518c80eb4cfcd37512148d4a40
+logs/13_validate_specs.txt                                                bc24a7b9395700ed2e971546ce52990eae671f435d4901f599c464d2ee60cefd
+logs/14_validate_specs_check_manifest.txt                                 6950f4715f9112879f2ca8aef93bde11b09ab7e1016b2c6075b18299efe454b3
+logs/15_pnpm_install.txt                                                  4e62691be3f4c89caaa1a27981c7c1242c153a2313a68f3f6b8ad962324a246f
+logs/16_pnpm_lint.txt                                                     94adad698835e4cb1c840d50d6b2452ef3bfd6f882c78cf387c832c4c6620d94
+logs/17_pnpm_web_build.txt                                                61836a04c2c4547c2ab6c95800ce5dce8dbc1f6d4209cca2382d81f534d85b25
+logs/18_pnpm_web_test.txt                                                 90636a431237cd34212039412c8969a22bd7f2c5a799d39cbadbee9a4579a5e6
+logs/19_pnpm_web_test_e2e.txt                                             7e105ac03cba6ab90b1f4a75f3554500b784ecc732748b96595b7fc47bdbf328
+logs/20_db_version.txt                                                    6a4284604a156b90300c2cb7b412c86405e9002d61d9a9ac92ec5924ff8db60e
+logs/21_git_after.txt                                                     e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 (empty)
+repo/.scratch/exports/test_56b620cf_dd75_4cc4_aa7c_13a79eaef2d8.py        652a2073d96e859ebac9570e6c6d5300b5b8a74f21d6feb4dcfe07c407fcf257
+(the full machine-readable list is in artifact_sha256sums.txt)
+
+
+Limitations
+-----------
+- Docker/Compose was not run by this supervisor, per instructions. Gate 5 item 11 is
+  therefore PASS on executor/CI evidence (screenshot hash + script/CI inspection), not on
+  a supervisor-executed browser run. No specific CI run instance for e311e68 was
+  independently verified; `docs/09_delivery/CI_EVIDENCE.md` records older PR runs, not
+  this branch/commit.
+- `apps/web/tests/browser-check.mjs` (mock UI UNKNOWN fixture) is not in the supervisor
+  command set; its assertions were read, and the unit tests that assert UNKNOWN is never
+  serialized as PASS were executed (command 8).
+- `psql` is unavailable; the DB probe used psycopg from the clone venv as the bootstrap
+  role. The database is disposable and was reset by the integration fixture.
+- The clone is nested under the main checkout's `.scratch`; Next.js printed a benign
+  warning that it ignored the main checkout's pnpm-workspace.yaml as outside the clone's
+  git repository. Build and all Node tests still passed.
+- The secret scan skipped two pre-existing non-UTF-8 evidence files
+  (`_GATE_EVIDENCE/raw/gate1_supervisor_db_version.txt`,
+  `_GATE_EVIDENCE/raw/gate3_supervisor_db_version.txt`) and passed on the other 578
+  tracked files. Static validators also reported Graphviz source checks skipped because
+  `dot` is unavailable; every other validator check passed.
+- Windows host; timings include Windows process startup. Results are from one clean,
+  non-concurrent run; no flake was observed.
+- The reviewed clone remained detached at the reviewed SHA; no tracked file changed and
+  no commit/push occurred. Untracked review artifacts exist only under
+  `.scratch/gate5_review/`.
+
+Supervisor attestation
+----------------------
+All 21 recorded steps exited 0. The database alembic head is 0010_events_no_truncate.
+The 11 Gate 5 acceptance items above are PASS. This report states only what was observed
+during this run.

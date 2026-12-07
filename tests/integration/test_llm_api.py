@@ -3,20 +3,29 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 import uuid
 from pathlib import Path
 from typing import Any
 
 import httpx2
+import psycopg
 import pytest
+from psycopg.types.json import Jsonb
 
 from packages.contracts.loader import load_raw
+from services.api.replay_manifest import seal_config_snapshot
 
 pytestmark = pytest.mark.integration
 
 ROOT = Path(__file__).resolve().parents[2]
 TOKEN = "test-control-token"
+CONTROL_URL = (
+    "postgresql://asl_control_login:local-control-only-change-me@"
+    f"{os.environ.get('ASL_PG_HOST', '127.0.0.1')}:{os.environ.get('ASL_PG_PORT', '55432')}"
+    "/actionsemantics"
+)
 LLM_ENV_VARS = ("ANTHROPIC_API_KEY", "ASL_LLM_MODEL", "ASL_LLM_COST_BUDGET_USD")
 API_KEY = "test-replay-key-not-real"
 ENDPOINT = "https://llm-gateway.example.test/v1"
@@ -302,6 +311,53 @@ async def test_llm_replay_pins_the_recorded_endpoint(
 
         assert rejected.status_code == 409, rejected.text
         assert "differs from ASL_LLM_BASE_URL" in rejected.json()["message"]
+
+
+async def test_llm_replay_rejects_recorded_identity_drift(
+    api_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A resealed snapshot with changed LLM code identity is a 409 conflict."""
+    _configure_llm(monkeypatch)
+    runner = _RecordingRunner()
+    api_url = api_factory(runner=runner)
+
+    async with httpx2.AsyncClient(base_url=api_url, timeout=10.0) as client:
+        scenario_id = await _create_llm_scenario(client)
+        source = await client.post(
+            "/api/v1/runs",
+            headers=_headers(),
+            json={"scenario_id": scenario_id},
+        )
+        assert source.status_code == 202, source.text
+        source_id = source.json()["run_id"]
+        await _wait_terminal(client, source_id)
+
+        # Re-seal after changing the recorded tool-schema identity so the
+        # integrity check passes and the identity check is what rejects replay.
+        with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT config_snapshot FROM control.runs WHERE id = %s",
+                (source_id,),
+            )
+            row = cur.fetchone()
+            assert row is not None
+            snapshot = dict(row[0])
+            snapshot["llm"]["tool_schema_sha256"] = "0" * 64
+            snapshot = seal_config_snapshot(snapshot)
+            cur.execute(
+                "UPDATE control.runs SET config_snapshot = %s WHERE id = %s",
+                (Jsonb(snapshot), source_id),
+            )
+
+        rejected = await client.post(
+            f"/api/v1/runs/{source_id}/replay",
+            headers=_headers(),
+            json={},
+        )
+
+    assert rejected.status_code == 409, rejected.text
+    assert "tool schema changed since the source run" in rejected.json()["message"]
 
 
 async def test_llm_replay_without_a_server_key_returns_422(

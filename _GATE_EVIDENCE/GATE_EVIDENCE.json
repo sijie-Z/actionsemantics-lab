@@ -1,7 +1,7 @@
 {
   "schema_version": 1.1,
-  "generated_at": "2026-12-07T06:26:05Z",
-  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2, Gate 3 and Gate 4 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b, 18b94f1 and 0e2b195 respectively; all have hashed artifacts. Gates 5-7 remain executor-only: no independent supervisor re-run artifact was produced for them, so they are not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
+  "generated_at": "2026-12-07T08:06:29Z",
+  "source_note": "Executor-produced point-in-time evidence plus independent supervisor re-runs. Gate 0, Gate 1, Gate 2, Gate 3, Gate 4 and Gate 5 are PASS on the strength of fresh-context reviewers' isolated-clone re-runs at f48ad90, 71bc714, 33ef06b, 18b94f1, 0e2b195 and e311e68 respectively; all have hashed artifacts. Gates 6-7 remain executor-only: no independent supervisor re-run artifact was produced for them, so they are not recorded as PASS. Raw artifacts and sha256 values prove the current committed bytes and the recorded reviewer runs. Schema 1.1 adds descriptive verification_level/verification fields; the PASS rules are unchanged.",
   "gates": [
     {
       "gate": "Gate 0",
@@ -693,25 +693,306 @@
     {
       "gate": "Gate 5",
       "title": "Product end-to-end",
-      "status": "PARTIAL",
-      "commit": "aa6dc6e130a29ab3de58884c647e96fdbe165574",
-      "captured_at": "2026-12-03T10:10:54Z",
+      "status": "PASS",
+      "commit": "e311e6889bf7537e7af8688f22d1061651cd227d",
+      "captured_at": "2026-12-07T08:06:29Z",
       "evidence_md": "_GATE_EVIDENCE/gate5_e2e.md",
-      "supervisor_verified": false,
+      "supervisor_verified": true,
+      "supervisor_artifacts": [
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_01_uv_sync.txt",
+          "sha256": "c7135b6ae4431e34e5dbdce21b8ba6248ae04a2f70199876598cd60d7fa67de8",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_02_uv_version.txt",
+          "sha256": "6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_03_git_before.txt",
+          "sha256": "b623cc7b79e83bea216fbffc34d403f298c3139e408529737c29441728bf5209",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_04_pytest_replay_units.txt",
+          "sha256": "e1015ead8e8285ae7b3972017af03401c8d6603ce369fed3541c202cd74b1e77",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_05_pytest_gate5_integration.txt",
+          "sha256": "4c2c94d414473291e97d3a189d783d99e0525424330f865ff123075a5e31b937",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_06_pytest_run_executor_faults.txt",
+          "sha256": "be0da81253c8acf307bd171dcdeb8ff50194513068312d791a81d70450c85361",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_07_pytest_llm_api.txt",
+          "sha256": "6f79d86af62d2cd4f203a18f2879ccc2a8a9efa85c2b49fa5a57fff1dac7d2b7",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_08_pytest_unit_protocol.txt",
+          "sha256": "0e30378334977ef9f4264071148ca37589705c4db6071390cd847b4c0cd7dfda",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_09_ruff_check.txt",
+          "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_10_ruff_format_check.txt",
+          "sha256": "34eedbe65445e7f6ccc1c0c018c97937c191b040532a97b36912e423fb30c028",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_11_mypy.txt",
+          "sha256": "fdac9028099af3d1af03b385379d26b4edebadf935fa7565d4d0fd38310e6db6",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_12_secret_scan.txt",
+          "sha256": "d90be4e635b54c771d2b1dc0a896d8e4c5e8e8e542fc9795b7c3c11f9c85b576",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_13_validate_specs.txt",
+          "sha256": "9cbeef9a2bb98951c6a118b130516b3ed8ce0264546b8ff204ef817f9e65c344",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_14_validate_specs_check_manifest.txt",
+          "sha256": "3325dcc5ef18266a7f344703629f52ed96f97c2885b1779c453a4832a64bebe3",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_15_pnpm_install.txt",
+          "sha256": "4e62691be3f4c89caaa1a27981c7c1242c153a2313a68f3f6b8ad962324a246f",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_16_pnpm_lint.txt",
+          "sha256": "94adad698835e4cb1c840d50d6b2452ef3bfd6f882c78cf387c832c4c6620d94",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_17_pnpm_web_build.txt",
+          "sha256": "bd6472a9e74621be97b958fd8f76cc005c637624d530958bca6579c59f4b8f9c",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_18_pnpm_web_test.txt",
+          "sha256": "90636a431237cd34212039412c8969a22bd7f2c5a799d39cbadbee9a4579a5e6",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_19_pnpm_web_test_e2e.txt",
+          "sha256": "7e105ac03cba6ab90b1f4a75f3554500b784ecc732748b96595b7fc47bdbf328",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_20_db_version.txt",
+          "sha256": "9f85f62627343858210f3cfa724232f98f9dd5fe246460240125bacdcf474c80",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_21_git_after.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_artifact_sha256sums.txt",
+          "sha256": "eecde2f16f74b8750fd47aca9526caf20fd9687c65edba741a4d7b3a8924fde7",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_db_version.txt",
+          "sha256": "9f85f62627343858210f3cfa724232f98f9dd5fe246460240125bacdcf474c80",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_exit_codes.txt",
+          "sha256": "68e72360f910e94a44dc7f33e30e293b78ed125109d3ca511936b90b3ada08e9",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_git_status_after.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_git_status_before.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_original_sha256sums.txt",
+          "sha256": "1857d4bef553380902fbd2051c992993811137288959cfc955f7012d638e5c23",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_report.txt",
+          "sha256": "c1edfba655a2d062ebd4cc51ac49c23e8114b95436fa998ffb7f0cde5f6043bf",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_timings.txt",
+          "sha256": "9c9aab0ca487e7c2851be14093b07187a8398f61f57daac88015071e5ab57b67",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_uv_sync.txt",
+          "sha256": "c7135b6ae4431e34e5dbdce21b8ba6248ae04a2f70199876598cd60d7fa67de8",
+          "captured_at": "2026-12-07T08:06:29Z"
+        },
+        {
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_uv_version.txt",
+          "sha256": "6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3",
+          "captured_at": "2026-12-07T08:06:29Z"
+        }
+      ],
       "commands": [
+        {
+          "command": "uv sync --frozen",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_01_uv_sync.txt",
+          "sha256": "c7135b6ae4431e34e5dbdce21b8ba6248ae04a2f70199876598cd60d7fa67de8"
+        },
+        {
+          "command": "uv --version",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_02_uv_version.txt",
+          "sha256": "6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3"
+        },
+        {
+          "command": "git rev-parse HEAD; git status --short --untracked-files=no",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_03_git_before.txt",
+          "sha256": "b623cc7b79e83bea216fbffc34d403f298c3139e408529737c29441728bf5209"
+        },
+        {
+          "command": "uv run pytest tests/unit/test_replay_manifest.py tests/unit/test_replay_llm_restore.py -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_04_pytest_replay_units.txt",
+          "sha256": "e1015ead8e8285ae7b3972017af03401c8d6603ce369fed3541c202cd74b1e77"
+        },
         {
           "command": "uv run pytest tests/integration/test_gate5.py -q",
           "exit_code": 0,
-          "artifact": "_GATE_EVIDENCE/raw/gate5_pytest.txt",
-          "sha256": "b74e467c08fc1100ee0faa346a45f888d6ff9c7a9cbe3bcf0e2eff803067182b"
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_05_pytest_gate5_integration.txt",
+          "sha256": "4c2c94d414473291e97d3a189d783d99e0525424330f865ff123075a5e31b937"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_run_executor_faults.py -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_06_pytest_run_executor_faults.txt",
+          "sha256": "be0da81253c8acf307bd171dcdeb8ff50194513068312d791a81d70450c85361"
+        },
+        {
+          "command": "uv run pytest tests/integration/test_llm_api.py -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_07_pytest_llm_api.txt",
+          "sha256": "6f79d86af62d2cd4f203a18f2879ccc2a8a9efa85c2b49fa5a57fff1dac7d2b7"
+        },
+        {
+          "command": "uv run pytest -m \"unit or protocol\" -q",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_08_pytest_unit_protocol.txt",
+          "sha256": "0e30378334977ef9f4264071148ca37589705c4db6071390cd847b4c0cd7dfda"
+        },
+        {
+          "command": "uv run ruff check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_09_ruff_check.txt",
+          "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+        },
+        {
+          "command": "uv run ruff format --check .",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_10_ruff_format_check.txt",
+          "sha256": "34eedbe65445e7f6ccc1c0c018c97937c191b040532a97b36912e423fb30c028"
+        },
+        {
+          "command": "uv run mypy services tests packages",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_11_mypy.txt",
+          "sha256": "fdac9028099af3d1af03b385379d26b4edebadf935fa7565d4d0fd38310e6db6"
+        },
+        {
+          "command": "uv run python -I scripts/secret_scan.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_12_secret_scan.txt",
+          "sha256": "d90be4e635b54c771d2b1dc0a896d8e4c5e8e8e542fc9795b7c3c11f9c85b576"
+        },
+        {
+          "command": "python -I scripts/validate_specs.py",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_13_validate_specs.txt",
+          "sha256": "9cbeef9a2bb98951c6a118b130516b3ed8ce0264546b8ff204ef817f9e65c344"
+        },
+        {
+          "command": "python -I scripts/validate_specs.py --check-manifest",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_14_validate_specs_check_manifest.txt",
+          "sha256": "3325dcc5ef18266a7f344703629f52ed96f97c2885b1779c453a4832a64bebe3"
+        },
+        {
+          "command": "pnpm install --frozen-lockfile",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_15_pnpm_install.txt",
+          "sha256": "4e62691be3f4c89caaa1a27981c7c1242c153a2313a68f3f6b8ad962324a246f"
+        },
+        {
+          "command": "pnpm lint",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_16_pnpm_lint.txt",
+          "sha256": "94adad698835e4cb1c840d50d6b2452ef3bfd6f882c78cf387c832c4c6620d94"
+        },
+        {
+          "command": "pnpm --filter @asl/web build",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_17_pnpm_web_build.txt",
+          "sha256": "bd6472a9e74621be97b958fd8f76cc005c637624d530958bca6579c59f4b8f9c"
+        },
+        {
+          "command": "pnpm --filter @asl/web test",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_18_pnpm_web_test.txt",
+          "sha256": "90636a431237cd34212039412c8969a22bd7f2c5a799d39cbadbee9a4579a5e6"
+        },
+        {
+          "command": "pnpm --filter @asl/web test:e2e",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_19_pnpm_web_test_e2e.txt",
+          "sha256": "7e105ac03cba6ab90b1f4a75f3554500b784ecc732748b96595b7fc47bdbf328"
+        },
+        {
+          "command": "git status --short --untracked-files=no (after)",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_21_git_after.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "command": "SELECT version_num FROM alembic_version (bootstrap role)",
+          "exit_code": 0,
+          "artifact": "_GATE_EVIDENCE/raw/gate5_supervisor_20_db_version.txt",
+          "sha256": "9f85f62627343858210f3cfa724232f98f9dd5fe246460240125bacdcf474c80"
         }
       ],
-      "notes": "Historical four-test executor artifact; UI and report evidence are separate Markdown/PNG files. Supervisor re-run is not attached.",
-      "verification_level": "EXECUTOR_ONLY",
+      "notes": "Independent supervisor re-run at e311e6889bf7537e7af8688f22d1061651cd227d (fresh-context reviewer, isolated clone, 2026-12-07T07:56:37Z-08:06:29Z): 21/21 recorded steps exited 0; 306 passing test executions across commands 4-8 (61 + 2 + 35 + 5 + 203; 245 distinct because command 8 includes the replay unit tests) plus 20 web unit and 1 BFF e2e test; ruff/format/mypy/secret-scan (578 tracked files)/validators/manifest (577 files) exit 0; 238 tests deselected by the unit-or-protocol marker, no flake; tracked git status empty before and after; alembic 0010_events_no_truncate. All eleven Gate 5 acceptance items PASS. Branch CI run 47775818296 passed 9/9 required checks on this commit, including the real-stack Playwright job. The real-stack browser evidence (_GATE_EVIDENCE/raw/gate5_real_stack.png, sha256 7988866c5af48fa0aa283276a28ae6fe41cc3100fee6da6e805eba2dafea0f51) was executor/CI executed, not supervisor executed; the supervisor verified the file, the script and the CI job definition. Copied supervisor artifacts are normalized to LF, so their recorded hashes are over the committed bytes. Not covered: supervisor-run Docker/Compose, external targets, paid real-LLM calls.",
+      "verification_level": "SUPERVISOR_REVIEWED",
       "verification": {
         "executor": {
           "kind": "agent",
           "reference": "Coding Agent"
+        },
+        "supervisor": {
+          "kind": "agent",
+          "reference": "Independent reviewer: fresh-context subagent (isolated clone)"
         }
       }
     },
