@@ -89,7 +89,7 @@ class RefundRequest(BaseModel):
     refund_case_id: str = Field(min_length=1)
     order_id: str = Field(min_length=1)
     provider_payment_id: str = Field(min_length=1)
-    amount_minor: int = Field(gt=0)
+    amount_minor: int = Field(gt=0, strict=True)
     currency: str = Field(pattern="^[A-Z]{3}$")
     idempotency_key: str | None = None
     reason: str | None = None

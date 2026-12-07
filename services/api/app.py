@@ -235,10 +235,10 @@ class InitialState(BaseModel):
     refund_case_id: str = Field(min_length=1)
     order_id: str = Field(min_length=1)
     provider_payment_id: str = Field(min_length=1)
-    amount_minor: int = Field(ge=1)
+    amount_minor: int = Field(ge=1, strict=True)
     currency: str = Field(pattern=r"^[A-Z]{3}$")
-    order_total_minor: int = Field(ge=1)
-    captured_amount_minor: int = Field(ge=1)
+    order_total_minor: int = Field(ge=1, strict=True)
+    captured_amount_minor: int = Field(ge=1, strict=True)
 
 
 MAX_JCS_SEED = 2**53 - 1  # RFC 8785 safe integer domain used by scenario hashes

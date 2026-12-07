@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 from jsonschema import ValidationError
+from pydantic import ValidationError as PydanticValidationError
 
 from packages.contracts.canonical import fingerprint
 from packages.contracts.evaluator import evaluate_contract
@@ -77,6 +79,142 @@ def test_fingerprint_rejects_undeclared_and_unsafe_values() -> None:
         fingerprint({**valid, "amount_minor": 5000.5}, contract)
     with pytest.raises(ValueError, match="safe range"):
         fingerprint({**valid, "amount_minor": 9007199254740992}, contract)
+
+
+def test_ignored_fields_do_not_change_the_fingerprint() -> None:
+    contract = load_contract(EXAMPLE_CONTRACT)
+    base = {
+        "refund_case_id": "CASE-POC-001",
+        "order_id": "ORDER-POC-001",
+        "provider_payment_id": "PAY-POC-001",
+        "amount_minor": 5000,
+        "currency": "USD",
+    }
+    baseline = fingerprint(base, contract)
+    changes = {
+        "reason": ("Customer request", "Customer asked for a refund"),
+        "idempotency_key": ("key-a", "key-b"),
+        "span_id": ("span-a", "span-b"),
+    }
+    assert set(changes) <= set(contract.ignored_fields)
+    for field, values in changes.items():
+        for value in values:
+            assert fingerprint({**base, field: value}, contract) == baseline, field
+    combined = {**base, **{field: values[1] for field, values in changes.items()}}
+    assert fingerprint(combined, contract) == baseline
+
+
+def test_effect_fields_change_the_fingerprint() -> None:
+    contract = load_contract(EXAMPLE_CONTRACT)
+    base = {
+        "refund_case_id": "CASE-POC-001",
+        "order_id": "ORDER-POC-001",
+        "provider_payment_id": "PAY-POC-001",
+        "amount_minor": 5000,
+        "currency": "USD",
+    }
+    baseline = fingerprint(base, contract)
+    replacements = {
+        "refund_case_id": "CASE-POC-002",
+        "order_id": "ORDER-POC-002",
+        "provider_payment_id": "PAY-POC-002",
+        "amount_minor": 4000,
+        "currency": "EUR",
+    }
+    assert set(replacements) == set(contract.effect_fields)
+    for field, value in replacements.items():
+        assert fingerprint({**base, field: value}, contract) != baseline, field
+
+
+def test_fingerprint_requires_declared_effect_fields_and_safe_integers() -> None:
+    contract = load_contract(EXAMPLE_CONTRACT)
+    base = {
+        "refund_case_id": "CASE-POC-001",
+        "order_id": "ORDER-POC-001",
+        "provider_payment_id": "PAY-POC-001",
+        "amount_minor": 5000,
+        "currency": "USD",
+    }
+    for field in contract.effect_fields:
+        payload = dict(base)
+        del payload[field]
+        with pytest.raises(ValueError, match="missing effect fields"):
+            fingerprint(payload, contract)
+    with pytest.raises(TypeError, match="Decimal"):
+        fingerprint({**base, "amount_minor": Decimal(5000)}, contract)
+    assert fingerprint({**base, "amount_minor": 9007199254740991}, contract)
+    with pytest.raises(ValueError, match="undeclared"):
+        mixed: dict[Any, Any] = dict(base)
+        mixed[1] = "x"
+        fingerprint(mixed, contract)
+
+
+def test_contract_rejects_non_integer_or_inconsistent_invariant_values() -> None:
+    raw = load_raw(EXAMPLE_CONTRACT)
+    for bad_value in (5000.5, True, "5000", 9007199254740992):
+        changed = json.loads(json.dumps(raw))
+        invariant = next(
+            item for item in changed["invariants"] if item["type"] == "total_amount_equals"
+        )
+        invariant["value"] = bad_value
+        with pytest.raises(PydanticValidationError):
+            validate_contract(changed)
+    changed = json.loads(json.dumps(raw))
+    max_invariant = next(
+        item for item in changed["invariants"] if item["type"] == "max_effect_count"
+    )
+    max_invariant["value"] = changed["max_effects_per_action"] + 1
+    with pytest.raises(PydanticValidationError):
+        validate_contract(changed)
+
+
+def test_evaluator_never_upgrades_non_authoritative_evidence() -> None:
+    contract = load_contract(GATE1_CONTRACT)
+    variants: list[dict[str, Any]] = [
+        {"confidence": "LOW"},
+        {"link_method": "HEURISTIC"},
+        {"outcome": "IN_FLIGHT", "effect_count": 0},
+        {"outcome": "PENDING_VISIBILITY", "effect_count": 0},
+    ]
+    for overrides in variants:
+        verdict = evaluate_contract(contract, _snapshot(**overrides), agent_claim="succeeded")
+        assert verdict["result"] == "UNKNOWN", overrides
+        assert verdict["violations"][0]["code"] == "EVIDENCE_INSUFFICIENT"
+        assert verdict["confidence"] == "UNKNOWN"
+        assert verdict["link_method"] == "UNKNOWN"
+
+
+def test_evaluator_missing_link_method_is_not_authoritative() -> None:
+    contract = load_contract(GATE1_CONTRACT)
+    snapshot = _snapshot()
+    snapshot.pop("link_method")
+    verdict = evaluate_contract(contract, snapshot, agent_claim="succeeded")
+    assert verdict["result"] == "UNKNOWN"
+    assert verdict["violations"][0]["code"] == "EVIDENCE_INSUFFICIENT"
+
+
+def test_evaluator_contract_level_max_effects_fallback() -> None:
+    contract = load_contract(GATE1_CONTRACT).model_copy(deep=True)
+    contract.invariants = []
+    contract.max_effects_per_action = 2
+    snapshot = _snapshot(
+        effect_count=2,
+        total_amount_minor=10000,
+        effects=[
+            {"provider_payment_id": "PAY-G1-001"},
+            {"provider_payment_id": "PAY-G1-001"},
+        ],
+    )
+    allowed = evaluate_contract(contract, snapshot, agent_claim="succeeded")
+    assert allowed["result"] == "PASS"
+    assert allowed["violations"] == []
+
+    contract.max_effects_per_action = 1
+    denied = evaluate_contract(contract, snapshot, agent_claim="succeeded")
+    assert denied["result"] == "FAIL"
+    assert [violation["invariant_id"] for violation in denied["violations"]] == [
+        "CONTRACT-MAX-EFFECTS"
+    ]
 
 
 def test_contract_schema_rejects_unknown_field_and_missing_key_field() -> None:

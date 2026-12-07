@@ -16,6 +16,9 @@ InvariantType = Literal[
     "field_equals",
 ]
 
+MAX_SAFE_INTEGER = 2**53 - 1
+_INTEGER_INVARIANT_TYPES = {"max_effect_count", "total_amount_equals"}
+
 
 class IdempotencyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -54,6 +57,20 @@ class Invariant(BaseModel):
     value: Any = None
     severity: Literal["error", "warning"] = "error"
 
+    @model_validator(mode="after")
+    def _numeric_values_are_safe_integers(self) -> Invariant:
+        if self.type not in _INTEGER_INVARIANT_TYPES:
+            return self
+        value = self.value
+        if not isinstance(value, int) or isinstance(value, bool):
+            # Pydantic converts ValueError into ValidationError; TypeError would escape.
+            raise ValueError(f"{self.type} invariant value must be an integer")  # noqa: TRY004
+        if abs(value) > MAX_SAFE_INTEGER:
+            raise ValueError(f"{self.type} invariant value exceeds the IEEE-754 safe range")
+        if self.type == "max_effect_count" and value < 0:
+            raise ValueError("max_effect_count invariant value must be non-negative")
+        return self
+
 
 class EffectContract(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -90,4 +107,12 @@ class EffectContract(BaseModel):
             raise ValueError("effect fields and ignored_fields overlap")
         if self.idempotency.key_field and self.idempotency.key_field not in ignored:
             raise ValueError("idempotency key_field must be listed in ignored_fields")
+        for invariant in self.invariants:
+            if (
+                invariant.type == "max_effect_count"
+                and invariant.value > self.max_effects_per_action
+            ):
+                raise ValueError(
+                    "max_effect_count invariant value must not exceed max_effects_per_action"
+                )
         return self
