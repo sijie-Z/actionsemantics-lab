@@ -1,0 +1,15 @@
+== commits 96467db..HEAD ==
+82c821e1262281755a96cd9fc0cf3bbbc68f5942 2026-12-07 21:27:08 +0800 docs(g7): refresh self-check evidence at hardened commit
+1416ad102b669501dfb2d5ae56181c333c58d9e3 2026-12-07 21:25:20 +0800 test(g7): widen fault-observation windows under host load
+== ancestry ==
+96467db_ancestor=0
+1416ad1_ancestor=0
+== diff 1416ad1..HEAD stat ==
+ MANIFEST.sha256                                 | 20 +++++++++---------
+ _GATE_EVIDENCE/GATE_EVIDENCE.json               | 10 ++++-----
+ _GATE_EVIDENCE/gate7_parity.md                  |  6 +++---
+ _GATE_EVIDENCE/raw/gate7_self_check.json        | 28 ++++++++++++-------------
+ _GATE_EVIDENCE/raw/gate7_self_check.md          | 16 +++++++-------
+ _GATE_EVIDENCE/raw/gate7_self_check_run.txt     | 17 ++++++++-------
+ docs/02_research/competitor_parity_template.csv |  2 +-
+ 7 files changed, 50 insertions(+), 49 deletions(-)

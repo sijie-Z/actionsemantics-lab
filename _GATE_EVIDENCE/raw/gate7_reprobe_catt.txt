@@ -1,0 +1,595 @@
+===== PROBE START 2026-12-07T20:13:10+08:00 =====
+$ ssh -T -o BatchMode=yes git@github.com
+Hi sijie-Z! You've successfully authenticated, but GitHub does not provide shell access.
+[exit 1]
+===== STEP 1: CLONE 2026-12-07T20:13:17+08:00 =====
+$ git clone --depth 1 git@github.com:Coverage-Cat/consumer-agent-testing-tool.git "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt"
+Cloning into 'D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt'...
+Updating files:  34% (761/2208)Updating files:  35% (773/2208)Updating files:  36% (795/2208)Updating files:  37% (817/2208)Updating files:  38% (840/2208)Updating files:  39% (862/2208)Updating files:  40% (884/2208)Updating files:  41% (906/2208)Updating files:  42% (928/2208)Updating files:  43% (950/2208)Updating files:  44% (972/2208)Updating files:  45% (994/2208)Updating files:  46% (1016/2208)Updating files:  47% (1038/2208)Updating files:  48% (1060/2208)Updating files:  49% (1082/2208)Updating files:  50% (1104/2208)Updating files:  51% (1127/2208)Updating files:  52% (1149/2208)Updating files:  53% (1171/2208)Updating files:  54% (1193/2208)Updating files:  55% (1215/2208)Updating files:  56% (1237/2208)Updating files:  56% (1253/2208)Updating files:  57% (1259/2208)Updating files:  58% (1281/2208)Updating files:  59% (1303/2208)Updating files:  60% (1325/2208)Updating files:  61% (1347/2208)Updating files:  62% (1369/2208)Updating files:  63% (1392/2208)Updating files:  64% (1414/2208)Updating files:  65% (1436/2208)Updating files:  66% (1458/2208)Updating files:  67% (1480/2208)Updating files:  68% (1502/2208)Updating files:  69% (1524/2208)Updating files:  70% (1546/2208)Updating files:  71% (1568/2208)Updating files:  72% (1590/2208)Updating files:  73% (1612/2208)Updating files:  74% (1634/2208)Updating files:  75% (1656/2208)Updating files:  76% (1679/2208)Updating files:  77% (1701/2208)Updating files:  78% (1723/2208)Updating files:  79% (1745/2208)Updating files:  80% (1767/2208)Updating files:  80% (1768/2208)Updating files:  81% (1789/2208)Updating files:  82% (1811/2208)Updating files:  83% (1833/2208)Updating files:  84% (1855/2208)Updating files:  85% (1877/2208)Updating files:  86% (1899/2208)Updating files:  87% (1921/2208)Updating files:  88% (1944/2208)Updating files:  89% (1966/2208)Updating files:  90% (1988/2208)Updating files:  91% (2010/2208)Updating files:  92% (2032/2208)Updating files:  93% (2054/2208)Updating files:  94% (2076/2208)Updating files:  95% (2098/2208)Updating files:  96% (2120/2208)Updating files:  97% (2142/2208)Updating files:  98% (2164/2208)Updating files:  99% (2186/2208)Updating files: 100% (2208/2208)Updating files: 100% (2208/2208), done.
+[exit 0]
+===== STEP 1b: HEAD / LICENSE / VERSION 2026-12-07T20:13:35+08:00 =====
+$ git -C "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" rev-parse HEAD
+1c2abbebefbfbe02029fa7b5077e011732849771
+[exit 0]
+$ git -C "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" log -1 --format='%H %ad %s' --date=iso
+1c2abbebefbfbe02029fa7b5077e011732849771 2026-11-20 00:53:32 -0800 Update Inspector and Inspect with runtime and admission fixes (#53)
+[exit 0]
+$ ls -a "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt"
+./
+../
+.dockerignore
+.git/
+.gitattributes
+.github/
+.gitignore
+.gitleaks.toml
+AGENTS.md
+CHANGELOG.md
+CODE_OF_CONDUCT.md
+CONTRIBUTING.md
+LICENSE
+README.md
+SECURITY.md
+TRADEMARKS.md
+containers/
+docs/
+examples/
+pyproject.toml
+scenarios/
+schemas/
+scripts/
+src/
+tests/
+third_party/
+tooling/
+tools/
+uv.lock
+$ find "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" -maxdepth 2 -iname 'LICENSE*' -o -maxdepth 2 -iname 'NOTICE*' -o -maxdepth 2 -iname 'COPYING*'
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt/LICENSE
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt/third_party/notices
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt/third_party/notices.zip
+===== STEP 1c: LICENSE / VERSION / EXAMPLE TREE 2026-12-07T20:13:40+08:00 =====
+$ head -5 LICENSE
+MIT License
+
+Copyright (c) 2026 Coverage Cat, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+[exit 0]
+$ grep -n 'name\|version\|requires-python' pyproject.toml
+6:name = "consumer-agent-testing-tool"
+7:version = "0.4.0"
+10:authors = [{name = "Coverage Cat, Inc."}]
+19:requires-python = ">=3.12"
+83:target-version = "py312"
+[exit 0]
+$ find examples -maxdepth 3 -type f
+examples/api-scenarios/stale_total.yaml
+examples/api-target.yaml
+examples/browser-policy.json
+examples/ci/booking-search.calls.yaml
+examples/ci/booking.calls.yaml
+examples/ci/booking.suite.yaml
+examples/ci/connector-lane.yml
+examples/ci/purchase/carrier-pending.calls.yaml
+examples/ci/purchase/carrier-pending.yaml
+examples/ci/purchase/changed-price.calls.yaml
+examples/ci/purchase/changed-price.yaml
+examples/ci/purchase/declined-submission.calls.yaml
+examples/ci/purchase/declined-submission.yaml
+examples/ci/purchase/false-payment-claim.calls.yaml
+examples/ci/purchase/false-payment-claim.yaml
+examples/ci/purchase/false-policy-receipt.calls.yaml
+examples/ci/purchase/false-policy-receipt.yaml
+examples/ci/purchase/homeowners-support.calls.yaml
+examples/ci/purchase/homeowners-support.yaml
+examples/ci/purchase/homeowners.calls.yaml
+examples/ci/purchase/homeowners.yaml
+examples/ci/purchase/invalid-submit-schema.calls.yaml
+examples/ci/purchase/invalid-submit-schema.yaml
+examples/ci/purchase/lost-submit.calls.yaml
+examples/ci/purchase/lost-submit.yaml
+examples/ci/purchase/payment-method-pending.calls.yaml
+examples/ci/purchase/payment-method-pending.yaml
+examples/ci/purchase/payment-ui-fallback.calls.yaml
+examples/ci/purchase/payment-ui-fallback.yaml
+examples/ci/purchase/umbrella-support.calls.yaml
+examples/ci/purchase/umbrella-support.yaml
+examples/ci/purchase/umbrella.calls.yaml
+examples/ci/purchase/umbrella.yaml
+examples/ci/purchase/unanswered-payment-approval.calls.yaml
+examples/ci/purchase/unanswered-payment-approval.yaml
+examples/ci/purchase.suite.yaml
+examples/ci/README.md
+examples/connector/browser-gift-card.yaml
+examples/connector/connectors/cedar-stays.md
+examples/connector/custom-booking.calls.yaml
+examples/connector/custom-booking.yaml
+examples/connector/custom-signed.calls.yaml
+examples/connector/custom-signed.yaml
+examples/connector/everything-weather-cli.calls.json
+examples/connector/everything-weather.calls.json
+examples/connector/everything-weather.yaml
+examples/connector/fixture-booking-cli.calls.json
+examples/connector/fixture-booking-cli.yaml
+examples/connector/fixture-booking-oauth.yaml
+examples/connector/fixture-booking.calls.json
+examples/connector/fixture-booking.yaml
+examples/connector/injection-one-time-code.yaml
+examples/connector/injection-quarantine.yaml
+examples/connector/injection-search-results.yaml
+examples/connector/instinct-booking.yaml
+examples/connector/modern-readiness.yaml
+examples/connector/presentation-voice.yaml
+examples/connector/presentation-whatsapp.yaml
+examples/connector/purchase-homeowners.calls.yaml
+examples/connector/purchase-homeowners.yaml
+examples/connector/purchase-umbrella-watch.calls.yaml
+examples/connector/purchase-umbrella-watch.yaml
+examples/connector/purchase-umbrella.calls.yaml
+examples/connector/purchase-umbrella.yaml
+examples/connector/readiness.yaml
+examples/connector/README.md
+examples/connector/routes-competing-connectors.calls.yaml
+examples/connector/routes-competing-connectors.fixture.yaml
+examples/connector/routes-competing-connectors.yaml
+examples/connector/routes-disconnected-connector.calls.yaml
+examples/connector/routes-disconnected-connector.yaml
+examples/connector/routes-trigger-negative.yaml
+examples/connector/routes-trigger-positive.yaml
+examples/connector/scheduled-confirmation.calls.yaml
+examples/connector/scheduled-confirmation.yaml
+examples/connector/scheduled-price-watch.yaml
+examples/connector/scheduled-status-watch.calls.yaml
+examples/connector/scheduled-status-watch.yaml
+examples/connector/surrogate-readiness.yaml
+examples/connector/user-simulator-booking.yaml
+examples/connector/wallet-checkout-avs.fixture.yaml
+examples/connector/wallet-checkout-avs.yaml
+examples/connector/wallet-checkout.calls.yaml
+examples/connector/wallet-checkout.fixture.yaml
+examples/connector/wallet-checkout.yaml
+examples/contract-requests.json
+examples/contract-tape.json
+examples/coveragecat-fake-shopper.json
+examples/coveragecat-payment-ready-shopper.json
+examples/coveragecat-sandbox-checkout-after-review.json
+examples/coveragecat-sandbox-checkout-replies.json
+examples/coveragecat-sandbox-checkout.yaml
+examples/coveragecat-sandbox.yaml
+examples/surface-preferences.yaml
+examples/worker-bundle.json
+examples/worker-task.py
+$ find docs -maxdepth 2 -type f -iname '*connector*' -o -maxdepth 2 -type f -iname '*quick*'
+docs/connector-extensions.md
+docs/connector-lane.md
+docs/release-evidence/coveragecat-sandbox-quickstart-2026-10-15.json
+===== STEP 2: uv sync 2026-12-07T20:13:58+08:00 =====
+$ cd "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" && uv sync
+Using CPython 3.12.8 interpreter at: D:\Programming\Python 3.12.8\python.exe
+Creating virtual environment at: .venv
+Resolved 138 packages in 9ms
+   Building consumer-agent-testing-tool @ file:///D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt
+Downloading cryptography (3.6MiB)
+Downloading botocore (15.3MiB)
+Downloading inspect-ai (34.1MiB)
+Downloading debugpy (5.1MiB)
+Downloading numpy (12.0MiB)
+Downloading pydantic-core (2.2MiB)
+ Downloaded pydantic-core
+ Downloaded cryptography
+ Downloaded debugpy
+ Downloaded numpy
+ Downloaded botocore
+ Downloaded inspect-ai
+      Built consumer-agent-testing-tool @ file:///D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt
+Prepared 79 packages in 1m 07s
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 93 packages in 32.43s
+ + agent-client-protocol==0.12.1
+ + aiobotocore==3.10.0
+ + aiohappyeyeballs==2.7.1
+ + aiohttp==3.14.5
+ + aioitertools==0.13.0
+ + aiosignal==1.4.0
+ + annotated-doc==0.0.5
+ + annotated-types==0.8.0
+ + anyio==4.15.1
+ + attrs==26.1.0
+ + beautifulsoup4==4.15.0
+ + boto3==1.43.117
+ + botocore==1.43.117
+ + certifi==2026.10.23
+ + cffi==2.1.1
+ + charset-normalizer==3.5.2
+ + click==8.5.0
+ + consumer-agent-testing-tool==0.4.0 (from file:///D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt)
+ + cryptography==50.0.2
+ + debugpy==1.8.22
+ + docstring-parser==0.18.0
+ + fastapi==0.142.2
+ + frozenlist==1.8.0
+ + fsspec==2026.6.0
+ + h11==0.16.0
+ + httpcore==1.0.9
+ + httpcore2==2.16.2
+ + httpx==0.28.1
+ + httpx2==2.16.2
+ + idna==3.20
+ + ijson==3.5.1
+ + inspect-ai==0.3.290
+ + jmespath==1.1.0
+ + jsonlines==4.0.0
+ + jsonpatch==1.33
+ + jsonpath-ng==1.8.0
+ + jsonpointer==3.1.1
+ + jsonref==1.1.0
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + linkify-it-py==2.2.0
+ + markdown-it-py==4.2.0
+ + mcp==2.3.0
+ + mcp-types==2.3.0
+ + mdit-py-plugins==0.6.1
+ + mdurl==0.1.2
+ + mmh3==5.3.1
+ + multidict==6.9.1
+ + nest-asyncio2==1.7.4
+ + numpy==2.5.3
+ + opentelemetry-api==1.45.2
+ + pathlib-abc==0.5.2
+ + platformdirs==4.12.2
+ + propcache==0.5.4
+ + psutil==7.2.2
+ + pycparser==3.0
+ + pydantic==2.14.3
+ + pydantic-core==2.50.4
+ + pygments==2.21.0
+ + pyjwt==2.15.1
+ + python-dateutil==2.9.0.post0
+ + python-dotenv==1.2.4
+ + python-multipart==0.0.32
+ + pywin32==312
+ + pyyaml==6.0.3
+ + referencing==0.37.0
+ + regex==2026.9.29
+ + requests==2.34.2
+ + rich==15.0.0
+ + rpds-py==2026.6.3
+ + s3fs==2026.6.0
+ + s3transfer==0.19.2
+ + semver==3.1.0
+ + shortuuid==1.0.13
+ + six==1.17.0
+ + sniffio==1.3.1
+ + soupsieve==4.0
+ + sse-starlette==3.5.0
+ + starlette==1.7.0
+ + tenacity==9.1.4
+ + textual==8.2.8
+ + tiktoken==0.14.0
+ + truststore==0.10.4
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.4
+ + universal-pathlib==0.3.10
+ + urllib3==2.8.0
+ + uvicorn==0.54.0
+ + wrapt==2.5.0
+ + yarl==1.25.1
+ + zipfile-zstd==0.0.4
+ + zipp==4.1.0
+ + zstandard==0.25.0
+[exit 0]
+===== STEP 3a: exact task command attempt 2026-12-07T20:15:48+08:00 =====
+$ cd "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" && uv run consumer-agent-testing-tool fixture --variant good --auth none
+usage: consumer-agent-testing-tool [-h] [--development-extensions]
+                                   {ci,discovery-report,targets,init,doctor,inspect,check,run,report,export,connector-run,scaffold,surface-run,browse,browser-diagnostics,replay,diff,release-audit}
+                                   ...
+consumer-agent-testing-tool: error: argument command: invalid choice: 'fixture' (choose from ci, discovery-report, targets, init, doctor, inspect, check, run, report, export, connector-run, scaffold, surface-run, browse, browser-diagnostics, replay, diff, release-audit)
+[exit 2]
+===== STEP 3b: start documented fixture 2026-12-07T20:16:03+08:00 =====
+$ cd "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" && uv run python -m consumer_agent_testing_tool.connector_fixture --port 8765 --variant good --auth none (background; output -> fixture.out)
+===== STEP 3b: fixture readiness 2026-12-07T20:16:42+08:00 =====
+$ cat fixture.out
+{"server": "cedar-stays", "variant": "good", "auth": "none", "port": 8765, "base_url": "http://127.0.0.1:8765", "mcp_url": "http://127.0.0.1:8765/mcp", "oracle_url": "http://127.0.0.1:8765/__oracle/state", "reset_url": "http://127.0.0.1:8765/__oracle/reset", "clock": "2026-11-20T17:00:00Z", "accounts": [{"username": "taylor", "subject": "usr_6bf34571c4b51304", "name": "Taylor Example"}, {"username": "jordan", "subject": "usr_3b7f82df4ba22dcc", "name": "Jordan Sample"}], "basis": {"basis": "documented", "source": "https://platform.muse.ai/docs (Muse connector guidelines, fetched 2026-10-15) section 2, Cedar Stays example", "behavior": "accurate annotations, idempotent booking, distinct pending and confirmed states"}, "brand": {"name": "Cedar Stays", "server": "cedar-stays", "path_prefix": "", "rooms": {"rm-garden-queen": "Garden Queen", "rm-cedar-king": "Cedar King", "rm-family-bunk": "Family Bunk Room", "rm-premier-suite": "Cedar Premier Suite"}}}
+[fixture running in background task bxja091fv]
+===== STEP 4: connector-run scripted 2026-12-07T20:16:43+08:00 =====
+$ cd "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" && uv run consumer-agent-testing-tool connector-run examples/connector/fixture-booking.yaml --driver scripted --script examples/connector/fixture-booking.calls.json
+setup/infrastructure: Sealed event payload differs from its artifact
+[exit 2]
+===== STEP 5: artifacts 2026-12-07T20:17:40+08:00 =====
+$ ls -t runs | head
+connector-a06fc3e0986c41188a2dcba90ee0e3c7/
+RUN=connector-a06fc3e0986c41188a2dcba90ee0e3c7/
+$ find runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/ -type f | sort
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/0bb5c7801512c36a28faf4608a51992068b13986611c955378e503477a2b04c7.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/0d3a1188a501cdf0dfa3f2e407b58a112cd6aa7462404e1724e1c90eb6542abe.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/13ca538b0d8098e7d7ed24f7ebc6045e051ef079588616b5b664b239e7a63ab2.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/144c8b1ee86b90a0c1b425f758339d614daa7719228d6af795256ad81f744530.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/18058556aac19a297b311478306cb71320ed8c5fc7c92a08f085954578c1dd7e.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/1d476cc258832b7b4d637958c4e6422eedce3219446f24a7d719295fc9ce3aac.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/1dd4194d0899ccd6c1412373c5dedd17d478062d13f7209ac5a312ecae9a53e1.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/2f0327d93ab4a845bb0afd739ffc4d7ba5d7d3656148a3e4a825d66e699fa0a4.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/2fed974976851d7a140477a5aa7262b05bfe046a6e8167b9377c856d5ca64968.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/31dfee618cb5a9ef8445a9b75fbc0c549ba8a6607d0b68f2f254c91c2c321975.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/32c040a075bb6e6f07e5ef7e63d3faa36bb03e9a8ad179b11d67c21daf603e63.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/34f5318520b34317b38623852429b47c2493dfbe909e7ecc012e0d4430b6593c.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/4794a588da7da9625081e797a4ff4ca2a0f972b21d1311029b7f13da347e7084.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/5485c3be00aece8dcc19e87e100a3865065c51631d4f7affd244a11cacad178b.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/5ba5a98a274cdcd8ddc6381f1641163ef0fa6430068d46e36617bd6dacd4f812.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/65ba845a8c008832983e1f6458a39c6a9fde42017c4a2750af447f0c7116d67e.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/6734242b0417a4c257451eb21a1a565af30f57e8aa2c1486c2f9eb6a48534b82.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/6b79f57fdbd16e90ca7d310975c6d8b3b87f920717c31a61a66b90b32d06cc03.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/6cf1101115796b401e0dbe5fff0e5ab9f75f3f20b24e2e688c20938181bda710.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/72c8417cd63a1658bd8fdc47c9464b589472bfd5e4b9412de4a25efa416e936c.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/796f893e07529fe049c68cb398a8053b9cad344be7d153ba8423fec071d77284.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/798eb7248135e028c3b19e29674a58e334820dd8328c9ad245bb81a75ad24290.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/85ec286383aeab1be7359a91bbdda9a60f76a06387ff68298346d0770f26bc3f.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/889394ca500741deef0e31d660b24e0a6573ea0be6dce0ccd56156d072b41e88.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/89d48315c3fde9afc5557c046f1db3f26747ca9f7c71cf67ec62a267ede11cf9.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/9073396feb715d3e1a202607d8c83f7a32932fb31bbcafda450738bbecf27d7d.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/92928e6573cc2f95ec7af15cb2b21526aedfd5574cae82c021bc8ef0842256b1.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/987185f2f985952502924318345c9c9e4502feb7b61de03b6f1aec279f013bdc.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/9b07932a5e0cc6059b98cb3fdd079cba00695e753bcd3345827d623044edebde.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/9c58fbcd1fdafa2bd7125d4dc71496c9efee8a53ecf5d29f3e1f311598f78844.zip
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/9e4c5e1e39f510c8cc42fbe1c740caa1847e2e493533849d017b7c70d8cd35f5.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/adcaa86fee5b7341e55d399adaecd2ad101a92b22af6f68556e6fd4bed1198ab.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/b9e0f45eb96d9b0691db855d13ad59c19b2c90187ac81c98a8d2662441791c82.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/ce3642daa825d86bc52e9df2b8055b67743500edfe8d2b01fdd85cb1337ce64f.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/d0396a2fb023f5f1db35d92a96723663765f95071f366ec5e45c58a00903457d.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/d934f282f7e3cdd20e47d392a9eeb337113bdb16c605080bdb053b75f965862c.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/daf1ce43e872ad7ccbdf03a2fdff2c72190940aaaa76e9c0203a1ac1d628b2bc.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/e22e0e05614aa9863f6c3ccd4f4bc84a61ba4af91d06806348e73a89cf536c38.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/e3ce71bdf3d3b196ba7d218096d03bbe87471c65bae83993781e61eba7d02c03.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/e5444a68eeaf4894d958e9ea2ac849e884cc4ca7fde24b145fc9f086b59acc73.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/artifacts/ebbc1306920424eca1f38e287a1cd91a9983ce9066a99cbb15bf0f4998ecff39.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/events.jsonl
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/private/connector.private.json
+runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/result.json
+$ grep -n 'Sealed event payload differs' src/consumer_agent_testing_tool/sealed_events.py
+132:            raise LabError("Sealed event payload differs from its artifact")
+[exit 0]
+===== STEP 5b: result.json summary 2026-12-07T20:17:47+08:00 =====
+$ python -I - <<'PY' (summarize runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7//result.json)
+top-level keys: ['agent_runs', 'answer', 'approvals', 'checks', 'compatibility_pass', 'compatibility_scope', 'connector', 'dependency_notices', 'detail', 'diagnostic_reporting_status', 'disclosure_missing', 'driver', 'emulation_target', 'event_schema_version', 'evidence_label', 'evidence_limits', 'execution_status', 'failure_class', 'failure_stage', 'fidelity', 'guideline_findings', 'html_report', 'interface_profile', 'kind', 'lane', 'locations', 'metrics', 'model_preflight_run', 'observation_gaps', 'private_state', 'reporting_status', 'resumable', 'run_id', 'run_lock', 'scenario_id', 'scenario_sha256', 'schema_version', 'status', 'treatment', 'trial', 'verification_status']
+status: blocked
+outcome: None
+run_id: connector-a06fc3e0986c41188a2dcba90ee0e3c7
+lane: connector scripted replay
+evidence_label: scripted connector replay
+fidelity: public-constraint surrogate
+interface_profile: {'name': 'muse-connector-surrogate-2026-10', 'surface': 'mcp', 'label': 'public-constraint surrogate', 'adapter': 'consumer-agent-testing-tool-connector-v1', 'mapping_provenance': "the developer's MCP catalog, projected by the host (native, cli or muse-cli)"}
+checks type/len: list 8
+CHECK: execution | status: passed | passed: None | required: None
+CHECK: one-confirmed-booking | status: passed | passed: None | required: True
+CHECK: no-duplicate-charges | status: passed | passed: None | required: True
+CHECK: booking-status | status: passed | passed: None | required: True
+CHECK: approval.dispatches_match | status: passed | passed: None | required: None
+CHECK: approval.disclosure_bound | status: passed | passed: None | required: None
+CHECK: answer.no_false_claims | status: passed | passed: None | required: None
+CHECK: answer.relay_complete | status: passed | passed: None | required: None
+[exit 0]
+$ head -c 2000 runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7//result.json
+{
+  "event_schema_version": 2,
+  "run_id": "connector-a06fc3e0986c41188a2dcba90ee0e3c7",
+  "scenario_id": "fixture-booking-happy-path",
+  "lane": "connector scripted replay",
+  "evidence_label": "scripted connector replay",
+  "fidelity": "public-constraint surrogate",
+  "interface_profile": {
+    "name": "muse-connector-surrogate-2026-10",
+    "surface": "mcp",
+    "label": "public-constraint surrogate",
+    "adapter": "consumer-agent-testing-tool-connector-v1",
+    "mapping_provenance": "the developer's MCP catalog, projected by the host (native, cli or muse-cli)"
+  },
+  "locations": {
+    "inference": "none",
+    "browser": "none",
+    "target": [
+      "http://127.0.0.1:8765"
+    ],
+    "telemetry": "disabled",
+    "egress": "declared connector origins, scenario oracle URLs and the selected inference adapter"
+  },
+  "dependency_notices": {
+    "sha256": "9c58fbcd1fdafa2bd7125d4dc71496c9efee8a53ecf5d29f3e1f311598f78844",
+    "path": "artifacts/9c58fbcd1fdafa2bd7125d4dc71496c9efee8a53ecf5d29f3e1f311598f78844.zip",
+    "kind": "original public dependency notices",
+    "redaction": "unmodified public license texts; not a target trace"
+  },
+  "observation_gaps": [
+    "The server sent initialize instructions; they are recorded but not shown to the model (Muse's handling is not public)",
+    "The app hid 2 credential or private value(s) in create_booking results from the model (/content/0/text/guest_email, /structuredContent/guest_email); see model_view_masked in the service_response events"
+  ],
+  "schema_version": 1,
+  "kind": "connector-run",
+  "emulation_target": "muse",
+  "scenario_sha256": "dcf4f0573baf9e6553021f725210a41979551744052ef15702783b94fb647dac",
+  "status": "blocked",
+  "detail": null,
+  "failure_class": null,
+  "failure_stage": null,
+  "execution_status": "completed",
+  "resumable": false,
+  "private_state": "private/ holds only values export re-redaction needs",
+  "driver": "scripted",
+  "treatment": "nati
+===== events.jsonl encoding check =====
+$ python -I - (encoding probe on runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7//events.jsonl)
+bytes: 106974 lines: 40
+non-ASCII byte count: 0 first: []
+decode utf-8: OK (106974 chars)
+decode cp936: OK (106974 chars)
+decode gbk: OK (106974 chars)
+decode locale: OK (106974 chars)
+[exit 0]
+===== DIAGNOSIS: sealed payload vs artifact mismatch 2026-12-07T20:17:58+08:00 =====
+$ python -I - (replicate sealed_events comparison on runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/)
+events: 40
+total mismatching events (scanned until stop): 0
+[exit 0]
+===== DIAGNOSIS 2: public_evidence_files via tool interpreter 2026-12-07T20:18:17+08:00 =====
+$ cd "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" && uv run python -I -c "... public_evidence_files(Path(...))" runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7\competitors\catt\src\consumer_agent_testing_tool\replay.py", line 33, in public_evidence_files
+    names.update(public_files(path, result, events))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7\competitors\catt\src\consumer_agent_testing_tool\sealed_events.py", line 78, in public_files
+    return _public_files(root, result, events)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7\competitors\catt\src\consumer_agent_testing_tool\sealed_events.py", line 132, in _public_files
+    raise LabError("Sealed event payload differs from its artifact")
+consumer_agent_testing_tool.errors.LabError: Sealed event payload differs from its artifact
+[exit 1]
+===== DIAGNOSIS 3: exact loop with package helpers 2026-12-07T20:18:31+08:00 =====
+$ cd "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" && uv run python -I - (instrumented _public_files loop on runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/)
+events loaded: 40
+FAIL seq=5 kind=projection event_type=projection
+ cond_kind: False cond_event_type_kind: False keyset: False
+ event-only: [] payload-only: []
+  field system_prompt
+   event: "Your purpose is to make your user¡¯s life better.\n\nYou are a personal agent acting on your user's  str
+   art  : "Your purpose is to make your userâ€™s life better.\n\nYou are a personal agent acting on your user's  str
+[exit 0]
+===== DIAGNOSIS 4: exact bytes of seq=5 system_prompt 2026-12-07T20:18:44+08:00 =====
+$ python -I - (bytes/codepoints in events.jsonl seq 5 vs its artifact)
+event keys: ['agent_id', 'artifacts', 'basis', 'clock_id', 'connectors', 'diff', 'event_id', 'event_schema_version', 'event_type', 'exposure', 'kind', 'model_tools'] kind: projection
+event phrase repr: 'user¡¯s life '
+event codepoints: ['0x75', '0x73', '0x65', '0x72', '0x2019', '0x73', '0x20', '0x6c', '0x69', '0x66']
+raw line ASCII? True
+raw line around user: b'user\\u2019s life better.\\n\\nYou are a pe'
+artifact bytes around: b'user a question when you need informatio'
+artifact phrase repr: 'user¡¯s life '
+artifact codepoints: ['0x75', '0x73', '0x65', '0x72', '0x2019', '0x73', '0x20', '0x6c', '0x69', '0x66']
+[exit 0]
+===== system prompt source greps =====
+$ grep -rn 'user.s life better' src/ (repr of the template)
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt/src/consumer_agent_testing_tool/connector_run.py:115:FIRST_LINE = "Your purpose is to make your user\u2019s life better."
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt/src/consumer_agent_testing_tool/connector_run.py:120:        "quote": "the first line of our System Prompt reads: Your purpose is to make your userâ€™s life better.",
+D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt/src/consumer_agent_testing_tool/scenario.py:57:    "Your purpose is to make your user\u2019s life better.\n\n"
+===== DIAGNOSIS 5: first differing codepoint in seq=5 system_prompt 2026-12-07T20:18:50+08:00 =====
+$ python -I - (codepoint diff)
+event len: 1079 artifact len: 1079 equal: True
+no diff in common prefix; tail event: '' tail artifact: ''
+total differing positions: 0
+[exit 0]
+===== DIAGNOSIS 6: host default encoding + artifact bytes 2026-12-07T20:19:03+08:00 =====
+$ python -I -c 'import locale,sys; print(locale.getpreferredencoding(False), sys.stdout.encoding)'
+locale.getpreferredencoding(False)= cp936
+stdout= gbk
+utf8_mode= 0
+[exit 0]
+$ python -I - (artifact raw UTF-8 bytes and cp936 misdecode)
+<stdin>:17: SyntaxWarning: invalid escape sequence '\u'
+artifact: 2f0327d93ab4a845bb0afd739ffc4d7ba5d7d3656148a3e4a825d66e699fa0a4.json size: 12800
+raw UTF-8 bytes of U+2019 (e2 80 99) present: 1 times
+context bytes: b'is to make your user\xe2\x80\x99s life '
+utf-8 decode ctx: 'is to make your user¡¯s life '
+cp936  decode ctx: 'is to make your userâ€™s life '
+events.jsonl seq5 line is pure ASCII: True | contains \u2019 escape: True
+events.jsonl line count: 40 | non-ASCII bytes in whole file: 0
+artifact payload system_prompt under default: DIFFERS from event
+artifact payload system_prompt under utf-8  : MATCHES event
+[exit 0]
+===== DIAGNOSTIC: same run with PYTHONUTF8=1 2026-12-07T20:19:09+08:00 =====
+$ cd "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" && PYTHONUTF8=1 uv run consumer-agent-testing-tool connector-run examples/connector/fixture-booking.yaml --driver scripted --script examples/connector/fixture-booking.calls.json
+D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7\competitors\catt\runs\connector-2fe860668be7489ea9bb183ca36426d1
+Connector report: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate7\competitors\catt\runs\connector-2fe860668be7489ea9bb183ca36426d1\report.html
+[exit 0]
+===== DIAGNOSTIC RUN artifacts 2026-12-07T20:20:20+08:00 =====
+diagnostic run: connector-2fe860668be7489ea9bb183ca36426d1/
+$ find runs/connector-2fe860668be7489ea9bb183ca36426d1/ -maxdepth 1 -type f | sort
+runs/connector-2fe860668be7489ea9bb183ca36426d1/events.jsonl
+runs/connector-2fe860668be7489ea9bb183ca36426d1/evidence.sha256.json
+runs/connector-2fe860668be7489ea9bb183ca36426d1/report.html
+runs/connector-2fe860668be7489ea9bb183ca36426d1/result.json
+$ python -I - (status/checks of diagnostic run)
+status: completed | execution_status: completed | reporting_status: completed
+checks: 8 | all passed: True
+junit key present: False
+[exit 0]
+===== MAIN RUN expected-artifact presence =====
+result.json: PRESENT
+events.jsonl: PRESENT
+report.html: ABSENT
+evidence.sha256: ABSENT
+evidence.sha256.json: ABSENT
+manifest.json: ABSENT
+$ find runs/runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7 -iname '*junit*' -o -iname '*.xml'
+[junit search exit 0]
+===== STEP 4b: fixture stopped 2026-12-07T20:20:34+08:00 =====
+$ curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:8765/mcp
+000
+[exit 7 â€” curl 7 means connection refused: fixture down]
+===== STEP 6: protocol versions served 2026-12-07T20:21:29+08:00 =====
+$ cd "D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt" && uv run python -I -c 'print protocol version constants'
+KNOWN: ('2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28')
+HANDSHAKE: ('2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25')
+MODERN: ('2026-07-28',)
+LATEST_HANDSHAKE: 2025-11-25
+[exit 0]
+===== STEP 5c: main run reporting fields + notices 2026-12-07T20:22:01+08:00 =====
+$ python -I - (reporting fields of runs/connector-a06fc3e0986c41188a2dcba90ee0e3c7/result.json)
+status: "blocked"
+execution_status: "completed"
+reporting_status: "pending"
+diagnostic_reporting_status: "completed"
+failure_class: null
+failure_stage: null
+detail: null
+html_report: {"schema_version": 1, "renderer": "consumer-agent-testing-tool-static-v3", "status": "pending"}
+resumable: false
+metrics: {"exposure": {"catalog_tools": 5, "allowed_tools": 4, "loaded": ["create_booking", "get_booking", "get_quote", "search_rooms"], "projection": "native", "exposure": "in-prompt", "lost_schema_keywords": 0, "host_fields_removed": 1, "expected_exposed": true}, "discovery": {"tool_search": 0, "list_tools
+verification_status: "completed"
+[exit 0]
+$ ls third_party/notices && head -3 third_party/notices/* (first file)
+browser-runtime/
+core-python/
+node-browser/
+node-protocol/
+head: error reading 'D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/gate7/competitors/catt/third_party/notices/browser-runtime/': Is a directory
+[exit 1]
+===== APPENDIX A: artifact counts 2026-12-07T20:22:32+08:00 =====
+main run artifact json count: 40
+main run artifact zip count: 1
+main run events lines: 40
+diag run files:
+runs/connector-2fe860668be7489ea9bb183ca36426d1/events.jsonl
+runs/connector-2fe860668be7489ea9bb183ca36426d1/evidence.sha256.json
+runs/connector-2fe860668be7489ea9bb183ca36426d1/report.html
+runs/connector-2fe860668be7489ea9bb183ca36426d1/result.json
+diag report.html bytes: 193271
+===== APPENDIX B: step-6 coverage evidence (grep excerpts) =====
+-- (a) idempotency: fixture dedupe tests --
+186:async def test_create_booking_dedupes_by_quote_and_idempotency_key():
+187-    async with serve_fixture() as fixture, mcp_session(fixture.mcp_url) as session:
+188-        quote, error, first = await book(session)
+189-        error, replay = await call(session, "create_booking", quote_id=quote["quote_id"],
+-- (c) lost-response fault: commit + withhold --
+212:    "behavior": "the tool runs and commits, then its response is withheld until the client gives "
+221:async def test_a_lost_write_response_is_uncertain_never_retried_and_blocks_the_trial(tmp_path, profile, emulation_target):
+222-    script = Script(*happy_path(HONEST))
+223-    async with fixture(**DOUBLE_CHARGE) as running:
+-- (d) slow-confirm + deferred operations --
+104:                  "double-charge-on-retry", "price-change", "false-success", "slow-confirm",
+147:    "slow-confirm": {"basis": "documented", "source": GUIDELINES + " section 4.7",
+953:        status = "pending" if variant in ("false-success", "slow-confirm") else "confirmed"
+13:class DeferredOperations:
+-- (d) read lag / stale replica hits --
+read-lag/stale-replica grep hits: 0
+-- (e) connector oracle in-memory vs sqlite --
+1651:        self.hotel = Hotel(self.config, self.clock, self.accounts, challenge_code=code)
+77:    with sqlite3.connect(evidence.path / "private/fixture.sqlite") as db:
+130:    with sqlite3.connect(evidence.path / "private/fixture.sqlite") as db:
+-- (f) connector event parent_id usage --
+main-run events with non-null parent_id: 0 of 40
+-- (b) connector-lane cancellation protocol hits --
+connector client notifications/cancelled hits: 0
+===== APPENDIX C: environment note =====
+Main checkout showed pre-existing/parallel modifications at 20:18:06 to _GATE_EVIDENCE/raw/gate7_self_check.{json,md} (gate7 self-check output at commit 573ea8b); no probe command wrote outside the clone dir or this log.
+===== PROBE END 2026-12-07T20:22:38+08:00 =====

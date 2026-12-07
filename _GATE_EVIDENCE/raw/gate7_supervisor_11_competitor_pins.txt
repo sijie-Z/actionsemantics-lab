@@ -1,0 +1,17 @@
+== date ==
+2026-12-07T13:30:29Z
+== eschmidt01/agent-effects-testkit ==
+1dcdc3466455d70dee3d878303385ca2588e4a0a	HEAD
+LSREMOTE_EXIT=0
+== Coverage-Cat/consumer-agent-testing-tool ==
+1c2abbebefbfbe02029fa7b5077e011732849771	HEAD
+LSREMOTE_EXIT=0
+== anilloutombam/mcp-failure-lab ==
+e8f525e304004fd0befeafe3c850fa226975b6a7	HEAD
+LSREMOTE_EXIT=0
+== aritra741/AgentCheck ==
+2b89d2c5782ff81d20843391e1bd410d3e7ffbe9	HEAD
+LSREMOTE_EXIT=0
+== gssanjana4/idempotencybench ==
+8d1c19c614f395e76749bdbb5cbb72f3f5175f28	HEAD
+LSREMOTE_EXIT=0

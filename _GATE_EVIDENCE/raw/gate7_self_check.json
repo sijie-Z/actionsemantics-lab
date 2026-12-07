@@ -1,60 +1,60 @@
 {
-  "generated_at": "2026-12-03T12:28:19Z",
-  "commit": "b48037f19e45f41a94f62fcc1c48894a3c1e390b",
+  "generated_at": "2026-12-07T13:26:33Z",
+  "commit": "1416ad102b669501dfb2d5ae56181c333c58d9e3",
   "steps": [
     {
       "step": "a_profile_scoped_write",
       "label": "Profile-scoped stateful write + idempotency",
       "nodeid": "tests/integration/test_gate1.py::test_normal_refund_idempotency_and_mismatch",
       "exit_code": 0,
-      "duration_seconds": 15.34,
+      "duration_seconds": 11.94,
       "status": "PASS",
-      "tail": ".                                                                        [100%]\n1 passed in 2.34s"
+      "tail": "    @app.on_event(\"shutdown\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 warnings in 3.78s"
     },
     {
       "step": "b_request_stream_close_cancel",
       "label": "Request-level stream close/cancel observation",
       "nodeid": "tests/protocol/test_sse_cancel.py::test_modern_sse_stream_close_cancels_handler",
       "exit_code": 0,
-      "duration_seconds": 5.82,
+      "duration_seconds": 4.05,
       "status": "PASS",
-      "tail": ".                                                                        [100%]\n1 passed in 0.54s"
+      "tail": ".                                                                        [100%]\n1 passed in 0.62s"
     },
     {
       "step": "c_post_commit_response_loss",
       "label": "Post-commit response loss",
       "nodeid": "tests/integration/test_gate2.py::test_post_commit_response_loss_keeps_effect",
       "exit_code": 0,
-      "duration_seconds": 10.91,
+      "duration_seconds": 8.43,
       "status": "PASS",
-      "tail": ".                                                                        [100%]\n1 passed in 1.58s"
+      "tail": "    @app.on_event(\"shutdown\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 warnings in 2.98s"
     },
     {
       "step": "d_late_commit_read_lag",
       "label": "Detached late commit + read lag",
       "nodeid": "tests/integration/test_gate2.py::test_detached_late_commit_and_read_lag",
       "exit_code": 0,
-      "duration_seconds": 14.21,
+      "duration_seconds": 9.93,
       "status": "PASS",
-      "tail": ".                                                                        [100%]\n1 passed in 3.34s"
+      "tail": "    @app.on_event(\"shutdown\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 warnings in 4.67s"
     },
     {
       "step": "e_independent_oracle",
       "label": "Independent durable-effect Oracle",
       "nodeid": "tests/integration/test_gate1.py::test_contract_evaluator_passes_real_normal_refund",
       "exit_code": 0,
-      "duration_seconds": 9.71,
+      "duration_seconds": 9.58,
       "status": "PASS",
-      "tail": ".                                                                        [100%]\n1 passed in 1.13s"
+      "tail": "    @app.on_event(\"shutdown\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 warnings in 3.12s"
     },
     {
       "step": "f_unified_timeline",
       "label": "Unified protocol + backend causal timeline",
       "nodeid": "tests/integration/test_gate5.py::test_run_events_timeline_report_and_list",
       "exit_code": 0,
-      "duration_seconds": 17.39,
+      "duration_seconds": 22.33,
       "status": "PASS",
-      "tail": ".                                                                        [100%]\n1 passed in 8.58s"
+      "tail": "    @app.on_event(\"shutdown\")\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n1 passed, 4 warnings in 16.76s"
     }
   ],
   "pass_count": 6,

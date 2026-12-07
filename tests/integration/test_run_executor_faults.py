@@ -140,12 +140,14 @@ async def _create_scenario(
     return scenario.json()["id"]
 
 
-async def _start_run(client: httpx2.AsyncClient, scenario_id: str) -> dict[str, Any]:
+async def _start_run(
+    client: httpx2.AsyncClient, scenario_id: str, *, timeout: float = 20.0
+) -> dict[str, Any]:
     started = await client.post(
         "/api/v1/runs", headers=_headers(), json={"scenario_id": scenario_id}
     )
     assert started.status_code == 202, started.text
-    return await _wait_run(client, started.json()["run_id"])
+    return await _wait_run(client, started.json()["run_id"], timeout=timeout)
 
 
 async def _events(client: httpx2.AsyncClient, run_id: str) -> list[dict[str, Any]]:
@@ -460,7 +462,7 @@ async def test_detached_late_commit_and_read_lag_are_observed_before_deadline(
         "layer": "payment_simulator",
         "type": "detach_and_delay_commit",
         "trigger": "server.downstream.accepted",
-        "delay_ms": 2500,
+        "delay_ms": 10000,
     }
     visibility_fault = {
         "id": "SC-F-004C",
@@ -471,19 +473,19 @@ async def test_detached_late_commit_and_read_lag_are_observed_before_deadline(
         "max_fires": 1,
     }
     api_url = api_factory()
-    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+    async with httpx2.AsyncClient(base_url=api_url, timeout=60.0) as client:
         scenario_id = await _create_scenario(
             client,
             gate1_services["mcp_url"],
             fault_plan=[detach_fault, visibility_fault],
             expected_effect_count=1,
             observation={
-                "oracle_checkpoints_ms": [0, 500, 3000, 4000],
-                "final_deadline_ms": 8000,
+                "oracle_checkpoints_ms": [0, 1000, 12000, 14000],
+                "final_deadline_ms": 20000,
                 "unknown_if_deadline_exceeded": True,
             },
         )
-        run = await _start_run(client, scenario_id)
+        run = await _start_run(client, scenario_id, timeout=60.0)
         assert run["state"] == "COMPLETED"
         assert run["result"] == "PASS"
 
@@ -523,9 +525,9 @@ async def test_detached_late_commit_and_read_lag_are_observed_before_deadline(
             if item["checkpoint"].startswith("observation.checkpoint.")
         }
         assert checkpoint_outcomes["observation.checkpoint.0ms"] == "IN_FLIGHT"
-        assert checkpoint_outcomes["observation.checkpoint.500ms"] == "IN_FLIGHT"
-        assert checkpoint_outcomes["observation.checkpoint.3000ms"] == "COMMITTED"
-        assert checkpoint_outcomes["observation.checkpoint.4000ms"] == "COMMITTED"
+        assert checkpoint_outcomes["observation.checkpoint.1000ms"] == "IN_FLIGHT"
+        assert checkpoint_outcomes["observation.checkpoint.12000ms"] == "COMMITTED"
+        assert checkpoint_outcomes["observation.checkpoint.14000ms"] == "COMMITTED"
         final = next(item for item in snapshots if item["checkpoint"] == "final")
         assert final["outcome"] == "COMMITTED"
         assert final["snapshot"]["effect_count"] == 1

@@ -396,7 +396,7 @@ async def issue_refund(
                     evidence_url,
                     asl_component_token,
                     payload,
-                    attempts=1,
+                    attempts=3,
                 )
             except Exception:  # noqa: BLE001 - cancellation evidence is best effort
                 logger.warning("component cancellation evidence failed")

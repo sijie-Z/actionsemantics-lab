@@ -1,0 +1,14 @@
+== date ==
+2026-12-07T13:28:02Z
+== default HEAD ==
+8e55b3eae61b2cc5e132789c2ea9e71ae694534c
+main
+== remote tip feat/gate7-parity ==
+82c821e1262281755a96cd9fc0cf3bbbc68f5942	refs/heads/feat/gate7-parity
+== status ==
+== log ==
+8e55b3e Merge pull request #65 from sijie-Z/develop
+aab6bfe Merge branch 'main' into develop
+3ffc5c2 Merge pull request #64 from sijie-Z/release/v0.2.0
+becd51e test: expect v0.2.0 MCP server version
+d115003 chore: regenerate v0.2.0 SBOM

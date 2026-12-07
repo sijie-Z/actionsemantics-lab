@@ -1,0 +1,13 @@
+== probe file history ==
+0fcdcebc76391616d8288371e4a6b41a4cb7a4ed 2026-12-03 13:47:08 +0800 docs(research): add early competitor parity probe (ASL-0007)
+== M1 references ==
+docs/05_plan/GATE_MAP.md:14:| **Gate 1 — Independent truth** | Refund sandbox, Payment Simulator, MCP tools, read-only Oracle, 1/2 effects, stale read = UNKNOWN | EPIC-01 (ASL-0101–0107) | M1 | `_GATE_EVIDENCE/gate1_db_oracle.md` + psql/pytest output |
+docs/05_plan/GATE_MAP.md:22:> **Early parity probe:** Gate 0 closes with a *probe* task (ASL-0007) that runs the three nearest competitors' quickstarts and records exact-workflow coverage. Gate 7 is the formal, release-grade re-run. If the probe shows equal-fidelity coverage, stop and reposition before M1.
+docs/05_plan/GATE_MAP.md:81:| Early parity probe | ASL-0007 | Product kill gate must run before M1 |
+docs/05_plan/task_backlog.yaml:80:  milestone: M1
+docs/05_plan/task_backlog.yaml:130:    title: Prove Gate 1 Oracle credential isolation at M1
+docs/05_plan/task_backlog.yaml:137:    - isolation test runs at M1, before the M6 hardening task
+== tags ==
+v0.1.0
+v0.1.0-rc.1
+v0.2.0

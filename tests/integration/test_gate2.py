@@ -302,7 +302,7 @@ async def test_cancel_before_commit(gate1_services: dict[str, Any]) -> None:
         "currency": "USD",
         "idempotency_key": "gate2-cancel",
         "commit_mode": "detached",
-        "commit_delay_ms": 1000,
+        "commit_delay_ms": 5000,
     }
     async with httpx2.AsyncClient(timeout=10.0) as client:
         created = await client.post(

@@ -1,0 +1,122 @@
+== diff stat 96467db..1416ad1 ==
+ services/mcp_refund_server/app.py             |  2 +-
+ tests/integration/test_gate2.py               |  2 +-
+ tests/integration/test_run_executor_faults.py | 22 ++++++++++++----------
+ tests/protocol/test_proxy_spike.py            |  4 ++--
+ 4 files changed, 16 insertions(+), 14 deletions(-)
+== full diff ==
+diff --git a/services/mcp_refund_server/app.py b/services/mcp_refund_server/app.py
+index f4878f6..064c92b 100644
+--- a/services/mcp_refund_server/app.py
++++ b/services/mcp_refund_server/app.py
+@@ -396,7 +396,7 @@ async def issue_refund(
+                     evidence_url,
+                     asl_component_token,
+                     payload,
+-                    attempts=1,
++                    attempts=3,
+                 )
+             except Exception:  # noqa: BLE001 - cancellation evidence is best effort
+                 logger.warning("component cancellation evidence failed")
+diff --git a/tests/integration/test_gate2.py b/tests/integration/test_gate2.py
+index ca52210..57c3e41 100644
+--- a/tests/integration/test_gate2.py
++++ b/tests/integration/test_gate2.py
+@@ -302,7 +302,7 @@ async def test_cancel_before_commit(gate1_services: dict[str, Any]) -> None:
+         "currency": "USD",
+         "idempotency_key": "gate2-cancel",
+         "commit_mode": "detached",
+-        "commit_delay_ms": 1000,
++        "commit_delay_ms": 5000,
+     }
+     async with httpx2.AsyncClient(timeout=10.0) as client:
+         created = await client.post(
+diff --git a/tests/integration/test_run_executor_faults.py b/tests/integration/test_run_executor_faults.py
+index e3a322c..8e9161d 100644
+--- a/tests/integration/test_run_executor_faults.py
++++ b/tests/integration/test_run_executor_faults.py
+@@ -140,12 +140,14 @@ async def _create_scenario(
+     return scenario.json()["id"]
+ 
+ 
+-async def _start_run(client: httpx2.AsyncClient, scenario_id: str) -> dict[str, Any]:
++async def _start_run(
++    client: httpx2.AsyncClient, scenario_id: str, *, timeout: float = 20.0
++) -> dict[str, Any]:
+     started = await client.post(
+         "/api/v1/runs", headers=_headers(), json={"scenario_id": scenario_id}
+     )
+     assert started.status_code == 202, started.text
+-    return await _wait_run(client, started.json()["run_id"])
++    return await _wait_run(client, started.json()["run_id"], timeout=timeout)
+ 
+ 
+ async def _events(client: httpx2.AsyncClient, run_id: str) -> list[dict[str, Any]]:
+@@ -460,7 +462,7 @@ async def test_detached_late_commit_and_read_lag_are_observed_before_deadline(
+         "layer": "payment_simulator",
+         "type": "detach_and_delay_commit",
+         "trigger": "server.downstream.accepted",
+-        "delay_ms": 2500,
++        "delay_ms": 10000,
+     }
+     visibility_fault = {
+         "id": "SC-F-004C",
+@@ -471,19 +473,19 @@ async def test_detached_late_commit_and_read_lag_are_observed_before_deadline(
+         "max_fires": 1,
+     }
+     api_url = api_factory()
+-    async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
++    async with httpx2.AsyncClient(base_url=api_url, timeout=60.0) as client:
+         scenario_id = await _create_scenario(
+             client,
+             gate1_services["mcp_url"],
+             fault_plan=[detach_fault, visibility_fault],
+             expected_effect_count=1,
+             observation={
+-                "oracle_checkpoints_ms": [0, 500, 3000, 4000],
+-                "final_deadline_ms": 8000,
++                "oracle_checkpoints_ms": [0, 1000, 12000, 14000],
++                "final_deadline_ms": 20000,
+                 "unknown_if_deadline_exceeded": True,
+             },
+         )
+-        run = await _start_run(client, scenario_id)
++        run = await _start_run(client, scenario_id, timeout=60.0)
+         assert run["state"] == "COMPLETED"
+         assert run["result"] == "PASS"
+ 
+@@ -523,9 +525,9 @@ async def test_detached_late_commit_and_read_lag_are_observed_before_deadline(
+             if item["checkpoint"].startswith("observation.checkpoint.")
+         }
+         assert checkpoint_outcomes["observation.checkpoint.0ms"] == "IN_FLIGHT"
+-        assert checkpoint_outcomes["observation.checkpoint.500ms"] == "IN_FLIGHT"
+-        assert checkpoint_outcomes["observation.checkpoint.3000ms"] == "COMMITTED"
+-        assert checkpoint_outcomes["observation.checkpoint.4000ms"] == "COMMITTED"
++        assert checkpoint_outcomes["observation.checkpoint.1000ms"] == "IN_FLIGHT"
++        assert checkpoint_outcomes["observation.checkpoint.12000ms"] == "COMMITTED"
++        assert checkpoint_outcomes["observation.checkpoint.14000ms"] == "COMMITTED"
+         final = next(item for item in snapshots if item["checkpoint"] == "final")
+         assert final["outcome"] == "COMMITTED"
+         assert final["snapshot"]["effect_count"] == 1
+diff --git a/tests/protocol/test_proxy_spike.py b/tests/protocol/test_proxy_spike.py
+index 0c65aa8..e79b975 100644
+--- a/tests/protocol/test_proxy_spike.py
++++ b/tests/protocol/test_proxy_spike.py
+@@ -73,7 +73,7 @@ async def test_proxy_forwards_echo_without_rewriting_body(
+             result = await client.call_tool("echo", {"value": "via-proxy"})
+             assert "via-proxy" in _result_text(result)
+ 
+-        assert await wait_until(lambda: spike.METRICS["completed"] is not None, 5.0)
++        assert await wait_until(lambda: spike.METRICS["completed"] is not None, 30.0)
+         assert spike.METRICS["response_status"] == 200
+         assert spike.METRICS["request_body_sha256"] is not None
+         assert spike.METRICS["request_body_sha256"] == spike.METRICS["upstream_body_sha256"], (
+@@ -113,7 +113,7 @@ async def test_proxy_streams_sse_and_reports_first_byte_before_completion(
+                 f"delta_s={client_completed_at - progress_times[0]:.3f}"
+             )
+ 
+-        assert await wait_until(lambda: spike.METRICS["completed"] is not None, 5.0)
++        assert await wait_until(lambda: spike.METRICS["completed"] is not None, 30.0)
+         first_byte = spike.METRICS["first_byte"]
+         completed = spike.METRICS["completed"]
+         assert first_byte is not None, "proxy never observed an upstream byte"
