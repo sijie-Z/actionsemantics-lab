@@ -1,0 +1,331 @@
+ Image actionsemantics-lab/python:local Building 
+ Image actionsemantics-lab/web:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.48kB 0.0s done
+#1 DONE 0.0s
+
+#2 [migrate internal] load build definition from Dockerfile.python
+#2 transferring dockerfile:
+#2 transferring dockerfile: 482B 0.0s done
+#2 DONE 0.2s
+
+#3 [web internal] load build definition from Dockerfile.web
+#3 transferring dockerfile: 314B 0.0s done
+#3 DONE 0.2s
+
+#4 [migrate internal] load metadata for docker.io/library/python:3.12-slim
+#4 ...
+
+#5 [web internal] load metadata for docker.io/library/node:22-slim
+#5 DONE 0.2s
+
+#4 [migrate internal] load metadata for docker.io/library/python:3.12-slim
+#4 DONE 0.2s
+
+#6 [migrate internal] load .dockerignore
+#6 transferring context:
+#6 transferring context: 160B 0.0s done
+#6 DONE 0.2s
+
+#7 [web 1/8] FROM docker.io/library/node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#7 ...
+
+#8 [web internal] load build context
+#8 DONE 0.0s
+
+#7 [web 1/8] FROM docker.io/library/node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#7 resolve docker.io/library/node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb 0.1s done
+#7 DONE 0.1s
+
+#9 [migrate  1/11] FROM docker.io/library/python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159
+#9 resolve docker.io/library/python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159 0.1s done
+#9 DONE 0.1s
+
+#10 [migrate internal] load build context
+#10 transferring context: 1.13MB 0.2s done
+#10 DONE 0.4s
+
+#8 [web internal] load build context
+#8 ...
+
+#11 [migrate  4/11] COPY pyproject.toml uv.lock ./
+#11 CACHED
+
+#12 [migrate  2/11] RUN useradd --create-home --uid 10001 app
+#12 CACHED
+
+#13 [migrate  7/11] COPY database ./database
+#13 CACHED
+
+#14 [migrate  8/11] COPY docs/04_api ./docs/04_api
+#14 CACHED
+
+#15 [migrate  5/11] RUN pip install --no-cache-dir "uv==0.12.13" && uv sync --frozen --no-dev
+#15 CACHED
+
+#16 [migrate  6/11] COPY alembic.ini ./
+#16 CACHED
+
+#17 [migrate  9/11] COPY packages ./packages
+#17 CACHED
+
+#18 [migrate  3/11] WORKDIR /app
+#18 CACHED
+
+#19 [migrate 10/11] COPY services ./services
+#19 CACHED
+
+#20 [migrate 11/11] COPY scripts ./scripts
+#20 DONE 0.1s
+
+#8 [web internal] load build context
+#8 transferring context: 319.08kB 0.2s done
+#8 DONE 0.4s
+
+#21 [web 2/8] RUN corepack enable
+#21 CACHED
+
+#22 [web 3/8] WORKDIR /repo
+#22 CACHED
+
+#23 [web 4/8] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+#23 CACHED
+
+#24 [migrate] exporting to image
+#24 exporting layers
+#24 ...
+
+#25 [web 5/8] COPY apps/web ./apps/web
+#25 DONE 0.2s
+
+#24 [migrate] exporting to image
+#24 exporting layers 0.3s done
+#24 exporting manifest sha256:0a8febdc84cfe5e6f3b457aa6400fa5d915ee320378abe3bbe34ea32dab544ff 0.0s done
+#24 exporting config sha256:626c3e1b81fc53d40d72cc4d23c6e84fbf2f56e7dc8509e367bc254bc5f64625 0.0s done
+#24 exporting attestation manifest sha256:3312e5a666382f898b518a661f077505d169dcc735c1f878d8f339ed4d919e83 0.1s done
+#24 exporting manifest list sha256:bbc49f0f5fe4ce38d921f036e37a2567065dd57c5618a56884aab0f76f1f2f94
+#24 exporting manifest list sha256:bbc49f0f5fe4ce38d921f036e37a2567065dd57c5618a56884aab0f76f1f2f94 0.0s done
+#24 naming to docker.io/actionsemantics-lab/python:local done
+#24 unpacking to docker.io/actionsemantics-lab/python:local 0.1s done
+#24 DONE 0.6s
+
+#26 [web 6/8] RUN pnpm install --frozen-lockfile
+#26 ...
+
+#27 [migrate] resolving provenance for metadata file
+#27 DONE 0.0s
+
+#26 [web 6/8] RUN pnpm install --frozen-lockfile
+#26 1.657 ! Corepack is about to download https://registry.npmjs.org/pnpm/-/pnpm-10.15.1.tgz
+#26 4.637 Scope: all 2 workspace projects
+#26 4.769 Lockfile is up to date, resolution step is skipped
+#26 4.998 Progress: resolved 1, reused 0, downloaded 0, added 0
+#26 5.987 Packages: +254
+#26 5.987 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#26 6.024 Progress: resolved 254, reused 0, downloaded 0, added 0
+#26 7.047 Progress: resolved 254, reused 0, downloaded 13, added 0
+#26 8.156 
+#26 8.156    ╭───────────────────────────────────────────────╮
+#26 8.156    │                                               │
+#26 8.156    │     Update available! 10.15.1 → 12.26.0.      │
+#26 8.156    │     Changelog: https://pnpm.io/v/12.26.0      │
+#26 8.156    │   To update, run: corepack use pnpm@12.26.0   │
+#26 8.156    │                                               │
+#26 8.156    ╰───────────────────────────────────────────────╯
+#26 8.156 
+#26 8.165 Progress: resolved 254, reused 0, downloaded 87, added 72
+#26 9.167 Progress: resolved 254, reused 0, downloaded 198, added 196
+#26 10.17 Progress: resolved 254, reused 0, downloaded 235, added 234
+#26 11.17 Progress: resolved 254, reused 0, downloaded 247, added 247
+#26 12.18 Progress: resolved 254, reused 0, downloaded 249, added 249
+#26 13.18 Progress: resolved 254, reused 0, downloaded 251, added 251
+#26 14.18 Progress: resolved 254, reused 0, downloaded 252, added 252
+#26 19.07 Progress: resolved 254, reused 0, downloaded 253, added 252
+#26 20.07 Progress: resolved 254, reused 0, downloaded 253, added 253
+#26 25.43 Progress: resolved 254, reused 0, downloaded 254, added 253
+#26 26.31 Progress: resolved 254, reused 0, downloaded 254, added 254, done
+#26 26.82 
+#26 26.82 devDependencies:
+#26 26.82 + @typescript-eslint/parser 8.46.0
+#26 26.82 + eslint 9.39.1
+#26 26.82 + eslint-plugin-jsx-a11y 6.10.2
+#26 26.82 + prettier 3.10.1
+#26 26.82 
+#26 26.82 ╭ Warning ─────────────────────────────────────────────────────────────────────╮
+#26 26.82 │                                                                              │
+#26 26.82 │   Ignored build scripts: esbuild.                                            │
+#26 26.82 │   Run "pnpm approve-builds" to pick which dependencies should be allowed     │
+#26 26.82 │   to run scripts.                                                            │
+#26 26.82 │                                                                              │
+#26 26.82 ╰──────────────────────────────────────────────────────────────────────────────╯
+#26 26.82 
+#26 27.04 Done in 23.1s using pnpm v10.15.1
+#26 DONE 27.5s
+
+#28 [web 7/8] RUN pnpm --filter @asl/web build
+#28 1.984 
+#28 1.984 > @asl/web@0.2.0 build /repo/apps/web
+#28 1.984 > next build
+#28 1.984 
+#28 2.559 ▲ Next.js 16.5.0 (Turbopack)
+#28 2.600 ✓ Running next.config.mjs took 40ms
+#28 2.617 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+#28 2.617 This information is used to shape Next.js' roadmap and prioritize features.
+#28 2.617 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+#28 2.617 https://nextjs.org/telemetry
+#28 2.617 
+#28 2.819 
+#28 2.859   Creating an optimized production build ...
+#28 7.348 ✓ Compiled successfully in 4.5s
+#28 7.359   Running TypeScript ...
+#28 11.65   Finished TypeScript in 4.3s ...
+#28 11.65   Collecting page data using 15 workers ...
+#28 12.52   Generating static pages using 15 workers (0/8) ...
+#28 13.06   Generating static pages using 15 workers (2/8) 
+#28 13.07   Generating static pages using 15 workers (4/8) 
+#28 13.07   Generating static pages using 15 workers (6/8) 
+#28 13.07 ✓ Generating static pages using 15 workers (8/8) in 551ms
+#28 13.08   Finalizing page optimization ...
+#28 13.15 
+#28 13.15 Route (app)
+#28 13.15 ┌ ○ /
+#28 13.15 ├ ○ /_not-found
+#28 13.15 ├ ƒ /api/auth/csrf
+#28 13.15 ├ ƒ /api/auth/login
+#28 13.15 ├ ƒ /api/auth/logout
+#28 13.15 ├ ƒ /api/control/[...path]
+#28 13.15 ├ ○ /demo
+#28 13.15 ├ ƒ /demo/[datasetId]
+#28 13.15 ├ ○ /faults
+#28 13.15 ├ ○ /login
+#28 13.15 ├ ○ /matrix
+#28 13.15 ├ ○ /runs
+#28 13.15 └ ƒ /runs/[id]
+#28 13.15 
+#28 13.15 
+#28 13.15 ○  (Static)   prerendered as static content
+#28 13.15 ƒ  (Dynamic)  server-rendered on demand
+#28 13.15 
+#28 DONE 13.5s
+
+#29 [web 8/8] WORKDIR /repo/apps/web
+#29 DONE 0.1s
+
+#30 [web] exporting to image
+#30 exporting layers
+#30 exporting layers 20.9s done
+#30 exporting manifest sha256:d8ed2fb226c22d7ed6601c41ab77204ddc1a141f6d781112d6e1da4884caffba 0.0s done
+#30 exporting config sha256:3e5dfce5399bba2ecb7a68fc433552fbcd34cb96738a1684eaa68fce04ac0a11 0.0s done
+#30 exporting attestation manifest sha256:599cdee839d506329a5ceff7c198911b633f2da6b6f4ddf3e0bd3527f2db7561
+#30 exporting attestation manifest sha256:599cdee839d506329a5ceff7c198911b633f2da6b6f4ddf3e0bd3527f2db7561 0.1s done
+#30 exporting manifest list sha256:e3b4ee5a4039a80eb3cdc82c164ffe1eaae4a3abbc61c3f6bd648d6a4c80df80 0.0s done
+#30 naming to docker.io/actionsemantics-lab/web:local
+#30 naming to docker.io/actionsemantics-lab/web:local done
+#30 unpacking to docker.io/actionsemantics-lab/web:local
+#30 unpacking to docker.io/actionsemantics-lab/web:local 12.8s done
+#30 DONE 34.0s
+
+#31 [web] resolving provenance for metadata file
+#31 DONE 0.1s
+ Image actionsemantics-lab/python:local Built 
+ Image actionsemantics-lab/web:local Built 
+ Network asl-g6sup_asl-dev Creating 
+ Network asl-g6sup_asl-dev Created 
+ Network asl-g6sup_asl-payment Creating 
+ Network asl-g6sup_asl-payment Created 
+ Network asl-g6sup_asl-local Creating 
+ Network asl-g6sup_asl-local Created 
+ Network asl-g6sup_asl-oracle Creating 
+ Network asl-g6sup_asl-oracle Created 
+ Volume asl-g6sup_asl_pgdata_provider Creating 
+ Volume asl-g6sup_asl_pgdata_provider Created 
+ Volume asl-g6sup_asl_pgdata Creating 
+ Volume asl-g6sup_asl_pgdata Created 
+ Container asl-g6sup-postgres_provider-1 Creating 
+ Container asl-g6sup-postgres-1 Creating 
+ Container asl-g6sup-postgres_provider-1 Created 
+ Container asl-g6sup-migrate_provider-1 Creating 
+ Container asl-g6sup-postgres-1 Created 
+ Container asl-g6sup-migrate-1 Creating 
+ Container asl-g6sup-migrate-1 Created 
+ Container asl-g6sup-migrate_provider-1 Created 
+ Container asl-g6sup-oracle_service-1 Creating 
+ Container asl-g6sup-payment_simulator-1 Creating 
+ Container asl-g6sup-payment_simulator-1 Created 
+ Container asl-g6sup-mcp-1 Creating 
+ Container asl-g6sup-oracle_service-1 Created 
+ Container asl-g6sup-api-1 Creating 
+ Container asl-g6sup-api-1 Created 
+ Container asl-g6sup-web-1 Creating 
+ Container asl-g6sup-mcp-1 Created 
+ Container asl-g6sup-proxy-1 Creating 
+ Container asl-g6sup-web-1 Created 
+ Container asl-g6sup-proxy-1 Created 
+ Container asl-g6sup-postgres_provider-1 Starting 
+ Container asl-g6sup-postgres-1 Starting 
+ Container asl-g6sup-postgres_provider-1 Started 
+ Container asl-g6sup-postgres_provider-1 Waiting 
+ Container asl-g6sup-postgres-1 Started 
+ Container asl-g6sup-postgres-1 Waiting 
+ Container asl-g6sup-postgres_provider-1 Healthy 
+ Container asl-g6sup-migrate_provider-1 Starting 
+ Container asl-g6sup-postgres-1 Healthy 
+ Container asl-g6sup-migrate-1 Starting 
+ Container asl-g6sup-migrate_provider-1 Started 
+ Container asl-g6sup-migrate-1 Started 
+ Container asl-g6sup-migrate-1 Waiting 
+ Container asl-g6sup-migrate_provider-1 Waiting 
+ Container asl-g6sup-migrate_provider-1 Waiting 
+ Container asl-g6sup-migrate-1 Waiting 
+ Container asl-g6sup-migrate_provider-1 Exited 
+ Container asl-g6sup-migrate_provider-1 Exited 
+ Container asl-g6sup-migrate-1 Exited 
+ Container asl-g6sup-oracle_service-1 Starting 
+ Container asl-g6sup-migrate-1 Exited 
+ Container asl-g6sup-payment_simulator-1 Starting 
+ Container asl-g6sup-oracle_service-1 Started 
+ Container asl-g6sup-oracle_service-1 Waiting 
+ Container asl-g6sup-migrate_provider-1 Waiting 
+ Container asl-g6sup-migrate-1 Waiting 
+ Container asl-g6sup-payment_simulator-1 Started 
+ Container asl-g6sup-payment_simulator-1 Waiting 
+ Container asl-g6sup-migrate_provider-1 Waiting 
+ Container asl-g6sup-migrate-1 Waiting 
+ Container asl-g6sup-migrate-1 Exited 
+ Container asl-g6sup-migrate_provider-1 Exited 
+ Container asl-g6sup-migrate_provider-1 Exited 
+ Container asl-g6sup-migrate-1 Exited 
+ Container asl-g6sup-payment_simulator-1 Healthy 
+ Container asl-g6sup-mcp-1 Starting 
+ Container asl-g6sup-oracle_service-1 Healthy 
+ Container asl-g6sup-api-1 Starting 
+ Container asl-g6sup-mcp-1 Started 
+ Container asl-g6sup-mcp-1 Waiting 
+ Container asl-g6sup-api-1 Started 
+ Container asl-g6sup-api-1 Waiting 
+ Container asl-g6sup-mcp-1 Healthy 
+ Container asl-g6sup-proxy-1 Starting 
+ Container asl-g6sup-api-1 Healthy 
+ Container asl-g6sup-web-1 Starting 
+ Container asl-g6sup-proxy-1 Started 
+ Container asl-g6sup-web-1 Started 
+ Container asl-g6sup-proxy-1 Waiting 
+ Container asl-g6sup-mcp-1 Waiting 
+ Container asl-g6sup-migrate-1 Waiting 
+ Container asl-g6sup-oracle_service-1 Waiting 
+ Container asl-g6sup-web-1 Waiting 
+ Container asl-g6sup-migrate_provider-1 Waiting 
+ Container asl-g6sup-api-1 Waiting 
+ Container asl-g6sup-postgres-1 Waiting 
+ Container asl-g6sup-postgres_provider-1 Waiting 
+ Container asl-g6sup-payment_simulator-1 Waiting 
+ Container asl-g6sup-payment_simulator-1 Healthy 
+ Container asl-g6sup-api-1 Healthy 
+ Container asl-g6sup-oracle_service-1 Healthy 
+ Container asl-g6sup-postgres_provider-1 Healthy 
+ Container asl-g6sup-mcp-1 Healthy 
+ Container asl-g6sup-migrate_provider-1 Exited 
+ Container asl-g6sup-postgres-1 Healthy 
+ Container asl-g6sup-migrate-1 Exited 
+ Container asl-g6sup-proxy-1 Healthy 
+ Container asl-g6sup-web-1 Healthy 

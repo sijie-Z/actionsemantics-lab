@@ -1,0 +1,7 @@
+# client bundle scan 2026-12-07T09:45:42Z
+files=20
+no credential identifiers or values in apps/web/.next/static
+source_maps=153
+# source map scan 2026-12-07T09:45:50Z
+maps_total=153 maps_static=0
+no credential values in any .next source map

@@ -1,0 +1,426 @@
+{
+  "denied": [
+    {
+      "role": "control",
+      "label": "control.run_events UPDATE",
+      "sql": "UPDATE control.run_events SET event_type='x'",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table run_events"
+    },
+    {
+      "role": "control",
+      "label": "control.run_events DELETE",
+      "sql": "DELETE FROM control.run_events",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table run_events"
+    },
+    {
+      "role": "control",
+      "label": "control.oracle_snapshots UPDATE",
+      "sql": "UPDATE control.oracle_snapshots SET outcome='UNKNOWN'",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table oracle_snapshots"
+    },
+    {
+      "role": "control",
+      "label": "control.oracle_snapshots DELETE",
+      "sql": "DELETE FROM control.oracle_snapshots",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table oracle_snapshots"
+    },
+    {
+      "role": "control",
+      "label": "control.effect_contracts UPDATE",
+      "sql": "UPDATE control.effect_contracts SET version=2",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table effect_contracts"
+    },
+    {
+      "role": "control",
+      "label": "control.effect_contracts DELETE",
+      "sql": "DELETE FROM control.effect_contracts",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table effect_contracts"
+    },
+    {
+      "role": "control",
+      "label": "control.scenarios UPDATE",
+      "sql": "UPDATE control.scenarios SET name='x'",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table scenarios"
+    },
+    {
+      "role": "control",
+      "label": "control.scenarios DELETE",
+      "sql": "DELETE FROM control.scenarios",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table scenarios"
+    },
+    {
+      "role": "control",
+      "label": "control.artifacts UPDATE",
+      "sql": "UPDATE control.artifacts SET storage_key='x'",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table artifacts"
+    },
+    {
+      "role": "control",
+      "label": "control.artifacts DELETE",
+      "sql": "DELETE FROM control.artifacts",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table artifacts"
+    },
+    {
+      "role": "payment",
+      "label": "provider.refund_effects UPDATE",
+      "sql": "UPDATE provider.refund_effects SET amount_minor=1",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_effects"
+    },
+    {
+      "role": "payment",
+      "label": "provider.refund_effects DELETE",
+      "sql": "DELETE FROM provider.refund_effects",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_effects"
+    },
+    {
+      "role": "payment",
+      "label": "provider.refund_jobs DELETE",
+      "sql": "DELETE FROM provider.refund_jobs",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_jobs"
+    },
+    {
+      "role": "payment",
+      "label": "provider.idempotency_records DELETE",
+      "sql": "DELETE FROM provider.idempotency_records",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table idempotency_records"
+    },
+    {
+      "role": "business",
+      "label": "business.orders DELETE",
+      "sql": "DELETE FROM business.orders",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table orders"
+    },
+    {
+      "role": "business",
+      "label": "business.refund_cases DELETE",
+      "sql": "DELETE FROM business.refund_cases",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_cases"
+    },
+    {
+      "role": "business",
+      "label": "business.refund_read_model UPDATE",
+      "sql": "UPDATE business.refund_read_model SET visible_effect_count=99",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_read_model"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle SELECT * provider.refund_effects",
+      "sql": "SELECT * FROM provider.refund_effects LIMIT 1",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_effects"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle SELECT provider_payload_hash",
+      "sql": "SELECT provider_payload_hash FROM provider.refund_effects LIMIT 1",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_effects"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle SELECT * provider.refund_jobs",
+      "sql": "SELECT * FROM provider.refund_jobs LIMIT 1",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_jobs"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle SELECT payload_hash refund_jobs",
+      "sql": "SELECT payload_hash FROM provider.refund_jobs LIMIT 1",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_jobs"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle SELECT * provider.idempotency_records",
+      "sql": "SELECT * FROM provider.idempotency_records LIMIT 1",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table idempotency_records"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle SELECT * business.orders",
+      "sql": "SELECT * FROM business.orders LIMIT 1",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table orders"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle SELECT provider_payment_id payment_authorizations",
+      "sql": "SELECT provider_payment_id FROM provider.payment_authorizations LIMIT 1",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table payment_authorizations"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle SELECT COUNT(*) control.run_events",
+      "sql": "SELECT COUNT(*) FROM control.run_events",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for schema control\nLINE 1: SELECT COUNT(*) FROM control.run_events\n                             ^"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle UPDATE business.orders",
+      "sql": "UPDATE business.orders SET total_minor=total_minor",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table orders"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle DELETE business.refund_cases",
+      "sql": "DELETE FROM business.refund_cases",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_cases"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle UPDATE provider.refund_effects",
+      "sql": "UPDATE provider.refund_effects SET amount_minor=amount_minor",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table refund_effects"
+    },
+    {
+      "role": "oracle",
+      "label": "oracle DELETE provider.idempotency_records",
+      "sql": "DELETE FROM provider.idempotency_records",
+      "result": "PASS: InsufficientPrivilege (42501)",
+      "error": "permission denied for table idempotency_records"
+    }
+  ],
+  "approved_reads": [
+    {
+      "label": "provider.refund_effects approved column list",
+      "sql": "SELECT effect_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, provider_scope, provider_operation_id, run_id, committed_at FROM provider.refund_effects LIMIT 1",
+      "result": "PASS: 0 row(s)"
+    },
+    {
+      "label": "provider.refund_jobs approved column list",
+      "sql": "SELECT provider_operation_id, refund_case_id, order_id, provider_payment_id, amount_minor, currency, run_id, state, accepted_at, scheduled_commit_at, completed_at, completed_effect_id FROM provider.refund_jobs LIMIT 1",
+      "result": "PASS: 0 row(s)"
+    },
+    {
+      "label": "business.refund_cases approved columns",
+      "sql": "SELECT refund_case_id, order_id FROM business.refund_cases LIMIT 1",
+      "result": "PASS: 1 row(s)"
+    },
+    {
+      "label": "business.refund_read_model approved columns",
+      "sql": "SELECT refund_case_id, visible_effect_count FROM business.refund_read_model LIMIT 1",
+      "result": "PASS: 1 row(s)"
+    }
+  ],
+  "roles": [
+    {
+      "rolname": "asl_bootstrap",
+      "rolsuper": true,
+      "rolcreatedb": true,
+      "rolcreaterole": true,
+      "rolbypassrls": true,
+      "result": "FAIL"
+    },
+    {
+      "rolname": "asl_business_login",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    },
+    {
+      "rolname": "asl_business_writer",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    },
+    {
+      "rolname": "asl_control_login",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    },
+    {
+      "rolname": "asl_control_rw",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    },
+    {
+      "rolname": "asl_oracle_login",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    },
+    {
+      "rolname": "asl_oracle_ro",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    },
+    {
+      "rolname": "asl_payment_login",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    },
+    {
+      "rolname": "asl_payment_writer",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    },
+    {
+      "rolname": "asl_run_admin_login",
+      "rolsuper": false,
+      "rolcreatedb": true,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    },
+    {
+      "rolname": "asl_sandbox_login",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    },
+    {
+      "rolname": "asl_sandbox_writer",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolbypassrls": false,
+      "result": "PASS"
+    }
+  ],
+  "default_acl": [
+    {
+      "schema": "control",
+      "checks": {
+        "asl_control_login:SELECT": {
+          "expected": true,
+          "actual": true
+        },
+        "asl_control_login:INSERT": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_control_login:UPDATE": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_control_login:DELETE": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_control_login:TRUNCATE": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_business_login:SELECT": {
+          "expected": false,
+          "actual": false
+        }
+      }
+    },
+    {
+      "schema": "business",
+      "checks": {
+        "asl_business_login:SELECT": {
+          "expected": true,
+          "actual": true
+        },
+        "asl_business_login:INSERT": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_business_login:UPDATE": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_business_login:DELETE": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_business_login:TRUNCATE": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_payment_login:SELECT": {
+          "expected": false,
+          "actual": false
+        }
+      }
+    },
+    {
+      "schema": "provider",
+      "checks": {
+        "asl_payment_login:SELECT": {
+          "expected": true,
+          "actual": true
+        },
+        "asl_payment_login:INSERT": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_payment_login:UPDATE": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_payment_login:DELETE": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_payment_login:TRUNCATE": {
+          "expected": false,
+          "actual": false
+        },
+        "asl_oracle_login:SELECT": {
+          "expected": false,
+          "actual": false
+        }
+      }
+    }
+  ],
+  "database": {
+    "version": "PostgreSQL 17.6 on x86_64-windows, compiled by msvc-19.44.35213, 64-bit",
+    "database": "actionsemantics",
+    "user": "asl_bootstrap"
+  },
+  "default_acl_leftover_tables": 0,
+  "failures": [
+    "role attribute violation: {'rolname': 'asl_bootstrap', 'rolsuper': True, 'rolcreatedb': True, 'rolcreaterole': True, 'rolbypassrls': True, 'result': 'FAIL'}"
+  ],
+  "verdict": "FAIL"
+}

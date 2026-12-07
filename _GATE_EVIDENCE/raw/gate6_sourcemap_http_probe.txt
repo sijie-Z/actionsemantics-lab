@@ -1,0 +1,3 @@
+/_next/server/app/page.js.map -> 404
+/_next/static/chunks/main.js.map -> 404
+/_next/server/chunks/ssr.js.map -> 404

@@ -1,0 +1,532 @@
+{
+  "results": [
+    {
+      "check": "/docs absent from route table",
+      "result": "PASS",
+      "detail": [
+        "/api/v1/contracts",
+        "/api/v1/contracts/{contract_id}",
+        "/api/v1/fault-plans/dry-run",
+        "/api/v1/fault-plans/support",
+        "/api/v1/matrix",
+        "/api/v1/projects",
+        "/api/v1/runs",
+        "/api/v1/runs/{run_id}",
+        "/api/v1/runs/{run_id}/cancel",
+        "/api/v1/runs/{run_id}/events",
+        "/api/v1/runs/{run_id}/replay",
+        "/api/v1/runs/{run_id}/report",
+        "/api/v1/runs/{run_id}/timeline",
+        "/api/v1/scenarios",
+        "/api/v1/scenarios/{scenario_id}",
+        "/api/v1/targets",
+        "/api/v1/targets/{target_id}/probe",
+        "/health",
+        "/internal/run-events/{run_id}",
+        "/internal/run-proxy/{run_id}/mcp"
+      ]
+    },
+    {
+      "check": "/redoc absent from route table",
+      "result": "PASS",
+      "detail": null
+    },
+    {
+      "check": "/openapi.json absent from route table",
+      "result": "PASS",
+      "detail": null
+    },
+    {
+      "check": "GET /api/v1/fault-plans/support registered under bearer auth",
+      "result": "PASS",
+      "detail": [
+        [
+          "GET",
+          "/api/v1/contracts/{contract_id}"
+        ],
+        [
+          "GET",
+          "/api/v1/fault-plans/support"
+        ],
+        [
+          "GET",
+          "/api/v1/matrix"
+        ],
+        [
+          "GET",
+          "/api/v1/projects"
+        ],
+        [
+          "GET",
+          "/api/v1/runs"
+        ],
+        [
+          "GET",
+          "/api/v1/runs/{run_id}"
+        ],
+        [
+          "GET",
+          "/api/v1/runs/{run_id}/events"
+        ],
+        [
+          "GET",
+          "/api/v1/runs/{run_id}/report"
+        ],
+        [
+          "GET",
+          "/api/v1/runs/{run_id}/timeline"
+        ],
+        [
+          "GET",
+          "/api/v1/scenarios/{scenario_id}"
+        ],
+        [
+          "GET",
+          "/api/v1/targets"
+        ],
+        [
+          "POST",
+          "/api/v1/contracts"
+        ],
+        [
+          "POST",
+          "/api/v1/fault-plans/dry-run"
+        ],
+        [
+          "POST",
+          "/api/v1/projects"
+        ],
+        [
+          "POST",
+          "/api/v1/runs"
+        ],
+        [
+          "POST",
+          "/api/v1/runs/{run_id}/cancel"
+        ],
+        [
+          "POST",
+          "/api/v1/runs/{run_id}/replay"
+        ],
+        [
+          "POST",
+          "/api/v1/scenarios"
+        ],
+        [
+          "POST",
+          "/api/v1/targets"
+        ],
+        [
+          "POST",
+          "/api/v1/targets/{target_id}/probe"
+        ]
+      ]
+    },
+    {
+      "check": "internal route set is exactly the two capability routes",
+      "result": "PASS",
+      "detail": [
+        [
+          "POST",
+          "/internal/run-events/{run_id}"
+        ],
+        [
+          "POST",
+          "/internal/run-proxy/{run_id}/mcp"
+        ]
+      ]
+    },
+    {
+      "check": "route matrix is non-empty",
+      "result": "PASS",
+      "detail": 20
+    },
+    {
+      "check": "GET /api/v1/contracts/{contract_id} without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/contracts/{contract_id} with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/fault-plans/support without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/fault-plans/support with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/matrix without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/matrix with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/projects without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/projects with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/runs without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/runs with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/runs/{run_id} without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/runs/{run_id} with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/runs/{run_id}/events without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/runs/{run_id}/events with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/runs/{run_id}/report without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/runs/{run_id}/report with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/runs/{run_id}/timeline without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/runs/{run_id}/timeline with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/scenarios/{scenario_id} without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/scenarios/{scenario_id} with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/targets without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "GET /api/v1/targets with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/contracts without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/contracts with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/fault-plans/dry-run without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/fault-plans/dry-run with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/projects without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/projects with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/runs without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/runs with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/runs/{run_id}/cancel without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/runs/{run_id}/cancel with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/runs/{run_id}/replay without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/runs/{run_id}/replay with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/scenarios without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/scenarios with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/targets without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/targets with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/targets/{target_id}/probe without credential -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /api/v1/targets/{target_id}/probe with invalid bearer -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid bearer token\"}"
+      }
+    },
+    {
+      "check": "POST /internal/run-events/{run_id} without capability -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid component evidence capability\"}"
+      }
+    },
+    {
+      "check": "POST /internal/run-events/{run_id} with invalid capability -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid component evidence capability\"}"
+      }
+    },
+    {
+      "check": "POST /internal/run-proxy/{run_id}/mcp without capability -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid run proxy capability\"}"
+      }
+    },
+    {
+      "check": "POST /internal/run-proxy/{run_id}/mcp with invalid capability -> 401",
+      "result": "PASS",
+      "detail": {
+        "status": 401,
+        "body": "{\"code\":\"401\",\"message\":\"missing or invalid run proxy capability\"}"
+      }
+    },
+    {
+      "check": "/health -> 200 without credentials",
+      "result": "PASS",
+      "detail": {
+        "status": 200,
+        "body": "{\"status\":\"ok\",\"version\":\"0.2.0\"}"
+      }
+    },
+    {
+      "check": "/health body carries no token/password/secret",
+      "result": "PASS",
+      "detail": "{\"status\":\"ok\",\"version\":\"0.2.0\"}"
+    },
+    {
+      "check": "/docs -> 404",
+      "result": "PASS",
+      "detail": {
+        "status": 404
+      }
+    },
+    {
+      "check": "/redoc -> 404",
+      "result": "PASS",
+      "detail": {
+        "status": 404
+      }
+    },
+    {
+      "check": "/openapi.json -> 404",
+      "result": "PASS",
+      "detail": {
+        "status": 404
+      }
+    }
+  ],
+  "failures": []
+}

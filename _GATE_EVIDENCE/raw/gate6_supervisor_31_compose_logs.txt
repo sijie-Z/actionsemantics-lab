@@ -1,0 +1,530 @@
+oracle_service-1     | INFO:     Started server process [6]
+migrate-1            | INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+proxy-1              | INFO:     Started server process [7]
+proxy-1              | INFO:     Waiting for application startup.
+proxy-1              | INFO:     Application startup complete.
+proxy-1              | INFO:     Uvicorn running on http://0.0.0.0:58003 (Press CTRL+C to quit)
+proxy-1              | INFO:     127.0.0.1:58424 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:45794 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:45842 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:56270 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:56296 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:33552 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:33590 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:35436 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:46898 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:46926 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:39028 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:39074 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:39894 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:39946 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:59056 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:59076 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:42200 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:57582 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:57622 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:59036 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:59076 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:47726 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:47756 - "GET /health HTTP/1.1" 200 OK
+proxy-1              | INFO:     127.0.0.1:38048 - "GET /health HTTP/1.1" 200 OK
+migrate_provider-1   | INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Will assume transactional DDL.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_schema, Initial PostgreSQL schema.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0001_initial_schema -> 0002_idempotency_case_scope, Scope provider idempotency records to a synthetic refund case.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0002_idempotency_case_scope -> 0003_target_discovery_metadata, Persist MCP target discovery metadata.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0003_target_discovery_metadata -> 0004_run_scoped_effects, Scope provider jobs/effects to an optional control-plane run.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0004_run_scoped_effects -> 0005_run_verdicts, Add append-only run verdicts and the PASS evidence invariant.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0005_run_verdicts -> 0006_fault_execution_ledger, Add a unique fault-execution ledger key for fire idempotency.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0006_fault_execution_ledger -> 0007_producer_evidence, Durable producer evidence: capabilities, idempotency and provider outbox.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0007_producer_evidence -> 0008_seed_jcs_bound, Bound run and scenario seeds to the RFC 8785 JCS safe integer maximum.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0008_seed_jcs_bound -> 0009_event_append_only, Enforce append-only run events and monotonic per-run sequence numbers.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0009_event_append_only -> 0010_events_no_truncate, Reject TRUNCATE on the append-only run event ledger.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Will assume transactional DDL.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_schema, Initial PostgreSQL schema.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0001_initial_schema -> 0002_idempotency_case_scope, Scope provider idempotency records to a synthetic refund case.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0002_idempotency_case_scope -> 0003_target_discovery_metadata, Persist MCP target discovery metadata.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0003_target_discovery_metadata -> 0004_run_scoped_effects, Scope provider jobs/effects to an optional control-plane run.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0004_run_scoped_effects -> 0005_run_verdicts, Add append-only run verdicts and the PASS evidence invariant.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0005_run_verdicts -> 0006_fault_execution_ledger, Add a unique fault-execution ledger key for fire idempotency.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0006_fault_execution_ledger -> 0007_producer_evidence, Durable producer evidence: capabilities, idempotency and provider outbox.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0007_producer_evidence -> 0008_seed_jcs_bound, Bound run and scenario seeds to the RFC 8785 JCS safe integer maximum.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0008_seed_jcs_bound -> 0009_event_append_only, Enforce append-only run events and monotonic per-run sequence numbers.
+migrate_provider-1   | INFO  [alembic.runtime.migration] Running upgrade 0009_event_append_only -> 0010_events_no_truncate, Reject TRUNCATE on the append-only run event ledger.
+migrate_provider-1   | per-run database template ready
+migrate_provider-1   | database migrated, roles applied and Gate 1 seed loaded
+web-1                | ! Corepack is about to download https://registry.npmjs.org/pnpm/-/pnpm-10.15.1.tgz
+payment_simulator-1  | INFO:     Started server process [7]
+mcp-1                | INFO:     Started server process [7]
+mcp-1                | INFO:     Waiting for application startup.
+mcp-1                | StreamableHTTP session manager started
+mcp-1                | INFO:     Application startup complete.
+mcp-1                | INFO:     Uvicorn running on http://0.0.0.0:58001 (Press CTRL+C to quit)
+mcp-1                | INFO:     127.0.0.1:35186 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:35220 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:58854 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:58894 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:57768 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:57800 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:35620 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:35662 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:41148 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:41176 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:33284 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:39226 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:39234 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     192.168.48.5:52200 - "POST /mcp HTTP/1.1" 200 OK
+mcp-1                | HTTP Request: POST http://api:8080/internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 "HTTP/1.1 200 OK"
+mcp-1                | HTTP Request: POST http://payment_simulator:58002/internal/refunds "HTTP/1.1 201 Created"
+mcp-1                | HTTP Request: POST http://api:8080/internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 "HTTP/1.1 200 OK"
+mcp-1                | HTTP Request: POST http://api:8080/internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 "HTTP/1.1 200 OK"
+postgres-1           | The files belonging to this database system will be owned by user "postgres".
+postgres-1           | This user must also own the server process.
+postgres-1           | 
+postgres-1           | The database cluster will be initialized with locale "en_US.utf8".
+postgres-1           | The default database encoding has accordingly been set to "UTF8".
+postgres-1           | The default text search configuration will be set to "english".
+postgres-1           | 
+postgres-1           | Data page checksums are disabled.
+postgres-1           | 
+postgres-1           | fixing permissions on existing directory /var/lib/postgresql/data ... ok
+postgres-1           | creating subdirectories ... ok
+postgres-1           | selecting dynamic shared memory implementation ... posix
+postgres-1           | selecting default "max_connections" ... 100
+postgres-1           | selecting default "shared_buffers" ... 128MB
+postgres-1           | selecting default time zone ... Etc/UTC
+postgres-1           | creating configuration files ... ok
+postgres-1           | running bootstrap script ... ok
+postgres-1           | performing post-bootstrap initialization ... ok
+postgres-1           | initdb: warning: enabling "trust" authentication for local connections
+postgres-1           | initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+postgres-1           | syncing data to disk ... ok
+postgres-1           | 
+postgres-1           | 
+postgres-1           | Success. You can now start the database server using:
+postgres-1           | 
+postgres-1           |     pg_ctl -D /var/lib/postgresql/data -l logfile start
+postgres-1           | 
+postgres-1           | waiting for server to start....2026-12-07 10:33:56.146 UTC [49] LOG:  starting PostgreSQL 17.6 (Debian 17.6-2.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+postgres-1           | 2026-12-07 10:33:56.154 UTC [49] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1           | 2026-12-07 10:33:56.181 UTC [52] LOG:  database system was shut down at 2026-12-07 10:33:54 UTC
+postgres-1           | 2026-12-07 10:33:56.197 UTC [49] LOG:  database system is ready to accept connections
+postgres-1           |  done
+postgres-1           | server started
+postgres-1           | CREATE DATABASE
+postgres-1           | 
+postgres-1           | 
+postgres-1           | /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+postgres-1           | 
+postgres-1           | 2026-12-07 10:33:56.510 UTC [49] LOG:  received fast shutdown request
+postgres-1           | waiting for server to shut down....2026-12-07 10:33:56.525 UTC [49] LOG:  aborting any active transactions
+postgres-1           | 2026-12-07 10:33:56.529 UTC [49] LOG:  background worker "logical replication launcher" (PID 55) exited with exit code 1
+postgres-1           | 2026-12-07 10:33:56.533 UTC [50] LOG:  shutting down
+oracle_service-1     | INFO:     Waiting for application startup.
+mcp-1                | INFO:     192.168.48.5:52200 - "POST /mcp HTTP/1.1" 200 OK
+migrate-1            | INFO  [alembic.runtime.migration] Will assume transactional DDL.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_schema, Initial PostgreSQL schema.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0001_initial_schema -> 0002_idempotency_case_scope, Scope provider idempotency records to a synthetic refund case.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0002_idempotency_case_scope -> 0003_target_discovery_metadata, Persist MCP target discovery metadata.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0003_target_discovery_metadata -> 0004_run_scoped_effects, Scope provider jobs/effects to an optional control-plane run.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0004_run_scoped_effects -> 0005_run_verdicts, Add append-only run verdicts and the PASS evidence invariant.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0005_run_verdicts -> 0006_fault_execution_ledger, Add a unique fault-execution ledger key for fire idempotency.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0006_fault_execution_ledger -> 0007_producer_evidence, Durable producer evidence: capabilities, idempotency and provider outbox.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0007_producer_evidence -> 0008_seed_jcs_bound, Bound run and scenario seeds to the RFC 8785 JCS safe integer maximum.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0008_seed_jcs_bound -> 0009_event_append_only, Enforce append-only run events and monotonic per-run sequence numbers.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0009_event_append_only -> 0010_events_no_truncate, Reject TRUNCATE on the append-only run event ledger.
+migrate-1            | INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+migrate-1            | INFO  [alembic.runtime.migration] Will assume transactional DDL.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_schema, Initial PostgreSQL schema.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0001_initial_schema -> 0002_idempotency_case_scope, Scope provider idempotency records to a synthetic refund case.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0002_idempotency_case_scope -> 0003_target_discovery_metadata, Persist MCP target discovery metadata.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0003_target_discovery_metadata -> 0004_run_scoped_effects, Scope provider jobs/effects to an optional control-plane run.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0004_run_scoped_effects -> 0005_run_verdicts, Add append-only run verdicts and the PASS evidence invariant.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0005_run_verdicts -> 0006_fault_execution_ledger, Add a unique fault-execution ledger key for fire idempotency.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0006_fault_execution_ledger -> 0007_producer_evidence, Durable producer evidence: capabilities, idempotency and provider outbox.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0007_producer_evidence -> 0008_seed_jcs_bound, Bound run and scenario seeds to the RFC 8785 JCS safe integer maximum.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0008_seed_jcs_bound -> 0009_event_append_only, Enforce append-only run events and monotonic per-run sequence numbers.
+migrate-1            | INFO  [alembic.runtime.migration] Running upgrade 0009_event_append_only -> 0010_events_no_truncate, Reject TRUNCATE on the append-only run event ledger.
+migrate-1            | per-run database template ready
+migrate-1            | database migrated, roles applied and Gate 1 seed loaded
+api-1                | INFO:     Started server process [7]
+oracle_service-1     | INFO:     Application startup complete.
+oracle_service-1     | INFO:     Uvicorn running on http://0.0.0.0:58004 (Press CTRL+C to quit)
+oracle_service-1     | INFO:     127.0.0.1:41182 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:41204 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:38278 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:55252 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:55274 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:48128 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:48148 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:33682 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:33692 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:35220 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:35232 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:35186 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:47618 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:47628 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     192.168.80.5:47702 - "GET /snapshot?refund_case_id=CASE-G1-001&run_id=5b5ef07a-e30d-4de3-9ccd-032cc416d1b6&order_id=ORDER-G1-001 HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     192.168.80.5:47708 - "GET /snapshot?refund_case_id=CASE-G1-001&run_id=5b5ef07a-e30d-4de3-9ccd-032cc416d1b6&order_id=ORDER-G1-001 HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     192.168.80.5:47724 - "GET /snapshot?refund_case_id=CASE-G1-001&run_id=5b5ef07a-e30d-4de3-9ccd-032cc416d1b6&order_id=ORDER-G1-001 HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:49078 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     192.168.80.5:45524 - "GET /snapshot?refund_case_id=CASE-REPLAY-b743451b2819&run_id=ce5b9476-5e64-488e-bae2-a366f007eeb4&order_id=ORDER-REPLAY-b743451b2819 HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     192.168.80.5:45530 - "GET /snapshot?refund_case_id=CASE-REPLAY-b743451b2819&run_id=ce5b9476-5e64-488e-bae2-a366f007eeb4&order_id=ORDER-REPLAY-b743451b2819 HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     192.168.80.5:45546 - "GET /snapshot?refund_case_id=CASE-REPLAY-b743451b2819&run_id=ce5b9476-5e64-488e-bae2-a366f007eeb4&order_id=ORDER-REPLAY-b743451b2819 HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     Waiting for application startup.
+payment_simulator-1  | INFO:     Application startup complete.
+payment_simulator-1  | INFO:     Uvicorn running on http://0.0.0.0:58002 (Press CTRL+C to quit)
+payment_simulator-1  | INFO:     127.0.0.1:47860 - "GET /health HTTP/1.1" 200 OK
+postgres_provider-1  | The files belonging to this database system will be owned by user "postgres".
+payment_simulator-1  | INFO:     127.0.0.1:47924 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:59684 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:39904 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:39938 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:54058 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:54088 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:48324 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:48362 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:33470 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:33520 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:43218 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:52758 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:52800 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     192.168.32.6:42276 - "PUT /internal/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6/evidence HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     192.168.32.5:46394 - "POST /internal/refunds HTTP/1.1" 201 Created
+payment_simulator-1  | INFO:     127.0.0.1:60734 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     192.168.32.6:43996 - "PUT /internal/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/evidence HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     192.168.32.5:45970 - "POST /internal/refunds HTTP/1.1" 201 Created
+payment_simulator-1  | INFO:     127.0.0.1:60778 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:50390 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:50420 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:58252 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:39956 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:39988 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:43420 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:43460 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:44808 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:44844 - "GET /health HTTP/1.1" 200 OK
+payment_simulator-1  | INFO:     127.0.0.1:46888 - "GET /health HTTP/1.1" 200 OK
+postgres_provider-1  | This user must also own the server process.
+postgres_provider-1  | 
+postgres_provider-1  | The database cluster will be initialized with locale "en_US.utf8".
+postgres_provider-1  | The default database encoding has accordingly been set to "UTF8".
+postgres_provider-1  | The default text search configuration will be set to "english".
+postgres_provider-1  | 
+postgres_provider-1  | Data page checksums are disabled.
+postgres_provider-1  | 
+postgres_provider-1  | fixing permissions on existing directory /var/lib/postgresql/data ... ok
+postgres_provider-1  | creating subdirectories ... ok
+postgres_provider-1  | selecting dynamic shared memory implementation ... posix
+postgres_provider-1  | selecting default "max_connections" ... 100
+postgres_provider-1  | selecting default "shared_buffers" ... 128MB
+postgres_provider-1  | selecting default time zone ... Etc/UTC
+postgres_provider-1  | creating configuration files ... ok
+postgres_provider-1  | running bootstrap script ... ok
+mcp-1                | INFO:     192.168.48.5:52200 - "POST /mcp HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:47716 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     192.168.48.5:59466 - "POST /mcp HTTP/1.1" 200 OK
+mcp-1                | HTTP Request: POST http://api:8080/internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 "HTTP/1.1 200 OK"
+mcp-1                | HTTP Request: POST http://payment_simulator:58002/internal/refunds "HTTP/1.1 201 Created"
+mcp-1                | HTTP Request: POST http://api:8080/internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 "HTTP/1.1 200 OK"
+mcp-1                | HTTP Request: POST http://api:8080/internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 "HTTP/1.1 200 OK"
+oracle_service-1     | INFO:     127.0.0.1:49098 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:47236 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:47244 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:42180 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:49242 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:49270 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:33898 - "GET /health HTTP/1.1" 200 OK
+postgres_provider-1  | performing post-bootstrap initialization ... ok
+web-1                | 
+web-1                | > @asl/web@0.2.0 start /repo/apps/web
+web-1                | > next start
+web-1                | 
+web-1                | ▲ Next.js 16.5.0
+postgres_provider-1  | initdb: warning: enabling "trust" authentication for local connections
+postgres_provider-1  | initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+postgres_provider-1  | syncing data to disk ... ok
+postgres_provider-1  | 
+postgres_provider-1  | 
+postgres_provider-1  | Success. You can now start the database server using:
+postgres_provider-1  | 
+postgres_provider-1  |     pg_ctl -D /var/lib/postgresql/data -l logfile start
+postgres-1           | 2026-12-07 10:33:56.542 UTC [50] LOG:  checkpoint starting: shutdown immediate
+web-1                | - Local:         http://localhost:3000
+web-1                | - Network:       http://192.168.16.3:3000
+web-1                | ✓ Ready in 194ms
+web-1                | ✓ Running next.config.mjs took 21ms
+postgres_provider-1  | 
+postgres_provider-1  | waiting for server to start....2026-12-07 10:33:56.066 UTC [48] LOG:  starting PostgreSQL 17.6 (Debian 17.6-2.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+postgres_provider-1  | 2026-12-07 10:33:56.075 UTC [48] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres_provider-1  | 2026-12-07 10:33:56.108 UTC [51] LOG:  database system was shut down at 2026-12-07 10:33:54 UTC
+postgres_provider-1  | 2026-12-07 10:33:56.125 UTC [48] LOG:  database system is ready to accept connections
+postgres_provider-1  |  done
+postgres_provider-1  | server started
+postgres_provider-1  | CREATE DATABASE
+postgres_provider-1  | 
+postgres_provider-1  | 
+postgres_provider-1  | /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+postgres_provider-1  | 
+postgres_provider-1  | waiting for server to shut down...2026-12-07 10:33:56.437 UTC [48] LOG:  received fast shutdown request
+postgres_provider-1  | .2026-12-07 10:33:56.445 UTC [48] LOG:  aborting any active transactions
+postgres_provider-1  | 2026-12-07 10:33:56.448 UTC [48] LOG:  background worker "logical replication launcher" (PID 54) exited with exit code 1
+postgres_provider-1  | 2026-12-07 10:33:56.453 UTC [49] LOG:  shutting down
+postgres_provider-1  | 2026-12-07 10:33:56.461 UTC [49] LOG:  checkpoint starting: shutdown immediate
+postgres_provider-1  | 2026-12-07 10:33:57.197 UTC [49] LOG:  checkpoint complete: wrote 925 buffers (5.6%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.105 s, sync=0.583 s, total=0.744 s; sync files=301, longest=0.008 s, average=0.002 s; distance=4256 kB, estimate=4256 kB; lsn=0/1915968, redo lsn=0/1915968
+postgres_provider-1  | 2026-12-07 10:33:57.223 UTC [48] LOG:  database system is shut down
+postgres_provider-1  |  done
+postgres_provider-1  | server stopped
+postgres_provider-1  | 
+postgres_provider-1  | PostgreSQL init process complete; ready for start up.
+postgres_provider-1  | 
+postgres_provider-1  | 2026-12-07 10:33:57.327 UTC [1] LOG:  starting PostgreSQL 17.6 (Debian 17.6-2.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+postgres_provider-1  | 2026-12-07 10:33:57.340 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+postgres_provider-1  | 2026-12-07 10:33:57.350 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+postgres_provider-1  | 2026-12-07 10:33:57.390 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres_provider-1  | 2026-12-07 10:33:57.421 UTC [64] LOG:  database system was shut down at 2026-12-07 10:33:57 UTC
+postgres_provider-1  | 2026-12-07 10:33:57.545 UTC [1] LOG:  database system is ready to accept connections
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_control_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_business_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_business_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_control_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_control_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_business_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.642 UTC [77] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.647 UTC [77] WARNING:  role "asl_control_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.647 UTC [77] WARNING:  role "asl_business_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.647 UTC [77] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:01.647 UTC [77] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+oracle_service-1     | INFO:     127.0.0.1:33922 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:34908 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:34916 - "GET /health HTTP/1.1" 200 OK
+oracle_service-1     | INFO:     127.0.0.1:48500 - "GET /health HTTP/1.1" 200 OK
+postgres_provider-1  | 2026-12-07 10:34:02.113 UTC [80] WARNING:  role "asl_control_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+mcp-1                | INFO:     192.168.48.5:59466 - "POST /mcp HTTP/1.1" 200 OK
+mcp-1                | INFO:     192.168.48.5:59466 - "POST /mcp HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:47738 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:38350 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:38396 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:57506 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:37542 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:37570 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:49696 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:49732 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:36042 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:36092 - "GET /health HTTP/1.1" 200 OK
+mcp-1                | INFO:     127.0.0.1:54976 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     Waiting for application startup.
+api-1                | INFO:     Application startup complete.
+api-1                | INFO:     Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
+api-1                | INFO:     127.0.0.1:59504 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:59530 - "GET /health HTTP/1.1" 200 OK
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_business_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_business_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:33:57.254 UTC [50] LOG:  checkpoint complete: wrote 925 buffers (5.6%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.108 s, sync=0.549 s, total=0.721 s; sync files=301, longest=0.014 s, average=0.002 s; distance=4256 kB, estimate=4256 kB; lsn=0/1915968, redo lsn=0/1915968
+postgres-1           | 2026-12-07 10:33:57.281 UTC [49] LOG:  database system is shut down
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_control_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_control_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_business_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.114 UTC [80] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.118 UTC [80] WARNING:  role "asl_control_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.118 UTC [80] WARNING:  role "asl_business_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.118 UTC [80] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres_provider-1  | 2026-12-07 10:34:02.118 UTC [80] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+api-1                | INFO:     127.0.0.1:40460 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:40502 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:39736 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:39768 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:44988 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:45026 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:41152 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:41198 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:49332 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/contracts/e685777c-abbb-4c99-bf30-906e07d548a3 HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/contracts/e685777c-abbb-4c99-bf30-906e07d548a3 HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/fault-plans/support HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/fault-plans/support HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/matrix HTTP/1.1" 401 Unauthorized
+postgres-1           |  done
+postgres-1           | server stopped
+postgres-1           | 
+postgres-1           | PostgreSQL init process complete; ready for start up.
+postgres-1           | 
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/matrix HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/projects HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/projects HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/runs HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/runs HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3 HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3 HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3/events HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3/events HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3/report HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3/report HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3/timeline HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3/timeline HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/scenarios/e685777c-abbb-4c99-bf30-906e07d548a3 HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/scenarios/e685777c-abbb-4c99-bf30-906e07d548a3 HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/targets HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /api/v1/targets HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/contracts HTTP/1.1" 401 Unauthorized
+postgres-1           | 2026-12-07 10:33:57.396 UTC [1] LOG:  starting PostgreSQL 17.6 (Debian 17.6-2.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/contracts HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/fault-plans/dry-run HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/fault-plans/dry-run HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/projects HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/projects HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/runs HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/runs HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3/cancel HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3/cancel HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3/replay HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/runs/e685777c-abbb-4c99-bf30-906e07d548a3/replay HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/scenarios HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/scenarios HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/targets HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/targets HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/targets/e685777c-abbb-4c99-bf30-906e07d548a3/probe HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /api/v1/targets/e685777c-abbb-4c99-bf30-906e07d548a3/probe HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /internal/run-events/e685777c-abbb-4c99-bf30-906e07d548a3 HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /internal/run-events/e685777c-abbb-4c99-bf30-906e07d548a3 HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /internal/run-proxy/e685777c-abbb-4c99-bf30-906e07d548a3/mcp HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "POST /internal/run-proxy/e685777c-abbb-4c99-bf30-906e07d548a3/mcp?asl_proxy_token=[redacted] HTTP/1.1" 401 Unauthorized
+api-1                | INFO:     127.0.0.1:49352 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:49352 - "GET /docs HTTP/1.1" 404 Not Found
+api-1                | INFO:     127.0.0.1:49352 - "GET /redoc HTTP/1.1" 404 Not Found
+api-1                | INFO:     127.0.0.1:49352 - "GET /openapi.json HTTP/1.1" 404 Not Found
+api-1                | INFO:     127.0.0.1:50470 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:50500 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/projects HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "POST /api/v1/projects HTTP/1.1" 201 Created
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/projects HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/targets?project_id=2799fd31-6256-4394-afba-47d92c933d41 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50834 - "GET /api/v1/runs?project_id=2799fd31-6256-4394-afba-47d92c933d41 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "POST /api/v1/targets HTTP/1.1" 201 Created
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/targets?project_id=2799fd31-6256-4394-afba-47d92c933d41 HTTP/1.1" 200 OK
+postgres-1           | 2026-12-07 10:33:57.408 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+api-1                | INFO:     192.168.48.7:50834 - "GET /api/v1/runs?project_id=2799fd31-6256-4394-afba-47d92c933d41 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "POST /api/v1/contracts HTTP/1.1" 201 Created
+api-1                | INFO:     192.168.48.7:50824 - "POST /api/v1/scenarios HTTP/1.1" 201 Created
+api-1                | INFO:     192.168.48.7:50824 - "POST /api/v1/runs HTTP/1.1" 202 Accepted
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:55282 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6/events HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:55288 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50834 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6/timeline HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.4:54498 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.4:54512 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.4:54518 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:55292 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:55302 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:55306 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:55312 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.32.4:60974 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.32.4:60990 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6/events HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50834 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6/timeline HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.32.4:32768 - "POST /internal/run-events/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6/events HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50834 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6/timeline HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6/report HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:36932 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "POST /api/v1/runs/5b5ef07a-e30d-4de3-9ccd-032cc416d1b6/replay HTTP/1.1" 202 Accepted
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:38090 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:38098 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50834 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/timeline HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/events HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.4:36436 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.4:36452 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.4:36460 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.32.4:32782 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.32.4:32796 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+postgres-1           | 2026-12-07 10:33:57.447 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+postgres-1           | 2026-12-07 10:33:57.610 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1           | 2026-12-07 10:33:57.658 UTC [65] LOG:  database system was shut down at 2026-12-07 10:33:57 UTC
+postgres-1           | 2026-12-07 10:33:57.688 UTC [1] LOG:  database system is ready to accept connections
+api-1                | INFO:     192.168.80.4:38102 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.32.4:32808 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:38110 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:38116 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.80.4:38118 - "POST /internal/run-events/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/events HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50834 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/timeline HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:57410 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/events HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50834 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/timeline HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50834 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/events HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/report HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50834 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/report HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:50824 - "GET /api/v1/runs HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:36966 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:40096 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:40142 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49422 - "GET /api/v1/projects HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49422 - "GET /api/v1/targets?project_id=2799fd31-6256-4394-afba-47d92c933d41 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49426 - "GET /api/v1/runs?project_id=2799fd31-6256-4394-afba-47d92c933d41 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49422 - "GET /api/v1/runs HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49422 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4 HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49422 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/events HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49426 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/timeline HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49422 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/report HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:37742 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49442 - "POST /api/v1/projects HTTP/1.1" 201 Created
+api-1                | INFO:     192.168.48.7:49442 - "GET /api/v1/runs HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49442 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/report?format=html HTTP/1.1" 200 OK
+api-1                | INFO:     192.168.48.7:49442 - "GET /api/v1/runs/ce5b9476-5e64-488e-bae2-a366f007eeb4/report HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:54844 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:54886 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:39608 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:39646 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:46414 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:46458 - "GET /health HTTP/1.1" 200 OK
+api-1                | INFO:     127.0.0.1:54316 - "GET /health HTTP/1.1" 200 OK
+postgres-1           | 2026-12-07 10:34:01.658 UTC [78] WARNING:  role "asl_control_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_business_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_business_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_control_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_control_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_business_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.659 UTC [78] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.671 UTC [78] WARNING:  role "asl_control_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.671 UTC [78] WARNING:  role "asl_business_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.671 UTC [78] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:01.671 UTC [78] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.184 UTC [81] WARNING:  role "asl_control_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.184 UTC [81] WARNING:  role "asl_business_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.184 UTC [81] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_payment_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.184 UTC [81] WARNING:  role "asl_business_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.184 UTC [81] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.184 UTC [81] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_control_rw" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.184 UTC [81] WARNING:  role "asl_control_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.184 UTC [81] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.185 UTC [81] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_business_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.185 UTC [81] WARNING:  role "asl_control_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.185 UTC [81] WARNING:  role "asl_business_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.185 UTC [81] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_oracle_ro" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.189 UTC [81] WARNING:  role "asl_control_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.190 UTC [81] WARNING:  role "asl_business_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.190 UTC [81] WARNING:  role "asl_payment_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"
+postgres-1           | 2026-12-07 10:34:02.190 UTC [81] WARNING:  role "asl_oracle_login" has not been granted membership in role "asl_sandbox_writer" by role "asl_bootstrap"

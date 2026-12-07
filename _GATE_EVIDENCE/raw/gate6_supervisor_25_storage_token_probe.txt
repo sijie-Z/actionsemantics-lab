@@ -1,0 +1,145 @@
+{
+  "results": [
+    {
+      "check": "authenticated workspace: localStorage empty",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "authenticated workspace: sessionStorage empty",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "authenticated workspace: HTML free of secret local-only-generate-a-ra...",
+      "result": "PASS",
+      "detail": "local-only-generate-a-random-32-byte-secret"
+    },
+    {
+      "check": "authenticated workspace: HTML free of secret local-only-generate-a-di...",
+      "result": "PASS",
+      "detail": "local-only-generate-a-different-random-32-byte-secret"
+    },
+    {
+      "check": "authenticated workspace: HTML free of secret local-only-generate-anot...",
+      "result": "PASS",
+      "detail": "local-only-generate-another-random-32-byte-secret"
+    },
+    {
+      "check": "authenticated workspace: HTML free of secret local-only-payment-inter...",
+      "result": "PASS",
+      "detail": "local-only-payment-internal-token"
+    },
+    {
+      "check": "authenticated workspace: HTML free of secret local-only-payment-evide...",
+      "result": "PASS",
+      "detail": "local-only-payment-evidence-token"
+    },
+    {
+      "check": "authenticated workspace: HTML free of secret local-only-oracle-http-t...",
+      "result": "PASS",
+      "detail": "local-only-oracle-http-token"
+    },
+    {
+      "check": "runs list: localStorage empty",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "runs list: sessionStorage empty",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "runs list: HTML free of secret local-only-generate-a-ra...",
+      "result": "PASS",
+      "detail": "local-only-generate-a-random-32-byte-secret"
+    },
+    {
+      "check": "runs list: HTML free of secret local-only-generate-a-di...",
+      "result": "PASS",
+      "detail": "local-only-generate-a-different-random-32-byte-secret"
+    },
+    {
+      "check": "runs list: HTML free of secret local-only-generate-anot...",
+      "result": "PASS",
+      "detail": "local-only-generate-another-random-32-byte-secret"
+    },
+    {
+      "check": "runs list: HTML free of secret local-only-payment-inter...",
+      "result": "PASS",
+      "detail": "local-only-payment-internal-token"
+    },
+    {
+      "check": "runs list: HTML free of secret local-only-payment-evide...",
+      "result": "PASS",
+      "detail": "local-only-payment-evidence-token"
+    },
+    {
+      "check": "runs list: HTML free of secret local-only-oracle-http-t...",
+      "result": "PASS",
+      "detail": "local-only-oracle-http-token"
+    },
+    {
+      "check": "run detail: localStorage empty",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "run detail: sessionStorage empty",
+      "result": "PASS",
+      "detail": []
+    },
+    {
+      "check": "run detail: HTML free of secret local-only-generate-a-ra...",
+      "result": "PASS",
+      "detail": "local-only-generate-a-random-32-byte-secret"
+    },
+    {
+      "check": "run detail: HTML free of secret local-only-generate-a-di...",
+      "result": "PASS",
+      "detail": "local-only-generate-a-different-random-32-byte-secret"
+    },
+    {
+      "check": "run detail: HTML free of secret local-only-generate-anot...",
+      "result": "PASS",
+      "detail": "local-only-generate-another-random-32-byte-secret"
+    },
+    {
+      "check": "run detail: HTML free of secret local-only-payment-inter...",
+      "result": "PASS",
+      "detail": "local-only-payment-internal-token"
+    },
+    {
+      "check": "run detail: HTML free of secret local-only-payment-evide...",
+      "result": "PASS",
+      "detail": "local-only-payment-evidence-token"
+    },
+    {
+      "check": "run detail: HTML free of secret local-only-oracle-http-t...",
+      "result": "PASS",
+      "detail": "local-only-oracle-http-token"
+    },
+    {
+      "check": "session cookie present after login",
+      "result": "PASS",
+      "detail": "asl_session"
+    },
+    {
+      "check": "session cookie HttpOnly",
+      "result": "PASS",
+      "detail": true
+    },
+    {
+      "check": "session cookie SameSite=Strict",
+      "result": "PASS",
+      "detail": "Strict"
+    },
+    {
+      "check": "session cookie Secure false on HTTP",
+      "result": "PASS",
+      "detail": false
+    }
+  ],
+  "failures": []
+}

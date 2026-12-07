@@ -1,0 +1,524 @@
+{
+  "name": "asl-g6sup",
+  "networks": {
+    "asl-dev": {
+      "name": "asl-g6sup_asl-dev",
+      "ipam": {}
+    },
+    "asl-local": {
+      "name": "asl-g6sup_asl-local",
+      "ipam": {},
+      "internal": true
+    },
+    "asl-oracle": {
+      "name": "asl-g6sup_asl-oracle",
+      "ipam": {},
+      "internal": true
+    },
+    "asl-payment": {
+      "name": "asl-g6sup_asl-payment",
+      "ipam": {},
+      "internal": true
+    }
+  },
+  "services": {
+    "api": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "uvicorn",
+        "services.api.app:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8080"
+      ],
+      "depends_on": {
+        "migrate": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "migrate_provider": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "oracle_service": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "ASL_ALLOWED_TARGET_HOSTS": "mcp,proxy,localhost,127.0.0.1",
+        "ASL_COMPONENT_EVIDENCE": "true",
+        "ASL_COMPONENT_EVIDENCE_BASE_URL": "http://api:8080",
+        "ASL_CONTROL_API_TOKEN": "local-only-generate-a-random-32-byte-secret",
+        "ASL_EVIDENCE_ALLOWED_HOSTS": "api,127.0.0.1,localhost",
+        "ASL_HTTPS": "0",
+        "ASL_INTERNAL_BASE_URL": "http://127.0.0.1:8080",
+        "ASL_ORACLE_ADAPTER": "http",
+        "ASL_ORACLE_HTTP_ALLOWED_HOSTS": "oracle_service,localhost,127.0.0.1",
+        "ASL_ORACLE_HTTP_TOKEN": "local-only-oracle-http-token",
+        "ASL_ORACLE_HTTP_URL": "http://oracle_service:58004",
+        "ASL_PAYMENT_EVIDENCE_TOKEN": "local-only-payment-evidence-token",
+        "ASL_PAYMENT_INTERNAL_TOKEN": "local-only-payment-internal-token",
+        "ASL_PUBLIC_DEMO": "false",
+        "ASL_RECOVER_ALL_ON_STARTUP": "true",
+        "ASL_RUN_DB_PROFILE": "database",
+        "DATABASE_URL": "postgresql+psycopg://asl_control_login:local-control-only-change-me@postgres:5432/actionsemantics",
+        "PAYMENT_SIM_BASE_URL": "http://payment_simulator:58002",
+        "PROVIDER_RUN_DATABASE_ADMIN_URL": "postgresql+psycopg://asl_run_admin_login:local-run-admin-only-change-me@postgres_provider:5432/actionsemantics",
+        "PROVIDER_SANDBOX_DATABASE_URL": "postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@postgres_provider:5432/actionsemantics",
+        "RUN_DATABASE_ADMIN_URL": "postgresql+psycopg://asl_run_admin_login:local-run-admin-only-change-me@postgres:5432/actionsemantics",
+        "SANDBOX_DATABASE_URL": "postgresql+psycopg://asl_sandbox_login:local-sandbox-only-change-me@postgres:5432/actionsemantics"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 20
+      },
+      "image": "actionsemantics-lab/python:local",
+      "init": true,
+      "networks": {
+        "asl-local": null,
+        "asl-oracle": null,
+        "asl-payment": null
+      },
+      "pull_policy": "never",
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ]
+    },
+    "mcp": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "uvicorn",
+        "services.mcp_refund_server.app:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "58001"
+      ],
+      "depends_on": {
+        "migrate": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "migrate_provider": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "payment_simulator": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "ASL_COMPONENT_EVIDENCE_BASE_URL": "http://api:8080",
+        "ASL_EVIDENCE_ALLOWED_HOSTS": "api,127.0.0.1,localhost",
+        "ASL_PAYMENT_INTERNAL_TOKEN": "local-only-payment-internal-token",
+        "ASL_RUN_DB_PROFILE": "database",
+        "BUSINESS_DATABASE_URL": "postgresql+psycopg://asl_business_login:local-business-only-change-me@postgres:5432/actionsemantics",
+        "BUSINESS_READ_MODEL_DATABASE_URL": "postgresql+psycopg://asl_business_login:local-business-only-change-me@postgres_provider:5432/actionsemantics",
+        "MCP_ALLOWED_HOSTS": "mcp:58001,proxy:58003,127.0.0.1:*,localhost:*",
+        "MCP_ALLOWED_ORIGINS": "http://127.0.0.1:*,http://localhost:*",
+        "PAYMENT_SIM_BASE_URL": "http://payment_simulator:58002"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:58001/health', timeout=2)"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 20
+      },
+      "image": "actionsemantics-lab/python:local",
+      "init": true,
+      "networks": {
+        "asl-local": null,
+        "asl-payment": null
+      },
+      "pull_policy": "never",
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ]
+    },
+    "migrate": {
+      "build": {
+        "context": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\gate6_review\\repo",
+        "dockerfile": "infra/Dockerfile.python"
+      },
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "python",
+        "scripts/bootstrap_db.py"
+      ],
+      "depends_on": {
+        "postgres": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "ASL_RUN_DB_PROFILE": "database",
+        "MIGRATION_DATABASE_URL": "postgresql+psycopg://asl_bootstrap:local-only-change-me@postgres:5432/actionsemantics",
+        "POSTGRES_PASSWORD": "local-only-change-me",
+        "RUN_DATABASE_ADMIN_URL": "postgresql+psycopg://asl_run_admin_login:local-run-admin-only-change-me@postgres:5432/actionsemantics"
+      },
+      "image": "actionsemantics-lab/python:local",
+      "init": true,
+      "networks": {
+        "asl-local": null
+      },
+      "restart": "no",
+      "security_opt": [
+        "no-new-privileges:true"
+      ]
+    },
+    "migrate_provider": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "python",
+        "scripts/bootstrap_db.py"
+      ],
+      "depends_on": {
+        "postgres_provider": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "ASL_RUN_DB_PROFILE": "database",
+        "MIGRATION_DATABASE_URL": "postgresql+psycopg://asl_bootstrap:local-only-change-me@postgres_provider:5432/actionsemantics",
+        "POSTGRES_PASSWORD": "local-only-change-me",
+        "RUN_DATABASE_ADMIN_URL": "postgresql+psycopg://asl_bootstrap:local-only-change-me@postgres_provider:5432/actionsemantics"
+      },
+      "image": "actionsemantics-lab/python:local",
+      "init": true,
+      "networks": {
+        "asl-local": null
+      },
+      "pull_policy": "never",
+      "restart": "no",
+      "security_opt": [
+        "no-new-privileges:true"
+      ]
+    },
+    "oracle_service": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "uvicorn",
+        "services.oracle_service.app:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "58004"
+      ],
+      "depends_on": {
+        "migrate": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "migrate_provider": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "ASL_ORACLE_SERVICE_TOKEN": "local-only-oracle-http-token",
+        "ASL_RUN_DB_PROFILE": "database",
+        "ORACLE_DATABASE_URL": "postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@postgres:5432/actionsemantics",
+        "ORACLE_PROVIDER_DATABASE_URL": "postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@postgres_provider:5432/actionsemantics"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:58004/health', timeout=2)"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 20
+      },
+      "image": "actionsemantics-lab/python:local",
+      "init": true,
+      "networks": {
+        "asl-oracle": null
+      },
+      "pull_policy": "never",
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ]
+    },
+    "payment_simulator": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "uvicorn",
+        "services.payment_simulator.app:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "58002"
+      ],
+      "depends_on": {
+        "migrate": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "migrate_provider": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "ASL_PAYMENT_EVIDENCE_TOKEN": "local-only-payment-evidence-token",
+        "ASL_PAYMENT_INTERNAL_TOKEN": "local-only-payment-internal-token",
+        "ASL_RUN_DB_PROFILE": "database",
+        "PAYMENT_DATABASE_URL": "postgresql+psycopg://asl_payment_login:local-payment-only-change-me@postgres_provider:5432/actionsemantics",
+        "PAYMENT_IDEMPOTENCY_HMAC_SECRET": "local-only-replace-with-32-random-bytes"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:58002/health', timeout=2)"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 20
+      },
+      "image": "actionsemantics-lab/python:local",
+      "init": true,
+      "networks": {
+        "asl-payment": null
+      },
+      "pull_policy": "never",
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ]
+    },
+    "postgres": {
+      "command": null,
+      "entrypoint": null,
+      "environment": {
+        "POSTGRES_DB": "actionsemantics",
+        "POSTGRES_PASSWORD": "local-only-change-me",
+        "POSTGRES_USER": "asl_bootstrap"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U asl_bootstrap -d actionsemantics"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 20
+      },
+      "image": "postgres:17.6",
+      "networks": {
+        "asl-dev": null,
+        "asl-local": null,
+        "asl-oracle": null,
+        "asl-payment": null
+      },
+      "ports": [
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 5432,
+          "published": "65435",
+          "protocol": "tcp"
+        }
+      ],
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "asl_pgdata",
+          "target": "/var/lib/postgresql/data",
+          "volume": {}
+        }
+      ]
+    },
+    "postgres_provider": {
+      "command": null,
+      "entrypoint": null,
+      "environment": {
+        "POSTGRES_DB": "actionsemantics",
+        "POSTGRES_PASSWORD": "local-only-change-me",
+        "POSTGRES_USER": "asl_bootstrap"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U asl_bootstrap -d actionsemantics"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 20
+      },
+      "image": "postgres:17.6",
+      "networks": {
+        "asl-local": null,
+        "asl-oracle": null,
+        "asl-payment": null
+      },
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "asl_pgdata_provider",
+          "target": "/var/lib/postgresql/data",
+          "volume": {}
+        }
+      ]
+    },
+    "proxy": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "uvicorn",
+        "services.proxy.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "58003"
+      ],
+      "depends_on": {
+        "mcp": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "PROXY_MODE": "strict",
+        "PROXY_PROTOCOL_PROFILE": "",
+        "PROXY_UPSTREAM_URL": "http://mcp:58001/mcp"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:58003/health', timeout=2)"
+        ],
+        "timeout": "3s",
+        "interval": "5s",
+        "retries": 20
+      },
+      "image": "actionsemantics-lab/python:local",
+      "init": true,
+      "networks": {
+        "asl-local": null
+      },
+      "pull_policy": "never",
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ]
+    },
+    "web": {
+      "build": {
+        "context": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\gate6_review\\repo",
+        "dockerfile": "infra/Dockerfile.web"
+      },
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": null,
+      "depends_on": {
+        "api": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "ASL_ALLOWED_HOSTS": "127.0.0.1,localhost",
+        "ASL_ALLOWED_ORIGINS": "http://127.0.0.1:13003,http://localhost:13003",
+        "ASL_CONTROL_API_TOKEN": "local-only-generate-a-random-32-byte-secret",
+        "ASL_HTTPS": "0",
+        "ASL_SESSION_SECRET": "local-only-generate-another-random-32-byte-secret",
+        "ASL_UI_BOOTSTRAP_TOKEN": "local-only-generate-a-different-random-32-byte-secret",
+        "CONTROL_API_BASE_URL": "http://api:8080"
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/login').then(r=\u003eprocess.exit(r.ok?0:1)).catch(()=\u003eprocess.exit(1))"
+        ],
+        "timeout": "5s",
+        "interval": "10s",
+        "retries": 20
+      },
+      "image": "actionsemantics-lab/web:local",
+      "init": true,
+      "networks": {
+        "asl-dev": null,
+        "asl-local": null
+      },
+      "ports": [
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 3000,
+          "published": "13003",
+          "protocol": "tcp"
+        }
+      ],
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ]
+    }
+  },
+  "volumes": {
+    "asl_pgdata": {
+      "name": "asl-g6sup_asl_pgdata"
+    },
+    "asl_pgdata_provider": {
+      "name": "asl-g6sup_asl_pgdata_provider"
+    }
+  }
+}

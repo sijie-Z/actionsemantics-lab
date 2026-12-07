@@ -1,0 +1,78 @@
+Gate 6 supervisor run 2 — command exit codes
+Reviewed commit: 7a09cd22f92b7e3a1c0f3736375ce8d392d418a9
+Clone: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate6_review\repo
+All times UTC.
+
+CHECKOUT / ENV
+  git rev-parse HEAD                                  exit 0  (7a09cd22f92b7e3a1c0f3736375ce8d392d418a9)
+  git status --porcelain (before)                     exit 0  (empty)
+  uv sync --frozen                                    exit 0  [01_uv_sync.log]
+  uv --version                                        exit 0  (uv 0.12.13) [02_uv_version.log]
+  uv run python --version                             exit 0  (Python 3.12.8) [03b_uv_python_version.log]
+  pnpm install --frozen-lockfile                      exit 0  [04_pnpm_install.log]
+  node --version                                      exit 0  (v22.13.1) [05_node_version.log]
+  pnpm --version                                      exit 0  (10.15.1) [06_pnpm_version.log]
+
+STATIC CHECKS (CI parity)
+  uv run ruff check .                                 exit 0  [07_ruff_check.log]
+  uv run ruff format --check .                        exit 0  [08_ruff_format_check.log]
+  uv run mypy services tests packages                 exit 0  (no issues, 114 files) [09_mypy.log]
+  uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-commits   exit 0  [10_validate_specs_check_commits.log]
+  uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-manifest  exit 0  [11_validate_specs_check_manifest.log]
+
+PYTHON TESTS (sequential)
+  uv run pytest -q                                    exit 0  (455 passed, 4 warnings, 572.79s) [12_pytest_full.log]
+  focused security subset (6 files)                   exit 0  (44 passed, 4 warnings, 20.20s) [13_pytest_security.log]
+
+DATABASE PROBES (host 127.0.0.1:55432, after fixture recreated schemas)
+  uv run python db_negative_probes.py                 exit 1  [14_db_negative_probes.log]
+    - All 29 denial statements: PASS (InsufficientPrivilege 42501)
+    - All 4 Oracle approved reads: PASS
+    - Default ACL probes (control/business/provider): PASS, rollback left 0 tables
+    - Ten application roles + asl_run_admin_login: PASS
+    - Sole flagged row: asl_bootstrap is superuser/createdb/createrole/bypassrls.
+      asl_bootstrap is the disposable cluster's privileged bootstrap/migration owner
+      (the role that runs Alembic + roles.sql), not one of the ten application roles.
+      The literal checklist query WHERE rolname LIKE 'asl_%' includes it; the
+      checklist's own semantic scope for test_login_and_group_roles_have_no_escalation_attributes
+      covers only the ten application roles + the run_admin CREATEDB exception, which pass.
+      Prior independent evidence records the same accepted environment fact:
+      _GATE_EVIDENCE/raw/gate4_supervisor_db_role_trigger_probe.txt.
+    - No system repair or retry performed.
+  DB version probe (inside above log)                 PostgreSQL 17.6 on x86_64-windows, database actionsemantics, user asl_bootstrap
+
+COMPOSE STACK (project asl-g6sup, fresh volumes)
+  docker compose ... up -d --build --wait             exit 0  [15_compose_up.log]
+  docker compose -p asl-g6sup ps                      exit 0  [16_compose_ps.log]
+  docker compose -p asl-g6sup ps --format json        exit 0  [17_compose_ps_json.log]
+  uv run python scripts/verify_compose_security.py --project asl-g6sup   exit 0  [18_verify_compose_security.log]
+  uv run python container_posture_check.py            exit 0  (61 checks, 0 failures) [19_container_posture.log]
+  api env | grep -E 'ORACLE|CONTROL|DATABASE_URL'     compose exec exit 0, grep exit 0 [20_api_env_grep.log]
+  oracle_service env | grep ORACLE_DATABASE_URL       compose exec exit 0, grep exit 0 [21_oracle_env_grep.log]
+  docker compose cp probe into api                    exit 0  [22_compose_cp.log]
+  in-container API probe, attempt 1                   exit 2  TOOLING: MSYS converted /tmp path; no system change
+  in-container API probe, attempt 2                   exit 1  TOOLING: /app not on sys.path for /tmp script; no system change
+  in-container API probe, corrected (MSYS_NO_PATHCONV=1, PYTHONPATH=/app)  exit 0  (55 checks, 0 failures) [23_incontainer_api_probe.log]
+
+REAL STACK / BFF
+  pnpm --filter @asl/web real-stack-check              exit 0  (source + replay PASS) [24_real_stack.log]
+  screenshot sha256 + copy + remove                    exit 0  [24_ui-real-run-ci.sha256]
+  node storage_token_probe.mjs                         exit 0  (28 checks, 0 failures) [25_storage_token_probe.log]
+  uv run python bff_probes.py                          exit 0  (26 checks, 0 failures) [26_bff_probes.log]
+  curl /login and /demo                                exit 0 / 0  [27_login_page.html, 27_demo_page.html]
+
+BUNDLES / SOURCE MAPS
+  web container bundle scan                            exit 0; static secret grep exit 1 (no match = clean) [28_web_bundle_scan.log]
+  source-map analysis                                  exit 0; static maps 0, public maps 0, server maps 88, secret grep exit 1  [29_web_sourcemap_analysis.log]
+  HTTP probes for map paths                            exit 0; all 404 (server and static .map); a static .js is 200 [30_server_map_http_probes.log]
+
+LOGS / CREDENTIAL SCAN
+  docker compose logs --no-color                       exit 0  [31_compose_logs.txt]
+  asl_proxy_token values                               exactly 1 occurrence: asl_proxy_token=[redacted]
+  canary in logs                                       grep count 0 (exit 1 = not found) [31_proxy_token_values.txt]
+  uv run python credential_scan.py (8 runtime files)   exit 0  (no clear-text credential) [32_credential_scan.log]
+
+TEARDOWN / FINAL INTEGRITY
+  docker compose -p asl-g6sup stop                     exit 0  [33_compose_stop.log]; volumes retained
+  git rev-parse HEAD (after)                           exit 0  (7a09cd22f92b7e3a1c0f3736375ce8d392d418a9)
+  git status --porcelain (after)                       exit 0  (empty)

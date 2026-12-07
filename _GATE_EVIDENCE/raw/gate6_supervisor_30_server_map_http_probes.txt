@@ -1,0 +1,5 @@
+/_next/server/app/page.js.map -> 404
+/server/app/page.js.map -> 404
+/app/page.js.map -> 404
+/_next/static/../server/app/page.js.map -> 404
+static_js_map_http=404

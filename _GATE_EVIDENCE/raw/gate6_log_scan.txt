@@ -1,0 +1,5 @@
+# credential scan 2026-12-07T09:47:57Z over compose_logs.txt
+no credential values in compose logs
+asl_proxy_token lines:
+357:api-1                | 2026-12-07T09:47:03.268009324Z INFO:     127.0.0.1:32790 - "POST /internal/run-proxy/6687eaa6-4f7c-44d5-924c-8f0052ae2e39/mcp?asl_proxy_token=[redacted] HTTP/1.1" 401 Unauthorized
+asl_proxy_token unredacted count: 0
