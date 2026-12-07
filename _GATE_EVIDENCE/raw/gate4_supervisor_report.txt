@@ -1,0 +1,288 @@
+GATE 4 INDEPENDENT SUPERVISOR REVIEW REPORT
+============================================
+ActionSemantics Lab - Gate 4 "Causal evidence"
+
+REVIEWED COMMIT
+  0e2b195a5e1d58f12f0b566a2cddcc835b025c74
+  Subject: fix(g4): persist weak-edge verdicts and close append-only gaps
+  Branch at main checkout: feat/gate4-causal-evidence (HEAD identical to reviewed commit)
+  Clone HEAD verified before and after all commands: 0e2b195a5e1d58f12f0b566a2cddcc835b025c74
+
+REVIEWER
+  Identity: independent fresh-context supervisor, not the executor; work was read-only on
+  tracked files. This supervisor modified no tracked file and committed/pushed nothing.
+
+TIME (UTC)
+  Start: 2026-12-07T06:16:12Z (review workspace prepared; clone creation preceded this report)
+  End:   2026-12-07T06:27:18Z (evidence collection and report finalization complete)
+
+CLONE
+  Path: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate4_review\repo
+  Isolated, detached clone at the reviewed commit.
+  git status --short --untracked-files=no was empty before and after; .venv and pytest caches
+  are gitignored inside the clone. The main checkout also remained clean on tracked files at
+  command 3 and command 15 during this review's command run.
+  After that run and after this report's first finalization, concurrent external bookkeeping
+  appeared in the main checkout: docs/03_architecture/agent_adapter_spec.md became modified and
+  gate4_supervisor_* copies of this review's artifacts were placed under _GATE_EVIDENCE/raw
+  (timestamps ~06:26Z). Those changes are not part of the reviewed commit and were not made by
+  this supervisor; the clone stayed at 0e2b195... with empty tracked status.
+  All review logs/artifacts were written outside the clone, under the main checkout's
+  .scratch\gate4_review\.
+
+ENVIRONMENT
+  Host: Windows 11 Home 10.0.26300, win32, Git Bash.
+  Python: 3.12.8. uv: 0.12.13 (0ebbd9274 2026-09-10 x86_64-pc-windows-msvc).
+  PostgreSQL: PostgreSQL 17.6 on x86_64-windows, 127.0.0.1:55432, database actionsemantics,
+  bootstrap role asl_bootstrap. The database is disposable; integration fixtures dropped and
+  recreated control/business/provider schemas and re-ran Alembic to head.
+  Venv: clone-local .venv only; uv sync --frozen exit 0 (53 packages installed).
+  Execution: all 15 commands ran strictly sequentially, each exactly once, with the exit code
+  captured from PIPESTATUS[0] before any tee/trailing command could mask it. No retries.
+
+COMMAND TABLE (real exit codes; full first-run logs in logs/)
+  #   Command                                                                                                   EXIT  RESULT
+  1   uv sync --frozen                                                                                          0     Installed 53 packages in 36.26s
+  2   uv --version                                                                                              0     uv 0.12.13
+  3   git rev-parse HEAD; git status --short --untracked-files=no                                               0     HEAD 0e2b195...; tracked status empty
+  4   uv run pytest tests/unit/test_gate4_report_weakest.py tests/unit/test_gate4_reconciliation.py
+      tests/unit/test_gate7_otel_identity_report.py -q                                                         0     13 passed in 2.48s
+  5   uv run pytest tests/integration/test_gate4.py tests/integration/test_gate4_causal_evidence.py
+      tests/integration/test_gate4_event_api.py -q                                                             0     10 passed, 4 warnings in 16.64s
+  6   uv run pytest tests/integration/test_gate4_sdk_header_mismatch.py -q                                      0     1 passed, 4 warnings in 3.90s
+  7   uv run pytest tests/integration/test_gate5.py tests/integration/test_gate7_duplicate.py
+      tests/integration/test_gate7_concurrent.py tests/integration/test_gate7_partial_commit.py
+      tests/integration/test_run_verdicts.py tests/integration/test_worker_recovery.py
+      tests/integration/test_component_evidence_ingest.py -q                                                   0     23 passed, 4 warnings in 66.39s
+  8   uv run pytest -m "unit or protocol" -q                                                                   0     203 passed, 233 deselected, 4 warnings in 50.41s
+  9   uv run ruff check .                                                                                       0     All checks passed
+  10  uv run ruff format --check .                                                                              0     200 files already formatted
+  11  uv run mypy services tests packages                                                                       0     Success: no issues found in 111 source files
+  12  uv run python -I scripts/secret_scan.py                                                                   0     Secret scan passed: 549 tracked files, no high-confidence patterns
+  13  python -I scripts/validate_specs.py                                                                       0     ALL STATIC SPECIFICATION CHECKS PASSED
+  14  python -I scripts/validate_specs.py --check-manifest                                                      0     ALL STATIC SPECIFICATION CHECKS PASSED; PASS manifest: 548 files
+  15  git status --short --untracked-files=no (after)                                                           0     tracked status empty; HEAD unchanged
+
+  Pytest totals per command: 13, 10, 1, 23, 203 passed. This is 250 passed test executions
+  across commands 4-8. The 13 unit tests in command 4 are also selected by command 8, so the
+  distinct count is 237 (203 unit/protocol + 10 Gate 4 integration + 1 SDK integration + 23
+  regression integration). No test failed, skipped unexpectedly, or was rerun.
+
+DB PROBES (run read-only as asl_bootstrap after the commands)
+  db_version.txt:
+    alembic_version: 0010_events_no_truncate
+    server_version: PostgreSQL 17.6 on x86_64-windows, compiled by msvc-19.44.35213, 64-bit
+  db_trigger_probe.txt (control.run_events, non-internal, ordered):
+    trg_run_events_no_delete
+    trg_run_events_no_truncate
+    trg_run_events_no_update
+    trg_run_events_sequence
+    trigger_count: 4
+  db_role_trigger_probe.txt (supplementary):
+    control.run_events owner = asl_bootstrap (so UPDATE/DELETE/TRUNCATE were blocked by the
+    append-only triggers, not by a privilege denial); all four triggers have tgenabled='O'.
+
+GATE 4 ACCEPTANCE ITEMS - PASS/FAIL
+  1. PASS - Run, Logical Action, Attempt, MCP Request, Server Execution and Effect IDs persisted.
+     tests/integration/test_gate4_causal_evidence.py:37-161 reads all layers back from
+     PostgreSQL: one control.runs row (state/result), one control.logical_actions row, two
+     control.attempts rows, two control.mcp_requests rows with two distinct JSON-RPC IDs, two
+     control.server_executions rows joined to both request rows, and the provider.refund_effects
+     effect row. The effect row's run_id is asserted equal to the run under test (lines 154-161).
+     The two execution IDs are generated by the real reference MCP server
+     (services/mcp_refund_server/app.py:207) and recorded by the worker from the tool response
+     (services/worker/runner.py:485-564).
+
+  2. PASS - Request ID changes across retries without losing logical-action grouping.
+     tests/integration/test_gate4_causal_evidence.py:68-102 asserts exactly one logical_action
+     row, attempts [1,2] with origins ["AGENT","TEST_DRIVER"], attempt 1 parent NULL, attempt 2
+     parent = attempt 1, and two distinct JSON-RPC request IDs mapped to the two attempt rows.
+     services/worker/runner.py:1489-1517 creates a fresh jsonrpc_id per attempt and links
+     attempts under the same action.
+
+  3. PASS - Each causal edge has link_method (EXPLICIT/CONTRACT/HEURISTIC/UNKNOWN) and separate
+     evidence confidence (HIGH/MEDIUM/LOW/UNKNOWN).
+     tests/integration/test_gate4_causal_evidence.py:118-152 asserts every event in the run is
+     in both domains; the two server.execution.accepted events are EXPLICIT/HIGH and carry the
+     real execution ID plus the corresponding MCP request record and JSON-RPC request IDs; the
+     provider.effect.committed event is CONTRACT/HIGH with the real effect ID. The DB schema also
+     enforces both domains with CHECK constraints (database/schema.sql:162-163).
+
+  4. PASS - Report-level link_method/confidence use the weakest contributing edge.
+     services/api/reporting.py:22-83,139-214 implements the state_model rule: the final Oracle
+     snapshot always contributes, an authoritative baseline contributes, and effect-bearing
+     events contribute; link_method labels and confidence labels are aggregated separately with
+     their own weakest-wins strength tables.
+     tests/unit/test_gate4_report_weakest.py covers the baseline EXPLICIT/HIGH + final
+     CONTRACT/HIGH -> CONTRACT/HIGH example, a non-authoritative pre-dispatch UNKNOWN baseline
+     (excluded, delta None), a HEURISTIC/LOW effect event downgrading contract PASS to report
+     UNKNOWN with EVIDENCE_INSUFFICIENT, an authoritative effect event keeping PASS, and an
+     event-history paging test. tests/unit/test_gate7_otel_identity_report.py:167-177 now expects
+     the aggregate CONTRACT label instead of the final snapshot's EXPLICIT. The 1001-event
+     integration case proves the event read crosses the HTTP 1000-event default
+     (tests/integration/test_gate4_event_api.py:159-185; services/api/repository.py:496-512).
+     Reconciliation persistence is proven by tests/unit/test_gate4_reconciliation.py:51-117 and
+     tests/integration/test_run_verdicts.py:151-220: PASS->UNKNOWN becomes verdict version 2 with
+     custom.run.result_reconciled; a definitive FAIL is never relaxed to UNKNOWN; the projection
+     is updated from the same report result, so report and projection cannot disagree.
+
+  5. PASS - SDK v2.3.0 HeaderMismatch re-list/retry is tagged CLIENT_SDK; the first rejected call
+     has zero effect.
+     tests/integration/test_gate4_sdk_header_mismatch.py:108-332 uses the pinned mcp==2.3.0 SDK
+     (uv.lock), an x-mcp-header annotated tool, and a real Payment Simulator write. Observed wire
+     sequence: tools/call 400/-32020 with no Mcp-Param-X-Currency header, tools/list 200,
+     tools/call 200 with Mcp-Param-X-Currency: USD. At rejection: 0 handler invocations and 0
+     Oracle effects; after retry: 1 handler invocation, 1 COMMITTED effect. The persisted second
+     attempt is CLIENT_SDK with the first attempt as parent; both attempts carry distinct
+     JSON-RPC IDs. A supplementary probe with the pinned SDK and the same x-mcp-header mechanism
+     (sdk_wire_probe.txt) directly observed tools/list status 200, because the test itself
+     asserts the method sequence and both tools/call statuses but not the tools/list status.
+
+  6. PASS - trace_id is optional observation metadata only.
+     tests/unit/test_gate7_otel_identity_report.py:129-180 feeds a shared trace/span across two
+     logical actions and a cross-trace retry; the real report builder counts three distinct
+     attempt IDs and never merges or splits by trace, emits no trace_id/span_id fields, and
+     labels the verdict from the weakest snapshot edge. tests/integration/test_gate7_otel_identity.py
+     separately proves same trace does not merge two logical actions (lines 60-151) and a
+     cross-trace retry remains one logical action (lines 154-231). services/api/reporting.py has
+     no trace/span access; services/api/repository.py only returns the columns for storage.
+
+  7. PASS - Oracle evidence is separate from the Agent response.
+     tests/unit/test_gate4_report_weakest.py:357-385 supplies an agent.final_claim=succeeded event
+     while the Oracle final snapshot is NOT_DISPATCHED with zero effects; the report still PASSes
+     on the Oracle evidence, the contract evaluator result is PASS, violations are empty, and the
+     Agent claim is not evaluated. services/api/reporting.py:177 always passes agent_claim=None to
+     packages/contracts/evaluator.py:135-144, so no event or run result can become an evaluated
+     agent claim.
+
+  8. PASS - Append-only event API enforces monotonic sequence_no per Run; events are immutable.
+     tests/integration/test_gate4_event_api.py:50-199 proves unique 1..8 under eight concurrent
+     appends (and runs.last_sequence=8), owner-role UPDATE/DELETE raise "append-only", owner-role
+     TRUNCATE raises "TRUNCATE is not permitted", an insert whose sequence differs from the run
+     watermark is rejected, and event routes expose only GET/POST. The route check is corroborated
+     by services/api/app.py: only GET /api/v1/runs/{run_id}/events and POST
+     /internal/run-events/{run_id} (plus GET timeline) exist; there is no PUT/PATCH/DELETE event
+     route. The internal POST handler (services/api/app.py:604-772) accepts no sequence_no field
+     and delegates allocation to RunStore.append_component_event -> append_event, which atomically
+     increments control.runs.last_sequence in the insert transaction. Migrations 0009/0010 install
+     the four triggers; the independent pg_trigger probe
+     returned exactly trg_run_events_no_delete, trg_run_events_no_truncate,
+     trg_run_events_no_update, trg_run_events_sequence at alembic 0010_events_no_truncate.
+
+SDK ATTRIBUTION SCOPE (checklist semantic item 9)
+  HONEST / CONFIRMED. The test module docstring states the SDK-internal re-list/retry happens
+  after the HTTP response leaves the server and outside the proxy's view; the test driver records
+  the observed wire sequence as the CLIENT_SDK attempt and persists it through the normal store
+  API (create_attempt/record_request/append_event), not through product instrumentation.
+  docs/03_architecture/event_catalog.md:16 states explicitly: "The product does not automatically
+  instrument SDK internals." The product fault compiler rejects sdk_header_mismatch_retry:
+  services/faults/compiler.py:157 marks it schema-only and :517-519/:652-653 raise
+  FaultCompileError in product/replay mode; a direct probe printed
+  "REJECTED: sdk_header_mismatch_retry is not executable in the product run path: SDK header
+  mismatch retry is not executable in the product path" (sdk_fault_compiler_probe.txt).
+  The candidate therefore does not claim automatic SDK-internal detection.
+
+FLAKE / RERUN NOTE
+  No failures, no flakes and no reruns. Every one of the 15 commands ran once, sequentially,
+  and exited 0. All logs are complete first-run output.
+
+SHA-256 TABLE (evidence artifacts; REPORT.txt itself and original_sha256sums.txt are excluded)
+  4bcee93a19b9d339dffcc4a942dbb1d045ad88ac4410eacd24b55490ad964b7e *logs/01_uv_sync.txt
+  9d18ecc080c19784409e9015b0657e1d1a703ef84ec66bf3fc2c3bd3a852fb4f *logs/02_uv_version.txt
+  c59da51bcc61bdb5434bdfc83d200137703a6d79119f9582655838db8ab91373 *logs/03_git_rev_parse_head.txt
+  a00099dc28867a86a60892a7c2cf2111369888083d9e6b8bf94df220931e666a *logs/04_pytest_unit_gate4.txt
+  0962935c7bb64cf1c04eee68d1eebbcceeef4cbea1268a744abdc1f786b0fe04 *logs/05_pytest_integration_gate4.txt
+  b935712333d11b9acd734dff33e1288ff3857308662a85967b251547b3e997f6 *logs/06_pytest_gate4_sdk_header_mismatch.txt
+  3935f5b3b76878e8ea3fe8db06550887c988fceab1d6ee4bc728c6e9f34f1957 *logs/07_pytest_regression_integration.txt
+  b3653a0422b5c76874c8276fbaf564aa258a180268a8de358d920dab6608735e *logs/08_pytest_unit_protocol.txt
+  f2931df213da396d09ef3adbeaedc6c164700b0359a0b23341467549d1018940 *logs/09_ruff_check.txt
+  a11b1d9ca3e2826d7d67380a4acf4d504c4dbdaef0d69e2b4c23ea20a5072b10 *logs/10_ruff_format_check.txt
+  4aa01879c77780b5e146383f5539d5e64d7c3bc18985e84dd682ab880571fff0 *logs/11_mypy.txt
+  2b95be22fa28b01c0c8f9793d3b5f6ef1e373a3b084a5d5b5eac6b282d409d01 *logs/12_secret_scan.txt
+  d09ff23e10d1e73ed2a9cc8fb0cdb4bc1f043761297908d61e259d65f9c6b556 *logs/13_validate_specs.txt
+  fddc2d660abe0715e726df9db1ef3a21bff23eeb09bdca4cb86707462cbe830c *logs/14_validate_specs_manifest.txt
+  c59da51bcc61bdb5434bdfc83d200137703a6d79119f9582655838db8ab91373 *logs/15_git_status_after.txt
+  6212f188fd682f342d2a8b8ebfec807741678f0ac4f00875318e3666c64cd7d3 *uv_version.txt
+  4bcee93a19b9d339dffcc4a942dbb1d045ad88ac4410eacd24b55490ad964b7e *uv_sync.txt
+  c78cf0fb8dd5abd5c5515488724783d79b47c6495c40608b7bf88bc9f9cf46b9 *git_status_before.txt
+  c78cf0fb8dd5abd5c5515488724783d79b47c6495c40608b7bf88bc9f9cf46b9 *git_status_after.txt
+  fd72dd4ba2406c3556e8085c316032d72eb292b794d0e305d796939da1843011 *db_version.txt
+  e15cb6ae5c43026b5341b21e6b50f341cfd9dd9a57698a24a31d7bd702d543c1 *db_trigger_probe.txt
+  49b1c240bd993ebb5d15fe92a4e625b037e582e70edbefea6cd8d207ba46e564 *db_role_trigger_probe.txt
+  2e4e806f23ec9830999b2bd9f55c315741c9b6d40ce781698eeb3a682ea782ef *sdk_wire_probe.txt
+  f1a1a6e4801cd47e22980cc1f3a2adbdb9dfc1f719fcded5d2c6decb91f66837 *sdk_fault_compiler_probe.txt
+  7ce0b246ebf9466a426774e9aa3abcfe888dd12a76b1d1d08501f0e46a2ec559 *exit_codes.txt
+  4a45d194fe5711885e8e60ea4982dc8bdebd2e672e75e5d92bdc3bfa195281d0 *collect_unit_protocol.txt
+
+LIMITATIONS / CAVEATS
+  1. Evidence bookkeeping is stale at the reviewed commit (not a technical Gate 4 failure):
+     _GATE_EVIDENCE/GATE_EVIDENCE.json still records Gate 4 as PARTIAL, commit 44edc80,
+     supervisor_verified false, verification_level EXECUTOR_ONLY; _GATE_EVIDENCE/gate4_causal.md
+     still describes the historical executor run and marks the SDK retry and trace items PARTIAL;
+     docs/IMPLEMENTATION_STATUS.md line 22 still says Gate 4 PARTIAL with open SDK retry. This
+     supervisor report and its artifacts are the independent evidence; the executor must update
+     GATE_EVIDENCE.json, gate4_causal.md and IMPLEMENTATION_STATUS.md and regenerate
+     MANIFEST.sha256 after accepting the PASS. I did not modify tracked files (read-only mandate).
+  2. tests/integration/test_gate4_sdk_header_mismatch.py does not directly assert the tools/list
+     HTTP status; it asserts the tools/call statuses and the tools/list method presence. I closed
+     that gap with sdk_wire_probe.txt using the pinned SDK and the same x-mcp-header mechanism
+     (tools/list 200 observed). That probe uses a minimal local MCP fixture and a stub tool
+     result, not the Payment Simulator; the real Payment Simulator/effect path is covered by the
+     integration test itself.
+  3. The product still has no automatic observation of an SDK-internal retry. Attribution is
+     test-driver-observed as required by the scope statement above. One design document
+     (docs/03_architecture/agent_adapter_spec.md:63) still says the Proxy must create the
+     CLIENT_SDK child attempt, which conflicts with the event catalog's statement that the
+     product does not instrument SDK internals and with the test's observation that the retry is
+     outside the proxy's view. This wording inconsistency should be reconciled by the executor;
+     it does not create an automatic-detection claim in the Gate 4 evidence.
+  4. Command 8 selects only tests marked unit or protocol; integration markers are excluded by
+     design (233 deselected). Integration evidence comes from commands 5-7.
+  5. Secret scan (command 12) skipped two non-UTF-8/unreadable evidence files:
+     _GATE_EVIDENCE\raw\gate1_supervisor_db_version.txt and
+     _GATE_EVIDENCE\raw\gate3_supervisor_db_version.txt. Exit code was 0 and the scan reported
+     549 tracked files with no high-confidence patterns; this is not a Gate 4 acceptance item.
+  6. Validator Graphviz source checks were skipped because the dot executable is unavailable;
+     not a Gate 4 criterion.
+  7. Integration commands emitted four FastAPI @app.on_event deprecation warnings each; they are
+     non-fatal and also appear in prior gate evidence.
+  8. The database bootstrap role is the event-table owner and a superuser; the immutability tests
+     are therefore trigger-driven rather than privilege-driven, which is the intended owner-role
+     check. The disposable database was reset by the integration fixtures; the post-run probes
+     reflect the latest test-run state at alembic head 0010_events_no_truncate.
+  9. Environment is Windows/Git Bash only. No Docker/Compose, POSIX, CI, external target or
+     production system was exercised. The main checkout was used read-only; pytest ran only from
+     the clone-local .venv.
+ 10. Concurrent external bookkeeping: at approximately 06:26Z (after the 15 commands and the
+     first report finalization), the main checkout working tree gained a modified
+     docs/03_architecture/agent_adapter_spec.md and _GATE_EVIDENCE/raw/gate4_supervisor_* copies
+     of this review's artifacts. This supervisor did not create those changes (its writes were
+     confined to .scratch/gate4_review) and the reviewed commit is unchanged. The copied report
+     is an earlier snapshot; the authoritative final report is
+     .scratch/gate4_review/REPORT.txt. The executor should re-copy the final report if it intends
+     to commit supervisor evidence.
+
+VERDICT
+  PASS - All eight Gate 4 acceptance items are independently verified at commit
+  0e2b195a5e1d58f12f0b566a2cddcc835b025c74. All 15 required commands exited 0 on their single
+  first run; the semantic review of tests and implementation confirms the eight items and the
+  SDK attribution scope. The stale evidence/status bookkeeping listed in limitation 1 must be
+  updated by the executor but does not invalidate the technical verdict.
+
+ARTIFACT LOCATIONS (absolute)
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate4_review\
+    REPORT.txt
+    exit_codes.txt
+    original_sha256sums.txt
+    git_status_before.txt
+    git_status_after.txt
+    uv_version.txt
+    uv_sync.txt
+    db_version.txt
+    db_trigger_probe.txt
+    db_role_trigger_probe.txt
+    sdk_wire_probe.txt
+    sdk_fault_compiler_probe.txt
+    collect_unit_protocol.txt
+    logs\01_uv_sync.txt ... logs\15_git_status_after.txt
+    repo\ (isolated clone; excluded from evidence hashes)

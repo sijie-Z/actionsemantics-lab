@@ -1,0 +1,2 @@
+alembic_version: 0010_events_no_truncate
+server_version: PostgreSQL 17.6 on x86_64-windows, compiled by msvc-19.44.35213, 64-bit

@@ -86,6 +86,9 @@ class _StubRepository:
     def list_events(self, run_id: str) -> list[dict[str, Any]]:
         return self.events
 
+    def list_all_events(self, run_id: str) -> list[dict[str, Any]]:
+        return self.events
+
     def list_fault_executions(self, run_id: str) -> list[dict[str, Any]]:
         return []
 
@@ -167,9 +170,11 @@ def test_report_attempt_count_uses_attempt_ids_not_trace_ids() -> None:
         "unknown_links": 0,
     }
     # The verdict comes from the Oracle snapshot contract; trace/span are not
-    # report identity and are never emitted as verdict fields.
+    # report identity and are never emitted as verdict fields. The report-level
+    # label is the weakest contributing edge: the baseline is CONTRACT/HIGH and
+    # the final snapshot is EXPLICIT/HIGH, so the aggregate is CONTRACT/HIGH.
     assert report["result"] == "PASS"
-    assert report["oracle_verdict"]["link_method"] == "EXPLICIT"
+    assert report["oracle_verdict"]["link_method"] == "CONTRACT"
     assert report["metrics"]["effect_count"] == 1
     assert "trace_id" not in report
     assert "span_id" not in report

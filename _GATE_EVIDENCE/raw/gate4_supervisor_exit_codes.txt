@@ -1,0 +1,27 @@
+Gate 4 independent supervisor — real exit codes (captured from PIPESTATUS[0])
+Reviewed commit: 0e2b195a5e1d58f12f0b566a2cddcc835b025c74
+Run directory: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\gate4_review\repo
+
+01 uv sync --frozen                                                                            exit 0
+02 uv --version                                                                                exit 0
+03 git rev-parse HEAD ; git status --short --untracked-files=no                               exit 0
+04 uv run pytest tests/unit/test_gate4_report_weakest.py tests/unit/test_gate4_reconciliation.py tests/unit/test_gate7_otel_identity_report.py -q   exit 0
+05 uv run pytest tests/integration/test_gate4.py tests/integration/test_gate4_causal_evidence.py tests/integration/test_gate4_event_api.py -q      exit 0
+06 uv run pytest tests/integration/test_gate4_sdk_header_mismatch.py -q                        exit 0
+07 uv run pytest tests/integration/test_gate5.py tests/integration/test_gate7_duplicate.py tests/integration/test_gate7_concurrent.py tests/integration/test_gate7_partial_commit.py tests/integration/test_run_verdicts.py tests/integration/test_worker_recovery.py tests/integration/test_component_evidence_ingest.py -q  exit 0
+08 uv run pytest -m "unit or protocol" -q                                                      exit 0
+09 uv run ruff check .                                                                         exit 0
+10 uv run ruff format --check .                                                                exit 0
+11 uv run mypy services tests packages                                                         exit 0
+12 uv run python -I scripts/secret_scan.py                                                     exit 0
+13 python -I scripts/validate_specs.py                                                         exit 0
+14 python -I scripts/validate_specs.py --check-manifest                                        exit 0
+15 git status --short --untracked-files=no (after)                                             exit 0
+
+DB probe: SELECT version_num FROM alembic_version                                             exit 0
+DB probe: SELECT tgname FROM pg_trigger (control.run_events, non-internal)                     exit 0
+Supplementary: DB role/trigger enablement probe (read-only)                                    exit 0
+Supplementary: SDK wire probe (pinned SDK, same x-mcp-header mechanism)                        exit 0
+Supplementary: fault compiler rejection probe for sdk_header_mismatch_retry                    exit 0
+
+No command failed and no command was retried.

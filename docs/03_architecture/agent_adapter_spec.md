@@ -60,7 +60,7 @@ class AgentOutcome(BaseModel):
 ## 5. 逻辑身份与 attempt
 
 - `logical_action_id` 在用户意图/Scenario 开始时建立，贯穿同一业务动作。
-- `attempt_id` 每次 Agent 发起一次逻辑工具尝试时新建。若 SDK 在同一次调用内部因 HeaderMismatch 等原因自动重新发起协议请求，Proxy 必须创建 `attempt_origin=CLIENT_SDK` 的子 Attempt，并通过 `parent_attempt_id` 关联原始 Attempt；不得算作模型主动重试。
+- `attempt_id` 每次 Agent 发起一次逻辑工具尝试时新建。若 SDK 在同一次调用内部因 HeaderMismatch 等原因自动重新发起协议请求，能观察到该重试的 Harness/Test Driver（或未来的 SDK instrumentation）应创建 `attempt_origin=CLIENT_SDK` 的子 Attempt，并通过 `parent_attempt_id` 关联原始 Attempt；不得算作模型主动重试。SDK 内部重试发生在 HTTP 响应离开服务端之后、Proxy 视野之外，本产品当前不在 Proxy 路径自动创建该 Attempt，也不声称自动检测。
 - `jsonrpc_request_id` 由 MCP Client 生成；本产品另生成 `mcp_request_record_id` UUID。
 - `refund_case_id` 是 reference domain 的稳定业务 identity。
 - Adapter 可以在实验 Harness Context 中保存 logical identity，但不能假称任意第三方 Client 会自动把它放入标准 MCP 字段。Reference Adapter 在发起每次工具调用前，通过受认证的本地 Control/Proxy Side Channel 注册 `run_id`、`logical_action_id`、parent attempt 与预期 target/tool；该 Side Channel 不注入 MCP 标准 Header，也不修改业务参数。

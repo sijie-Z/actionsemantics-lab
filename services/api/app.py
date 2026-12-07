@@ -35,6 +35,7 @@ from services.agent.llm import (
     LLMConfigError,
 )
 from services.api.export import render_pytest
+from services.api.reconciliation import reconcile_run_result
 from services.api.replay_manifest import (
     build_replay_manifest,
     next_replay_chain,
@@ -1335,34 +1336,10 @@ def build_app(
                     reset_oracle_evidence_channel(evidence_channel)
             # The worker's count/amount verdict is not the full contract
             # verdict. Recompute once from recorded evidence and persist the
-            # contract result when it disagrees, leaving a correction event.
+            # report result when it disagrees, including the weakest-link
+            # downgrade of PASS to UNKNOWN. Correction stays append-only.
             try:
-                report = await asyncio.to_thread(build_report, repo, run_id)
-                current = repo.get_run(run_id) or {}
-                if (
-                    current.get("state") == "COMPLETED"
-                    and current.get("result") in {"PASS", "FAIL"}
-                    and report["result"] in {"PASS", "FAIL"}
-                    and report["result"] != current.get("result")
-                ):
-                    store.append_event(
-                        run_id,
-                        event_type="custom.run.result_reconciled",
-                        source_component="orchestrator",
-                        attempt_origin="UNKNOWN",
-                        link_method="CONTRACT",
-                        confidence="HIGH",
-                        attributes={
-                            "previous_result": current.get("result"),
-                            "contract_result": report["result"],
-                        },
-                    )
-                    store.finalize_run(
-                        run_id,
-                        state="COMPLETED",
-                        result=report["result"],
-                        reason="contract_reconciliation",
-                    )
+                await asyncio.to_thread(reconcile_run_result, repo, store, run_id)
             except Exception:  # reconciliation must not crash the worker
                 logger.exception("run report reconciliation failed for %s", run_id)
         except TimeoutError:

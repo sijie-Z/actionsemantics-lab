@@ -4,22 +4,36 @@ from __future__ import annotations
 
 import os
 import uuid
+from pathlib import Path
 from typing import Any
 
 import httpx2
 import psycopg
 import pytest
+from psycopg.types.json import Jsonb
 
+from packages.contracts.loader import load_raw
+from services.api.reconciliation import reconcile_run_result
+from services.api.repository import Repository
 from services.worker.store import RunStore
 
 pytestmark = pytest.mark.integration
 
 TOKEN = "test-control-token"
+ROOT = Path(__file__).resolve().parents[2]
+GATE1_CONTRACT = ROOT / "tests/fixtures/refund_gate1.contract.yaml"
 CONTROL_URL = (
     "postgresql://asl_control_login:local-control-only-change-me@"
     f"{os.environ.get('ASL_PG_HOST', '127.0.0.1')}:{os.environ.get('ASL_PG_PORT', '55432')}"
     "/actionsemantics"
 )
+BOOTSTRAP_URL = os.environ.get(
+    "MIGRATION_DATABASE_URL",
+    "postgresql+psycopg://asl_bootstrap:"
+    f"{os.environ.get('POSTGRES_PASSWORD', 'local-only-change-me')}@"
+    f"{os.environ.get('ASL_PG_HOST', '127.0.0.1')}:{os.environ.get('ASL_PG_PORT', '55432')}"
+    "/actionsemantics",
+).replace("postgresql+psycopg://", "postgresql://")
 
 
 def _snapshot(outcome: str = "COMMITTED") -> dict[str, object]:
@@ -132,6 +146,78 @@ def test_reconciliation_appends_a_new_version() -> None:
         first_row = cur.fetchone()
     assert first_row is not None
     assert rows[1][6] == first_row[0]
+
+
+def test_report_weakest_link_downgrade_is_persisted() -> None:
+    """A weak effect edge turns a contract PASS into a persisted UNKNOWN.
+
+    The report evaluator still passes the contract; only the weakest-link
+    aggregation downgrades the verdict. Reconciliation must persist UNKNOWN as
+    a new verdict version, leaving the original PASS and its events intact.
+    """
+    store = RunStore(CONTROL_URL)
+    run_id = store.create_fixture_run()["run_id"]
+    with psycopg.connect(BOOTSTRAP_URL, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE control.effect_contracts c SET contract_json = %s "
+            "FROM control.scenarios s JOIN control.runs r ON r.scenario_id = s.id "
+            "WHERE r.id = %s AND s.contract_id = c.id",
+            (Jsonb(load_raw(GATE1_CONTRACT)), run_id),
+        )
+    action_id = store.create_logical_action(
+        run_id, business_identity={"refund_case_id": "CASE-G1-001"}
+    )
+    store.record_snapshot(
+        run_id,
+        logical_action_id=action_id,
+        checkpoint="final",
+        snapshot={
+            "outcome": "COMMITTED",
+            "confidence": "HIGH",
+            "link_method": "CONTRACT",
+            "effect_count": 1,
+            "total_amount_minor": 5000,
+            "currency": "USD",
+            "effects": [{"provider_payment_id": "PAY-G1-001"}],
+            "evidence_source": "provider.refund_effects",
+        },
+    )
+    store.append_event(
+        run_id,
+        event_type="provider.effect.committed",
+        source_component="payment_simulator",
+        attempt_origin="AGENT",
+        link_method="HEURISTIC",
+        confidence="LOW",
+        logical_action_id=action_id,
+        effect_id=str(uuid.uuid4()),
+        attributes={"amount_minor": 5000, "currency": "USD"},
+    )
+    assert store.finalize_run(run_id, state="COMPLETED", result="PASS") == "PASS"
+
+    effective = reconcile_run_result(Repository(CONTROL_URL), store, run_id)
+
+    assert effective == "UNKNOWN"
+    assert store.get_run_state(run_id) == ("COMPLETED", "UNKNOWN")
+    rows = _verdicts(run_id)
+    assert [row[0] for row in rows] == [1, 2]
+    assert [row[1] for row in rows] == ["PASS", "UNKNOWN"]
+    assert rows[1][2] == "contract_reconciliation"
+    assert "custom.run.result_reconciled" in _event_types(run_id)
+    with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT attributes FROM control.run_events "
+            "WHERE run_id = %s AND event_type = 'custom.run.result_reconciled'",
+            (run_id,),
+        )
+        attributes = cur.fetchone()
+    assert attributes is not None
+    assert attributes[0]["previous_result"] == "PASS"
+    assert attributes[0]["report_result"] == "UNKNOWN"
+    assert attributes[0]["contract_result"] == "PASS"
+    assert attributes[0]["causal_link_method"] == "HEURISTIC"
+    assert attributes[0]["causal_confidence"] == "LOW"
+    assert attributes[0]["violation_codes"] == ["EVIDENCE_INSUFFICIENT"]
 
 
 def test_trigger_downgrades_direct_pass_without_snapshot() -> None:

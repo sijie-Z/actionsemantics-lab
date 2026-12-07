@@ -1,0 +1,5 @@
+trg_run_events_no_delete
+trg_run_events_no_truncate
+trg_run_events_no_update
+trg_run_events_sequence
+trigger_count: 4

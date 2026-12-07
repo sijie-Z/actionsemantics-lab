@@ -1,4 +1,4 @@
-"""Report renderers for Gate 5: JSON, HTML and JUnit XML."""
+"""Report renderers: Gate 4 causal aggregation and Gate 5 JSON/HTML/JUnit."""
 
 from __future__ import annotations
 
@@ -18,6 +18,69 @@ REPORT_LIMITATIONS = [
     "UNKNOWN oracle evidence is never upgraded to PASS or FAIL.",
     "Protocol-level coverage is profile-scoped, not full MCP conformance.",
 ]
+
+LINK_STRENGTH = {"EXPLICIT": 3, "CONTRACT": 2, "HEURISTIC": 1, "UNKNOWN": 0}
+CONFIDENCE_STRENGTH = {"HIGH": 3, "MEDIUM": 2, "LOW": 1, "UNKNOWN": 0}
+TERMINAL_OUTCOMES = {
+    "NOT_DISPATCHED",
+    "COMMITTED",
+    "FAILED_CONFIRMED",
+    "CANCELLED_BEFORE_COMMIT",
+}
+
+
+def _weakest_label(values: list[str], strength: dict[str, int]) -> str:
+    """Return the weakest label, or UNKNOWN when no evidence edge exists."""
+    if not values:
+        return "UNKNOWN"
+    return min(values, key=lambda value: strength.get(value, 0))
+
+
+def _authoritative_snapshot(snapshot: dict[str, Any]) -> bool:
+    """A snapshot contributes causal evidence only when it can support a verdict."""
+    return (
+        snapshot.get("outcome") in TERMINAL_OUTCOMES
+        and snapshot.get("confidence") in {"HIGH", "MEDIUM"}
+        and snapshot.get("link_method") in {"EXPLICIT", "CONTRACT"}
+    )
+
+
+def _aggregate_causal_evidence(
+    baseline_json: dict[str, Any],
+    final_json: dict[str, Any],
+    events: list[dict[str, Any]],
+) -> tuple[str, str]:
+    """Aggregate the weakest contributing edge for the report verdict.
+
+    The final Oracle snapshot always contributes: when it is weak, the report
+    must show that weakness even though the evaluator already returns UNKNOWN.
+    The baseline contributes only when it is authoritative. A pre-dispatch
+    baseline for a fresh case is UNKNOWN/UNKNOWN by design (no dispatch fence),
+    and it is not part of the delta or the verdict, so treating it as an edge
+    would turn every real run into UNKNOWN.
+
+    Effect events (events carrying ``effect_id``) are the business-track edges
+    that attribute a durable effect to this run. Diagnostic events without an
+    effect, fault scheduling and orchestration markers do not contribute to the
+    verdict and are excluded. trace_id/span_id never participate.
+    """
+    links: list[str] = []
+    confidences: list[str] = []
+    if _authoritative_snapshot(baseline_json):
+        links.append(str(baseline_json.get("link_method", "UNKNOWN")))
+        confidences.append(str(baseline_json.get("confidence", "UNKNOWN")))
+    if final_json:
+        links.append(str(final_json.get("link_method", "UNKNOWN")))
+        confidences.append(str(final_json.get("confidence", "UNKNOWN")))
+    for event in events:
+        if event.get("effect_id") is None:
+            continue
+        links.append(str(event.get("link_method", "UNKNOWN")))
+        confidences.append(str(event.get("confidence", "UNKNOWN")))
+    return (
+        _weakest_label(links, LINK_STRENGTH),
+        _weakest_label(confidences, CONFIDENCE_STRENGTH),
+    )
 
 
 def _iso(value: Any) -> str | None:
@@ -73,7 +136,9 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
     contract_record = repo.get_contract(scenario["contract_id"])
     if contract_record is None:
         raise KeyError(scenario["contract_id"])
-    events = repo.list_events(run_id)
+    # Report aggregation must see every causal edge, not just the first page
+    # exposed by the paged events endpoint.
+    events = repo.list_all_events(run_id)
     snapshots = repo.list_snapshots(run_id)
     baseline = _snapshot(snapshots, "baseline")
     final = _snapshot(snapshots, "final")
@@ -89,8 +154,8 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
     if (
         baseline is not None
         and final is not None
-        and final_json.get("confidence") != "UNKNOWN"
-        and baseline_json.get("confidence") in {"HIGH", "MEDIUM"}
+        and _authoritative_snapshot(baseline_json)
+        and _authoritative_snapshot(final_json)
         and final_effects is not None
         and baseline_effects is not None
         and final_amount is not None
@@ -110,10 +175,47 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
     # The product path does not record a canonical agent final-claim event.
     # Do not fabricate one from the persisted run result.
     verdict = evaluate_contract(contract, final_json, agent_claim=None)
+    verdict_result = verdict["result"]
+    violations = list(verdict["violations"])
+    effect_event_ids = [
+        str(event["event_id"])
+        for event in events
+        if event.get("effect_id") is not None and event.get("event_id")
+    ]
+    if effect_event_ids:
+        for violation in violations:
+            if violation["code"] in {
+                "MAX_EFFECT_COUNT_EXCEEDED",
+                "TOTAL_AMOUNT_MISMATCH",
+                "CURRENCY_MISMATCH",
+                "FIELD_MISMATCH",
+            }:
+                violation["evidence_event_ids"] = list(effect_event_ids)
+    aggregate_link, aggregate_confidence = _aggregate_causal_evidence(
+        baseline_json, final_json, events
+    )
+    if verdict_result == "PASS" and (
+        aggregate_link in {"HEURISTIC", "UNKNOWN"} or aggregate_confidence in {"LOW", "UNKNOWN"}
+    ):
+        # The Oracle contract passed, but the weakest causal edge cannot support
+        # a definitive PASS. Keep the contract result in metrics and downgrade
+        # the report verdict instead of hiding the weak edge.
+        verdict_result = "UNKNOWN"
+        violations.append(
+            {
+                "invariant_id": "EVIDENCE",
+                "code": "EVIDENCE_INSUFFICIENT",
+                "expected": "authoritative weakest causal edge",
+                "observed": {
+                    "link_method": aggregate_link,
+                    "confidence": aggregate_confidence,
+                },
+            }
+        )
     if result not in {"ERROR", "CANCELLED", "UNKNOWN"}:
-        if verdict["result"] == "FAIL" or result == "FAIL":
+        if verdict_result == "FAIL" or result == "FAIL":
             result = "FAIL"
-        elif verdict["result"] == "UNKNOWN" or result == "UNKNOWN":
+        elif verdict_result == "UNKNOWN" or result == "UNKNOWN":
             result = "UNKNOWN"
         else:
             result = "PASS"
@@ -166,7 +268,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
         },
         "oracle_verdict": {
             "outcome": final_snapshot_json.get("outcome", "UNKNOWN"),
-            "confidence": final_snapshot_json.get("confidence", "UNKNOWN"),
+            "confidence": aggregate_confidence,
             "evidence_source": final_snapshot_json.get("evidence_source"),
             "observed_at": _iso(final.get("observed_at") if final else None),
             "query_version": final_snapshot_json.get("query_version"),
@@ -174,7 +276,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
                 _hash(final.get("snapshot_hash")) if final and final.get("snapshot_hash") else None
             ),
             "currency": final_snapshot_json.get("currency"),
-            "link_method": final_snapshot_json.get("link_method", "UNKNOWN"),
+            "link_method": aggregate_link,
             "coverage": final_snapshot_json.get("coverage")
             if isinstance(final_snapshot_json.get("coverage"), dict)
             else None,
@@ -190,7 +292,7 @@ def build_report(repo: Repository, run_id: str) -> dict[str, Any]:
             "baseline_snapshot_id": baseline["id"] if baseline else None,
             "final_snapshot_id": final["id"] if final else None,
         },
-        "violations": verdict["violations"],
+        "violations": violations,
         "faults": faults,
         "correlation_summary": {
             "linked_events": sum(1 for event in events if event["link_method"] != "UNKNOWN"),
