@@ -87,8 +87,19 @@ async function forward(
   const contentType = upstream.headers.get("content-type");
   if (contentType) responseHeaders.set("content-type", contentType);
   responseHeaders.set("cache-control", "no-store");
-  const disposition = upstream.headers.get("content-disposition");
-  if (disposition) responseHeaders.set("content-disposition", disposition);
+  // Forward the control API's response security headers. Next.js also adds
+  // its global page headers to this path, so the effective response carries
+  // both the upstream report policy and the app-wide anti-framing policy.
+  for (const name of [
+    "content-disposition",
+    "content-security-policy",
+    "x-frame-options",
+    "x-content-type-options",
+    "referrer-policy",
+  ]) {
+    const value = upstream.headers.get(name);
+    if (value) responseHeaders.set(name, value);
+  }
   return new Response(upstream.body, {
     status: upstream.status,
     headers: responseHeaders,

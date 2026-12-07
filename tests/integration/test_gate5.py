@@ -247,6 +247,11 @@ async def test_run_events_timeline_report_and_list(
         html = await client.get(f"/api/v1/runs/{run_id}/report?format=html", headers=_headers())
         assert html.status_code == 200
         assert "Content-Security-Policy" in html.headers
+        assert (
+            html.headers["content-security-policy"]
+            == "default-src 'none'; style-src 'unsafe-inline'"
+        )
+        assert html.headers["x-frame-options"] == "DENY"
         assert html.headers["x-content-type-options"] == "nosniff"
         assert html.headers["cache-control"] == "no-store"
         assert "ActionSemantics Lab Report" in html.text

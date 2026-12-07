@@ -22,6 +22,7 @@ const RULES: Rule[] = [
   { method: "GET", pattern: new RegExp(`^/scenarios/${UUID_SOURCE}$`, "i") },
   { method: "GET", pattern: /^\/matrix$/ },
   { method: "POST", pattern: /^\/fault-plans\/dry-run$/ },
+  { method: "GET", pattern: /^\/fault-plans\/support$/ },
   { method: "GET", pattern: /^\/runs$/ },
   { method: "POST", pattern: /^\/runs$/ },
   { method: "GET", pattern: new RegExp(`^/runs/${UUID_SOURCE}$`, "i") },

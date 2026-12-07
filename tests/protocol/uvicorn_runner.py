@@ -34,6 +34,7 @@ def start_asgi_app(
     app: ASGIApp,
     *,
     startup_timeout: float = STARTUP_TIMEOUT_SECONDS,
+    access_log: bool = False,
 ) -> RunningAsgiApp:
     """Start ``app`` on a free loopback port and wait for lifespan startup."""
     port = _free_loopback_port()
@@ -41,8 +42,8 @@ def start_asgi_app(
         app,
         host="127.0.0.1",
         port=port,
-        log_level="warning",
-        access_log=False,
+        log_level="info" if access_log else "warning",
+        access_log=access_log,
         timeout_graceful_shutdown=2,
     )
     uvicorn_server = uvicorn.Server(config)

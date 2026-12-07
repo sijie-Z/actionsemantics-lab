@@ -64,3 +64,34 @@ def test_compose_only_gives_oracle_credentials_to_the_oracle_service() -> None:
     for target in ("api", "mcp", "payment_simulator", "proxy", "web"):
         if target in services:
             assert "ORACLE_PROVIDER_DATABASE_URL" not in _environment_keys(services[target])
+
+
+def test_compose_api_uses_the_http_oracle_adapter() -> None:
+    compose = yaml.safe_load((ROOT / "infra/compose.dev.yml").read_text(encoding="utf-8"))
+    api = compose["services"]["api"]
+    environment = api["environment"]
+    assert environment["ASL_ORACLE_ADAPTER"] == "http"
+    assert environment["ASL_ORACLE_HTTP_URL"].startswith("http://oracle_service:58004")
+    assert "ORACLE_DATABASE_URL" not in _environment_keys(api)
+
+
+def test_compose_has_no_docker_socket_escalation_or_public_ports() -> None:
+    compose = yaml.safe_load((ROOT / "infra/compose.dev.yml").read_text(encoding="utf-8"))
+    services = compose["services"]
+    app_services = ["api", "web", "mcp", "payment_simulator", "proxy", "oracle_service"]
+    for name in app_services:
+        service = services[name]
+        joined = "\n".join(str(volume) for volume in service.get("volumes") or [])
+        assert "docker.sock" not in joined, name
+        assert not service.get("privileged"), name
+        security_opt = " ".join(service.get("security_opt") or [])
+        assert "no-new-privileges:true" in security_opt, name
+        assert "ALL" in (service.get("cap_drop") or []), name
+        for port in service.get("ports") or []:
+            if isinstance(port, dict):
+                assert port.get("host_ip") in {"127.0.0.1", "::1"}, (name, port)
+            else:
+                assert str(port).startswith(("127.0.0.1:", "::1:")), (name, port)
+    for dockerfile in ("infra/Dockerfile.python", "infra/Dockerfile.web"):
+        text = (ROOT / dockerfile).read_text(encoding="utf-8")
+        assert "\nUSER " in f"\n{text}", dockerfile

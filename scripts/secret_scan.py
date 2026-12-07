@@ -28,10 +28,13 @@ PATTERNS = [
 SKIP_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".zip", ".whl"}
 MAX_BYTES = 2 * 1024 * 1024
 PLACEHOLDER = re.compile(
-    r"(?i)(local-only|change-me|generate-a|replace-with|example|dummy|placeholder|test-|not-real|hunter2|repeat\(|\{[A-Za-z_]+\}|process\.env)"
+    r"(?i)(local-only|change-me|generate-a|replace-with|example|dummy|placeholder|test-|not-real|hunter2|repeat\(|\[redacted\]|\{[A-Za-z_]+\}|process\.env)"
 )
+# Match env-style assignments only: the name must start a line or follow
+# whitespace. This keeps the scan on `NAME=value` lines instead of matching
+# redaction markers such as `?asl_proxy_token=[redacted]` inside strings.
 PROJECT_SECRET = re.compile(
-    r"(?i)(ASL_[A-Z0-9_]*(?:TOKEN|SECRET)|PAYMENT_IDEMPOTENCY_HMAC_SECRET|POSTGRES_PASSWORD)\s*=\s*([^\s#]+)"
+    r"(?i)(?:^|\s)(ASL_[A-Z0-9_]*(?:TOKEN|SECRET)|PAYMENT_IDEMPOTENCY_HMAC_SECRET|POSTGRES_PASSWORD)\s*=\s*([^\s#]+)"
 )
 DB_URL = re.compile(r"postgresql(?:\+psycopg)?://[^:\s]+:([^@\s]+)@")
 

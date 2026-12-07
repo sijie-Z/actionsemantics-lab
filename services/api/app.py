@@ -78,6 +78,7 @@ from services.sandbox.reset import (
     sandbox_identifiers,
 )
 from services.security.dns_pin import pin_dns
+from services.security.log_redaction import install as install_log_redaction
 from services.security.target_policy import validate_target_endpoint
 from services.worker.llm_runner import execute_llm_refund
 from services.worker.runner import execute_scripted_refund
@@ -89,6 +90,10 @@ FAULT_SCHEMA = os.path.join(ROOT, "docs/04_api/fault-plan.schema.json")
 LLM_NOT_CONFIGURED_MESSAGE = "LLM agent adapter is not configured"
 
 logger = logging.getLogger(__name__)
+
+# Run-proxy capabilities appear in a query string; redact them (and database
+# URL passwords) before any log handler can persist them.
+install_log_redaction()
 
 # Event-gated dry-run default. These are canonical names from
 # docs/03_architecture/event_catalog.md, ordered as a successful refund
@@ -569,13 +574,13 @@ def build_app(
         for local control-plane runs and is removed from the map when touched.
         """
         entry = run_proxies.get(run_id)
-        if entry is None:
-            raise HTTPException(404, "run proxy not found")
         supplied = request.query_params.get("asl_proxy_token", "")
+        if not supplied or entry is None:
+            raise HTTPException(401, "missing or invalid run proxy capability")
         if not hmac.compare_digest(
             supplied.encode("utf-8"), str(entry.get("secret", "")).encode("utf-8")
         ):
-            raise HTTPException(403, "invalid run proxy capability")
+            raise HTTPException(401, "missing or invalid run proxy capability")
         body = await request.body()
         if len(body) > 2 * 1024 * 1024:
             raise HTTPException(413, "run proxy request body too large")
@@ -615,7 +620,7 @@ def build_app(
             raise HTTPException(422, "invalid run id") from exc
         supplied = request.headers.get("x-asl-component-token", "")
         if not supplied:
-            raise HTTPException(403, "invalid component evidence capability")
+            raise HTTPException(401, "missing or invalid component evidence capability")
         try:
             body = await request.json()
         except Exception as exc:
@@ -635,7 +640,7 @@ def build_app(
             )
             raise HTTPException(503, "component evidence unavailable") from exc
         if not authorised:
-            raise HTTPException(403, "invalid component evidence capability")
+            raise HTTPException(401, "missing or invalid component evidence capability")
 
         attributes = body.get("attributes")
         if attributes is not None and not isinstance(attributes, dict):
@@ -823,9 +828,13 @@ def build_app(
         target = repo.get_target(target_id)
         if target is None:
             raise HTTPException(404, "target not found")
-        pinned_host, pinned_addresses = _target_pin(
-            target["endpoint"], target["environment_profile"]
-        )
+        try:
+            pinned_host, pinned_addresses = _target_pin(
+                target["endpoint"], target["environment_profile"]
+            )
+        except ValueError as exc:
+            # Revalidation fails closed with a client error, not a 500.
+            raise HTTPException(400, str(exc)) from exc
         try:
             with pin_dns(pinned_host, pinned_addresses):
                 async with Client(
