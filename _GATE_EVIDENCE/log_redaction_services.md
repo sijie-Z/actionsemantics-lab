@@ -35,7 +35,7 @@ redacted directly; a malformed template falls back to per-argument redaction.
 |---|---|
 | `uv run pytest tests/unit/test_log_redaction.py -q` | 11 passed (existing + component/env token, bearer token, split-across-args secrets, token templates with `%s`, and one source assertion per service) |
 | Runtime import check (payment, MCP, Oracle, proxy) | `logging.getLogRecordFactory().__module__ == "services.security.log_redaction"`; a component-token record renders `asl_component_token=[redacted]` |
-| `uv run ruff check .` / `ruff format --check .` | exit 0 (213 files) |
+| `uv run ruff check .` / `ruff format --check .` | exit 0 (214 files) |
 | `uv run mypy services tests packages` | exit 0 (116 files) |
 | `pnpm lint` | exit 0 |
 | `uv run pytest -q` | 467 passed, 5 warnings in 814.03 s; the reviewer's independent exclusive run passed 467 in 831.54 s |
@@ -49,8 +49,10 @@ no redaction test — the same contamination pattern, not code-attributable. It
 also found a real weakness: redacting the template before formatting could
 consume a `%s` placeholder and miss secrets split across args. This commit
 fixes that with format-first redaction and adds three template-shape tests; the
-exclusive rerun is recorded in the verification table above. The reviewer
-re-checks the fix.
+exclusive rerun is recorded in the verification table above. The reviewer then
+**PASSed** the code and exclusive suite at `0408513` but flagged that this
+evidence table and the status row still carried pre-fix numbers; both were
+corrected, and the final docs verification at `8d6ba67` is **PASS**.
 
 
 ## Limits
