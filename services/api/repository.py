@@ -392,12 +392,18 @@ class Repository:
             return list(cur.fetchall())
 
     def reliability_matrix(self, project_id: str | None = None) -> list[dict[str, Any]]:
-        """Aggregate run outcomes by profile, contract and fault signature.
+        """Aggregate run outcomes by profile, contract, policy and fault signature.
 
-        The fault signature is the sorted, de-duplicated set of fault ``type``
-        values from ``scenario_json->'fault_plan'`` joined with ``+`` (or
-        ``none``). Runs whose result is absent or outside PASS/FAIL/UNKNOWN/
-        ERROR are counted in ``other`` and never folded into a verdict.
+        The fault signature is the sorted, de-duplicated set of fault descriptors
+        joined with ``+`` (or ``none``). A descriptor includes the fault ``type``,
+        its ``params`` (canonical JSONB text) and ``max_fires``; array order is
+        deliberately not a dimension because the same fault set in a different
+        order is the same scenario. The idempotency policy comes from the
+        experiment arm's key delivery, otherwise the agent strategy's retry key
+        mode, otherwise the provider idempotency enforcement. The reconciliation
+        policy comes from the experiment arm, otherwise the agent strategy. Runs
+        whose result is absent or outside PASS/FAIL/UNKNOWN/ERROR are counted in
+        ``other`` and never folded into a verdict.
         """
         query = (
             "SELECT r.project_id::text AS project_id, r.protocol_profile, r.agent_adapter, "
@@ -405,6 +411,13 @@ class Repository:
             "COALESCE(r.model_name, 'none') AS model_name, "
             "t.environment_profile AS target_environment, "
             "c.contract_id, c.version AS contract_version, f.faults, "
+            "COALESCE(s.scenario_json->'experiment_arm'->>'key_delivery_mode', "
+            "s.scenario_json->'agent_profile'->'strategy_config'->>'retry_key_mode', "
+            "s.scenario_json->'provider_profile'->>'idempotency_enforcement', "
+            "'unspecified') AS idempotency_policy, "
+            "COALESCE(s.scenario_json->'experiment_arm'->>'reconciliation_policy', "
+            "s.scenario_json->'agent_profile'->>'strategy', "
+            "'unspecified') AS reconciliation_policy, "
             "count(*) AS total, "
             "count(*) FILTER (WHERE r.result = 'PASS') AS pass, "
             "count(*) FILTER (WHERE r.result = 'FAIL') AS fail, "
@@ -417,14 +430,17 @@ class Repository:
             "JOIN control.targets t ON t.id = s.target_id "
             "JOIN control.effect_contracts c ON c.id = s.contract_id "
             "CROSS JOIN LATERAL ("
-            "SELECT COALESCE(string_agg(fault_type, '+' ORDER BY fault_type), 'none') AS faults "
+            "SELECT COALESCE(string_agg(descriptor, '+' ORDER BY descriptor), 'none') AS faults "
             "FROM ("
-            "SELECT DISTINCT elem->>'type' AS fault_type "
+            "SELECT DISTINCT (elem->>'type') "
+            "|| CASE WHEN elem ? 'params' THEN ':' || (elem->'params')::text ELSE '' END "
+            "|| CASE WHEN elem ? 'max_fires' "
+            "THEN ':max_fires=' || (elem->>'max_fires') ELSE '' END AS descriptor "
             "FROM jsonb_array_elements("
             "CASE WHEN jsonb_typeof(s.scenario_json->'fault_plan') = 'array' "
             "THEN s.scenario_json->'fault_plan' ELSE '[]'::jsonb END) AS elem "
             "WHERE jsonb_typeof(elem) = 'object' AND elem ? 'type'"
-            ") fault_types"
+            ") fault_descriptors"
             ") f "
         )
         params: tuple[Any, ...] = ()
@@ -434,10 +450,12 @@ class Repository:
         query += (
             "GROUP BY r.project_id, r.protocol_profile, r.agent_adapter, "
             "r.model_provider, r.model_name, t.environment_profile, "
-            "c.contract_id, c.version, f.faults "
+            "c.contract_id, c.version, f.faults, idempotency_policy, "
+            "reconciliation_policy "
             "ORDER BY r.project_id, r.protocol_profile, r.agent_adapter, "
             "r.model_provider, r.model_name, t.environment_profile, "
-            "c.contract_id, c.version, f.faults"
+            "c.contract_id, c.version, f.faults, idempotency_policy, "
+            "reconciliation_policy"
         )
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(query, params)

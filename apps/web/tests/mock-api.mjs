@@ -225,6 +225,35 @@ const server = http.createServer((request, response) => {
     response.end(JSON.stringify([run]));
     return;
   }
+  if (request.method === "GET" && url.pathname === "/api/v1/matrix") {
+    response.end(
+      JSON.stringify({
+        rows: [
+          {
+            project_id: project.id,
+            protocol_profile: "mcp-http-2026-07-28",
+            agent_adapter: "scripted",
+            model_provider: "none",
+            model_name: "none",
+            target_environment: "local",
+            contract_id: "refund-local-v1",
+            contract_version: 1,
+            faults: "drop_before_forward",
+            idempotency_policy: "omit",
+            reconciliation_policy: "blind_retry",
+            total: 1,
+            pass: 1,
+            fail: 0,
+            unknown: 0,
+            error: 0,
+            other: 0,
+          },
+        ],
+        total_runs: 1,
+      }),
+    );
+    return;
+  }
   const fixtures = {
     [run.run_id]: { run, events, timeline, report },
     [unknownRun.run_id]: {

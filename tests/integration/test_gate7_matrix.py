@@ -67,6 +67,7 @@ def _seed_run(
     agent_adapter: str,
     fault_plan: list[dict[str, Any]],
     result: str | None,
+    scenario_extra: dict[str, Any] | None = None,
 ) -> str:
     suffix = uuid.uuid4().hex[:10]
     scenario = repo.create_scenario(
@@ -79,6 +80,7 @@ def _seed_run(
         scenario_json={
             "scenario_id": f"scenario-{suffix}",
             "fault_plan": fault_plan,
+            **(scenario_extra or {}),
         },
     )
     run = repo.create_run(
@@ -201,6 +203,8 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str, 
             row["contract_id"],
             row["contract_version"],
             row["faults"],
+            row["idempotency_policy"],
+            row["reconciliation_policy"],
             row["total"],
             row["pass"],
             row["fail"],
@@ -219,6 +223,8 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str, 
             "refund-gate1-v1",
             1,
             "none",
+            "unspecified",
+            "unspecified",
             4,
             0,
             0,
@@ -235,6 +241,8 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str, 
             "refund-gate1-v2",
             2,
             "duplicate_delivery",
+            "unspecified",
+            "unspecified",
             1,
             0,
             1,
@@ -251,6 +259,8 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str, 
             "refund-gate1-v1",
             1,
             "drop_before_forward+return_timeout_to_client",
+            "unspecified",
+            "unspecified",
             4,
             3,
             1,
@@ -340,6 +350,8 @@ async def test_matrix_api_bearer_and_project_payload(
                 "contract_id": "matrix-api-contract",
                 "contract_version": 3,
                 "faults": "close_client_sse",
+                "idempotency_policy": "unspecified",
+                "reconciliation_policy": "unspecified",
                 "total": 1,
                 "pass": 1,
                 "fail": 0,
@@ -348,3 +360,59 @@ async def test_matrix_api_bearer_and_project_payload(
                 "other": 0,
             }
         ]
+
+
+def test_matrix_separates_policy_and_fault_parameter_dimensions(
+    gate1_services: dict[str, Any],
+) -> None:
+    repo = Repository(CONTROL_URL)
+    store = RunStore(CONTROL_URL)
+    modern = "mcp-http-2026-07-28"
+    project = _new_project(repo, "dims")
+    target = _new_target(repo, project, modern)
+    contract = _contract_row(repo, project, "matrix-dims", 1)
+    base_fault = {"type": "drop_before_forward", "params": {"bucket": "a"}, "max_fires": 2}
+    base_arm = {"key_delivery_mode": "omit", "reconciliation_policy": "blind_retry"}
+
+    def seed(fault_plan: list[dict[str, Any]], arm: dict[str, str]) -> None:
+        _seed_run(
+            repo,
+            store,
+            project_id=project,
+            target_id=target,
+            contract_row_id=contract,
+            protocol_profile=modern,
+            agent_adapter="scripted",
+            fault_plan=fault_plan,
+            result="PASS",
+            scenario_extra={"experiment_arm": arm},
+        )
+
+    seed([base_fault], base_arm)
+    seed([{**base_fault, "params": {"bucket": "b"}}], base_arm)
+    seed([{**base_fault, "max_fires": 3}], base_arm)
+    seed([base_fault], {"key_delivery_mode": "send", "reconciliation_policy": "blind_retry"})
+    seed([base_fault], {"key_delivery_mode": "omit", "reconciliation_policy": "single_attempt"})
+    extra = {"type": "delay_visibility", "params": {"delay_ms": 5}}
+    seed([base_fault, extra], base_arm)
+    seed([extra, base_fault], base_arm)
+
+    rows = repo.reliability_matrix(project)
+    assert all(row["project_id"] == project for row in rows)
+    omit_blind = {
+        row["faults"]: row["total"]
+        for row in rows
+        if row["idempotency_policy"] == "omit" and row["reconciliation_policy"] == "blind_retry"
+    }
+    assert len(omit_blind) == 4
+    assert sum(omit_blind.values()) == 5
+    assert any('"a"' in signature and "max_fires=2" in signature for signature in omit_blind)
+    assert any('"b"' in signature for signature in omit_blind)
+    assert any("max_fires=3" in signature for signature in omit_blind)
+    combined = [total for signature, total in omit_blind.items() if "delay_visibility" in signature]
+    assert combined == [2], omit_blind
+    assert any(row["idempotency_policy"] == "send" for row in rows)
+    assert any(
+        row["idempotency_policy"] == "omit" and row["reconciliation_policy"] == "single_attempt"
+        for row in rows
+    )
