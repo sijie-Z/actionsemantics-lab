@@ -1,0 +1,16 @@
+ MANIFEST.sha256                             |  11 +-
+ _GATE_EVIDENCE/raw/ui-real-run-ci.png       | Bin 252799 -> 252363 bytes
+ _GATE_EVIDENCE/raw/ui-run-paged.png         | Bin 197722 -> 198166 bytes
+ _GATE_EVIDENCE/real_stack_s004.md           |  80 +++++++++++
+ apps/web/tests/real-stack-check.mjs         | 209 +++++++++++++++++++++++-----
+ docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md |   7 +-
+ docs/IMPLEMENTATION_STATUS.md               |   2 +-
+ 7 files changed, 268 insertions(+), 41 deletions(-)
+---name-status---
+M	MANIFEST.sha256
+M	_GATE_EVIDENCE/raw/ui-real-run-ci.png
+M	_GATE_EVIDENCE/raw/ui-run-paged.png
+A	_GATE_EVIDENCE/real_stack_s004.md
+M	apps/web/tests/real-stack-check.mjs
+M	docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+M	docs/IMPLEMENTATION_STATUS.md

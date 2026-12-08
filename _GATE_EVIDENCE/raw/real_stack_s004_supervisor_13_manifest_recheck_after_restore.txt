@@ -1,0 +1,5 @@
+---status before restore---
+ M _GATE_EVIDENCE/raw/ui-run-paged.png
+RESTORE_EXIT=0
+---status after restore---
+AFTER_COMMITS_EXIT=0 AFTER_MANIFEST_EXIT=0

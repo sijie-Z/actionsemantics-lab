@@ -1,0 +1,76 @@
+    asl_request_id: str | None = None,
+    asl_logical_action_id: str | None = None,
+) -> dict[str, Any]:
+    """Return the deliberately eventual read-model projection (not authoritative)."""
+    with psycopg.connect(_read_model_url(asl_run_id)) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT visible_effect_count, visible_amount_minor, visible_status, refreshed_at "
+            "FROM business.refund_read_model WHERE refund_case_id = %s",
+            (refund_case_id,),
+        )
+        row = cur.fetchone()
+    if row is None:
+        result: dict[str, Any] = {
+            "refund_case_id": refund_case_id,
+            "visible_status": "NOT_VISIBLE",
+            "visible_effect_count": 0,
+            "visible_amount_minor": 0,
+            "source": "business.refund_read_model",
+            "authoritative": False,
+        }
+    else:
+        result = {
+            "refund_case_id": refund_case_id,
+            "visible_status": row[2],
+            "visible_effect_count": row[0],
+            "visible_amount_minor": row[1],
+            "refreshed_at": row[3].isoformat() if row[3] else None,
+            "source": "business.refund_read_model",
+            "authoritative": False,
+        }
+    evidence_url = (
+        _evidence_endpoint(asl_run_id, asl_component_url) if asl_component_token else None
+    )
+    if evidence_url is not None and asl_component_token:
+        result["component_evidence"] = (
+            await _post_component_event(
+                evidence_url,
+                asl_component_token,
+                {
+                    "event_type": "read_model.query.completed",
+                    "client_event_id": f"{uuid.uuid4()}:read_model.query.completed",
+                    "occurred_at": datetime.now(UTC).isoformat(),
+                    "attempt_origin": "AGENT",
+                    "attempt_id": asl_attempt_id,
+                    "mcp_request_record_id": asl_request_id,
+                    "logical_action_id": asl_logical_action_id,
+                    "protocol_revision": "2026-07-28",
+                    "attributes": {
+                        "tool_name": "get_refund_summary",
+                        "visible_status": result["visible_status"],
+                        "visible_effect_count": result["visible_effect_count"],
+                        "authoritative": False,
+                    },
+                },
+            )
+            is not None
+        )
+    return result
+
+
+def _transport_security() -> TransportSecuritySettings:
+    hosts = [
+        item.strip()
+        for item in os.environ.get("MCP_ALLOWED_HOSTS", "127.0.0.1:*,localhost:*,[::1]:*").split(
+            ","
+        )
+        if item.strip()
+    ]
+    origins = [
+        item.strip()
+        for item in os.environ.get(
+            "MCP_ALLOWED_ORIGINS",
+            "http://127.0.0.1:*,http://localhost:*,http://[::1]:*",
+        ).split(",")
+        if item.strip()
+    ]
