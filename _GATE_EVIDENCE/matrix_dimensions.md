@@ -37,7 +37,7 @@ columns and includes them in the row key.
 | `pnpm --filter @asl/web browser-check` | exit 0; `/matrix` renders Idempotency/Reconciliation headers and an `omit` / `blind_retry` row (screenshot `_GATE_EVIDENCE/raw/ui-matrix.png`) |
 | `ruff check` / `format` / `mypy` | exit 0 |
 | Validators (`--check-commits`, `--check-manifest`) | exit 0 |
-| `uv run pytest -q` | <!--PYTEST_TOTALS--> |
+| `uv run pytest -q` | 459 passed, 5 warnings in 870.80 s (exclusive run on an idle host) |
 
 ## Limits
 
