@@ -1,11 +1,14 @@
 import http from "node:http";
 
+// Fixed timestamps keep browser-check screenshots stable between runs.
+const MOCK_NOW = "2026-12-08T00:00:00.000Z";
+
 const port = Number(process.env.MOCK_API_PORT ?? 9999);
 const project = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Demo local refund lab",
   description: "Mock control API for browser verification",
-  created_at: new Date().toISOString(),
+  created_at: MOCK_NOW,
 };
 
 const run = {
@@ -16,8 +19,8 @@ const run = {
   seed: 7102026,
   project_id: project.id,
   scenario_id: "33333333-3333-4333-8333-333333333333",
-  started_at: new Date().toISOString(),
-  finished_at: new Date().toISOString(),
+  started_at: MOCK_NOW,
+  finished_at: MOCK_NOW,
   error_code: null,
 };
 
@@ -27,8 +30,8 @@ const events = [
     run_id: run.run_id,
     sequence_no: 1,
     event_type: "agent.action.created",
-    occurred_at: new Date().toISOString(),
-    observed_at: new Date().toISOString(),
+    occurred_at: MOCK_NOW,
+    observed_at: MOCK_NOW,
     source_component: "agent",
     attempt_origin: "AGENT",
     link_method: "EXPLICIT",
@@ -41,8 +44,8 @@ const events = [
     run_id: run.run_id,
     sequence_no: 2,
     event_type: "server.downstream.accepted",
-    occurred_at: new Date().toISOString(),
-    observed_at: new Date().toISOString(),
+    occurred_at: MOCK_NOW,
+    observed_at: MOCK_NOW,
     source_component: "mcp_server",
     attempt_origin: "AGENT",
     link_method: "CONTRACT",
@@ -55,8 +58,8 @@ const events = [
     run_id: run.run_id,
     sequence_no: 3,
     event_type: "provider.effect.committed",
-    occurred_at: new Date().toISOString(),
-    observed_at: new Date().toISOString(),
+    occurred_at: MOCK_NOW,
+    observed_at: MOCK_NOW,
     source_component: "payment_simulator",
     attempt_origin: "AGENT",
     link_method: "CONTRACT",
@@ -83,8 +86,8 @@ const report = {
   scenario_hash: "sha256:" + "a".repeat(64),
   contract_hash: "sha256:" + "b".repeat(64),
   seed: 7102026,
-  started_at: new Date().toISOString(),
-  finished_at: new Date().toISOString(),
+  started_at: MOCK_NOW,
+  finished_at: MOCK_NOW,
   metrics: { event_count: 3 },
   oracle_verdict: {
     outcome: "COMMITTED",
