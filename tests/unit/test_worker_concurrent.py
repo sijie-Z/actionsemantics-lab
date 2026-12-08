@@ -30,6 +30,7 @@ class RecordedStore:
         self.events: list[dict[str, Any]] = []
         self.snapshots: list[dict[str, Any]] = []
         self.finalized: list[tuple[str, str | None]] = []
+        self.error_codes: list[str | None] = []
 
     def start_run(self, run_id: str) -> None:
         return None
@@ -115,8 +116,16 @@ class RecordedStore:
         )
         return f"snapshot-{len(self.snapshots)}"
 
-    def finalize_run(self, run_id: str, *, state: str, result: str | None) -> None:
+    def finalize_run(
+        self,
+        run_id: str,
+        *,
+        state: str,
+        result: str | None,
+        error_code: str | None = None,
+    ) -> None:
         self.finalized.append((state, result))
+        self.error_codes.append(error_code)
 
 
 class FakeOracle:
@@ -178,6 +187,7 @@ async def test_concurrent_partial_failure_finalizes_error_unknown(
 
     assert result["result"] == "UNKNOWN"
     assert result["error"] == "concurrent_attempt_failed"
+    assert store.error_codes[-1] == "CONCURRENT_ATTEMPT_FAILED"
     assert store.finalized == [("ERROR", "UNKNOWN")]
     assert [snapshot["checkpoint"] for snapshot in store.snapshots] == ["baseline", "final"]
 

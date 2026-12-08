@@ -35,10 +35,10 @@ def _make_stale_running_run(store: RunStore) -> str:
     return run_id
 
 
-def _run_state(run_id: str) -> tuple[str, str | None, Any]:
+def _run_state(run_id: str) -> tuple[str, str | None, Any, str | None]:
     with _control() as conn, conn.cursor() as cur:
         cur.execute(
-            "SELECT state, result, finished_at FROM control.runs WHERE id = %s",
+            "SELECT state, result, finished_at, error_code FROM control.runs WHERE id = %s",
             (run_id,),
         )
         row = cur.fetchone()
@@ -56,9 +56,10 @@ def test_recover_orphaned_running_run(gate1_services: dict[str, Any]) -> None:
     # database; this test owns only its freshly-created stale run.
     assert run_id in {item["run_id"] for item in recovered}
     assert {item["run_id"]: item["previous_state"] for item in recovered}[run_id] == "RUNNING"
-    state, result, finished_at = _run_state(run_id)
+    state, result, finished_at, error_code = _run_state(run_id)
     assert state == "ERROR"
     assert result == "UNKNOWN"
+    assert error_code == "WORKER_LOST"
     assert finished_at is not None
 
     with _control() as conn, conn.cursor() as cur:
@@ -100,9 +101,10 @@ def test_fresh_running_run_is_not_recovered(gate1_services: dict[str, Any]) -> N
     recovered = store.recover_orphaned_runs(stale_after_seconds=300)
 
     assert all(item["run_id"] != run_id for item in recovered)
-    state, result, finished_at = _run_state(run_id)
+    state, result, finished_at, error_code = _run_state(run_id)
     assert state == "RUNNING"
     assert result is None
+    assert error_code is None
     assert finished_at is None
 
 
@@ -122,10 +124,11 @@ def test_recovery_never_assigns_pass_or_fail(gate1_services: dict[str, Any]) -> 
     assert {item["run_id"]: item["previous_state"] for item in recovered}[queued_id] == "QUEUED"
 
     for run_id in (running_id, queued_id):
-        state, result, finished_at = _run_state(run_id)
+        state, result, finished_at, error_code = _run_state(run_id)
         assert state == "ERROR"
         assert result == "UNKNOWN"
         assert result not in {"PASS", "FAIL"}
+        assert error_code == "WORKER_LOST"
         assert finished_at is not None
 
 
@@ -141,9 +144,10 @@ def test_api_startup_recovers_orphaned_runs(
 
     api_factory()
 
-    state, result, _finished_at = _run_state(run_id)
+    state, result, _finished_at, error_code = _run_state(run_id)
     assert state == "ERROR"
     assert result == "UNKNOWN"
+    assert error_code == "WORKER_LOST"
     with _control() as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT event_type FROM control.run_events WHERE run_id = %s ORDER BY sequence_no",

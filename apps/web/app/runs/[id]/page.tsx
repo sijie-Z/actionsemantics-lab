@@ -5,6 +5,12 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { ApiError, apiJson } from "@/lib/client";
+import {
+  mergeEvents,
+  mergeTimelinePage,
+  type Timeline,
+  type TimelineEvent,
+} from "@/lib/timeline";
 
 type Run = {
   run_id: string;
@@ -32,23 +38,7 @@ type Run = {
   };
 };
 
-type Event = {
-  event_id: string;
-  sequence_no: number;
-  event_type: string;
-  occurred_at: string;
-  source_component: string;
-  attempt_origin: string;
-  link_method: string;
-  confidence: string;
-  effect_id: string | null;
-  attributes: Record<string, unknown>;
-};
-
-type Timeline = {
-  run_id: string;
-  lanes: { lane: "agent" | "mcp" | "backend"; events: Event[] }[];
-};
+type Event = TimelineEvent;
 
 type Report = {
   result: string;
@@ -106,6 +96,7 @@ export default function RunDetailPage() {
   const [linkFilter, setLinkFilter] = useState("all");
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(100);
+  const [loadingMore, setLoadingMore] = useState(false);
   const requestSeq = useRef(0);
   const activeRequest = useRef<AbortController | null>(null);
 
@@ -182,6 +173,35 @@ export default function RunDetailPage() {
     const timer = window.setInterval(() => void load(), 1500);
     return () => window.clearInterval(timer);
   }, [run, load]);
+
+  async function loadMoreEvents() {
+    if (!runId || !timeline || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await apiJson<Timeline>(
+        `/runs/${runId}/timeline?after_sequence=${timeline.next_after_sequence ?? 0}`,
+      );
+      setTimeline((current) =>
+        current ? mergeTimelinePage(current, page) : page,
+      );
+      setEvents((current) =>
+        mergeEvents(
+          current,
+          page.lanes.flatMap((lane) => lane.events),
+        ),
+      );
+      setVisibleLimit((value) => value + 100);
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not load more events.",
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function cancel() {
     setBusy(true);
@@ -622,6 +642,18 @@ export default function RunDetailPage() {
             </div>
           ))}
         </div>
+        {timeline?.has_more ? (
+          <div className="row" style={{ marginTop: 12 }}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void loadMoreEvents()}
+              disabled={loadingMore}
+            >
+              {loadingMore ? "Loading…" : "Load more events from server"}
+            </button>
+          </div>
+        ) : null}
         {totalFilteredEvents > shownEvents ? (
           <div className="row" style={{ marginTop: 12 }}>
             <button

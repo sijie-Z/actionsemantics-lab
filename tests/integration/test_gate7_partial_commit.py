@@ -119,6 +119,7 @@ async def test_crash_after_backend_success_is_unknown_not_pass(
 
         assert run["state"] == "ERROR"
         assert run["result"] == "UNKNOWN"
+        assert run["error_code"] == "CRASH_AFTER_BACKEND_SUCCESS"
         assert run["result"] not in {"PASS", "FAIL"}
 
         events = (

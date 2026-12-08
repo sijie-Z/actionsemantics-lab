@@ -70,7 +70,12 @@ def _record_preflight_failure(
         protocol_revision="2026-07-28",
         attributes={"run_result": run_state, "error_code": error_code},
     )
-    store.finalize_run(run_id, state=run_state, result=run_state)
+    store.finalize_run(
+        run_id,
+        state=run_state,
+        result=run_state,
+        error_code=error_code if run_state == "ERROR" else None,
+    )
     return {
         "run_id": run_id,
         "logical_action_id": action_id,

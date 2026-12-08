@@ -147,6 +147,30 @@ const errorRun = {
   error_code: "WORKER_TRANSPORT_ERROR",
 };
 
+const pagedRun = {
+  ...run,
+  run_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+  state: "COMPLETED",
+  result: "PASS",
+};
+
+const pagedEvents = [
+  {
+    ...events[0],
+    event_id: "f0000000-0000-4000-8000-000000000001",
+    run_id: pagedRun.run_id,
+    sequence_no: 1,
+  },
+  {
+    ...events[2],
+    event_id: "f0000000-0000-4000-8000-000000000002",
+    run_id: pagedRun.run_id,
+    sequence_no: 2,
+  },
+];
+
+const pagedReport = { ...report, run_id: pagedRun.run_id };
+
 const unknownReport = {
   ...report,
   run_id: unknownRun.run_id,
@@ -206,6 +230,12 @@ const server = http.createServer((request, response) => {
       timeline: unknownTimeline,
       report: unknownReport,
     },
+    [pagedRun.run_id]: {
+      run: pagedRun,
+      events: pagedEvents,
+      timeline,
+      report: pagedReport,
+    },
   };
   const runMatch = url.pathname.match(
     /^\/api\/v1\/runs\/([0-9a-f-]{36})(?:\/(events|timeline|report))?$/,
@@ -217,6 +247,31 @@ const server = http.createServer((request, response) => {
         JSON.stringify({
           code: "INTERNAL",
           message: "simulated control API failure",
+        }),
+      );
+      return;
+    }
+    if (runMatch[1] === pagedRun.run_id && runMatch[2] === "timeline") {
+      const after = Number(url.searchParams.get("after_sequence") ?? "0");
+      const firstPage = after < 1;
+      response.end(
+        JSON.stringify({
+          run_id: pagedRun.run_id,
+          lanes: [
+            {
+              lane: "agent",
+              events: firstPage ? [pagedEvents[0]] : [],
+            },
+            { lane: "mcp", events: [] },
+            {
+              lane: "backend",
+              events: firstPage ? [] : [pagedEvents[1]],
+            },
+          ],
+          after_sequence: after,
+          limit: 1000,
+          has_more: firstPage,
+          next_after_sequence: firstPage ? 1 : 2,
         }),
       );
       return;
