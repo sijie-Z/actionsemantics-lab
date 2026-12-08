@@ -1,0 +1,57 @@
+"""Paired direct-upstream vs through-proxy latency, same process/host (review only)."""
+from __future__ import annotations
+
+import json
+import sys
+import time
+
+REPO = r"D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\bench_review\repo"
+sys.path.insert(0, REPO)
+
+import httpx2
+
+from scripts.benchmark_proxy import DEFAULT_PAYLOAD, RunningServer, free_port, upstream_app
+from services.proxy.benchmark import summarize
+from services.proxy.spike import build_proxy_app
+
+REQUESTS = 200
+WARMUP = 20
+
+
+def measure(base_url: str) -> dict[str, float | int]:
+    with httpx2.Client(base_url=base_url, timeout=10.0) as client:
+        for _ in range(WARMUP):
+            client.post("/mcp", json=DEFAULT_PAYLOAD).raise_for_status()
+        samples: list[float] = []
+        for _ in range(REQUESTS):
+            started = time.perf_counter()
+            response = client.post("/mcp", json=DEFAULT_PAYLOAD)
+            samples.append((time.perf_counter() - started) * 1000.0)
+            response.raise_for_status()
+            if not response.json().get("result", {}).get("ok"):
+                raise RuntimeError("bad payload")
+    return summarize(samples)
+
+
+def main() -> None:
+    upstream_port = free_port()
+    proxy_port = free_port()
+    upstream_url = f"http://127.0.0.1:{upstream_port}/mcp"
+    with (
+        RunningServer(upstream_app(), upstream_port),
+        RunningServer(build_proxy_app(upstream_url), proxy_port),
+    ):
+        for round_no in (1, 2):
+            direct = measure(f"http://127.0.0.1:{upstream_port}")
+            proxied = measure(f"http://127.0.0.1:{proxy_port}")
+            print(
+                f"round{round_no} direct={json.dumps(direct)} proxied={json.dumps(proxied)}"
+            )
+        # Reverse order once to check for ordering bias.
+        proxied = measure(f"http://127.0.0.1:{proxy_port}")
+        direct = measure(f"http://127.0.0.1:{upstream_port}")
+        print(f"round3 proxied-first proxied={json.dumps(proxied)} direct={json.dumps(direct)}")
+
+
+if __name__ == "__main__":
+    main()

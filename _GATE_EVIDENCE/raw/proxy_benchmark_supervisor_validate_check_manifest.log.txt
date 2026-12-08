@@ -1,0 +1,33 @@
+JSON parsed: 30 files
+YAML parsed: 17/17 files
+JSON Schemas meta-valid: 7/7
+PASS schema example: docs\04_api\examples\refund.contract.yaml
+PASS schema example: docs\04_api\examples\late-commit.scenario.yaml
+PASS schema example: docs\06_testing\scenario_catalog.yaml
+PASS schema example: docs\04_api\examples\run-report.json
+PASS schema example: run-events.jsonl:1
+PASS schema example: run-events.jsonl:2
+PASS schema example: run-events.jsonl:3
+PASS schema example: run-events.jsonl:4
+PASS schema example: run-events.jsonl:5
+PASS schema example: run-events.jsonl:6
+PASS schema example: run-events.jsonl:7
+PASS schema example: run-events.jsonl:8
+PASS schema example: run-events.jsonl:9
+PASS schema example: run-events.jsonl:10
+PASS schema example: run-events.jsonl:11
+PASS schema example: run-events.jsonl:12
+PASS schema example: run-events.jsonl:13
+PASS schema example: run-events.jsonl:14
+PASS event stream consistency: 14 events, unique IDs, contiguous sequence
+OpenAPI parsed: 18 paths; Bearer security checked
+Markdown local links checked: 145 files
+Diagrams checked: 6 SVG, 20 PNG
+PASS Oracle grant boundary: idempotency ledger excluded
+PASS fingerprint fixture consistency: 3 vectors (not full RFC 8785 conformance)
+Graphviz source checks: skipped (dot executable unavailable)
+Line endings: LF
+PASS gate evidence: 8 gates, schema and artifact hashes checked
+PASS manifest: 922 files
+
+ALL STATIC SPECIFICATION CHECKS PASSED

@@ -1,0 +1,26 @@
+PYI034 `__enter__` methods in classes like `RunningServer` usually return `self` at runtime
+  --> scripts\benchmark_proxy.py:56:9
+   |
+54 |         self.thread = threading.Thread(target=self.server.run, daemon=True)
+55 |
+56 |     def __enter__(self) -> RunningServer:
+   |         ^^^^^^^^^
+57 |         self.thread.start()
+58 |         deadline = time.monotonic() + 10.0
+   |
+help: Use `Self` as return type
+   |
+17 | from pathlib import Path
+   - from typing import Any
+18 + from typing import Any, Self
+19 |
+--------------------------------------------------------------------------------
+55 |
+   -     def __enter__(self) -> RunningServer:
+56 +     def __enter__(self) -> Self:
+57 |         self.thread.start()
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+Found 1 error.
+1 unsafe fix available with `--fix --unsafe-fixes`.

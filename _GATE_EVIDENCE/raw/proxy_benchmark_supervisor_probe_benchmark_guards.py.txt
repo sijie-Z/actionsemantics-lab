@@ -1,0 +1,69 @@
+"""Adversarial checks for scripts/benchmark_proxy.py at ce7e705 (review only)."""
+from __future__ import annotations
+
+import sys
+import traceback
+
+REPO = r"D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\bench_review\repo"
+sys.path.insert(0, REPO)
+
+import httpx2
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+import scripts.benchmark_proxy as bp
+from services.proxy import spike
+from services.proxy.benchmark import percentile, summarize
+
+
+print("== percentile sanity ==")
+print("p95 of 1..200 =", percentile([float(i) for i in range(1, 201)], 95))
+
+print("== proxy is actually traversed (METRICS after run) ==")
+report = bp.run_benchmark(requests=5, warmup=2, threshold_ms=50.0)
+metrics = dict(spike.METRICS)
+print("report count/p95/passed:", report["count"], report["p95_ms"], report["passed"])
+print("METRICS response_status:", metrics["response_status"])
+print("METRICS request_body_sha256:", metrics["request_body_sha256"])
+print("METRICS upstream_body_sha256:", metrics["upstream_body_sha256"])
+print("METRICS completed set:", metrics["completed"] is not None)
+assert metrics["response_status"] == 200
+assert metrics["request_body_sha256"] == metrics["upstream_body_sha256"]
+assert metrics["completed"] is not None
+
+print("== zero measured requests inside run_benchmark ==")
+try:
+    bp.run_benchmark(requests=0, warmup=0, threshold_ms=50.0)
+    print("UNEXPECTED: zero requests returned normally")
+except Exception as exc:  # noqa: BLE001 - review probe
+    print("raised:", type(exc).__name__, str(exc)[:100])
+
+print("== non-200 upstream must abort, not pass ==")
+
+
+async def fail_handler(request: Request) -> JSONResponse:
+    return JSONResponse({"error": "boom"}, status_code=500)
+
+
+def failing_upstream() -> Starlette:
+    return Starlette(routes=[Route("/mcp", fail_handler, methods=["POST"])])
+
+
+bp.upstream_app = failing_upstream
+try:
+    out = bp.run_benchmark(requests=3, warmup=0, threshold_ms=50.0)
+    print("UNEXPECTED: non-200 returned report:", out["passed"])
+except httpx2.HTTPStatusError as exc:
+    print("raised HTTPStatusError:", exc.response.status_code)
+except Exception as exc:  # noqa: BLE001 - review probe
+    print("raised other:", type(exc).__name__, str(exc)[:200])
+    traceback.print_exc(limit=1)
+
+print("== empty summarize ==")
+try:
+    summarize([])
+    print("UNEXPECTED: summarize([]) returned")
+except Exception as exc:  # noqa: BLE001 - review probe
+    print("raised:", type(exc).__name__, str(exc)[:100])

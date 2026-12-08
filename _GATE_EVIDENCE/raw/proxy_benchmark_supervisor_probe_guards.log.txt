@@ -1,0 +1,14 @@
+== percentile sanity ==
+p95 of 1..200 = 190.04999999999998
+== proxy is actually traversed (METRICS after run) ==
+report count/p95/passed: 5 18.818 True
+METRICS response_status: 200
+METRICS request_body_sha256: b43287a695abe7c8b7681f6e58242b42293bd47c0fdbad99176eab5dcf074885
+METRICS upstream_body_sha256: b43287a695abe7c8b7681f6e58242b42293bd47c0fdbad99176eab5dcf074885
+METRICS completed set: True
+== zero measured requests inside run_benchmark ==
+raised: ZeroDivisionError division by zero
+== non-200 upstream must abort, not pass ==
+raised HTTPStatusError: 500
+== empty summarize ==
+raised: ZeroDivisionError division by zero

@@ -1,0 +1,3 @@
+round1 direct={"count": 200, "mean_ms": 1.224, "p50_ms": 1.18, "p95_ms": 1.619, "p99_ms": 1.753, "max_ms": 1.939} proxied={"count": 200, "mean_ms": 9.107, "p50_ms": 8.913, "p95_ms": 11.196, "p99_ms": 12.44, "max_ms": 13.951}
+round2 direct={"count": 200, "mean_ms": 1.4, "p50_ms": 1.366, "p95_ms": 1.762, "p99_ms": 2.103, "max_ms": 2.216} proxied={"count": 200, "mean_ms": 11.786, "p50_ms": 10.141, "p95_ms": 22.136, "p99_ms": 26.532, "max_ms": 30.573}
+round3 proxied-first proxied={"count": 200, "mean_ms": 11.991, "p50_ms": 11.439, "p95_ms": 16.647, "p99_ms": 18.632, "max_ms": 22.794} direct={"count": 200, "mean_ms": 1.996, "p50_ms": 2.069, "p95_ms": 2.836, "p99_ms": 3.184, "max_ms": 3.511}
