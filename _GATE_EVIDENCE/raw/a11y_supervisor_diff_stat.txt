@@ -1,0 +1,19 @@
+ MANIFEST.sha256                                    |  30 +++++----
+ _GATE_EVIDENCE/a11y_workspace_race.md              |  74 +++++++++++++++++++++
+ _GATE_EVIDENCE/raw/ui-dashboard.png                | Bin 196195 -> 196419 bytes
+ _GATE_EVIDENCE/raw/ui-run-paged.png                | Bin 198770 -> 198387 bytes
+ _GATE_EVIDENCE/raw/ui-run-unknown.png              | Bin 188955 -> 188556 bytes
+ _GATE_EVIDENCE/raw/ui-run.png                      | Bin 187964 -> 187599 bytes
+ apps/web/app/demo/[datasetId]/page.tsx             |   1 -
+ apps/web/app/demo/page.tsx                         |   1 -
+ apps/web/app/globals.css                           |  33 +++++++++
+ apps/web/app/layout.tsx                            |   7 +-
+ apps/web/app/page.tsx                              |  22 ++++--
+ apps/web/components/route-chrome.tsx               |  44 ++++++++++++
+ apps/web/lib/routes.ts                             |  22 ++++++
+ apps/web/tests/browser-check.mjs                   |  51 ++++++++++++++
+ apps/web/tests/routes.test.ts                      |  26 ++++++++
+ docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md        |   9 +--
+ docs/IMPLEMENTATION_STATUS.md                      |   1 +
+ tests/integration/test_provider_evidence_outbox.py |  37 +++++++++--
+ 18 files changed, 328 insertions(+), 30 deletions(-)

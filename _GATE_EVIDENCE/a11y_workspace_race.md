@@ -59,29 +59,28 @@ re-run. No product code changed.
 
 ## Independent review
 
-The first review at `4e0f54c` returned **FAIL** on one reproducible finding: the
-not-found fallback emitted multiple `<title>` elements (Next's `404: This page
-could not be found.` plus the RouteChrome default, and a duplicate 404 title
-after hydration), contradicting the "one title" claim. Every prescribed command
-exited 0 and the seven mapped routes were clean. The fix is a custom
-`app/not-found.tsx` boundary plus a `Not found` route title and a browser
-assertion on an unknown URL; the re-review is recorded in the follow-up commit.
+Three rounds, each in the reviewer's own fresh clone:
 
-The re-review confirmed the 404 fix (one `<title>` at runtime and in the built
-`_not-found.html`) but caught a manifest inconsistency: the last browser run had
-rewritten four screenshots after `MANIFEST.sha256` was generated, and the PNGs
-were not committed with it, so `--check-manifest` failed at `cf8f5b1`. The fix
-is to make the mock timestamps fixed (`MOCK_NOW`), run the browser check as the
-last step, regenerate the manifest, and commit the screenshots and manifest
-together. Screenshots remain host/timing dependent (the dashboard can capture a
-loading state), so the manifest is always generated from the final committed
-run.
+1. **`4e0f54c` — FAIL.** All prescribed commands exited 0 and the seven mapped
+   routes were clean, but an unknown URL emitted multiple `<title>` elements:
+   Next's `404: This page could not be found.`, the RouteChrome default, and a
+   duplicate 404 title after hydration.
+2. **`cf8f5b1` — FAIL.** The custom `app/not-found.tsx` boundary fixed the 404
+   title (one title at runtime and in the built `_not-found.html`), but
+   `--check-manifest` failed on a clean checkout: the last browser run had
+   rewritten four screenshots after the manifest was generated and the PNGs
+   were not committed with it.
+3. **`ebed126` — PASS.** Clean-checkout `--check-manifest` passed (813 files)
+   before any browser run; lint, 27 web tests, production build and the browser
+   check (including the unknown-route one-title assertion) all exited 0; the
+   reviewer independently re-probed every mapped route (one title each), the
+   skip link (first focusable, visible, targets/focuses `#main-content`) and the
+   first-render vs client-navigation announcement behavior. No Python file
+   changed after the 455-pass run at `4e0f54c`, so pytest was not re-run.
 
-Other review notes, accepted as limitations below: `projectIdRef` updates in an
-effect (one render late, sequence guard still prevents stale final state); the
-first-render no-announce guard is bypassed by React StrictMode's development
-double-invoke; same-title client navigations reuse identical announcement text;
-and the workspace race has no delayed-response fixture.
+Artifacts: `_GATE_EVIDENCE/raw/a11y_supervisor_*` (round 1),
+`a11y_supervisor_rereview_*` (round 2), `a11y_supervisor_final_*` (round 3) and
+`a11y_supervisor_artifact_sha256.txt` (hashes of the committed copies).
 
 ## Residuals still open
 

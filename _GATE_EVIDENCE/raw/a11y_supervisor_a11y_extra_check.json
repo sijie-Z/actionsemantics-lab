@@ -1,0 +1,242 @@
+{
+  "first_render_login": {
+    "url": "/login",
+    "document_title": "Sign in · ActionSemantics Lab",
+    "title_count": 1,
+    "title_texts": [
+      "Sign in · ActionSemantics Lab"
+    ],
+    "head_title_count": 1,
+    "body_title_count": 0,
+    "aria_live_text": "",
+    "active_element": {
+      "tag": "BODY",
+      "id": ""
+    },
+    "first_focusable": "skip-link",
+    "skip_link_present": true,
+    "main_tabindex": "-1",
+    "main_id_present": true,
+    "skip_focus": {
+      "focused_text": "Skip to content",
+      "rect": {
+        "x": 12,
+        "y": 12,
+        "width": 146.671875,
+        "height": 42
+      },
+      "computed_left": "12px",
+      "computed_top": "12px"
+    },
+    "skip_enter": {
+      "hash": "#main-content",
+      "active_element_id": "main-content",
+      "active_element_tag": "MAIN"
+    }
+  },
+  "after_client_navigation": {
+    "url": "/",
+    "document_title": "Workspace · ActionSemantics Lab",
+    "title_count": 1,
+    "title_texts": [
+      "Workspace · ActionSemantics Lab"
+    ],
+    "head_title_count": 1,
+    "body_title_count": 0,
+    "aria_live_text": "Workspace page loaded",
+    "active_element": {
+      "tag": "MAIN",
+      "id": "main-content"
+    },
+    "first_focusable": "skip-link",
+    "skip_link_present": true,
+    "main_tabindex": "-1",
+    "main_id_present": true,
+    "skip_focus": {
+      "focused_text": "Skip to content",
+      "rect": {
+        "x": 12,
+        "y": 12,
+        "width": 146.671875,
+        "height": 42
+      },
+      "computed_left": "12px",
+      "computed_top": "12px"
+    }
+  },
+  "routes": {
+    "/": {
+      "url": "/",
+      "document_title": "Workspace · ActionSemantics Lab",
+      "title_count": 1,
+      "title_texts": [
+        "Workspace · ActionSemantics Lab"
+      ],
+      "head_title_count": 1,
+      "body_title_count": 0,
+      "aria_live_text": "",
+      "active_element": {
+        "tag": "BODY",
+        "id": ""
+      },
+      "first_focusable": "skip-link",
+      "skip_link_present": true,
+      "main_tabindex": "-1",
+      "main_id_present": true
+    },
+    "/runs": {
+      "url": "/runs",
+      "document_title": "Runs · ActionSemantics Lab",
+      "title_count": 1,
+      "title_texts": [
+        "Runs · ActionSemantics Lab"
+      ],
+      "head_title_count": 1,
+      "body_title_count": 0,
+      "aria_live_text": "",
+      "active_element": {
+        "tag": "BODY",
+        "id": ""
+      },
+      "first_focusable": "skip-link",
+      "skip_link_present": true,
+      "main_tabindex": "-1",
+      "main_id_present": true
+    },
+    "/runs/22222222-2222-4222-8222-222222222222": {
+      "url": "/runs/22222222-2222-4222-8222-222222222222",
+      "document_title": "Run detail · ActionSemantics Lab",
+      "title_count": 1,
+      "title_texts": [
+        "Run detail · ActionSemantics Lab"
+      ],
+      "head_title_count": 1,
+      "body_title_count": 0,
+      "aria_live_text": "",
+      "active_element": {
+        "tag": "BODY",
+        "id": ""
+      },
+      "first_focusable": "skip-link",
+      "skip_link_present": true,
+      "main_tabindex": "-1",
+      "main_id_present": true
+    },
+    "/matrix": {
+      "url": "/matrix",
+      "document_title": "Matrix · ActionSemantics Lab",
+      "title_count": 1,
+      "title_texts": [
+        "Matrix · ActionSemantics Lab"
+      ],
+      "head_title_count": 1,
+      "body_title_count": 0,
+      "aria_live_text": "",
+      "active_element": {
+        "tag": "BODY",
+        "id": ""
+      },
+      "first_focusable": "skip-link",
+      "skip_link_present": true,
+      "main_tabindex": "-1",
+      "main_id_present": true
+    },
+    "/faults": {
+      "url": "/faults",
+      "document_title": "Faults · ActionSemantics Lab",
+      "title_count": 1,
+      "title_texts": [
+        "Faults · ActionSemantics Lab"
+      ],
+      "head_title_count": 1,
+      "body_title_count": 0,
+      "aria_live_text": "",
+      "active_element": {
+        "tag": "BODY",
+        "id": ""
+      },
+      "first_focusable": "skip-link",
+      "skip_link_present": true,
+      "main_tabindex": "-1",
+      "main_id_present": true
+    },
+    "/demo": {
+      "url": "/demo",
+      "document_title": "Replay demo · ActionSemantics Lab",
+      "title_count": 1,
+      "title_texts": [
+        "Replay demo · ActionSemantics Lab"
+      ],
+      "head_title_count": 1,
+      "body_title_count": 0,
+      "aria_live_text": "",
+      "active_element": {
+        "tag": "BODY",
+        "id": ""
+      },
+      "first_focusable": "skip-link",
+      "skip_link_present": true,
+      "main_tabindex": "-1",
+      "main_id_present": true
+    },
+    "/demo/refund-fail-duplicate": {
+      "url": "/demo/refund-fail-duplicate",
+      "document_title": "Replay demo · ActionSemantics Lab",
+      "title_count": 1,
+      "title_texts": [
+        "Replay demo · ActionSemantics Lab"
+      ],
+      "head_title_count": 1,
+      "body_title_count": 0,
+      "aria_live_text": "",
+      "active_element": {
+        "tag": "BODY",
+        "id": ""
+      },
+      "first_focusable": "skip-link",
+      "skip_link_present": true,
+      "main_tabindex": "-1",
+      "main_id_present": true
+    },
+    "/login": {
+      "url": "/login",
+      "document_title": "Sign in · ActionSemantics Lab",
+      "title_count": 1,
+      "title_texts": [
+        "Sign in · ActionSemantics Lab"
+      ],
+      "head_title_count": 1,
+      "body_title_count": 0,
+      "aria_live_text": "",
+      "active_element": {
+        "tag": "BODY",
+        "id": ""
+      },
+      "first_focusable": "skip-link",
+      "skip_link_present": true,
+      "main_tabindex": "-1",
+      "main_id_present": true
+    }
+  },
+  "not_found": {
+    "url": "/definitely-not-a-route",
+    "document_title": "404: This page could not be found.",
+    "title_count": 3,
+    "title_texts": [
+      "404: This page could not be found.",
+      "ActionSemantics Lab · ActionSemantics Lab",
+      "404: This page could not be found."
+    ],
+    "head_title_count": 3,
+    "body_title_count": 0,
+    "aria_live_text": "",
+    "active_element": {
+      "tag": "BODY",
+      "id": ""
+    },
+    "first_focusable": "skip-link",
+    "skip_link_present": true,
+    "main_tabindex": "-1",
+    "main_id_present": true
+  }
+}

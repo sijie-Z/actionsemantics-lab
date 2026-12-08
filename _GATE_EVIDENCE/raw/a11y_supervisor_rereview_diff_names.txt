@@ -1,0 +1,6 @@
+M	MANIFEST.sha256
+M	_GATE_EVIDENCE/a11y_workspace_race.md
+A	apps/web/app/not-found.tsx
+M	apps/web/lib/routes.ts
+M	apps/web/tests/browser-check.mjs
+M	apps/web/tests/routes.test.ts

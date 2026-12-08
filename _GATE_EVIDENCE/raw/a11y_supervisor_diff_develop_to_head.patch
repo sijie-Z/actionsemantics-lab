@@ -1,0 +1,697 @@
+diff --git a/MANIFEST.sha256 b/MANIFEST.sha256
+index 46a989b..6b0957c 100644
+--- a/MANIFEST.sha256
++++ b/MANIFEST.sha256
+@@ -26,6 +26,7 @@ df446a3ee308588a0a301c4e6f2304834b6e5991747818045696af189bf3bc0c  README.md
+ 7e2b615bc8ae4aa7059937351c1ae1de4aa025422afe5cfa67a7f41c5b779e38  START_HERE_FOR_AGENT.md
+ 07301ac45a4d5a7849dbd3eeeea13b96c6c12ff5b75ab8829bd524eed66c473e  _GATE_EVIDENCE/GATE_EVIDENCE.json
+ 86e953c3c6da8c608cbfa0ac2f0d21bc5064b0f9d46c244a863cd65858ffc299  _GATE_EVIDENCE/README.md
++64f48f3cd7242b8463c92f59552fc6550a655cff58aadd444c7dd90180bbf476  _GATE_EVIDENCE/a11y_workspace_race.md
+ 05ca6ff34cbc86ffd327350c7ad45b9799b17a1d2b35f18e33c9291eea138273  _GATE_EVIDENCE/audit_batch4.md
+ 2a324399c73c38ee6c2fab60afe00fc0fd59ba73581bd54e7e2f30af669eb39e  _GATE_EVIDENCE/audit_batch5.md
+ 0b0ddef4f78e9d37aef1c48746a5ca71551e65bf106ea1766b307259351e7104  _GATE_EVIDENCE/audit_fixes_batch1.md
+@@ -464,16 +465,16 @@ d07b7755a5433c580dd25bd4078cb2012fbacf6ec5a67c6e210bacbb4dd6ee0d  _GATE_EVIDENCE
+ 0af8da2f820d57816748360e4e891e074106abc2eb4db0c51d811bb73b65ecbf  _GATE_EVIDENCE/raw/raw_http_sse_capture.txt
+ 82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18  _GATE_EVIDENCE/raw/ruff_check.txt
+ b986f72e5fee819de817a2ad854b3a4e9213a918167065625b92daa2002369f0  _GATE_EVIDENCE/raw/ruff_format_check.txt
+-17f8d79f5354b57c797d64b7da9c589e0ad8d94cfcbb45afa3c82edd022c5f29  _GATE_EVIDENCE/raw/ui-dashboard.png
++e29355dd6336665de768e0546eecb39b7418592258bd141408b0a1ff830126a4  _GATE_EVIDENCE/raw/ui-dashboard.png
+ 5e708c7ef35b681ef0cd92f0e2d76193eb809c6e4ea0c1d7d5e4930fc01d2769  _GATE_EVIDENCE/raw/ui-demo.png
+ 5f06ce049e1d06eef6ba1009e18989910eda692e102ad2138089b50fd32c6956  _GATE_EVIDENCE/raw/ui-login-error.png
+ 6c6caad8187ede04da5c3eed16854ead3ed4dc4116e2ddadbecf19900f397abc  _GATE_EVIDENCE/raw/ui-login.png
+ 6839ae0cb6eade2787d318b5669d1e1e56ce9e50f89b05b36858489d0d62be59  _GATE_EVIDENCE/raw/ui-real-run.png
+ 542410bb8f5cd7fa6aee626b44930d3fce08cfd82bd75b5cb62fcbc29800ff70  _GATE_EVIDENCE/raw/ui-real-stack-postrc.png
+ 7604f2d38141f04bec6a95c83e28104f608e38451a3fa2865c8c764214f672b1  _GATE_EVIDENCE/raw/ui-run-error.png
+-060dbf088a94135aab5402d48af5691067cc40dc38eab26183e91ee450674bd9  _GATE_EVIDENCE/raw/ui-run-paged.png
+-e670fae0c33154b7d6185b47cd7caafb120f8148366f4f55d7b7ac8957eb5e39  _GATE_EVIDENCE/raw/ui-run-unknown.png
+-468888ef0a50aafe3c2889f733201b1fa2b7781f1dd031fbff5ecd7429fb0038  _GATE_EVIDENCE/raw/ui-run.png
++0f01a1986d4152f19bc33feba977d1059ee8e9e0bba0edf1e57df98b48468564  _GATE_EVIDENCE/raw/ui-run-paged.png
++e24efe37519a74ddb937aae12b6046de0e71586db9119548867fb8202fabed1b  _GATE_EVIDENCE/raw/ui-run-unknown.png
++8465b8877856ff4b783d0915e09ad14f95a1fba2b720e80641f43aa49047bcb4  _GATE_EVIDENCE/raw/ui-run.png
+ 4f8e64c4afb141d5a429b125996db6779123c5adf701b7ce50e2db6d9e4a8775  _GATE_EVIDENCE/raw/validate_specs.txt
+ 3353591388770764010055e2dc53d4dceb43d96616d3d7a5a40a8fb435083170  _GATE_EVIDENCE/release_polish_2026-12-03.md
+ af5ab13968cedeac799a8a6c29ca4111a37e5b2d3acd39366e0e55bf18696f1a  _GATE_EVIDENCE/release_readiness_v0.1.0.md
+@@ -493,7 +494,7 @@ da15e4d9cfe11a6261484461ec21c85f10de7eb68d227c42ee05e8df1f5bfcd6  alembic.ini
+ 83b548e0e8e3c631297983e29b814a10e62717705f29e7602214ba21ef45a8c1  apps/web/app/api/auth/login/route.ts
+ 9ebf2c686bb93ae04530c9fb3dc97d4c848a3508896b9aad87cfaa485758f34a  apps/web/app/api/auth/logout/route.ts
+ 58f3d2f0b555fe32291d62795a4b8b5cd96a35ccd09884ec695abb4d1608f6c2  apps/web/app/api/control/[...path]/route.ts
+-83ce3a87af30e7cf3f323b905d89bd9178ae8736161a9aa8d3deb5dd3ff28a2d  apps/web/app/demo/[datasetId]/page.tsx
++396b436861e3644d8c4842ca93744b4172ddc4985a1e941c02e2b317d8748390  apps/web/app/demo/[datasetId]/page.tsx
+ ce37522dccef51c5cfdd136ee838d2b07eba053a23c32538e1d514d67099c302  apps/web/app/demo/data/SOURCE.md
+ 888297c401d0913dfb846b8057a0606567ff8c3704f3b9f842bd04cd701c1571  apps/web/app/demo/data/datasets.ts
+ b810ff74f883681af8be7f4952c95cc4d6896b6634d5e190cb099e3b1b372ae8  apps/web/app/demo/data/events.json
+@@ -502,24 +503,26 @@ f5dea3a3a0ed5a2afd9fa31b5ab17a0c04c40d49e617aeb257bce68404bd9ec0  apps/web/app/d
+ 5e339610799025585fc1457a3a123e23a01434db38bd0a1838a6208d2ec531f4  apps/web/app/demo/data/report.json
+ 208d047fa524f6b3263a9fa237f4f39453d784c7ad0a2d7d1c30a7529c0d5f5d  apps/web/app/demo/data/unknown-events.json
+ a9943d1950e8d53136b852f481243fbe4916d7be73a2bccd295e6c5581dafd3b  apps/web/app/demo/data/unknown-report.json
+-517f69d6039171f3c537f5765ea40659a139edb260bdfd89dfaba5ff6749bcb5  apps/web/app/demo/page.tsx
++191baf73d493fd3d86077920593c43470c7bb04309e0c8a4bb59cb6e95c38fde  apps/web/app/demo/page.tsx
+ 138963fb190521371bc712645e9f4f0c6b7120c4b19ba2774d746b240bd82a85  apps/web/app/error.tsx
+ 28beb62638c5a429285c2d1ce1f972819d7e293e8d7b24156ca353c4b6a61140  apps/web/app/faults/page.tsx
+-29686166f1b34065ce88b4e55f5ccdb203875067e65ad9218062186fd3bcf6c3  apps/web/app/globals.css
+-6c9175b058bb75802985faf100f11c3c1726d0fa712a915d90c5c5cd7413f376  apps/web/app/layout.tsx
++92f9cb5b4e0fac47dba271f66504eaa241c73b2371445cfca4aa8367554a6a27  apps/web/app/globals.css
++cd5f1592ef8631394aad14bbb1f4203968d5801cc97a6ae17bc07f0b5cc941cf  apps/web/app/layout.tsx
+ 3889c0cdd82e2230c17495ed9de5e1636949fa860e67150ea59732c84e233e6d  apps/web/app/loading.tsx
+ cb99cdc757616277821a6acbad19184b2f0aed630489febb8ac14306d0adb788  apps/web/app/login/page.tsx
+ 773238f2370419fa462c2ee240ee28c7de8e60fc44741bdc348722680bf5bbc2  apps/web/app/matrix/page.tsx
+-d5c9c56d1b8da5b7156e768ada6b0748a058b0ecadec7010df18bbc82e72a8bb  apps/web/app/page.tsx
++29799ec52f4f14a870537db95292b37c45c3b76ff4dc3ae69c1256d4243d0b90  apps/web/app/page.tsx
+ d26fdd22e0880083062f78509e05ad243b97626cd21597f2e85476ada5ca2dd5  apps/web/app/runs/[id]/page.tsx
+ 815c67e06e347ead888795b3282b464e0a859b9c7611e476f8e685603a8d53f8  apps/web/app/runs/page.tsx
+ 17fff4204793351c2ac99ca28c6722e1f065c0d736efbbffb9a60772959f74b4  apps/web/components/logout-button.tsx
++3f86d1cf1ca63a8616a09a72a1a3e7a992805cfa835e0e6a0ddf57a378b3a822  apps/web/components/route-chrome.tsx
+ a9414f19b8793aed44bb40b2c486dfc612904a41bd9841158722862a454a7144  apps/web/lib/allowlist.ts
+ 05f7622825571ec908a95aecfd04809e03ac3a36ed72ee94c397bf10d2093276  apps/web/lib/client.ts
+ d029f7b76c0143e07f18fc42b5ab8b92591b4703399ad84f2fadbb6c26d35595  apps/web/lib/config.ts
+ d77e009520642f51109dc2ca260974eb123a3ada74cb3abdb0d81459427a7ba0  apps/web/lib/http.ts
+ ce8e664f1a59d2f41a36441b6a62a97deb18351b457ee2de009864c58fac4aea  apps/web/lib/lanes.ts
+ bf2f7e8a8cb6b19831d8c745b2512f50d5b17a2e47e1e441171ddfecd9e7fc3d  apps/web/lib/rate-limit.ts
++4ad5c6885edd49658fe8e4925bc4222698c72e34b6792065d16737bd23c25b2f  apps/web/lib/routes.ts
+ 8553aa3ddb9a1d0c86f2629de4f615a728b06295433fcd4b08ec03197b428e1c  apps/web/lib/session.ts
+ 396310d1d5b58f56af7a624c75c08b5070c1e4198e10d171fe6ad3db26b735ba  apps/web/lib/timeline.ts
+ 1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b  apps/web/next-env.d.ts
+@@ -527,12 +530,13 @@ bf2f7e8a8cb6b19831d8c745b2512f50d5b17a2e47e1e441171ddfecd9e7fc3d  apps/web/lib/r
+ 1d3d7f9e79b6c9687feab76c5da72cef168e1f25d7c0cbbdb63c1c2a8b5de9a4  apps/web/package.json
+ fa4906a7636b4aeb00687ee62b3fabfa07c1901581239791ea36dc187cb375aa  apps/web/tests/allowlist.test.ts
+ 80edc0277bb08a8e402fd9fa7ebdf50f19cf62d2a494f60b5c6a05d9806c879f  apps/web/tests/bff-e2e.mjs
+-335eb6ca888652095ccd4d42b7e64dc6a93145fcdbab0b89c2b9cc0bf01ad6a2  apps/web/tests/browser-check.mjs
++aea37b07a6037268e1272d77e4cec5d25856c4f015579a2bc80639af4f09c72e  apps/web/tests/browser-check.mjs
+ cbb65578f068e5bcd784376bf9719db8f7f6b05440d56167708ea9d121ca2114  apps/web/tests/demo-data.test.ts
+ 7a7ea5c825ce0514380a4b7fd936154f27d9bed282f46c5a654b726e3799e90f  apps/web/tests/http.test.ts
+ 4ed044125dc020f1e0a58d6766de09333c1c22120fc0b55518807e9e6d5c47a8  apps/web/tests/lanes.test.ts
+ 1e69ca39ba5f2cb90c923104ac6e26cf33f56be40986effe064749cec8a544cd  apps/web/tests/mock-api.mjs
+ a3da965abc58b46876f73bf6c6c56d2a137f9a9dfb685e9a5b49349275ada394  apps/web/tests/real-stack-check.mjs
++7ad9f8432b27f0b545e64f0b3abe8e05a6a29fd57ed26a4b447539d496374280  apps/web/tests/routes.test.ts
+ ff7f7afc78400b205d1ba6444a10cd01fb5cf4e42dc7d864a93fffc7f5181224  apps/web/tests/session.test.ts
+ a80ccfd6b7fd9be9a756f7d27fc168c86095ae927aff99e208295e3f56b103f2  apps/web/tests/timeline.test.ts
+ 2d4a6233b5c57443436266a756971fb38a7f17898cb5a459092399e17244d662  apps/web/tsconfig.json
+@@ -626,7 +630,7 @@ d16636ae1edc1d35337be407c1fbc49ff236fc17925cd97014136bed2708936a  docs/04_api/ex
+ eb926a535e7e84c3a1d680724ce627941f663bcc47e8050b9bf263e0cc6e5c14  docs/04_api/scenario.schema.json
+ 51346ae0409f15c3798765f332affb74ed1b3bee45e58aec0c34fb0e9a98d4e7  docs/05_plan/7_day_poc.md
+ c11eb99570128227efcedd7b7f023b42d753dca6e088bae971c7c60c4fe9552e  docs/05_plan/GATE_MAP.md
+-fec278f9233547d9070c109c618a9083cf33ca1676ee21abc29a7b10993b0479  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++61369a9a7d94101102fc57696f48960f12ce359e2693c168687c294338ed6751  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+ 21a74d4ef0479f9c70f937742cd6b70df6ce59ab5f25142f3bcc109c4a74bf1e  docs/05_plan/acceptance_gates.md
+ 7ab24cf15848e28054d572a4321d2f009d1e92465204780f85e9d023911ea8b5  docs/05_plan/benchmark_plan.md
+ 878af029a40dc035b21eee62059773017fc4ac137fee71f172f012bc383c9224  docs/05_plan/contract_freeze_2026-12-03.md
+@@ -652,7 +656,7 @@ e9c51e23736b885d7fc1ff9cbf4d06fd47bc706a3e0141fa21b30315445f5533  docs/09_delive
+ bd45328b32e3d68d7b107a78c81dee9a6f1714ab25da9e374f9124741db1be58  docs/09_delivery/sbom/python.cdx.json
+ 233d047349865119acf25b81b3f8243953a6a4887425b93aad0e18b450d670fd  docs/09_delivery/sbom/web-licenses.json
+ d5b1c3c251b17c5df62bd0eebd28dbfe52a1c5165cbd0db57ea1d003763b24f3  docs/FINAL_QA_AND_CHANGELOG.md
+-35f1548c885bffa1c67ae826d1323b0b8559eff9415c39c4bc7224e7c9d2a5bf  docs/IMPLEMENTATION_STATUS.md
++e403c9bf068ee871996a76e112a64301b4a69b9028c70ecd3e62073f0172495c  docs/IMPLEMENTATION_STATUS.md
+ 707cb7e73b010d098eaf619bc5dac0db8634f9344d499324e2c47ff060a3010e  docs/PROJECT_GLOSSARY.md
+ 80084ade62683fce7e0e75357dac98abeb0c425f962ad29778127cfa85ba6000  eslint.config.mjs
+ 169a51e86a0a22902ee4f23bb15bd8342997eb05ff10704952e3146b7a092c74  infra/Dockerfile.python
+@@ -766,7 +770,7 @@ e2ee8748cca53dc31ffe21aacf9323222f63bb85bbd2ad728bff3cdcfc3689fb  tests/integrat
+ f362baf60d15e36394ea62f3535086b4f8a9a2d9e3846884a97686c4ed369f80  tests/integration/test_oracle_coverage.py
+ 84cdc9cc046818b39e4b89844fa20cf2357b50c48de17504a260cb67aa00ee27  tests/integration/test_oracle_service.py
+ 7ed18d567c383e7c902c0baf68632114cd2132d086d482ec05209fbb553a31c0  tests/integration/test_payment_internal_auth.py
+-8dfd7269194c9edb5a79847dff03a746005886b0a48d87f90429ebe5c47b75ab  tests/integration/test_provider_evidence_outbox.py
++9ac2e3ba13b65f1ff1a5fee7a81671eb287f7e6c28328566b8630cba47369c0e  tests/integration/test_provider_evidence_outbox.py
+ 8f8b4f018fceb40370e62a60620db0e7cb7eb75363a7bed47d51653f457cfd8e  tests/integration/test_provider_instance_split.py
+ 22fa9fc7c99be42842cc14118fcc6a4b4241b86096df8134d8f5f8dd593b36d1  tests/integration/test_run_db_isolation.py
+ 9cc684d87642ea96d070632a578873aae4c298edfa77ed9fbc76f9dc2c09772d  tests/integration/test_run_db_retention.py
+diff --git a/_GATE_EVIDENCE/a11y_workspace_race.md b/_GATE_EVIDENCE/a11y_workspace_race.md
+new file mode 100644
+index 0000000..fc22661
+--- /dev/null
++++ b/_GATE_EVIDENCE/a11y_workspace_race.md
+@@ -0,0 +1,74 @@
++# UI accessibility chrome and workspace request sequencing
++
++**Date:** 2026-12-08
++**Branch:** `feat/a11y-workspace-race` (base `develop` `981cf41`)
++**Scope:** two UI residuals from issue #33 / the PRD gap register: missing
++skip-link/route titles/announcements/focus management, and workspace
++probe/create requests that could race a project switch. Not a Gate; Gates 0–7
++remain `PASS`/`SUPERVISOR_REVIEWED`.
++
++## What changed
++
++### Route chrome (`apps/web/components/route-chrome.tsx`, `apps/web/lib/routes.ts`)
++
++- The root layout renders a **skip link** as the first focusable element; it is
++  visually hidden until focused and targets `<main id="main-content" tabindex="-1">`.
++- A rendered `<title>` (hoisted by React 19) sets the document title per route:
++  Workspace, Runs, Run detail, Matrix, Faults, Replay demo, Sign in. The static
++  `metadata.title` exports were removed from the root and demo layouts so two
++  title elements cannot compete; descriptions remain.
++- A polite `aria-live` region announces "`<route>` page loaded" after a
++  client-side navigation, and focus moves to the main landmark. The first
++  render only establishes the title, so the initial load neither announces nor
++  steals focus.
++- `apps/web/lib/routes.ts` maps pathnames to titles and is unit-tested.
++
++### Workspace request sequencing (`apps/web/app/page.tsx`)
++
++- A `projectIdRef` always holds the currently selected project. Probe and
++  create-target reloads now capture the project id at request start and only
++  reload when it is still selected; create-contract and create-scenario results
++  are ignored if the project changed while the request was in flight. Previously
++  a late probe/create response could reload the old project over the new one,
++  because that reload became the newest request in the sequence guard.
++
++## Verification
++
++| Command | Exit | Result |
++|---|---|---|
++| `pnpm lint` | 0 | Prettier + ESLint clean |
++| `pnpm --filter @asl/web test` | 0 | 27 passed (adds route-title tests) |
++| `pnpm --filter @asl/web build` | 0 | production build |
++| `pnpm --filter @asl/web browser-check` | 0 | asserts skip link is the first focusable element and visible when focused, Enter lands on `#main-content`, the workspace title is set after login, and the run page title is `Run detail · ActionSemantics Lab` |
++| `uv run pytest -q` | 0 | 455 passed, 5 warnings in 554.11 s |
++| `ruff check` / `ruff format --check` | 0 | clean (test-only Python change) |
++| `mypy services tests packages` | 0 | no issues |
++
++**Disclosed intermediate failure.** The first full-suite run failed 1 of 455:
++`test_provider_evidence_outbox.py::test_restart_recovery_commit_writes_and_delivers_provider_evidence`
++asserted a delivery after a single outbox sweep. Each delivery attempt has a
++one-second timeout and the product retries on the next sweep, so a busy host can
++leave the row pending after one pass. The test now retries the sweep a bounded
++number of times at the three flush-then-assert sites (matching the product's
++at-least-once semantics); the outbox file passes 9/9 and the full suite was
++re-run. No product code changed.
++
++## Residuals still open
++
++- Full keyboard audit of every form/table, theme-contrast review and
++  stacked-table layout work.
++- Standalone Compose proxy per-run evidence/buffering; managed HA.
++- No paid LLM call in CI; real-stack smoke does not drive S-005/S-006.
++- `error_code` remains a source-level code; several paths are code-inspected.
++
++## Limitations
++
++- Titles are owned by a client component rather than per-page metadata; the
++  initial HTML carries the title rendered by RouteChrome, but any future
++  server-side metadata title would conflict and must be removed or integrated.
++- The focus move happens on client-side navigation (e.g. login → workspace).
++  Full-document loads reset focus naturally; no explicit focus is applied there.
++- The workspace race guard is covered by code review and the existing browser
++  flow, not by a dedicated test that delays a probe/create response across a
++  project switch (the mock API has no such fixture yet).
++- Theme contrast and stacked-table layouts are untouched.
+diff --git a/_GATE_EVIDENCE/raw/ui-dashboard.png b/_GATE_EVIDENCE/raw/ui-dashboard.png
+index ec585dc..a5b4a5f 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-dashboard.png and b/_GATE_EVIDENCE/raw/ui-dashboard.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-run-paged.png b/_GATE_EVIDENCE/raw/ui-run-paged.png
+index 4ddb3b5..044fcc6 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-run-paged.png and b/_GATE_EVIDENCE/raw/ui-run-paged.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-run-unknown.png b/_GATE_EVIDENCE/raw/ui-run-unknown.png
+index 6c6d597..6b54b4f 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-run-unknown.png and b/_GATE_EVIDENCE/raw/ui-run-unknown.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-run.png b/_GATE_EVIDENCE/raw/ui-run.png
+index 1d1d844..f16ab02 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-run.png and b/_GATE_EVIDENCE/raw/ui-run.png differ
+diff --git a/apps/web/app/demo/[datasetId]/page.tsx b/apps/web/app/demo/[datasetId]/page.tsx
+index e70d499..41aea1e 100644
+--- a/apps/web/app/demo/[datasetId]/page.tsx
++++ b/apps/web/app/demo/[datasetId]/page.tsx
+@@ -11,7 +11,6 @@ import {
+ import { laneForSource, type Lane } from "@/lib/lanes";
+ 
+ export const metadata: Metadata = {
+-  title: "Static Replay Demo | ActionSemantics Lab",
+   description:
+     "Read-only replay of a pre-recorded synthetic run. Not a live experiment; no target was executed.",
+ };
+diff --git a/apps/web/app/demo/page.tsx b/apps/web/app/demo/page.tsx
+index 56c9f5f..020d84e 100644
+--- a/apps/web/app/demo/page.tsx
++++ b/apps/web/app/demo/page.tsx
+@@ -4,7 +4,6 @@ import Link from "next/link";
+ import { DEMO_DATASETS } from "./data/datasets";
+ 
+ export const metadata: Metadata = {
+-  title: "Static Replay Demo | ActionSemantics Lab",
+   description:
+     "Read-only replay datasets of pre-recorded synthetic runs. No target, Control API, or API key is used.",
+ };
+diff --git a/apps/web/app/globals.css b/apps/web/app/globals.css
+index bca2e5a..4da51a1 100644
+--- a/apps/web/app/globals.css
++++ b/apps/web/app/globals.css
+@@ -384,3 +384,36 @@ pre {
+     padding: 22px 14px 60px;
+   }
+ }
++
++.skip-link {
++  position: absolute;
++  left: -9999px;
++  top: 0;
++  z-index: 100;
++  padding: 10px 14px;
++  background: var(--panel);
++  color: var(--text);
++  border: 1px solid var(--accent);
++  border-radius: 8px;
++}
++
++.skip-link:focus {
++  left: 12px;
++  top: 12px;
++}
++
++.sr-only {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  padding: 0;
++  margin: -1px;
++  overflow: hidden;
++  clip: rect(0, 0, 0, 0);
++  white-space: nowrap;
++  border: 0;
++}
++
++main:focus {
++  outline: none;
++}
+diff --git a/apps/web/app/layout.tsx b/apps/web/app/layout.tsx
+index 1dd2e79..3b54eb4 100644
+--- a/apps/web/app/layout.tsx
++++ b/apps/web/app/layout.tsx
+@@ -3,9 +3,9 @@ import type { Metadata } from "next";
+ import "./globals.css";
+ 
+ import { LogoutButton } from "@/components/logout-button";
++import { RouteChrome } from "@/components/route-chrome";
+ 
+ export const metadata: Metadata = {
+-  title: "ActionSemantics Lab",
+   description:
+     "MCP stateful-write lifecycle and commit-boundary testing workbench",
+ };
+@@ -18,6 +18,7 @@ export default function RootLayout({
+   return (
+     <html lang="en">
+       <body>
++        <RouteChrome />
+         <header className="topbar">
+           <a className="brand" href="/">
+             <span className="brand-mark">AS</span>
+@@ -33,7 +34,9 @@ export default function RootLayout({
+             <LogoutButton />
+           </nav>
+         </header>
+-        <main>{children}</main>
++        <main id="main-content" tabIndex={-1}>
++          {children}
++        </main>
+       </body>
+     </html>
+   );
+diff --git a/apps/web/app/page.tsx b/apps/web/app/page.tsx
+index c19caa1..08d288c 100644
+--- a/apps/web/app/page.tsx
++++ b/apps/web/app/page.tsx
+@@ -124,6 +124,7 @@ export default function WorkspacePage() {
+   const [error, setError] = useState<string | null>(null);
+   const [busy, setBusy] = useState(false);
+   const projectRequest = useRef(0);
++  const projectIdRef = useRef(projectId);
+ 
+   const [projectName, setProjectName] = useState("");
+   const [targetName, setTargetName] = useState("local-refund");
+@@ -189,6 +190,7 @@ export default function WorkspacePage() {
+   }, [loadProjects]);
+ 
+   useEffect(() => {
++    projectIdRef.current = projectId;
+     void loadProjectData(projectId);
+   }, [projectId, loadProjectData]);
+ 
+@@ -222,23 +224,27 @@ export default function WorkspacePage() {
+   async function createTarget(event: React.FormEvent) {
+     event.preventDefault();
+     if (!projectId) return;
++    const activeProjectId = projectId;
+     await runAction(async () => {
+       await apiJson<Target>("/targets", {
+         method: "POST",
+         body: JSON.stringify({
+-          project_id: projectId,
++          project_id: activeProjectId,
+           name: targetName,
+           endpoint: targetEndpoint,
+           protocol_profile: "mcp-http-2026-07-28",
+           environment_profile: targetEnvironment,
+         }),
+       });
+-      await loadProjectData(projectId);
++      if (projectIdRef.current === activeProjectId) {
++        await loadProjectData(activeProjectId);
++      }
+     });
+   }
+ 
+   async function probeTarget(id: string) {
+     if (!projectId) return;
++    const activeProjectId = projectId;
+     await runAction(async () => {
+       try {
+         await apiJson<Target>(`/targets/${id}/probe`, {
+@@ -246,7 +252,9 @@ export default function WorkspacePage() {
+           body: JSON.stringify({}),
+         });
+       } finally {
+-        await loadProjectData(projectId);
++        if (projectIdRef.current === activeProjectId) {
++          await loadProjectData(activeProjectId);
++        }
+       }
+     });
+   }
+@@ -254,12 +262,14 @@ export default function WorkspacePage() {
+   async function createContract(event: React.FormEvent) {
+     event.preventDefault();
+     if (!projectId) return;
++    const activeProjectId = projectId;
+     await runAction(async () => {
+       const parsed = JSON.parse(contractText) as Record<string, unknown>;
+       const created = await apiJson<ContractCreated>("/contracts", {
+         method: "POST",
+-        body: JSON.stringify({ project_id: projectId, contract: parsed }),
++        body: JSON.stringify({ project_id: activeProjectId, contract: parsed }),
+       });
++      if (projectIdRef.current !== activeProjectId) return;
+       setContract(created);
+     });
+   }
+@@ -267,6 +277,7 @@ export default function WorkspacePage() {
+   async function createScenario(event: React.FormEvent) {
+     event.preventDefault();
+     if (!projectId || !targets[0] || !contract) return;
++    const activeProjectId = projectId;
+     await runAction(async () => {
+       let faultPlan: unknown;
+       try {
+@@ -286,7 +297,7 @@ export default function WorkspacePage() {
+       const created = await apiJson<ScenarioCreated>("/scenarios", {
+         method: "POST",
+         body: JSON.stringify({
+-          project_id: projectId,
++          project_id: activeProjectId,
+           name: scenarioName,
+           target_id: selectedTarget.id,
+           contract_id: contract.id,
+@@ -321,6 +332,7 @@ export default function WorkspacePage() {
+           },
+         }),
+       });
++      if (projectIdRef.current !== activeProjectId) return;
+       setScenario(created);
+     });
+   }
+diff --git a/apps/web/components/route-chrome.tsx b/apps/web/components/route-chrome.tsx
+new file mode 100644
+index 0000000..c9567c5
+--- /dev/null
++++ b/apps/web/components/route-chrome.tsx
+@@ -0,0 +1,44 @@
++"use client";
++
++import { useEffect, useRef, useState } from "react";
++import { usePathname } from "next/navigation";
++
++import { documentTitle, routeTitle } from "@/lib/routes";
++
++/**
++ * Client-side route chrome: the document title (React hoists the rendered
++ * <title> into the head), a skip link, a polite route announcement, and focus
++ * movement to the main landmark after a client-side navigation. The first
++ * render only establishes the title so the initial load does not steal focus
++ * or announce itself.
++ */
++export function RouteChrome() {
++  const pathname = usePathname() || "/";
++  const title = routeTitle(pathname);
++  const [announcement, setAnnouncement] = useState("");
++  const initial = useRef(true);
++
++  useEffect(() => {
++    if (initial.current) {
++      initial.current = false;
++      return;
++    }
++    setAnnouncement(`${title} page loaded`);
++    const frame = window.requestAnimationFrame(() => {
++      document.getElementById("main-content")?.focus();
++    });
++    return () => window.cancelAnimationFrame(frame);
++  }, [pathname, title]);
++
++  return (
++    <>
++      <title>{documentTitle(pathname)}</title>
++      <a className="skip-link" href="#main-content">
++        Skip to content
++      </a>
++      <div className="sr-only" aria-live="polite" aria-atomic="true">
++        {announcement}
++      </div>
++    </>
++  );
++}
+diff --git a/apps/web/lib/routes.ts b/apps/web/lib/routes.ts
+new file mode 100644
+index 0000000..838c0d5
+--- /dev/null
++++ b/apps/web/lib/routes.ts
+@@ -0,0 +1,22 @@
++export function routeTitle(pathname: string): string {
++  if (pathname === "" || pathname === "/") return "Workspace";
++  const segments = pathname.split("/").filter(Boolean);
++  switch (segments[0]) {
++    case "runs":
++      return segments.length > 1 ? "Run detail" : "Runs";
++    case "matrix":
++      return "Matrix";
++    case "faults":
++      return "Faults";
++    case "demo":
++      return "Replay demo";
++    case "login":
++      return "Sign in";
++    default:
++      return "ActionSemantics Lab";
++  }
++}
++
++export function documentTitle(pathname: string): string {
++  return `${routeTitle(pathname)} · ActionSemantics Lab`;
++}
+diff --git a/apps/web/tests/browser-check.mjs b/apps/web/tests/browser-check.mjs
+index a09daff..dcc3633 100644
+--- a/apps/web/tests/browser-check.mjs
++++ b/apps/web/tests/browser-check.mjs
+@@ -201,6 +201,52 @@ async function main() {
+       fullPage: true,
+     });
+ 
++    await page.waitForFunction(
++      () => document.title === "Workspace · ActionSemantics Lab",
++      undefined,
++      { timeout: 15000 },
++    );
++    await page.waitForFunction(() =>
++      document
++        .querySelector('[aria-live="polite"]')
++        ?.textContent?.includes("Workspace page loaded"),
++    );
++    assert.equal(
++      await page.evaluate(() =>
++        document.getElementById("main-content")?.getAttribute("tabindex"),
++      ),
++      "-1",
++    );
++    assert.equal(
++      await page.evaluate(() => {
++        const skip = document.querySelector('a[href="#main-content"]');
++        const focusables = Array.from(
++          document.querySelectorAll(
++            "a[href], button, input, select, textarea, [tabindex]",
++          ),
++        ).filter((element) => !element.disabled && element.tabIndex >= 0);
++        return focusables[0] === skip;
++      }),
++      true,
++      "skip link is not the first focusable element",
++    );
++    await page.locator("a.skip-link").focus();
++    assert.equal(
++      await page.evaluate(() => document.activeElement?.textContent?.trim()),
++      "Skip to content",
++    );
++    const skipBox = await page.locator("a.skip-link").boundingBox();
++    assert.ok(
++      skipBox !== null && skipBox.x >= 0 && skipBox.y >= 0,
++      "skip link is not visible when focused",
++    );
++    await page.keyboard.press("Enter");
++    await page.waitForFunction(
++      () => window.location.hash === "#main-content",
++      undefined,
++      { timeout: 5000 },
++    );
++
+     const body = await page.locator("body").innerText();
+     assert.match(body, /Workspace/);
+     await page.goto(`${base}/runs/22222222-2222-4222-8222-222222222222`, {
+@@ -209,6 +255,11 @@ async function main() {
+     await page.waitForSelector("h2:has-text('Three-lane effect timeline')", {
+       timeout: 15000,
+     });
++    await page.waitForFunction(
++      () => document.title === "Run detail · ActionSemantics Lab",
++      undefined,
++      { timeout: 15000 },
++    );
+     await page.screenshot({
+       path: path.join(outputDir, "ui-run.png"),
+       fullPage: true,
+diff --git a/apps/web/tests/routes.test.ts b/apps/web/tests/routes.test.ts
+new file mode 100644
+index 0000000..ac06cdb
+--- /dev/null
++++ b/apps/web/tests/routes.test.ts
+@@ -0,0 +1,26 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++
++import { documentTitle, routeTitle } from "../lib/routes";
++
++test("route titles cover the app routes", () => {
++  assert.equal(routeTitle("/"), "Workspace");
++  assert.equal(routeTitle(""), "Workspace");
++  assert.equal(routeTitle("/runs"), "Runs");
++  assert.equal(
++    routeTitle("/runs/22222222-2222-4222-8222-222222222222"),
++    "Run detail",
++  );
++  assert.equal(routeTitle("/matrix"), "Matrix");
++  assert.equal(routeTitle("/faults"), "Faults");
++  assert.equal(routeTitle("/demo"), "Replay demo");
++  assert.equal(routeTitle("/demo/refund-pass-single"), "Replay demo");
++  assert.equal(routeTitle("/login"), "Sign in");
++  assert.equal(routeTitle("/unmapped"), "ActionSemantics Lab");
++});
++
++test("document titles append the product name", () => {
++  assert.equal(documentTitle("/"), "Workspace · ActionSemantics Lab");
++  assert.equal(documentTitle("/runs"), "Runs · ActionSemantics Lab");
++  assert.equal(documentTitle("/runs/abc"), "Run detail · ActionSemantics Lab");
++});
+diff --git a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+index 0393d97..62690e7 100644
+--- a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++++ b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+@@ -134,10 +134,11 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
+      accepts `after_sequence`/`limit` and returns `has_more` /
+      `next_after_sequence`; the run page loads further pages into the existing
+      lanes with deduplication. The per-lane render cap still bounds DOM nodes.
+-   - Per-route titles/route-announcer/focus management, skip link, full
+-     keyboard/a11y pass, theme contrast and stacked-table layouts are incomplete.
+-   - Some client requests (workspace probe/create) can still race a project
+-     switch; run detail now sequences, other forms do not.
++   - FIXED (2026-12-08): a first-focusable skip link, per-route document
++     titles, a polite route announcer and focus-to-main on client navigation
++     are in place; workspace probe/create responses no longer reload or set
++     state for a project that is no longer selected. A full keyboard audit,
++     theme-contrast review and stacked-table layouts remain open.
+    - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`,
+      `apps/web/lib/lanes.ts`, `apps/web/tests/browser-check.mjs`,
+      `_GATE_EVIDENCE/audit_residuals.md`.
+diff --git a/docs/IMPLEMENTATION_STATUS.md b/docs/IMPLEMENTATION_STATUS.md
+index 3fedc4c..15e3b94 100644
+--- a/docs/IMPLEMENTATION_STATUS.md
++++ b/docs/IMPLEMENTATION_STATUS.md
+@@ -66,6 +66,7 @@ Contract freeze (2026-12-03): docs/schemas/SQL-reference contradictions resolved
+ | Gate 7 / EPIC-09 Competitor / Release | DONE (narrow GO; no broad novelty; PASS, supervisor-reviewed) | `_GATE_EVIDENCE/gate7_parity.md`; `_GATE_EVIDENCE/raw/gate7_self_check.md`; `_GATE_EVIDENCE/raw/gate7_supervisor_*`; reviewed commit `82c821e` | Coding Agent + Independent reviewer | Formal 2026-12-07 re-run: five competitor HEADs re-pinned and quickstarts re-run (Agent Effects 0/6 fully + 1 partial c, CATT 2/6, MCP Failure Lab 0/6, AgentCheck 0/6); ASL self-check 6/6. Material gap = late-commit/read-lag + independent Oracle + unified timeline. Independent supervisor re-run at `82c821e` passed (455 tests in 648.62 s; self-check 6/6; five pins match; MCP Failure Lab quickstart reproduced); the first supervisor run at `96467db` failed on load-induced timing and the executor hardened the tests (D2 `1416ad1`) rather than re-running into a pass. Limitations: LIMBO has no public harness; IdempotencyBench pristine Windows checkout blocked (documented); real-model pilots not run; CATT sealing blocked on Windows; AgentCheck Explore-only. |
+ | Issue #33 audit residuals (M9/M10/M11/M12/H4/H5) | DONE (browser e2e in CI; demo lane parity) | `_GATE_EVIDENCE/audit_residuals.md`; `apps/web/lib/lanes.ts`; `apps/web/tests/browser-check.mjs`; `.github/workflows/ci.yml` | Coding Agent | Static demo now uses the same source→lane partition as the Control API timeline (unknown producers fall into backend; `client` is Agent, not MCP); the mock-backed browser check self-hosts the mock API and `next start`, and runs in the `node` CI job covering anonymous redirect, wrong bootstrap token, upstream 500 error state, the deterministic UNKNOWN fixture and 3-lane/14-event demo parity. UI run-load failures now render `role="alert"`. M11 env names and M12 ESLint/jsx-a11y and H4 replay invariant scoping re-verified against the tree. Superseded by the run-diagnostics row below: cursor pagination and `error_code` are now delivered. Still open from this batch: route titles/skip link/focus depth, workspace race, proxy SSE scope, HA. |
+ | Run diagnostics (timeline pagination, error_code) | DONE | `_GATE_EVIDENCE/diagnostics_batch.md`; `services/api/app.py`; `services/worker/store.py`; `apps/web/lib/timeline.ts` | Coding Agent | The timeline API pages by `after_sequence`/`limit` with exact `has_more`/`next_after_sequence`; the run page loads further pages into the existing lanes with `event_id` deduplication and removes the button on the final page. `control.runs.error_code` is now written by finalization (unsupported plan, concurrent attempts, transport error, SSE close, crash, run-db/component-evidence failure, timeout, worker error, worker lost; LLM adapter codes only for ERROR). Focused integration 8 passed, web 25 passed, browser check covers the two-page flow. Still open: a11y depth, workspace race, proxy SSE scope, HA, real-stack SSE execution. |
++| UI accessibility chrome + workspace race | DONE (core a11y; contrast/table depth open) | `_GATE_EVIDENCE/a11y_workspace_race.md`; `apps/web/components/route-chrome.tsx`; `apps/web/lib/routes.ts`; `apps/web/app/page.tsx` | Coding Agent | First-focusable skip link to `#main-content`, per-route `<title>` (React-hoisted; conflicting static metadata titles removed), polite `aria-live` route announcement and focus-to-main after client navigation; route-title unit tests. Workspace probe/create reloads and contract/scenario state are guarded by the selected-project ref so a late response cannot overwrite a switched project. Verified by lint, 27 web tests, build and the browser check (skip-link order/visibility/target, workspace and run-page titles). Still open: full keyboard audit, theme contrast, stacked-table layouts; no delayed-response race fixture. |
+ | Batch 6 test gaps (Q15–Q18) | DONE (test coverage) | `tests/integration/test_run_executor_faults.py`; `tests/integration/test_worker_recovery.py`; `apps/web/tests/real-stack-check.mjs`; PR #67; issue #33 | Coding Agent | Three integration tests cover Q15 (replay + component evidence + proxy fault) and Q16 (blank API-side payment token → 503 on create and replay). Q18's worker-recovery assertions now scope idempotency and ERROR/UNKNOWN checks to the runs the test created, so stale runs left by other tests in the shared database no longer fail the sweep. The real-stack check (Q17) replays the Compose run through the UI and asserts `replay_of_run_id`, `component_evidence_required` and a second PASS. Gate status at the time of this batch: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`. |
+ | Replay chain / target identity / sealed-source switch (ADR-007) | DONE | `_GATE_EVIDENCE/p0_batch7_replay_provenance.md`; `services/api/replay_manifest.py`; `services/api/app.py`; `tests/unit/test_replay_manifest.py`; `tests/integration/test_run_executor_faults.py`; `docs/03_architecture/adr/ADR-007-replay-chain-and-target-identity.md` | Coding Agent | Replay snapshots record `replay_chain` and manifests record `chain` (root/depth, cap 3); manifests record `target` source/resolved refs, environment profiles and `environment_changed`; `snapshot_sealed` plus `ASL_REQUIRE_SEALED_REPLAY=1` enforce sealed sources while legacy unsealed runs stay replayable by default. Tests cover chain continuation, depth/malformed rejection, environment-change recording and strict mode. |
+ 
+diff --git a/tests/integration/test_provider_evidence_outbox.py b/tests/integration/test_provider_evidence_outbox.py
+index 9409043..e0bfbd7 100644
+--- a/tests/integration/test_provider_evidence_outbox.py
++++ b/tests/integration/test_provider_evidence_outbox.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import os
++import time
+ import uuid
+ from datetime import UTC, datetime, timedelta
+ from typing import Any
+@@ -104,6 +105,34 @@ def _outbox_rows(run_id: str) -> list[dict[str, Any]]:
+     ]
+ 
+ 
++def _flush_until_drained(run_id: str, *, attempts: int = 10) -> None:
++    """Retry the outbox sweep a bounded number of times.
++
++    Delivery is at-least-once and each attempt has a one-second timeout, so a
++    busy host can leave rows pending after a single sweep. The product retries
++    on the next sweep; tests do the same instead of assuming one pass.
++    """
++    for _ in range(attempts):
++        _flush_evidence_outbox()
++        rows = _outbox_rows(run_id)
++        if rows and all(row["delivered"] for row in rows):
++            return
++        time.sleep(0.2)
++
++
++def _flush_until_delivered(
++    run_id: str, event_type: str, *, attempts: int = 10
++) -> list[dict[str, Any]]:
++    rows = _outbox_rows(run_id)
++    for _ in range(attempts):
++        _flush_evidence_outbox()
++        rows = _outbox_rows(run_id)
++        if any(row["event_type"] == event_type and row["delivered"] for row in rows):
++            return rows
++        time.sleep(0.2)
++    return rows
++
++
+ def _refund_body(run_id: str, *, key: str, detached: bool = False) -> dict[str, Any]:
+     return {
+         "refund_case_id": "CASE-G1-001",
+@@ -258,7 +287,7 @@ async def test_inline_commit_outbox_delivers_all_provider_events(
+         assert created.status_code == 201, created.text
+         assert created.json()["provider_evidence"]["status"] == "queued"
+ 
+-        _flush_evidence_outbox()
++        _flush_until_drained(run_id)
+         events = await _wait_for_events(
+             client,
+             run_id,
+@@ -348,7 +377,7 @@ async def test_cancel_before_commit_emits_durable_provider_event(
+         assert cancelled.json()["status"] == "CANCELLED_BEFORE_COMMIT"
+         assert cancelled.json()["provider_evidence"]["status"] == "queued"
+ 
+-        _flush_evidence_outbox()
++        _flush_until_drained(run_id)
+         events = await _wait_for_events(client, run_id, {"provider.job.cancelled_before_commit"})
+ 
+     cancelled_event = next(
+@@ -427,10 +456,10 @@ def test_restart_recovery_commit_writes_and_delivers_provider_evidence(
+     assert any(
+         row["event_type"] == "provider.effect.committed" and not row["delivered"] for row in outbox
+     )
+-    _flush_evidence_outbox()
++    delivered_rows = _flush_until_delivered(run_id, "provider.effect.committed")
+     assert any(
+         row["event_type"] == "provider.effect.committed" and row["delivered"]
+-        for row in _outbox_rows(run_id)
++        for row in delivered_rows
+     )
+ 
+ 

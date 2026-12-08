@@ -1,0 +1,4 @@
+IDENTICAL _GATE_EVIDENCE/raw/ui-dashboard.png
+IDENTICAL _GATE_EVIDENCE/raw/ui-run-paged.png
+IDENTICAL _GATE_EVIDENCE/raw/ui-run-unknown.png
+IDENTICAL _GATE_EVIDENCE/raw/ui-run.png

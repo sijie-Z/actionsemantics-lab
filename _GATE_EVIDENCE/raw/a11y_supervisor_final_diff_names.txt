@@ -1,0 +1,7 @@
+M	MANIFEST.sha256
+M	_GATE_EVIDENCE/a11y_workspace_race.md
+M	_GATE_EVIDENCE/raw/ui-dashboard.png
+M	_GATE_EVIDENCE/raw/ui-run-paged.png
+M	_GATE_EVIDENCE/raw/ui-run-unknown.png
+M	_GATE_EVIDENCE/raw/ui-run.png
+M	apps/web/tests/mock-api.mjs
