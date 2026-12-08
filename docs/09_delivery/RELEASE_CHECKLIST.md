@@ -65,8 +65,8 @@ and then `main` through PR #63 (`735692c`, 2026-12-06); see
 - [x] Release branch → `develop` PR #64: nine required checks green
 - [x] `develop` → `main` release PR #65: nine required checks green
 - [x] Tag `v0.2.0` from `main` (`8e55b3e`) and publish the GitHub release
-- [x] Gate status recorded honestly: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`
-  (no supervisor re-run artifact)
+- [x] Gate status recorded honestly: all gates 0–7 are `PASS` with independent
+  supervisor artifacts (updated 2026-12-08; see `_GATE_EVIDENCE/GATE_EVIDENCE.json`)
 
 ## Release steps
 
@@ -80,8 +80,8 @@ and then `main` through PR #63 (`735692c`, 2026-12-06); see
    no full MCP conformance claim, no exactly-once guarantee.
 7. Verify `_GATE_EVIDENCE/GATE_EVIDENCE.json`: every Gate PASS has a full
    commit, command, exit code, artifact path and SHA-256; PASS also requires the
-   independent supervisor re-run marker. Gate 0 is currently `UNVERIFIED` and
-   Gates 1–7 are `PARTIAL` because that supervisor artifact is not attached.
+   independent supervisor re-run marker. As of 2026-12-08, Gates 0–7 are
+   `PASS`/`SUPERVISOR_REVIEWED`.
 
 ## Known limitations added for v0.2.0
 

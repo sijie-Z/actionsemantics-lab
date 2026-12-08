@@ -4,17 +4,7 @@ import test from "node:test";
 import events from "../app/demo/data/events.json";
 import report from "../app/demo/data/report.json";
 import { DEMO_DATASETS } from "../app/demo/data/datasets";
-
-const LANE_BY_SOURCE = {
-  agent: "agent",
-  mcp_server: "mcp",
-  proxy: "mcp",
-  client: "mcp",
-  payment_simulator: "backend",
-  business_backend: "backend",
-  oracle: "backend",
-  orchestrator: "backend",
-} as const;
+import { laneForSource } from "../lib/lanes";
 
 test("demo index contains fail, pass and UNKNOWN datasets", () => {
   assert.deepEqual(
@@ -43,12 +33,9 @@ test("every event source maps to a known timeline lane", () => {
   const knownLanes = ["agent", "mcp", "backend"];
   for (const event of events) {
     assert.ok(
-      Object.hasOwn(LANE_BY_SOURCE, event.source_component),
+      knownLanes.includes(laneForSource(event.source_component)),
       `unmapped source: ${event.source_component}`,
     );
-    const lane =
-      LANE_BY_SOURCE[event.source_component as keyof typeof LANE_BY_SOURCE];
-    assert.ok(knownLanes.includes(lane));
   }
 });
 
@@ -63,7 +50,9 @@ for (const dataset of DEMO_DATASETS) {
     for (const event of dataset.events) {
       assert.equal(event.run_id, dataset.report.run_id);
       assert.ok(
-        Object.hasOwn(LANE_BY_SOURCE, event.source_component),
+        ["agent", "mcp", "backend"].includes(
+          laneForSource(event.source_component),
+        ),
         `unmapped source: ${event.source_component}`,
       );
     }

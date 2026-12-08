@@ -1,0 +1,17 @@
+--- git status after browser-check (before cleanup) ---
+ M _GATE_EVIDENCE/raw/ui-run-unknown.png
+ M _GATE_EVIDENCE/raw/ui-run.png
+--- copied screenshots ---
+total 1056
+drwxr-xr-x 1 lenovo 197121      0 Dec  8 02:32 ./
+drwxr-xr-x 1 lenovo 197121      0 Dec  8 02:32 ../
+-rw-r--r-- 1 lenovo 197121 196419 Dec  8 02:32 ui-dashboard.png
+-rw-r--r-- 1 lenovo 197121 253028 Dec  8 02:32 ui-demo.png
+-rw-r--r-- 1 lenovo 197121  93140 Dec  8 02:32 ui-login-error.png
+-rw-r--r-- 1 lenovo 197121  91111 Dec  8 02:32 ui-login.png
+-rw-r--r-- 1 lenovo 197121  49713 Dec  8 02:32 ui-run-error.png
+-rw-r--r-- 1 lenovo 197121 188636 Dec  8 02:32 ui-run-unknown.png
+-rw-r--r-- 1 lenovo 197121 187705 Dec  8 02:32 ui-run.png
+--- restore tracked PNGs ---
+checkout exit=0
+--- git status after restore ---

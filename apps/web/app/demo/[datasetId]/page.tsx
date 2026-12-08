@@ -8,6 +8,7 @@ import {
   type DemoDataset,
   type DemoEvent,
 } from "../data/datasets";
+import { laneForSource, type Lane } from "@/lib/lanes";
 
 export const metadata: Metadata = {
   title: "Static Replay Demo | ActionSemantics Lab",
@@ -15,34 +16,24 @@ export const metadata: Metadata = {
     "Read-only replay of a pre-recorded synthetic run. Not a live experiment; no target was executed.",
 };
 
-type Lane = "agent" | "mcp" | "backend";
+type LaneName = Lane;
 
-const LANE_BY_SOURCE: Record<string, Lane> = {
-  agent: "agent",
-  mcp_server: "mcp",
-  proxy: "mcp",
-  client: "agent",
-  client_sdk: "agent",
-  test_driver: "agent",
-  payment_simulator: "backend",
-  business_backend: "backend",
-  oracle: "backend",
-  orchestrator: "backend",
-};
+const LANE_ORDER: LaneName[] = ["agent", "mcp", "backend"];
 
-const LANE_ORDER: Lane[] = ["agent", "mcp", "backend"];
-
-const LANE_LABELS: Record<Lane, string> = {
+const LANE_LABELS: Record<LaneName, string> = {
   agent: "Agent",
   mcp: "MCP",
   backend: "Backend",
 };
 
-function eventsByLane(dataset: DemoDataset): Record<Lane, DemoEvent[]> {
-  const lanes: Record<Lane, DemoEvent[]> = { agent: [], mcp: [], backend: [] };
+function eventsByLane(dataset: DemoDataset): Record<LaneName, DemoEvent[]> {
+  const lanes: Record<LaneName, DemoEvent[]> = {
+    agent: [],
+    mcp: [],
+    backend: [],
+  };
   for (const event of dataset.events) {
-    const lane = LANE_BY_SOURCE[event.source_component];
-    if (lane) lanes[lane].push(event);
+    lanes[laneForSource(event.source_component)].push(event);
   }
   return lanes;
 }

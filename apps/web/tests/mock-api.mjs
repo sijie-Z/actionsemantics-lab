@@ -139,6 +139,14 @@ const unknownTimeline = {
   ],
 };
 
+const errorRun = {
+  ...run,
+  run_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  state: "ERROR",
+  result: "UNKNOWN",
+  error_code: "WORKER_TRANSPORT_ERROR",
+};
+
 const unknownReport = {
   ...report,
   run_id: unknownRun.run_id,
@@ -203,6 +211,16 @@ const server = http.createServer((request, response) => {
     /^\/api\/v1\/runs\/([0-9a-f-]{36})(?:\/(events|timeline|report))?$/,
   );
   if (request.method === "GET" && runMatch) {
+    if (runMatch[1] === errorRun.run_id) {
+      response.statusCode = 500;
+      response.end(
+        JSON.stringify({
+          code: "INTERNAL",
+          message: "simulated control API failure",
+        }),
+      );
+      return;
+    }
     const fixture = fixtures[runMatch[1]];
     if (!fixture) {
       response.statusCode = 404;

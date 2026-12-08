@@ -1,0 +1,13 @@
+UTC_END=2026-12-07T18:46:47Z
+--- git rev-parse HEAD ---
+f94c796c54d09d081336d77b53d7f889076fa0be
+--- git rev-parse origin/fix/audit-residuals ---
+f94c796c54d09d081336d77b53d7f889076fa0be
+--- git status --porcelain (final) ---
+status_exit=0
+--- host load at end ---
+31
+FreePhysicalMemoryKB=1249744
+TotalVisibleMemoryKB=14357448
+--- evidence doc sha256 ---
+759f6b3505b8c71e13642c5c3de12a6778dcb4cf1e01b14a6953bcda469ff301 *_GATE_EVIDENCE/audit_residuals.md

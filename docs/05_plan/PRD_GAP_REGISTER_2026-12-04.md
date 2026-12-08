@@ -124,13 +124,21 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      `services/worker/runner.py`.
 
 9. **UI still has operational gaps.**
-   - Event/timeline views are capped at 1000 rows; “show more” slices only the
-     fetched page; no cursor pagination from the UI.
+   - PARTIAL (2026-12-08 audit-residuals batch). The static demo now uses the
+     same source→lane partition as the live Control API timeline (unknown
+     producers fall into backend instead of being dropped), and the
+     mock-backed browser check runs in the `node` CI job, covering anonymous
+     redirect, a wrong bootstrap token, an upstream error state, the UNKNOWN
+     fixture and the three-lane demo.
+   - Event/timeline views are still capped at 1000 rows; “show more” slices
+     only the fetched page; no cursor pagination from the UI.
    - Per-route titles/route-announcer/focus management, skip link, full
      keyboard/a11y pass, theme contrast and stacked-table layouts are incomplete.
    - Some client requests (workspace probe/create) can still race a project
      switch; run detail now sequences, other forms do not.
-   - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`.
+   - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`,
+     `apps/web/lib/lanes.ts`, `apps/web/tests/browser-check.mjs`,
+     `_GATE_EVIDENCE/audit_residuals.md`.
 
 10. **Replay semantics are now configuration-faithful; network determinism is not claimed.**
     - FIXED (Batch 5, 2026-12-05). Replay restores the source run’s agent
@@ -163,9 +171,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
       `services/api/repository.py`.
 
 13. **Docs/evidence still overstate acceptance in places.**
-    - Gate 0 remains `UNVERIFIED` in `_GATE_EVIDENCE/GATE_EVIDENCE.json`: the
-      supervisor re-run artifact is not attached, so the status table is
-      executor-claimed. Gates 1–7 are `PARTIAL` for the same reason.
+    - FIXED (2026-12-08). Gate 0–7 are now `PASS`/`SUPERVISOR_REVIEWED` in
+      `_GATE_EVIDENCE/GATE_EVIDENCE.json` with independent supervisor artifacts;
+      the release checklist no longer claims `UNVERIFIED`/`PARTIAL`. Gate 7 is
+      a narrow GO with no broad novelty claim.
     - The gate evidence manifest records commit, command, exit code, artifact and
       SHA-256 per gate, but hashes prove current bytes only, not authorship or
       environment reproducibility.

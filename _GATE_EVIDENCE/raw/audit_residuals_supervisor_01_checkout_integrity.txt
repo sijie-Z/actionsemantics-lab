@@ -1,0 +1,41 @@
+=== UTC 2026-12-07T18:29:33Z ===
+--- git remote -v ---
+origin	git@github.com:sijie-Z/actionsemantics-lab.git (fetch)
+origin	git@github.com:sijie-Z/actionsemantics-lab.git (push)
+--- git fetch origin (record refs) ---
+fetch exit=0
+--- branches ---
+* main                                             8e55b3eae61b2cc5e132789c2ea9e71ae694534c Merge pull request #65 from sijie-Z/develop
+  remotes/origin/HEAD                              -> origin/main
+  remotes/origin/develop                           21f371232344a65650953e661f6185360327182f Merge pull request #82 from sijie-Z/feat/gate7-parity
+  remotes/origin/docs/gate1-supervisor-evidence    f7bfa75a124ee6d85ae6572981f28b72809d9dee docs: record Gate 1 supervisor evidence and PASS
+  remotes/origin/feat/gate1-truth-coverage         71bc714676a5bbf39ec621e0df38b1d0a0d83e4c test: harden Gate 1 independent-truth coverage
+  remotes/origin/feat/gate2-fault-coverage         54f4b11f20a61d6865eeb86d2e2e4f580b67554c fix(test): add list_fault_executions to report stub
+  remotes/origin/feat/gate3-contract-hardening     eaa114be114b3ca85b0a5e763dfe2a28c869c77c docs(g3): record independent Gate 3 supervisor PASS evidence
+  remotes/origin/feat/gate4-causal-evidence        7da280a1c8ecad5d24fc1f98f33288eec05427d3 docs(g4): record independent Gate 4 supervisor PASS evidence
+  remotes/origin/feat/gate5-e2e-closure            7a884536b5af44c6c8136a2cc667e9c80c46e071 docs(g5): record independent Gate 5 supervisor PASS evidence
+  remotes/origin/feat/gate6-security-closure       4ed65411b244f9cbf2386f1dc3dd36b47ef02d75 docs(g6): record branch CI 9/9 for PR #81
+  remotes/origin/feat/gate7-parity                 2a6f3c56c53cbba2feb15dbc40c607d4f9a3c40e docs(g7): record independent supervisor PASS for Gate 7
+  remotes/origin/fix/audit-residuals               f94c796c54d09d081336d77b53d7f889076fa0be fix(audit): enforce demo lane parity and browser e2e in CI
+  remotes/origin/fix/s004-deterministic-visibility 1cfbf40756d1baf5425ad80bd0ab177367a0a669 test: remove wall-clock races in S-004 and short-deadline scenarios
+  remotes/origin/hardening/gate1-post-pass         5bf686ee8a9916f9b931c64ce684e5658d742c8a docs: record Gate 1 post-PASS hardening evidence
+  remotes/origin/main                              8e55b3eae61b2cc5e132789c2ea9e71ae694534c Merge pull request #65 from sijie-Z/develop
+  remotes/origin/release/v0.1.0                    d2b4789464189192ed88bd00956405f9b1b4fa4b release: v0.1.0
+  remotes/origin/test                              f440df3a8fc8461fbcaff436ed2692745d4ab926 Merge pull request #80 from sijie-Z/feat/gate5-e2e-closure
+--- checkout fix/audit-residuals ---
+branch 'fix/audit-residuals' set up to track 'origin/fix/audit-residuals'.
+Switched to a new branch 'fix/audit-residuals'
+checkout exit=0
+--- git rev-parse HEAD ---
+f94c796c54d09d081336d77b53d7f889076fa0be
+--- git rev-parse origin/fix/audit-residuals ---
+f94c796c54d09d081336d77b53d7f889076fa0be
+--- expected: f94c796c54d09d081336d77b53d7f889076fa0be ---
+--- git log -5 --oneline ---
+f94c796 fix(audit): enforce demo lane parity and browser e2e in CI
+21f3712 Merge pull request #82 from sijie-Z/feat/gate7-parity
+2a6f3c5 docs(g7): record independent supervisor PASS for Gate 7
+82c821e docs(g7): refresh self-check evidence at hardened commit
+1416ad1 test(g7): widen fault-observation windows under host load
+--- git status --porcelain (pre-install) ---
+status exit=0

@@ -1,0 +1,10 @@
+
+> actionsemantics-lab@0.2.0 lint D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\audit_residuals_review\repo
+> prettier --check . && eslint apps/web
+
+Checking formatting...
+All matched files use Prettier code style!
+UTC_START=2026-12-07T18:31:11Z
+UTC_END=2026-12-07T18:31:31Z
+EXIT_CODE=0
+WALL_SECONDS=20
