@@ -80,7 +80,7 @@ Findings and dispositions:
 - `scripts/benchmark_proxy.py` tripped PYI034 (`__enter__` return type) when
   linted explicitly; fixed with `Self` (the default gate excludes `scripts/`).
 - Raw JSON existed only for the implementer's first run; all three archived runs
-  are now committed under `_GATE_EVIDENCE/raw/proxy_benchmark_run{1,2,3}.json`.
+  are now committed under `_GATE_EVIDENCE/raw/proxy_benchmark_spike_run{1,2,3}.json`.
 - The executor concurrent full-suite run failed 3 timing tests under saturation
   (all `_wait_run` timeouts); the reviewer's serialized run passed 458. The
   evidence discloses both.

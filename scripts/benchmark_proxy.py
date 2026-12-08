@@ -1,9 +1,11 @@
-"""Benchmark the transparent MCP proxy hop against NFR-011 (p95 < 50 ms).
+"""Benchmark the MCP proxy hop against NFR-011 (p95 < 50 ms).
 
-Starts a minimal upstream ASGI app and the Gate 0 transparent proxy on free
-loopback ports, warms up, then measures sequential request latency through the
-proxy. The result is a JSON summary with p50/p95/p99; the process exits non-zero
-when p95 exceeds the threshold (disable with ``--no-gate``).
+Starts a minimal upstream ASGI app and the proxy under test on free loopback
+ports, warms up, then measures sequential request latency through the proxy.
+The default ``--proxy strict`` exercises the production protocol-aware proxy
+with modern headers and validation; ``--proxy spike`` measures the Gate 0
+transparent proxy. The result is a JSON summary with p50/p95/p99; the process
+exits non-zero when p95 exceeds the threshold (disable with ``--no-gate``).
 """
 
 from __future__ import annotations
