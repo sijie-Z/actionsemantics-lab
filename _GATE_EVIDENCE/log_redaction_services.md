@@ -38,7 +38,7 @@ redacted directly; a malformed template falls back to per-argument redaction.
 | `uv run ruff check .` / `ruff format --check .` | exit 0 (213 files) |
 | `uv run mypy services tests packages` | exit 0 (116 files) |
 | `pnpm lint` | exit 0 |
-| `uv run pytest -q` | 464 passed, 5 warnings in 750.80 s |
+| `uv run pytest -q` | 467 passed, 5 warnings in 814.03 s; the reviewer's independent exclusive run passed 467 in 831.54 s |
 
 **Concurrent-suite contamination and the reviewer FAIL.** One suite run hit a
 shared-DB `DeadlockDetected` at setup (463 passed, one setup error); the test
@@ -56,7 +56,9 @@ re-checks the fix.
 ## Limits
 
 - Redaction is pattern-based and applied to log records, not to structured
-  fields inside JSON payloads or to `repr()` of non-string arguments.
+  fields inside JSON payloads. Records with args are formatted first, so
+  non-string args are stringified and covered; arg-less non-string msgs and
+  `exc_info`/`stack_info` are not traversed.
 - It catches the token shapes the project uses (proxy/component/env/db/bearer);
   a new secret format must add a pattern.
 - It does not replace a secret manager or log-access controls; the Gate 6
