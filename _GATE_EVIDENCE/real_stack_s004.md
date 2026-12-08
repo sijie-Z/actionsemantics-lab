@@ -38,7 +38,7 @@ check output.
 | Command | Exit | Result |
 |---|---|---|
 | Compose up (`compose.dev.yml` + `provider-isolated.yml`, isolated ports 55433/3101) | 0 | all services healthy |
-| `pnpm --filter @asl/web real-stack-check` | 0 | UI run + replay + **S-004 FAIL as expected** + S-005 PASS + S-006 PASS; four run URLs emitted |
+| `pnpm --filter @asl/web real-stack-check` | 0 | UI run + replay + **S-004 FAIL as expected** + S-005 PASS + S-006 PASS; five run URLs emitted |
 | `pnpm lint` | 0 | clean |
 | `pnpm --filter @asl/web test` | 0 | 27 passed |
 | `pnpm --filter @asl/web build` | 0 | production build |
@@ -57,6 +57,33 @@ used by the integration test. The final assertion requires at least one
 pre-retry query with `visible_status=NOT_VISIBLE` (the retry decision itself
 already asserts `status_observation.not_found=true`). The S-004 run reached
 `FAIL` correctly in every attempt; only the event-shape assertion changed.
+
+## Independent review
+
+**Verdict: PASS.** Reviewed commit
+`e768feea623bb98f8109ea76776d7d8ee5352c85` from a fresh SSH clone (remote tip
+matched; clean before/after). The host was under heavy user load (79–100% CPU).
+
+- `--check-commits` / `--check-manifest` (documented CI form with
+  `requirements-validation.txt`) passed first on the clean checkout (919 files)
+  and again after restoring screenshots.
+- Its own Compose project on 55434/3102 came up healthy; the real-stack check
+  exited 0 in 129 s with five run URLs.
+- Independent API read-back: S-004 `COMPLETED`/`FAIL`, 86 contiguous events,
+  key omission on action and retry, retry not-found observation, attempt-1
+  proxy fault, client timeout, a pre-retry `NOT_VISIBLE` query before the first
+  commit, report `FAIL`/`contract_result=FAIL`/`effect_count=2`/
+  `MAX_EFFECT_COUNT_EXCEEDED`; S-005 `CANCELLED_BEFORE_COMMIT`/0 effects and
+  S-006 `JOB_ALREADY_COMMITTED`/1 effect still pass; UI source and replay PASS.
+  Reports/events validated against the checked-in schemas.
+- Web: 27/27 tests, lint/build/browser check exit 0. Python: 455 passed, 5
+  warnings in 845.19 s under load; ruff/format/mypy exit 0.
+
+Reviewer nits (fixed in this commit): the evidence said "four run URLs" where
+the output carries five; the status-row title still said S-005/S-006 only.
+
+Artifacts: `_GATE_EVIDENCE/raw/real_stack_s004_supervisor_*` and
+`real_stack_s004_supervisor_artifact_sha256.txt` (47 entries).
 
 ## Residuals still open
 

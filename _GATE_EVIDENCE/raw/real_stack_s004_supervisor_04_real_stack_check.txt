@@ -1,0 +1,19 @@
+UTC_START=2026-12-08T16:57:48Z
+100 494364 
+
+> @asl/web@0.2.0 real-stack-check D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\s004_review\repo\apps\web
+> node tests/real-stack-check.mjs
+
+{
+  "run_url": "http://127.0.0.1:3102/runs/45f4641d-d6f1-4108-b7a9-f8b8c69e46b8",
+  "replay_run_url": "http://127.0.0.1:3102/runs/807b5de2-4eea-4529-a63a-3b314f730903",
+  "s004_run_url": "http://127.0.0.1:3102/runs/ea65b814-d73b-4a67-8931-7d8f8ef61ceb",
+  "s005_run_url": "http://127.0.0.1:3102/runs/5aa77fb7-1985-4aa0-93b4-ca4284fae851",
+  "s006_run_url": "http://127.0.0.1:3102/runs/41a2a1fe-0f87-45c8-8283-2f6e958ab381",
+  "screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\s004_review\\repo\\_GATE_EVIDENCE\\raw\\ui-real-run-ci.png",
+  "real_stack": true,
+  "headline_result": "PASS",
+  "component_evidence_required": true
+}
+UTC_END=2026-12-08T16:59:57Z
+REAL_STACK_EXIT=0

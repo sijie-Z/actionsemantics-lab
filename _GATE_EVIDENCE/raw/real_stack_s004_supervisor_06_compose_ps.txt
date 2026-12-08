@@ -1,0 +1,13 @@
+UTC=2026-12-08T17:01:00Z
+NAME                                  IMAGE                              COMMAND                   SERVICE             CREATED         STATUS                   PORTS
+asl-s004-review-api-1                 actionsemantics-lab/python:local   "uvicorn services.ap…"   api                 4 minutes ago   Up 4 minutes (healthy)   
+asl-s004-review-mcp-1                 actionsemantics-lab/python:local   "uvicorn services.mc…"   mcp                 4 minutes ago   Up 4 minutes (healthy)   
+asl-s004-review-oracle_service-1      actionsemantics-lab/python:local   "uvicorn services.or…"   oracle_service      4 minutes ago   Up 4 minutes (healthy)   
+asl-s004-review-payment_simulator-1   actionsemantics-lab/python:local   "uvicorn services.pa…"   payment_simulator   4 minutes ago   Up 4 minutes (healthy)   
+asl-s004-review-postgres-1            postgres:17.6                      "docker-entrypoint.s…"   postgres            4 minutes ago   Up 4 minutes (healthy)   127.0.0.1:55434->5432/tcp
+asl-s004-review-postgres_provider-1   postgres:17.6                      "docker-entrypoint.s…"   postgres_provider   4 minutes ago   Up 4 minutes (healthy)   5432/tcp
+asl-s004-review-proxy-1               actionsemantics-lab/python:local   "uvicorn services.pr…"   proxy               4 minutes ago   Up 3 minutes (healthy)   
+asl-s004-review-web-1                 actionsemantics-lab/web:local      "docker-entrypoint.s…"   web                 4 minutes ago   Up 3 minutes (healthy)   127.0.0.1:3102->3000/tcp
+---host load---
+100
+544584

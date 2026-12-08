@@ -1,0 +1,339 @@
+UTC_START=2026-12-08T16:51:16Z
+CMD: ASL_PG_PUBLISH_PORT=55434 ASL_WEB_PUBLISH_PORT=3102 ASL_ALLOWED_ORIGINS=http://127.0.0.1:3102,http://localhost:3102 docker compose --env-file .env.example -p asl-s004-review -f infra/compose.dev.yml -f infra/compose.provider-isolated.yml up -d --build --wait
+ Image actionsemantics-lab/web:local Building 
+ Image actionsemantics-lab/python:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.48kB 0.2s done
+#1 DONE 0.2s
+
+#2 [web internal] load build definition from Dockerfile.web
+#2 transferring dockerfile: 34B 0.0s
+#2 transferring dockerfile: 314B 0.1s done
+#2 DONE 0.3s
+
+#3 [migrate internal] load build definition from Dockerfile.python
+#3 transferring dockerfile: 482B 0.1s done
+#3 DONE 0.3s
+
+#4 [migrate internal] load metadata for docker.io/library/python:3.12-slim
+#4 ...
+
+#5 [web internal] load metadata for docker.io/library/node:22-slim
+#5 DONE 0.5s
+
+#4 [migrate internal] load metadata for docker.io/library/python:3.12-slim
+#4 DONE 0.5s
+
+#6 [web internal] load .dockerignore
+#6 transferring context: 160B 0.0s done
+#6 DONE 0.1s
+
+#7 [web internal] load build context
+#7 DONE 0.0s
+
+#8 [migrate internal] load build context
+#8 ...
+
+#9 [web 1/8] FROM docker.io/library/node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#9 resolve docker.io/library/node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb 0.2s done
+#9 DONE 0.2s
+
+#10 [migrate  1/11] FROM docker.io/library/python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159
+#10 resolve docker.io/library/python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159 0.2s done
+#10 DONE 0.3s
+
+#8 [migrate internal] load build context
+#8 transferring context: 1.13MB 0.5s done
+#8 DONE 0.5s
+
+#7 [web internal] load build context
+#7 transferring context: 353.66kB 0.3s done
+#7 DONE 0.4s
+
+#11 [web 3/8] WORKDIR /repo
+#11 CACHED
+
+#12 [web 2/8] RUN corepack enable
+#12 CACHED
+
+#13 [web 4/8] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+#13 CACHED
+
+#14 [migrate  3/11] WORKDIR /app
+#14 CACHED
+
+#15 [migrate 10/11] COPY services ./services
+#15 CACHED
+
+#16 [migrate  7/11] COPY database ./database
+#16 CACHED
+
+#17 [migrate  8/11] COPY docs/04_api ./docs/04_api
+#17 CACHED
+
+#18 [migrate  9/11] COPY packages ./packages
+#18 CACHED
+
+#19 [migrate  5/11] RUN pip install --no-cache-dir "uv==0.12.13" && uv sync --frozen --no-dev
+#19 CACHED
+
+#20 [migrate  6/11] COPY alembic.ini ./
+#20 CACHED
+
+#21 [migrate  4/11] COPY pyproject.toml uv.lock ./
+#21 CACHED
+
+#22 [migrate  2/11] RUN useradd --create-home --uid 10001 app
+#22 CACHED
+
+#23 [migrate 11/11] COPY scripts ./scripts
+#23 CACHED
+
+#24 [migrate] exporting to image
+#24 exporting layers
+#24 exporting layers 0.0s done
+#24 exporting manifest sha256:6512a2eb8a8b12bdd2d97b7e10c4ff15ab0b00921ea68177c8a61bdd948fb91f 0.1s done
+#24 exporting config sha256:febaaae8be4b2046cc23c1352bfaf1bf26775c4f854a66205e111e2eaa768648
+#24 exporting config sha256:febaaae8be4b2046cc23c1352bfaf1bf26775c4f854a66205e111e2eaa768648 0.1s done
+#24 exporting attestation manifest sha256:23c6ffb7e32d7fd6a14bfda3d3fa7e4e8d2480cbd0d896bdfc01d5de76bbc796
+#24 ...
+
+#25 [web 5/8] COPY apps/web ./apps/web
+#25 DONE 1.0s
+
+#26 [web 6/8] RUN pnpm install --frozen-lockfile
+#26 ...
+
+#24 [migrate] exporting to image
+#24 exporting attestation manifest sha256:23c6ffb7e32d7fd6a14bfda3d3fa7e4e8d2480cbd0d896bdfc01d5de76bbc796 1.0s done
+#24 exporting manifest list sha256:78ee2db480b81c5122011ee65288a4fb6f1047b95c1f0d1722f75bb7207b395a 0.3s done
+#24 naming to docker.io/actionsemantics-lab/python:local 0.0s done
+#24 unpacking to docker.io/actionsemantics-lab/python:local 0.1s done
+#24 DONE 1.9s
+
+#26 [web 6/8] RUN pnpm install --frozen-lockfile
+#26 ...
+
+#27 [migrate] resolving provenance for metadata file
+#27 DONE 0.1s
+
+#26 [web 6/8] RUN pnpm install --frozen-lockfile
+#26 7.518 ! Corepack is about to download https://registry.npmjs.org/pnpm/-/pnpm-10.15.1.tgz
+#26 17.18 Scope: all 2 workspace projects
+#26 17.60 Lockfile is up to date, resolution step is skipped
+#26 17.83 Progress: resolved 1, reused 0, downloaded 0, added 0
+#26 18.45 Packages: +254
+#26 18.45 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#26 18.84 Progress: resolved 254, reused 0, downloaded 0, added 0
+#26 21.74 
+#26 21.74    ╭───────────────────────────────────────────────╮
+#26 21.74    │                                               │
+#26 21.74    │     Update available! 10.15.1 → 12.26.0.      │
+#26 21.74    │     Changelog: https://pnpm.io/v/12.26.0      │
+#26 21.74    │   To update, run: corepack use pnpm@12.26.0   │
+#26 21.74    │                                               │
+#26 21.74    ╰───────────────────────────────────────────────╯
+#26 21.74 
+#26 22.30 Progress: resolved 254, reused 0, downloaded 1, added 0
+#26 23.31 Progress: resolved 254, reused 0, downloaded 48, added 45
+#26 24.34 Progress: resolved 254, reused 0, downloaded 116, added 114
+#26 25.32 Progress: resolved 254, reused 0, downloaded 191, added 189
+#26 26.35 Progress: resolved 254, reused 0, downloaded 209, added 208
+#26 27.35 Progress: resolved 254, reused 0, downloaded 219, added 218
+#26 28.36 Progress: resolved 254, reused 0, downloaded 235, added 235
+#26 29.26 Progress: resolved 254, reused 0, downloaded 245, added 244
+#26 30.26 Progress: resolved 254, reused 0, downloaded 249, added 249
+#26 31.28 Progress: resolved 254, reused 0, downloaded 250, added 250
+#26 32.28 Progress: resolved 254, reused 0, downloaded 252, added 252
+#26 53.78 Progress: resolved 254, reused 0, downloaded 253, added 252
+#26 54.78 Progress: resolved 254, reused 0, downloaded 253, added 253
+#26 70.02 Progress: resolved 254, reused 0, downloaded 254, added 253
+#26 71.71 Progress: resolved 254, reused 0, downloaded 254, added 254
+#26 71.71 Progress: resolved 254, reused 0, downloaded 254, added 254, done
+#26 72.92 
+#26 72.92 devDependencies:
+#26 72.92 + @typescript-eslint/parser 8.46.0
+#26 72.92 + eslint 9.39.1
+#26 72.92 + eslint-plugin-jsx-a11y 6.10.2
+#26 72.92 + prettier 3.10.1
+#26 72.92 
+#26 72.92 ╭ Warning ─────────────────────────────────────────────────────────────────────╮
+#26 72.92 │                                                                              │
+#26 72.92 │   Ignored build scripts: esbuild.                                            │
+#26 72.92 │   Run "pnpm approve-builds" to pick which dependencies should be allowed     │
+#26 72.92 │   to run scripts.                                                            │
+#26 72.92 │                                                                              │
+#26 72.92 ╰──────────────────────────────────────────────────────────────────────────────╯
+#26 72.92 
+#26 73.60 Done in 58.1s using pnpm v10.15.1
+#26 DONE 75.5s
+
+#28 [web 7/8] RUN pnpm --filter @asl/web build
+#28 5.079 
+#28 5.079 > @asl/web@0.2.0 build /repo/apps/web
+#28 5.079 > next build
+#28 5.079 
+#28 6.760 ▲ Next.js 16.5.0 (Turbopack)
+#28 6.874 ✓ Running next.config.mjs took 97ms
+#28 6.916 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+#28 6.916 This information is used to shape Next.js' roadmap and prioritize features.
+#28 6.916 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+#28 6.916 https://nextjs.org/telemetry
+#28 6.916 
+#28 7.350 
+#28 7.527   Creating an optimized production build ...
+#28 16.35 ✓ Compiled successfully in 8.9s
+#28 16.37   Running TypeScript ...
+#28 29.04   Finished TypeScript in 12.7s ...
+#28 29.06   Collecting page data using 15 workers ...
+#28 31.98   Generating static pages using 15 workers (0/8) ...
+#28 33.04   Generating static pages using 15 workers (2/8) 
+#28 33.06   Generating static pages using 15 workers (4/8) 
+#28 33.06   Generating static pages using 15 workers (6/8) 
+#28 33.06 ✓ Generating static pages using 15 workers (8/8) in 1095ms
+#28 33.07   Finalizing page optimization ...
+#28 33.24 
+#28 33.24 Route (app)
+#28 33.24 ┌ ○ /
+#28 33.24 ├ ○ /_not-found
+#28 33.24 ├ ƒ /api/auth/csrf
+#28 33.24 ├ ƒ /api/auth/login
+#28 33.24 ├ ƒ /api/auth/logout
+#28 33.24 ├ ƒ /api/control/[...path]
+#28 33.24 ├ ○ /demo
+#28 33.24 ├ ƒ /demo/[datasetId]
+#28 33.24 ├ ○ /faults
+#28 33.24 ├ ○ /login
+#28 33.24 ├ ○ /matrix
+#28 33.24 ├ ○ /runs
+#28 33.24 └ ƒ /runs/[id]
+#28 33.24 
+#28 33.24 
+#28 33.24 ○  (Static)   prerendered as static content
+#28 33.24 ƒ  (Dynamic)  server-rendered on demand
+#28 33.25 
+#28 DONE 33.6s
+
+#29 [web 8/8] WORKDIR /repo/apps/web
+#29 DONE 0.3s
+
+#30 [web] exporting to image
+#30 exporting layers
+#30 exporting layers 97.0s done
+#30 exporting manifest sha256:82a95b6bc1fb9cb976b3bb0555f7089321089db646727d4b77d26b6e74a7a13a 0.1s done
+#30 exporting config sha256:e2a8b5708ff975bfb3ff0f51b0af751f06af847bbd3cc52be93c3a0c4f6cfb41 0.1s done
+#30 exporting attestation manifest sha256:ba28e5309721b8f980bda082559363e73809c65b9d1379f1cbb1ee7bad6a373c
+#30 exporting attestation manifest sha256:ba28e5309721b8f980bda082559363e73809c65b9d1379f1cbb1ee7bad6a373c 0.2s done
+#30 exporting manifest list sha256:270fc00ccef6d2958665ff2d56a133e0cdc280849dbf1dd19481be0b6d8049c6
+#30 exporting manifest list sha256:270fc00ccef6d2958665ff2d56a133e0cdc280849dbf1dd19481be0b6d8049c6 0.1s done
+#30 naming to docker.io/actionsemantics-lab/web:local 0.0s done
+#30 unpacking to docker.io/actionsemantics-lab/web:local
+#30 unpacking to docker.io/actionsemantics-lab/web:local 55.9s done
+#30 DONE 153.7s
+
+#31 [web] resolving provenance for metadata file
+#31 DONE 0.3s
+ Image actionsemantics-lab/python:local Built 
+ Image actionsemantics-lab/web:local Built 
+ Network asl-s004-review_asl-local Creating 
+ Network asl-s004-review_asl-local Created 
+ Network asl-s004-review_asl-oracle Creating 
+ Network asl-s004-review_asl-oracle Created 
+ Network asl-s004-review_asl-dev Creating 
+ Network asl-s004-review_asl-dev Created 
+ Network asl-s004-review_asl-payment Creating 
+ Network asl-s004-review_asl-payment Created 
+ Volume asl-s004-review_asl_pgdata Creating 
+ Volume asl-s004-review_asl_pgdata Created 
+ Volume asl-s004-review_asl_pgdata_provider Creating 
+ Volume asl-s004-review_asl_pgdata_provider Created 
+ Container asl-s004-review-postgres_provider-1 Creating 
+ Container asl-s004-review-postgres-1 Creating 
+ Container asl-s004-review-postgres-1 Created 
+ Container asl-s004-review-migrate-1 Creating 
+ Container asl-s004-review-postgres_provider-1 Created 
+ Container asl-s004-review-migrate_provider-1 Creating 
+ Container asl-s004-review-migrate-1 Created 
+ Container asl-s004-review-migrate_provider-1 Created 
+ Container asl-s004-review-payment_simulator-1 Creating 
+ Container asl-s004-review-oracle_service-1 Creating 
+ Container asl-s004-review-payment_simulator-1 Created 
+ Container asl-s004-review-mcp-1 Creating 
+ Container asl-s004-review-oracle_service-1 Created 
+ Container asl-s004-review-api-1 Creating 
+ Container asl-s004-review-mcp-1 Created 
+ Container asl-s004-review-proxy-1 Creating 
+ Container asl-s004-review-api-1 Created 
+ Container asl-s004-review-web-1 Creating 
+ Container asl-s004-review-proxy-1 Created 
+ Container asl-s004-review-web-1 Created 
+ Container asl-s004-review-postgres-1 Starting 
+ Container asl-s004-review-postgres_provider-1 Starting 
+ Container asl-s004-review-postgres_provider-1 Started 
+ Container asl-s004-review-postgres_provider-1 Waiting 
+ Container asl-s004-review-postgres-1 Started 
+ Container asl-s004-review-postgres-1 Waiting 
+ Container asl-s004-review-postgres-1 Healthy 
+ Container asl-s004-review-migrate-1 Starting 
+ Container asl-s004-review-postgres_provider-1 Healthy 
+ Container asl-s004-review-migrate_provider-1 Starting 
+ Container asl-s004-review-migrate-1 Started 
+ Container asl-s004-review-migrate_provider-1 Started 
+ Container asl-s004-review-migrate-1 Waiting 
+ Container asl-s004-review-migrate_provider-1 Waiting 
+ Container asl-s004-review-migrate-1 Waiting 
+ Container asl-s004-review-migrate_provider-1 Waiting 
+ Container asl-s004-review-migrate_provider-1 Exited 
+ Container asl-s004-review-migrate_provider-1 Exited 
+ Container asl-s004-review-migrate-1 Exited 
+ Container asl-s004-review-oracle_service-1 Starting 
+ Container asl-s004-review-migrate-1 Exited 
+ Container asl-s004-review-payment_simulator-1 Starting 
+ Container asl-s004-review-oracle_service-1 Started 
+ Container asl-s004-review-oracle_service-1 Waiting 
+ Container asl-s004-review-migrate-1 Waiting 
+ Container asl-s004-review-migrate_provider-1 Waiting 
+ Container asl-s004-review-payment_simulator-1 Started 
+ Container asl-s004-review-migrate-1 Waiting 
+ Container asl-s004-review-payment_simulator-1 Waiting 
+ Container asl-s004-review-migrate_provider-1 Waiting 
+ Container asl-s004-review-migrate_provider-1 Exited 
+ Container asl-s004-review-migrate-1 Exited 
+ Container asl-s004-review-migrate-1 Exited 
+ Container asl-s004-review-migrate_provider-1 Exited 
+ Container asl-s004-review-oracle_service-1 Healthy 
+ Container asl-s004-review-api-1 Starting 
+ Container asl-s004-review-payment_simulator-1 Healthy 
+ Container asl-s004-review-mcp-1 Starting 
+ Container asl-s004-review-mcp-1 Started 
+ Container asl-s004-review-mcp-1 Waiting 
+ Container asl-s004-review-api-1 Started 
+ Container asl-s004-review-api-1 Waiting 
+ Container asl-s004-review-mcp-1 Healthy 
+ Container asl-s004-review-proxy-1 Starting 
+ Container asl-s004-review-proxy-1 Started 
+ Container asl-s004-review-api-1 Healthy 
+ Container asl-s004-review-web-1 Starting 
+ Container asl-s004-review-web-1 Started 
+ Container asl-s004-review-api-1 Waiting 
+ Container asl-s004-review-migrate-1 Waiting 
+ Container asl-s004-review-postgres-1 Waiting 
+ Container asl-s004-review-oracle_service-1 Waiting 
+ Container asl-s004-review-migrate_provider-1 Waiting 
+ Container asl-s004-review-postgres_provider-1 Waiting 
+ Container asl-s004-review-web-1 Waiting 
+ Container asl-s004-review-payment_simulator-1 Waiting 
+ Container asl-s004-review-proxy-1 Waiting 
+ Container asl-s004-review-mcp-1 Waiting 
+ Container asl-s004-review-payment_simulator-1 Healthy 
+ Container asl-s004-review-api-1 Healthy 
+ Container asl-s004-review-migrate-1 Exited 
+ Container asl-s004-review-migrate_provider-1 Exited 
+ Container asl-s004-review-postgres-1 Healthy 
+ Container asl-s004-review-postgres_provider-1 Healthy 
+ Container asl-s004-review-oracle_service-1 Healthy 
+ Container asl-s004-review-mcp-1 Healthy 
+ Container asl-s004-review-proxy-1 Healthy 
+ Container asl-s004-review-web-1 Healthy 
+UTC_END=2026-12-08T16:57:39Z
+COMPOSE_UP_EXIT=0
