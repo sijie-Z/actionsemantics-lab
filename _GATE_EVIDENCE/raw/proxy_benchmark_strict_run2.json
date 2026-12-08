@@ -1,0 +1,14 @@
+{
+  "count": 200,
+  "mean_ms": 8.208,
+  "p50_ms": 7.205,
+  "p95_ms": 14.313,
+  "p99_ms": 16.708,
+  "max_ms": 17.892,
+  "warmup": 20,
+  "threshold_ms": 50.0,
+  "passed": true,
+  "proxy": "strict",
+  "proxy_url": "http://127.0.0.1:59240",
+  "upstream_url": "http://127.0.0.1:59239/mcp"
+}

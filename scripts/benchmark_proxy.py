@@ -28,8 +28,22 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from services.proxy.app import build_proxy_app as build_strict_proxy_app
 from services.proxy.benchmark import summarize
-from services.proxy.spike import build_proxy_app
+from services.proxy.spike import build_proxy_app as build_spike_proxy_app
+
+STRICT_HEADERS = {
+    "mcp-protocol-version": "2026-07-28",
+    "accept": "application/json, text/event-stream",
+    "mcp-method": "initialize",
+}
+
+STRICT_PAYLOAD: dict[str, Any] = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {},
+}
 
 DEFAULT_PAYLOAD: dict[str, Any] = {
     "jsonrpc": "2.0",
@@ -86,28 +100,39 @@ def run_benchmark(
     requests: int,
     warmup: int,
     threshold_ms: float,
+    proxy: str = "strict",
 ) -> dict[str, Any]:
     upstream_port = free_port()
     proxy_port = free_port()
     upstream_url = f"http://127.0.0.1:{upstream_port}/mcp"
     proxy_url = f"http://127.0.0.1:{proxy_port}"
+    if proxy == "strict":
+        proxy_app = build_strict_proxy_app(upstream_url, protocol_profile="mcp-http-2026-07-28")
+        payload = STRICT_PAYLOAD
+        headers = STRICT_HEADERS
+    elif proxy == "spike":
+        proxy_app = build_spike_proxy_app(upstream_url)
+        payload = DEFAULT_PAYLOAD
+        headers = {}
+    else:
+        raise ValueError(f"unknown proxy mode: {proxy}")
 
     with (
         RunningServer(upstream_app(), upstream_port),
-        RunningServer(build_proxy_app(upstream_url), proxy_port),
+        RunningServer(proxy_app, proxy_port),
         httpx2.Client(base_url=proxy_url, timeout=10.0) as client,
     ):
         for _ in range(warmup):
-            response = client.post("/mcp", json=DEFAULT_PAYLOAD)
+            response = client.post("/mcp", json=payload, headers=headers)
             response.raise_for_status()
         latencies: list[float] = []
         for _ in range(requests):
             started = time.perf_counter()
-            response = client.post("/mcp", json=DEFAULT_PAYLOAD)
+            response = client.post("/mcp", json=payload, headers=headers)
             latencies.append((time.perf_counter() - started) * 1000.0)
             response.raise_for_status()
-            payload = response.json()
-            if not payload.get("result", {}).get("ok"):
+            payload_doc = response.json()
+            if not payload_doc.get("result", {}).get("ok"):
                 raise RuntimeError("proxy returned an unexpected payload")
 
     summary = summarize(latencies)
@@ -117,6 +142,7 @@ def run_benchmark(
         "warmup": warmup,
         "threshold_ms": threshold_ms,
         "passed": p95 <= threshold_ms,
+        "proxy": proxy,
         "proxy_url": proxy_url,
         "upstream_url": upstream_url,
     }
@@ -127,6 +153,7 @@ def main() -> int:
     parser.add_argument("--requests", type=int, default=200)
     parser.add_argument("--warmup", type=int, default=20)
     parser.add_argument("--threshold-ms", type=float, default=50.0)
+    parser.add_argument("--proxy", choices=("strict", "spike"), default="strict")
     parser.add_argument("--json-out", type=Path)
     parser.add_argument(
         "--no-gate",
@@ -141,6 +168,7 @@ def main() -> int:
         requests=args.requests,
         warmup=args.warmup,
         threshold_ms=args.threshold_ms,
+        proxy=args.proxy,
     )
     rendered = json.dumps(report, indent=2)
     print(rendered)

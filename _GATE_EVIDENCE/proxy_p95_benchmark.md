@@ -8,25 +8,43 @@ benchmark"). Not a Gate; Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
 ## Method
 
 `scripts/benchmark_proxy.py` starts two loopback ASGI servers: a minimal
-upstream responding to `POST /mcp` with a JSON-RPC result, and the transparent
-proxy from `services/proxy/spike.py`. It performs 20 warm-up calls, then 200
-sequential keep-alive `POST /mcp` requests through the proxy, timing each with
-`time.perf_counter()`. `services/proxy/benchmark.py` computes linearly
-interpolated p50/p95/p99 and the mean/max; the process exits non-zero when p95
-exceeds 50 ms (`--no-gate` disables the gate).
+upstream responding to `POST /mcp` with a JSON-RPC result, and the proxy under
+test. It performs 20 warm-up calls, then 200 sequential keep-alive `POST /mcp`
+requests, timing each with `time.perf_counter()`. `services/proxy/benchmark.py`
+computes linearly interpolated p50/p95/p99 and the mean/max; the process exits
+non-zero when p95 exceeds 50 ms (`--no-gate` disables the gate).
+
+Two proxy modes are measured:
+
+- `--proxy strict` (default): the production protocol-aware proxy
+  (`services/proxy/app.py`) built with the modern protocol profile. Each request
+  carries `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method: initialize` and the
+  required `Accept` values, so the modern header/body validation path runs.
+- `--proxy spike`: the Gate 0 transparent proxy (`services/proxy/spike.py`)
+  with a plain `tools/call` payload and no MCP headers.
 
 ## Results
 
-Command: `uv run python scripts/benchmark_proxy.py --requests 200 --warmup 20`
+Command: `uv run python scripts/benchmark_proxy.py --proxy <mode> --requests 200 --warmup 20`
+
+Strict (production proxy, modern validation):
 
 | Run | p50 ms | p95 ms | p99 ms | Gate (p95 ≤ 50 ms) | Raw |
 |---|---|---|---|---|---|
-| 1 | 7.900 | 13.707 | 14.774 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_run1.json` |
-| 2 | 7.739 | 14.001 | 15.191 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_run2.json` |
-| 3 | 7.500 | 10.891 | 13.508 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_run3.json` |
+| 1 | 12.170 | 17.916 | 20.442 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_strict_run1.json` |
+| 2 | 7.205 | 14.313 | 16.708 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_strict_run2.json` |
+| 3 | 9.104 | 19.021 | 21.813 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_strict_run3.json` |
+
+Spike (Gate 0 transparent proxy):
+
+| Run | p50 ms | p95 ms | p99 ms | Gate (p95 ≤ 50 ms) | Raw |
+|---|---|---|---|---|---|
+| 1 | 7.900 | 13.707 | 14.774 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_spike_run1.json` |
+| 2 | 7.739 | 14.001 | 15.191 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_spike_run2.json` |
+| 3 | 7.500 | 10.891 | 13.508 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_spike_run3.json` |
 
 All runs were on the same Windows host after the reviewer's concurrent suites
-finished; the proxy hop stayed well under the 50 ms NFR target. A reviewer
+finished; both proxy paths stayed well under the 50 ms NFR target. A reviewer
 paired probe measured direct p95 1.6–2.8 ms vs proxied p95 11.2–22.1 ms under
 load, corroborating the added hop latency.
 
@@ -54,9 +72,11 @@ full suite passed **458 passed, 4 warnings in 852.86 s**.
 
 Findings and dispositions:
 
-- NFR-011 was marked DONE using the Gate 0 transparent proxy, not the
-  production strict proxy (`services/proxy/app.py`). **This batch now records
-  NFR-011 as PARTIAL** with the strict proxy as the remaining gap.
+- NFR-011 was originally marked DONE using only the Gate 0 transparent proxy.
+  The reviewer flagged that the production strict proxy was not measured; this
+  batch adds `--proxy strict` (production proxy with modern header/body
+  validation) and measures both paths. NFR-011 is DONE on the local benchmark
+  evidence for both.
 - `scripts/benchmark_proxy.py` tripped PYI034 (`__enter__` return type) when
   linted explicitly; fixed with `Self` (the default gate excludes `scripts/`).
 - Raw JSON existed only for the implementer's first run; all three archived runs
@@ -73,12 +93,11 @@ Artifacts: `_GATE_EVIDENCE/raw/proxy_benchmark_supervisor_*` and
 - The benchmark measures loopback on one Windows host, not CI hardware; it is a
   point-in-time local measurement, not a continuous SLO monitor, and is not run
   in CI (performance gates are flaky on shared runners).
-- It benchmarks the Gate 0 **transparent** proxy (`services/proxy/spike.py`),
-  not the production strict proxy (`services/proxy/app.py`, used by Compose
-  `services.proxy.main`), which adds JSON parsing and header/body validation.
-  NFR-011 therefore remains **PARTIAL**: the formal transparent-proxy
-  measurement passes, and the production strict-proxy path still needs a
-  benchmark. The request body is a small JSON-RPC call, so large-payload/SSE
-  streaming latency is out of scope.
+- It benchmarks both proxy implementations with a minimal upstream on loopback:
+  the production strict proxy with modern headers and an `initialize` call, and
+  the Gate 0 transparent proxy. The upstream is not a real MCP server, the
+  payload is small JSON (no large-body/SSE streaming latency), and Compose
+  container networking is not measured. These are local point-in-time numbers,
+  not a CI SLO.
 - Windows timer granularity and host load affect individual samples; the
   percentile gate uses 200 requests and three repetitions to reduce noise.
