@@ -109,7 +109,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 | NFR-008 single-process modular MVP | DONE | in-process API/worker boundary |
 | NFR-009 scripted no-key demo | DONE | scripted run tests |
 | NFR-010 static demo safety | DONE | `ASL_PUBLIC_DEMO=true` blocks run/replay |
-| NFR-011 proxy p95 <50ms | PARTIAL | Gate 0 measured spikes; no formal p95 benchmark |
+| NFR-011 proxy p95 <50ms | DONE (measured 2026-12-09) | `scripts/benchmark_proxy.py`: 200 requests x 3 runs on loopback, p50 6.9-7.5 ms, p95 11.1-14.7 ms, p99 12.6-16.2 ms; see `_GATE_EVIDENCE/proxy_p95_benchmark.md`. Local benchmark, not a CI SLO gate. |
 | NFR-012 integer minor units | DONE | contract/canonical tests reject float |
 | NFR-013 event times + sequence | DONE | occurred_at/observed_at/sequence_no |
 
