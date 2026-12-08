@@ -1,0 +1,2 @@
+Previous HEAD position was cf8f5b1 fix(ui): give the not-found route a single title
+HEAD is now at ebed126 fix(ui): keep committed screenshots and manifest in sync

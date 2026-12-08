@@ -1,0 +1,207 @@
+diff --git a/MANIFEST.sha256 b/MANIFEST.sha256
+index 6b0957c..8e92010 100644
+--- a/MANIFEST.sha256
++++ b/MANIFEST.sha256
+@@ -26,7 +26,7 @@ df446a3ee308588a0a301c4e6f2304834b6e5991747818045696af189bf3bc0c  README.md
+ 7e2b615bc8ae4aa7059937351c1ae1de4aa025422afe5cfa67a7f41c5b779e38  START_HERE_FOR_AGENT.md
+ 07301ac45a4d5a7849dbd3eeeea13b96c6c12ff5b75ab8829bd524eed66c473e  _GATE_EVIDENCE/GATE_EVIDENCE.json
+ 86e953c3c6da8c608cbfa0ac2f0d21bc5064b0f9d46c244a863cd65858ffc299  _GATE_EVIDENCE/README.md
+-64f48f3cd7242b8463c92f59552fc6550a655cff58aadd444c7dd90180bbf476  _GATE_EVIDENCE/a11y_workspace_race.md
++0c51902b18d3171410a23d2244f821325140b423551ed4736cf4ca2387a0b67e  _GATE_EVIDENCE/a11y_workspace_race.md
+ 05ca6ff34cbc86ffd327350c7ad45b9799b17a1d2b35f18e33c9291eea138273  _GATE_EVIDENCE/audit_batch4.md
+ 2a324399c73c38ee6c2fab60afe00fc0fd59ba73581bd54e7e2f30af669eb39e  _GATE_EVIDENCE/audit_batch5.md
+ 0b0ddef4f78e9d37aef1c48746a5ca71551e65bf106ea1766b307259351e7104  _GATE_EVIDENCE/audit_fixes_batch1.md
+@@ -465,16 +465,16 @@ d07b7755a5433c580dd25bd4078cb2012fbacf6ec5a67c6e210bacbb4dd6ee0d  _GATE_EVIDENCE
+ 0af8da2f820d57816748360e4e891e074106abc2eb4db0c51d811bb73b65ecbf  _GATE_EVIDENCE/raw/raw_http_sse_capture.txt
+ 82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18  _GATE_EVIDENCE/raw/ruff_check.txt
+ b986f72e5fee819de817a2ad854b3a4e9213a918167065625b92daa2002369f0  _GATE_EVIDENCE/raw/ruff_format_check.txt
+-e29355dd6336665de768e0546eecb39b7418592258bd141408b0a1ff830126a4  _GATE_EVIDENCE/raw/ui-dashboard.png
++17f8d79f5354b57c797d64b7da9c589e0ad8d94cfcbb45afa3c82edd022c5f29  _GATE_EVIDENCE/raw/ui-dashboard.png
+ 5e708c7ef35b681ef0cd92f0e2d76193eb809c6e4ea0c1d7d5e4930fc01d2769  _GATE_EVIDENCE/raw/ui-demo.png
+ 5f06ce049e1d06eef6ba1009e18989910eda692e102ad2138089b50fd32c6956  _GATE_EVIDENCE/raw/ui-login-error.png
+ 6c6caad8187ede04da5c3eed16854ead3ed4dc4116e2ddadbecf19900f397abc  _GATE_EVIDENCE/raw/ui-login.png
+ 6839ae0cb6eade2787d318b5669d1e1e56ce9e50f89b05b36858489d0d62be59  _GATE_EVIDENCE/raw/ui-real-run.png
+ 542410bb8f5cd7fa6aee626b44930d3fce08cfd82bd75b5cb62fcbc29800ff70  _GATE_EVIDENCE/raw/ui-real-stack-postrc.png
+ 7604f2d38141f04bec6a95c83e28104f608e38451a3fa2865c8c764214f672b1  _GATE_EVIDENCE/raw/ui-run-error.png
+-0f01a1986d4152f19bc33feba977d1059ee8e9e0bba0edf1e57df98b48468564  _GATE_EVIDENCE/raw/ui-run-paged.png
+-e24efe37519a74ddb937aae12b6046de0e71586db9119548867fb8202fabed1b  _GATE_EVIDENCE/raw/ui-run-unknown.png
+-8465b8877856ff4b783d0915e09ad14f95a1fba2b720e80641f43aa49047bcb4  _GATE_EVIDENCE/raw/ui-run.png
++70239fb0230ea13200d58e50cf70d7c38470552b03e053d5b0fce130094af86c  _GATE_EVIDENCE/raw/ui-run-paged.png
++1bd80f8ff05c5bb3043dce9536594e7810170f4bc266a1ebb9903024b03bdd09  _GATE_EVIDENCE/raw/ui-run-unknown.png
++f337e986c0fd426390f4f86c6447c201e68333ee9cafc8d4055b97a077b68b58  _GATE_EVIDENCE/raw/ui-run.png
+ 4f8e64c4afb141d5a429b125996db6779123c5adf701b7ce50e2db6d9e4a8775  _GATE_EVIDENCE/raw/validate_specs.txt
+ 3353591388770764010055e2dc53d4dceb43d96616d3d7a5a40a8fb435083170  _GATE_EVIDENCE/release_polish_2026-12-03.md
+ af5ab13968cedeac799a8a6c29ca4111a37e5b2d3acd39366e0e55bf18696f1a  _GATE_EVIDENCE/release_readiness_v0.1.0.md
+@@ -511,6 +511,7 @@ cd5f1592ef8631394aad14bbb1f4203968d5801cc97a6ae17bc07f0b5cc941cf  apps/web/app/l
+ 3889c0cdd82e2230c17495ed9de5e1636949fa860e67150ea59732c84e233e6d  apps/web/app/loading.tsx
+ cb99cdc757616277821a6acbad19184b2f0aed630489febb8ac14306d0adb788  apps/web/app/login/page.tsx
+ 773238f2370419fa462c2ee240ee28c7de8e60fc44741bdc348722680bf5bbc2  apps/web/app/matrix/page.tsx
++06237ef406a1d96ad4218c0c54613f76b95b94807728797199b7fd7e05a32b6f  apps/web/app/not-found.tsx
+ 29799ec52f4f14a870537db95292b37c45c3b76ff4dc3ae69c1256d4243d0b90  apps/web/app/page.tsx
+ d26fdd22e0880083062f78509e05ad243b97626cd21597f2e85476ada5ca2dd5  apps/web/app/runs/[id]/page.tsx
+ 815c67e06e347ead888795b3282b464e0a859b9c7611e476f8e685603a8d53f8  apps/web/app/runs/page.tsx
+@@ -522,7 +523,7 @@ d029f7b76c0143e07f18fc42b5ab8b92591b4703399ad84f2fadbb6c26d35595  apps/web/lib/c
+ d77e009520642f51109dc2ca260974eb123a3ada74cb3abdb0d81459427a7ba0  apps/web/lib/http.ts
+ ce8e664f1a59d2f41a36441b6a62a97deb18351b457ee2de009864c58fac4aea  apps/web/lib/lanes.ts
+ bf2f7e8a8cb6b19831d8c745b2512f50d5b17a2e47e1e441171ddfecd9e7fc3d  apps/web/lib/rate-limit.ts
+-4ad5c6885edd49658fe8e4925bc4222698c72e34b6792065d16737bd23c25b2f  apps/web/lib/routes.ts
++d4c485a50495c298e2c437a25ee18a99279467add63a4fe7d762a66030eaa0df  apps/web/lib/routes.ts
+ 8553aa3ddb9a1d0c86f2629de4f615a728b06295433fcd4b08ec03197b428e1c  apps/web/lib/session.ts
+ 396310d1d5b58f56af7a624c75c08b5070c1e4198e10d171fe6ad3db26b735ba  apps/web/lib/timeline.ts
+ 1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b  apps/web/next-env.d.ts
+@@ -530,13 +531,13 @@ bf2f7e8a8cb6b19831d8c745b2512f50d5b17a2e47e1e441171ddfecd9e7fc3d  apps/web/lib/r
+ 1d3d7f9e79b6c9687feab76c5da72cef168e1f25d7c0cbbdb63c1c2a8b5de9a4  apps/web/package.json
+ fa4906a7636b4aeb00687ee62b3fabfa07c1901581239791ea36dc187cb375aa  apps/web/tests/allowlist.test.ts
+ 80edc0277bb08a8e402fd9fa7ebdf50f19cf62d2a494f60b5c6a05d9806c879f  apps/web/tests/bff-e2e.mjs
+-aea37b07a6037268e1272d77e4cec5d25856c4f015579a2bc80639af4f09c72e  apps/web/tests/browser-check.mjs
++1488704f2dec4cc056f2bc56686fd78cd5c755bf187cfd3487568fb30b107fa3  apps/web/tests/browser-check.mjs
+ cbb65578f068e5bcd784376bf9719db8f7f6b05440d56167708ea9d121ca2114  apps/web/tests/demo-data.test.ts
+ 7a7ea5c825ce0514380a4b7fd936154f27d9bed282f46c5a654b726e3799e90f  apps/web/tests/http.test.ts
+ 4ed044125dc020f1e0a58d6766de09333c1c22120fc0b55518807e9e6d5c47a8  apps/web/tests/lanes.test.ts
+ 1e69ca39ba5f2cb90c923104ac6e26cf33f56be40986effe064749cec8a544cd  apps/web/tests/mock-api.mjs
+ a3da965abc58b46876f73bf6c6c56d2a137f9a9dfb685e9a5b49349275ada394  apps/web/tests/real-stack-check.mjs
+-7ad9f8432b27f0b545e64f0b3abe8e05a6a29fd57ed26a4b447539d496374280  apps/web/tests/routes.test.ts
++0d30c5a7842b6d6d1b14e1816e7c0b8e19c2c9173966021baaa4053c05b68d7f  apps/web/tests/routes.test.ts
+ ff7f7afc78400b205d1ba6444a10cd01fb5cf4e42dc7d864a93fffc7f5181224  apps/web/tests/session.test.ts
+ a80ccfd6b7fd9be9a756f7d27fc168c86095ae927aff99e208295e3f56b103f2  apps/web/tests/timeline.test.ts
+ 2d4a6233b5c57443436266a756971fb38a7f17898cb5a459092399e17244d662  apps/web/tsconfig.json
+diff --git a/_GATE_EVIDENCE/a11y_workspace_race.md b/_GATE_EVIDENCE/a11y_workspace_race.md
+index fc22661..24df40a 100644
+--- a/_GATE_EVIDENCE/a11y_workspace_race.md
++++ b/_GATE_EVIDENCE/a11y_workspace_race.md
+@@ -1,7 +1,7 @@
+ # UI accessibility chrome and workspace request sequencing
+ 
+ **Date:** 2026-12-08
+-**Branch:** `feat/a11y-workspace-race` (base `develop` `981cf41`)
++**Branch:** `feat/a11y-workspace-race` (base `ce2ea75`, tree-equal to the `develop` merge `981cf41`)
+ **Scope:** two UI residuals from issue #33 / the PRD gap register: missing
+ skip-link/route titles/announcements/focus management, and workspace
+ probe/create requests that could race a project switch. Not a Gate; Gates 0–7
+@@ -21,7 +21,11 @@ remain `PASS`/`SUPERVISOR_REVIEWED`.
+   client-side navigation, and focus moves to the main landmark. The first
+   render only establishes the title, so the initial load neither announces nor
+   steals focus.
+-- `apps/web/lib/routes.ts` maps pathnames to titles and is unit-tested.
++- `apps/web/lib/routes.ts` maps pathnames to titles and is unit-tested. A
++  custom `app/not-found.tsx` boundary plus a `Not found` fallback title gives
++  unknown URLs exactly one title; without it Next's 404 title and the
++  RouteChrome title competed. The browser check now asserts the unknown-route
++  title and that only one `<title>` element exists.
+ 
+ ### Workspace request sequencing (`apps/web/app/page.tsx`)
+ 
+@@ -39,7 +43,7 @@ remain `PASS`/`SUPERVISOR_REVIEWED`.
+ | `pnpm lint` | 0 | Prettier + ESLint clean |
+ | `pnpm --filter @asl/web test` | 0 | 27 passed (adds route-title tests) |
+ | `pnpm --filter @asl/web build` | 0 | production build |
+-| `pnpm --filter @asl/web browser-check` | 0 | asserts skip link is the first focusable element and visible when focused, Enter lands on `#main-content`, the workspace title is set after login, and the run page title is `Run detail · ActionSemantics Lab` |
++| `pnpm --filter @asl/web browser-check` | 0 | asserts skip link is the first focusable element and visible when focused, Enter lands on `#main-content`, the workspace title is set after login, the run page title is `Run detail · ActionSemantics Lab`, and an unknown route has one `<title>` reading `Not found · ActionSemantics Lab` |
+ | `uv run pytest -q` | 0 | 455 passed, 5 warnings in 554.11 s |
+ | `ruff check` / `ruff format --check` | 0 | clean (test-only Python change) |
+ | `mypy services tests packages` | 0 | no issues |
+@@ -53,6 +57,22 @@ number of times at the three flush-then-assert sites (matching the product's
+ at-least-once semantics); the outbox file passes 9/9 and the full suite was
+ re-run. No product code changed.
+ 
++## Independent review
++
++The first review at `4e0f54c` returned **FAIL** on one reproducible finding: the
++not-found fallback emitted multiple `<title>` elements (Next's `404: This page
++could not be found.` plus the RouteChrome default, and a duplicate 404 title
++after hydration), contradicting the "one title" claim. Every prescribed command
++exited 0 and the seven mapped routes were clean. The fix is a custom
++`app/not-found.tsx` boundary plus a `Not found` route title and a browser
++assertion on an unknown URL; the re-review is recorded in the follow-up commit.
++
++Other review notes, accepted as limitations below: `projectIdRef` updates in an
++effect (one render late, sequence guard still prevents stale final state); the
++first-render no-announce guard is bypassed by React StrictMode's development
++double-invoke; same-title client navigations reuse identical announcement text;
++and the workspace race has no delayed-response fixture.
++
+ ## Residuals still open
+ 
+ - Full keyboard audit of every form/table, theme-contrast review and
+@@ -72,3 +92,11 @@ re-run. No product code changed.
+   flow, not by a dedicated test that delays a probe/create response across a
+   project switch (the mock API has no such fixture yet).
+ - Theme contrast and stacked-table layouts are untouched.
++- `projectIdRef` is updated in a `useEffect`, so it can lag the selected project
++  by one render; the sequence guard still prevents stale final state.
++- In development StrictMode, effects double-invoke and the first-render guard
++  can announce/focus once on mount; production behavior is verified.
++- Client navigations between two runs produce identical announcement text, so a
++  screen reader may not re-announce (focus still moves).
++- The workspace race guard and the not-found boundary are covered by browser
++  assertions and code review, not by a delayed-response or AT-level test.
+diff --git a/apps/web/app/not-found.tsx b/apps/web/app/not-found.tsx
+new file mode 100644
+index 0000000..61ec376
+--- /dev/null
++++ b/apps/web/app/not-found.tsx
+@@ -0,0 +1,11 @@
++import Link from "next/link";
++
++export default function NotFound() {
++  return (
++    <div className="panel">
++      <h1>Page not found</h1>
++      <p className="muted">The page you requested does not exist.</p>
++      <Link href="/">Back to workspace</Link>
++    </div>
++  );
++}
+diff --git a/apps/web/lib/routes.ts b/apps/web/lib/routes.ts
+index 838c0d5..5a53213 100644
+--- a/apps/web/lib/routes.ts
++++ b/apps/web/lib/routes.ts
+@@ -13,7 +13,8 @@ export function routeTitle(pathname: string): string {
+     case "login":
+       return "Sign in";
+     default:
+-      return "ActionSemantics Lab";
++      // Every defined page is mapped above; anything else is the 404 fallback.
++      return "Not found";
+   }
+ }
+ 
+diff --git a/apps/web/tests/browser-check.mjs b/apps/web/tests/browser-check.mjs
+index dcc3633..fd04255 100644
+--- a/apps/web/tests/browser-check.mjs
++++ b/apps/web/tests/browser-check.mjs
+@@ -376,6 +376,20 @@ async function main() {
+       fullPage: true,
+     });
+ 
++    await page.goto(`${base}/definitely-not-a-route`, {
++      waitUntil: "networkidle",
++    });
++    await page.waitForFunction(
++      () => document.title === "Not found · ActionSemantics Lab",
++      undefined,
++      { timeout: 15000 },
++    );
++    assert.equal(
++      await page.evaluate(() => document.querySelectorAll("title").length),
++      1,
++      "not-found route emits multiple title elements",
++    );
++
+     const storage = await page.evaluate(() => ({
+       local: Object.keys(localStorage),
+       session: Object.keys(sessionStorage),
+diff --git a/apps/web/tests/routes.test.ts b/apps/web/tests/routes.test.ts
+index ac06cdb..8e2a0c1 100644
+--- a/apps/web/tests/routes.test.ts
++++ b/apps/web/tests/routes.test.ts
+@@ -16,7 +16,8 @@ test("route titles cover the app routes", () => {
+   assert.equal(routeTitle("/demo"), "Replay demo");
+   assert.equal(routeTitle("/demo/refund-pass-single"), "Replay demo");
+   assert.equal(routeTitle("/login"), "Sign in");
+-  assert.equal(routeTitle("/unmapped"), "ActionSemantics Lab");
++  assert.equal(routeTitle("/unmapped"), "Not found");
++  assert.equal(documentTitle("/unmapped"), "Not found · ActionSemantics Lab");
+ });
+ 
+ test("document titles append the product name", () => {

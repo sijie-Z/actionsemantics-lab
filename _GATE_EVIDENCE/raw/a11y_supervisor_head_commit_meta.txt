@@ -1,0 +1,6 @@
+commit=4e0f54c08000e4a182efb5af86f4ce127a0337f1
+parents=ce2ea7531a905f070f3650f4afc193fcef99f8d0
+author=sijie-Z <zsj1683039482@gmail.com>
+authored=2026-12-08T15:16:10+08:00
+committed=2026-12-08T15:16:10+08:00
+subject=feat(ui): add route chrome a11y and sequence workspace requests

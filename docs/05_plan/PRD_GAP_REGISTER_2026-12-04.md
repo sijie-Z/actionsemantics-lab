@@ -134,10 +134,11 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      accepts `after_sequence`/`limit` and returns `has_more` /
      `next_after_sequence`; the run page loads further pages into the existing
      lanes with deduplication. The per-lane render cap still bounds DOM nodes.
-   - Per-route titles/route-announcer/focus management, skip link, full
-     keyboard/a11y pass, theme contrast and stacked-table layouts are incomplete.
-   - Some client requests (workspace probe/create) can still race a project
-     switch; run detail now sequences, other forms do not.
+   - FIXED (2026-12-08): a first-focusable skip link, per-route document
+     titles, a polite route announcer and focus-to-main on client navigation
+     are in place; workspace probe/create responses no longer reload or set
+     state for a project that is no longer selected. A full keyboard audit,
+     theme-contrast review and stacked-table layouts remain open.
    - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`,
      `apps/web/lib/lanes.ts`, `apps/web/tests/browser-check.mjs`,
      `_GATE_EVIDENCE/audit_residuals.md`.

@@ -1,0 +1,151 @@
+diff --git a/MANIFEST.sha256 b/MANIFEST.sha256
+index 8e92010..6ca8d7d 100644
+--- a/MANIFEST.sha256
++++ b/MANIFEST.sha256
+@@ -26,7 +26,7 @@ df446a3ee308588a0a301c4e6f2304834b6e5991747818045696af189bf3bc0c  README.md
+ 7e2b615bc8ae4aa7059937351c1ae1de4aa025422afe5cfa67a7f41c5b779e38  START_HERE_FOR_AGENT.md
+ 07301ac45a4d5a7849dbd3eeeea13b96c6c12ff5b75ab8829bd524eed66c473e  _GATE_EVIDENCE/GATE_EVIDENCE.json
+ 86e953c3c6da8c608cbfa0ac2f0d21bc5064b0f9d46c244a863cd65858ffc299  _GATE_EVIDENCE/README.md
+-0c51902b18d3171410a23d2244f821325140b423551ed4736cf4ca2387a0b67e  _GATE_EVIDENCE/a11y_workspace_race.md
++600aa3ceda3c804081826b01e69c21448bcd4a3b3c1a9fa4958e444468949123  _GATE_EVIDENCE/a11y_workspace_race.md
+ 05ca6ff34cbc86ffd327350c7ad45b9799b17a1d2b35f18e33c9291eea138273  _GATE_EVIDENCE/audit_batch4.md
+ 2a324399c73c38ee6c2fab60afe00fc0fd59ba73581bd54e7e2f30af669eb39e  _GATE_EVIDENCE/audit_batch5.md
+ 0b0ddef4f78e9d37aef1c48746a5ca71551e65bf106ea1766b307259351e7104  _GATE_EVIDENCE/audit_fixes_batch1.md
+@@ -472,9 +472,9 @@ b986f72e5fee819de817a2ad854b3a4e9213a918167065625b92daa2002369f0  _GATE_EVIDENCE
+ 6839ae0cb6eade2787d318b5669d1e1e56ce9e50f89b05b36858489d0d62be59  _GATE_EVIDENCE/raw/ui-real-run.png
+ 542410bb8f5cd7fa6aee626b44930d3fce08cfd82bd75b5cb62fcbc29800ff70  _GATE_EVIDENCE/raw/ui-real-stack-postrc.png
+ 7604f2d38141f04bec6a95c83e28104f608e38451a3fa2865c8c764214f672b1  _GATE_EVIDENCE/raw/ui-run-error.png
+-70239fb0230ea13200d58e50cf70d7c38470552b03e053d5b0fce130094af86c  _GATE_EVIDENCE/raw/ui-run-paged.png
+-1bd80f8ff05c5bb3043dce9536594e7810170f4bc266a1ebb9903024b03bdd09  _GATE_EVIDENCE/raw/ui-run-unknown.png
+-f337e986c0fd426390f4f86c6447c201e68333ee9cafc8d4055b97a077b68b58  _GATE_EVIDENCE/raw/ui-run.png
++fd7ed727e0c45db5ce902d5bfc49ba81577947c166596944a3a4c5296d36e349  _GATE_EVIDENCE/raw/ui-run-paged.png
++1d71bb89c5cc4ab5beddd898d51d922d55253418c07328e29fe6c3a2bd41f0a8  _GATE_EVIDENCE/raw/ui-run-unknown.png
++10b321b202def557dfd831ca80d56c3e0b0d09adf981b1b1a5216423f0a07e01  _GATE_EVIDENCE/raw/ui-run.png
+ 4f8e64c4afb141d5a429b125996db6779123c5adf701b7ce50e2db6d9e4a8775  _GATE_EVIDENCE/raw/validate_specs.txt
+ 3353591388770764010055e2dc53d4dceb43d96616d3d7a5a40a8fb435083170  _GATE_EVIDENCE/release_polish_2026-12-03.md
+ af5ab13968cedeac799a8a6c29ca4111a37e5b2d3acd39366e0e55bf18696f1a  _GATE_EVIDENCE/release_readiness_v0.1.0.md
+@@ -535,7 +535,7 @@ fa4906a7636b4aeb00687ee62b3fabfa07c1901581239791ea36dc187cb375aa  apps/web/tests
+ cbb65578f068e5bcd784376bf9719db8f7f6b05440d56167708ea9d121ca2114  apps/web/tests/demo-data.test.ts
+ 7a7ea5c825ce0514380a4b7fd936154f27d9bed282f46c5a654b726e3799e90f  apps/web/tests/http.test.ts
+ 4ed044125dc020f1e0a58d6766de09333c1c22120fc0b55518807e9e6d5c47a8  apps/web/tests/lanes.test.ts
+-1e69ca39ba5f2cb90c923104ac6e26cf33f56be40986effe064749cec8a544cd  apps/web/tests/mock-api.mjs
++1893208a54e6d734647dfaf1e782dab12e0a171c70a4dab0a9ea35406b2c6178  apps/web/tests/mock-api.mjs
+ a3da965abc58b46876f73bf6c6c56d2a137f9a9dfb685e9a5b49349275ada394  apps/web/tests/real-stack-check.mjs
+ 0d30c5a7842b6d6d1b14e1816e7c0b8e19c2c9173966021baaa4053c05b68d7f  apps/web/tests/routes.test.ts
+ ff7f7afc78400b205d1ba6444a10cd01fb5cf4e42dc7d864a93fffc7f5181224  apps/web/tests/session.test.ts
+diff --git a/_GATE_EVIDENCE/a11y_workspace_race.md b/_GATE_EVIDENCE/a11y_workspace_race.md
+index 24df40a..758cffc 100644
+--- a/_GATE_EVIDENCE/a11y_workspace_race.md
++++ b/_GATE_EVIDENCE/a11y_workspace_race.md
+@@ -67,6 +67,16 @@ exited 0 and the seven mapped routes were clean. The fix is a custom
+ `app/not-found.tsx` boundary plus a `Not found` route title and a browser
+ assertion on an unknown URL; the re-review is recorded in the follow-up commit.
+ 
++The re-review confirmed the 404 fix (one `<title>` at runtime and in the built
++`_not-found.html`) but caught a manifest inconsistency: the last browser run had
++rewritten four screenshots after `MANIFEST.sha256` was generated, and the PNGs
++were not committed with it, so `--check-manifest` failed at `cf8f5b1`. The fix
++is to make the mock timestamps fixed (`MOCK_NOW`), run the browser check as the
++last step, regenerate the manifest, and commit the screenshots and manifest
++together. Screenshots remain host/timing dependent (the dashboard can capture a
++loading state), so the manifest is always generated from the final committed
++run.
++
+ Other review notes, accepted as limitations below: `projectIdRef` updates in an
+ effect (one render late, sequence guard still prevents stale final state); the
+ first-render no-announce guard is bypassed by React StrictMode's development
+@@ -100,3 +110,7 @@ and the workspace race has no delayed-response fixture.
+   screen reader may not re-announce (focus still moves).
+ - The workspace race guard and the not-found boundary are covered by browser
+   assertions and code review, not by a delayed-response or AT-level test.
++- Screenshots are not byte-reproducible across hosts or runs (font rendering and
++  load timing); the mock timestamps are fixed to remove date churn, and the
++  committed manifest is generated from the final browser run and committed
++  together with the PNG bytes.
+diff --git a/_GATE_EVIDENCE/raw/ui-dashboard.png b/_GATE_EVIDENCE/raw/ui-dashboard.png
+index a5b4a5f..ec585dc 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-dashboard.png and b/_GATE_EVIDENCE/raw/ui-dashboard.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-run-paged.png b/_GATE_EVIDENCE/raw/ui-run-paged.png
+index 044fcc6..4ce5371 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-run-paged.png and b/_GATE_EVIDENCE/raw/ui-run-paged.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-run-unknown.png b/_GATE_EVIDENCE/raw/ui-run-unknown.png
+index 6b54b4f..f64b7f8 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-run-unknown.png and b/_GATE_EVIDENCE/raw/ui-run-unknown.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-run.png b/_GATE_EVIDENCE/raw/ui-run.png
+index f16ab02..2993a44 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-run.png and b/_GATE_EVIDENCE/raw/ui-run.png differ
+diff --git a/apps/web/tests/mock-api.mjs b/apps/web/tests/mock-api.mjs
+index dd81280..601186f 100644
+--- a/apps/web/tests/mock-api.mjs
++++ b/apps/web/tests/mock-api.mjs
+@@ -1,11 +1,14 @@
+ import http from "node:http";
+ 
++// Fixed timestamps keep browser-check screenshots stable between runs.
++const MOCK_NOW = "2026-12-08T00:00:00.000Z";
++
+ const port = Number(process.env.MOCK_API_PORT ?? 9999);
+ const project = {
+   id: "11111111-1111-4111-8111-111111111111",
+   name: "Demo local refund lab",
+   description: "Mock control API for browser verification",
+-  created_at: new Date().toISOString(),
++  created_at: MOCK_NOW,
+ };
+ 
+ const run = {
+@@ -16,8 +19,8 @@ const run = {
+   seed: 7102026,
+   project_id: project.id,
+   scenario_id: "33333333-3333-4333-8333-333333333333",
+-  started_at: new Date().toISOString(),
+-  finished_at: new Date().toISOString(),
++  started_at: MOCK_NOW,
++  finished_at: MOCK_NOW,
+   error_code: null,
+ };
+ 
+@@ -27,8 +30,8 @@ const events = [
+     run_id: run.run_id,
+     sequence_no: 1,
+     event_type: "agent.action.created",
+-    occurred_at: new Date().toISOString(),
+-    observed_at: new Date().toISOString(),
++    occurred_at: MOCK_NOW,
++    observed_at: MOCK_NOW,
+     source_component: "agent",
+     attempt_origin: "AGENT",
+     link_method: "EXPLICIT",
+@@ -41,8 +44,8 @@ const events = [
+     run_id: run.run_id,
+     sequence_no: 2,
+     event_type: "server.downstream.accepted",
+-    occurred_at: new Date().toISOString(),
+-    observed_at: new Date().toISOString(),
++    occurred_at: MOCK_NOW,
++    observed_at: MOCK_NOW,
+     source_component: "mcp_server",
+     attempt_origin: "AGENT",
+     link_method: "CONTRACT",
+@@ -55,8 +58,8 @@ const events = [
+     run_id: run.run_id,
+     sequence_no: 3,
+     event_type: "provider.effect.committed",
+-    occurred_at: new Date().toISOString(),
+-    observed_at: new Date().toISOString(),
++    occurred_at: MOCK_NOW,
++    observed_at: MOCK_NOW,
+     source_component: "payment_simulator",
+     attempt_origin: "AGENT",
+     link_method: "CONTRACT",
+@@ -83,8 +86,8 @@ const report = {
+   scenario_hash: "sha256:" + "a".repeat(64),
+   contract_hash: "sha256:" + "b".repeat(64),
+   seed: 7102026,
+-  started_at: new Date().toISOString(),
+-  finished_at: new Date().toISOString(),
++  started_at: MOCK_NOW,
++  finished_at: MOCK_NOW,
+   metrics: { event_count: 3 },
+   oracle_verdict: {
+     outcome: "COMMITTED",
