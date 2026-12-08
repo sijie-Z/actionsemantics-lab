@@ -19,14 +19,16 @@ exceeds 50 ms (`--no-gate` disables the gate).
 
 Command: `uv run python scripts/benchmark_proxy.py --requests 200 --warmup 20`
 
-| Run | p50 ms | p95 ms | p99 ms | Max ms | Gate (p95 ≤ 50 ms) |
+| Run | p50 ms | p95 ms | p99 ms | Gate (p95 ≤ 50 ms) | Raw |
 |---|---|---|---|---|---|
-| 1 (with `--json-out`) | 7.469 | 14.357 | 15.538 | 16.330 | PASS |
-| 2 | 6.864 | 11.135 | 12.617 | — | PASS |
-| 3 | 7.135 | 14.691 | 16.246 | — | PASS |
+| 1 | 7.900 | 13.707 | 14.774 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_run1.json` |
+| 2 | 7.739 | 14.001 | 15.191 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_run2.json` |
+| 3 | 7.500 | 10.891 | 13.508 | PASS | `_GATE_EVIDENCE/raw/proxy_benchmark_run3.json` |
 
-All runs were on the same Windows host with other development stacks running;
-the proxy hop stayed well under the 50 ms NFR target.
+All runs were on the same Windows host after the reviewer's concurrent suites
+finished; the proxy hop stayed well under the 50 ms NFR target. A reviewer
+paired probe measured direct p95 1.6–2.8 ms vs proxied p95 11.2–22.1 ms under
+load, corroborating the added hop latency.
 
 ## Verification
 
@@ -34,15 +36,49 @@ the proxy hop stayed well under the 50 ms NFR target.
   interpolation, single-sample/error cases, summary shape).
 - `uv run ruff check .` / `ruff format --check .` / `uv run mypy services tests
   packages` → exit 0.
-- Full suite: executor rerun in progress on this branch; CI `test`/`integration` also run it.
+- Full suite: the first executor run (3 failed / 455 passed) was fully host-saturated by two concurrent reviewer suites and Compose builds; every failure was a 20 s `_wait_run` timeout. The reviewer's serialized run passed **458 passed, 4 warnings in 852.86 s**; the idle-host executor rerun then passed **458 passed, 5 warnings in 811.10 s**.
+
+## Independent review
+
+**Verdict: PASS** for the benchmark logic and gates at
+`ce7e70521efeeb12d3f93dbcd93b1246ed8f80ec`, from a fresh SSH clone. The
+reviewer confirmed the manifest (922 files) and the seven-file diff first, then
+ran adversarial probes: `--requests 0` exits 1, a 500 upstream raises, a 200
+with a wrong payload raises, a tiny threshold exits 1 while `--no-gate` exits 0,
+and the proxy metrics show identical request/upstream body hashes, proving the
+proxy hop was traversed. It reproduced three benchmark runs under 100% host
+saturation: two passed (p95 21.4/21.8 ms) and one failed honestly (p95 198 ms,
+exit 1); confirmation runs after load passed, and a paired direct-vs-proxy
+probe measured direct p95 1.6–2.8 ms vs proxied 11.2–22.1 ms. Its serialized
+full suite passed **458 passed, 4 warnings in 852.86 s**.
+
+Findings and dispositions:
+
+- NFR-011 was marked DONE using the Gate 0 transparent proxy, not the
+  production strict proxy (`services/proxy/app.py`). **This batch now records
+  NFR-011 as PARTIAL** with the strict proxy as the remaining gap.
+- `scripts/benchmark_proxy.py` tripped PYI034 (`__enter__` return type) when
+  linted explicitly; fixed with `Self` (the default gate excludes `scripts/`).
+- Raw JSON existed only for the implementer's first run; all three archived runs
+  are now committed under `_GATE_EVIDENCE/raw/proxy_benchmark_run{1,2,3}.json`.
+- The executor concurrent full-suite run failed 3 timing tests under saturation
+  (all `_wait_run` timeouts); the reviewer's serialized run passed 458. The
+  evidence discloses both.
+
+Artifacts: `_GATE_EVIDENCE/raw/proxy_benchmark_supervisor_*` and
+`proxy_benchmark_supervisor_artifact_sha256.txt` (51 files).
 
 ## Limitations
 
 - The benchmark measures loopback on one Windows host, not CI hardware; it is a
   point-in-time local measurement, not a continuous SLO monitor, and is not run
   in CI (performance gates are flaky on shared runners).
-- It benchmarks the Gate 0 transparent proxy (`services/proxy/spike.py`), not
-  the Compose standalone proxy container; the request body is a small JSON-RPC
-  call, so large-payload/SSE streaming latency is out of scope.
+- It benchmarks the Gate 0 **transparent** proxy (`services/proxy/spike.py`),
+  not the production strict proxy (`services/proxy/app.py`, used by Compose
+  `services.proxy.main`), which adds JSON parsing and header/body validation.
+  NFR-011 therefore remains **PARTIAL**: the formal transparent-proxy
+  measurement passes, and the production strict-proxy path still needs a
+  benchmark. The request body is a small JSON-RPC call, so large-payload/SSE
+  streaming latency is out of scope.
 - Windows timer granularity and host load affect individual samples; the
   percentile gate uses 200 requests and three repetitions to reduce noise.

@@ -1,0 +1,1 @@
+--requests must be >= 1 and --warmup >= 0

@@ -1,0 +1,62 @@
+"""Paired per-request added latency through the proxy (review only, NFR-011 wording)."""
+from __future__ import annotations
+
+import json
+import sys
+import time
+
+REPO = r"D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\bench_review\repo"
+sys.path.insert(0, REPO)
+
+import httpx2
+
+from scripts.benchmark_proxy import DEFAULT_PAYLOAD, RunningServer, free_port, upstream_app
+from services.proxy.benchmark import summarize
+from services.proxy.spike import build_proxy_app
+
+REQUESTS = 200
+WARMUP = 20
+
+
+def post_ms(client: httpx2.Client) -> float:
+    started = time.perf_counter()
+    response = client.post("/mcp", json=DEFAULT_PAYLOAD)
+    elapsed = (time.perf_counter() - started) * 1000.0
+    response.raise_for_status()
+    if not response.json().get("result", {}).get("ok"):
+        raise RuntimeError("bad payload")
+    return elapsed
+
+
+def main() -> None:
+    upstream_port = free_port()
+    proxy_port = free_port()
+    with (
+        RunningServer(upstream_app(), upstream_port),
+        RunningServer(build_proxy_app(f"http://127.0.0.1:{upstream_port}/mcp"), proxy_port),
+        httpx2.Client(base_url=f"http://127.0.0.1:{upstream_port}", timeout=10.0) as direct,
+        httpx2.Client(base_url=f"http://127.0.0.1:{proxy_port}", timeout=10.0) as proxied,
+    ):
+        for _ in range(WARMUP):
+            post_ms(direct)
+            post_ms(proxied)
+        direct_samples: list[float] = []
+        proxied_samples: list[float] = []
+        deltas: list[float] = []
+        for index in range(REQUESTS):
+            if index % 2 == 0:
+                d = post_ms(direct)
+                p = post_ms(proxied)
+            else:
+                p = post_ms(proxied)
+                d = post_ms(direct)
+            direct_samples.append(d)
+            proxied_samples.append(p)
+            deltas.append(p - d)
+    print("direct   =", json.dumps(summarize(direct_samples)))
+    print("proxied  =", json.dumps(summarize(proxied_samples)))
+    print("added(p-d) =", json.dumps(summarize(deltas)))
+
+
+if __name__ == "__main__":
+    main()
