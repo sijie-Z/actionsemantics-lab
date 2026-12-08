@@ -16,7 +16,8 @@ test("route titles cover the app routes", () => {
   assert.equal(routeTitle("/demo"), "Replay demo");
   assert.equal(routeTitle("/demo/refund-pass-single"), "Replay demo");
   assert.equal(routeTitle("/login"), "Sign in");
-  assert.equal(routeTitle("/unmapped"), "ActionSemantics Lab");
+  assert.equal(routeTitle("/unmapped"), "Not found");
+  assert.equal(documentTitle("/unmapped"), "Not found · ActionSemantics Lab");
 });
 
 test("document titles append the product name", () => {

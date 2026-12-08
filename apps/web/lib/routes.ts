@@ -13,7 +13,8 @@ export function routeTitle(pathname: string): string {
     case "login":
       return "Sign in";
     default:
-      return "ActionSemantics Lab";
+      // Every defined page is mapped above; anything else is the 404 fallback.
+      return "Not found";
   }
 }
 

@@ -1,7 +1,7 @@
 # UI accessibility chrome and workspace request sequencing
 
 **Date:** 2026-12-08
-**Branch:** `feat/a11y-workspace-race` (base `develop` `981cf41`)
+**Branch:** `feat/a11y-workspace-race` (base `ce2ea75`, tree-equal to the `develop` merge `981cf41`)
 **Scope:** two UI residuals from issue #33 / the PRD gap register: missing
 skip-link/route titles/announcements/focus management, and workspace
 probe/create requests that could race a project switch. Not a Gate; Gates 0–7
@@ -21,7 +21,11 @@ remain `PASS`/`SUPERVISOR_REVIEWED`.
   client-side navigation, and focus moves to the main landmark. The first
   render only establishes the title, so the initial load neither announces nor
   steals focus.
-- `apps/web/lib/routes.ts` maps pathnames to titles and is unit-tested.
+- `apps/web/lib/routes.ts` maps pathnames to titles and is unit-tested. A
+  custom `app/not-found.tsx` boundary plus a `Not found` fallback title gives
+  unknown URLs exactly one title; without it Next's 404 title and the
+  RouteChrome title competed. The browser check now asserts the unknown-route
+  title and that only one `<title>` element exists.
 
 ### Workspace request sequencing (`apps/web/app/page.tsx`)
 
@@ -39,7 +43,7 @@ remain `PASS`/`SUPERVISOR_REVIEWED`.
 | `pnpm lint` | 0 | Prettier + ESLint clean |
 | `pnpm --filter @asl/web test` | 0 | 27 passed (adds route-title tests) |
 | `pnpm --filter @asl/web build` | 0 | production build |
-| `pnpm --filter @asl/web browser-check` | 0 | asserts skip link is the first focusable element and visible when focused, Enter lands on `#main-content`, the workspace title is set after login, and the run page title is `Run detail · ActionSemantics Lab` |
+| `pnpm --filter @asl/web browser-check` | 0 | asserts skip link is the first focusable element and visible when focused, Enter lands on `#main-content`, the workspace title is set after login, the run page title is `Run detail · ActionSemantics Lab`, and an unknown route has one `<title>` reading `Not found · ActionSemantics Lab` |
 | `uv run pytest -q` | 0 | 455 passed, 5 warnings in 554.11 s |
 | `ruff check` / `ruff format --check` | 0 | clean (test-only Python change) |
 | `mypy services tests packages` | 0 | no issues |
@@ -52,6 +56,22 @@ leave the row pending after one pass. The test now retries the sweep a bounded
 number of times at the three flush-then-assert sites (matching the product's
 at-least-once semantics); the outbox file passes 9/9 and the full suite was
 re-run. No product code changed.
+
+## Independent review
+
+The first review at `4e0f54c` returned **FAIL** on one reproducible finding: the
+not-found fallback emitted multiple `<title>` elements (Next's `404: This page
+could not be found.` plus the RouteChrome default, and a duplicate 404 title
+after hydration), contradicting the "one title" claim. Every prescribed command
+exited 0 and the seven mapped routes were clean. The fix is a custom
+`app/not-found.tsx` boundary plus a `Not found` route title and a browser
+assertion on an unknown URL; the re-review is recorded in the follow-up commit.
+
+Other review notes, accepted as limitations below: `projectIdRef` updates in an
+effect (one render late, sequence guard still prevents stale final state); the
+first-render no-announce guard is bypassed by React StrictMode's development
+double-invoke; same-title client navigations reuse identical announcement text;
+and the workspace race has no delayed-response fixture.
 
 ## Residuals still open
 
@@ -72,3 +92,11 @@ re-run. No product code changed.
   flow, not by a dedicated test that delays a probe/create response across a
   project switch (the mock API has no such fixture yet).
 - Theme contrast and stacked-table layouts are untouched.
+- `projectIdRef` is updated in a `useEffect`, so it can lag the selected project
+  by one render; the sequence guard still prevents stale final state.
+- In development StrictMode, effects double-invoke and the first-render guard
+  can announce/focus once on mount; production behavior is verified.
+- Client navigations between two runs produce identical announcement text, so a
+  screen reader may not re-announce (focus still moves).
+- The workspace race guard and the not-found boundary are covered by browser
+  assertions and code review, not by a delayed-response or AT-level test.

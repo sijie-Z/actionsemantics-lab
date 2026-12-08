@@ -376,6 +376,20 @@ async function main() {
       fullPage: true,
     });
 
+    await page.goto(`${base}/definitely-not-a-route`, {
+      waitUntil: "networkidle",
+    });
+    await page.waitForFunction(
+      () => document.title === "Not found · ActionSemantics Lab",
+      undefined,
+      { timeout: 15000 },
+    );
+    assert.equal(
+      await page.evaluate(() => document.querySelectorAll("title").length),
+      1,
+      "not-found route emits multiple title elements",
+    );
+
     const storage = await page.evaluate(() => ({
       local: Object.keys(localStorage),
       session: Object.keys(sessionStorage),
