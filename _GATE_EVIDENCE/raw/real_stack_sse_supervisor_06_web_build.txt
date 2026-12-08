@@ -1,0 +1,43 @@
+START 2026-12-08T12:53:07Z HEAD=8857aa61182ecedbd9ca4fc9f29e485bc2a8ab94
+
+> @asl/web@0.2.0 build D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\sse_review\repo\apps\web
+> next build
+
+▲ Next.js 16.5.0 (Turbopack)
+⚠ Warning: Next.js ignored pnpm-workspace.yaml in D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack because it is outside the current Git repository (D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\sse_review\repo).
+ To use this directory, set `turbopack.root` in your Next.js config.
+
+✓ Running next.config.mjs took 161ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 8.7s
+  Running TypeScript ...
+  Finished TypeScript in 9.9s ...
+  Collecting page data using 15 workers ...
+  Generating static pages using 15 workers (0/8) ...
+  Generating static pages using 15 workers (2/8) 
+  Generating static pages using 15 workers (4/8) 
+  Generating static pages using 15 workers (6/8) 
+✓ Generating static pages using 15 workers (8/8) in 699ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/auth/csrf
+├ ƒ /api/auth/login
+├ ƒ /api/auth/logout
+├ ƒ /api/control/[...path]
+├ ○ /demo
+├ ƒ /demo/[datasetId]
+├ ○ /faults
+├ ○ /login
+├ ○ /matrix
+├ ○ /runs
+└ ƒ /runs/[id]
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+EXIT=0 END 2026-12-08T12:53:41Z

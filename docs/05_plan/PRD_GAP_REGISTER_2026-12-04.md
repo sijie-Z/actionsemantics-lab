@@ -195,7 +195,7 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
 
 14. **Test coverage gaps remain.**
     - No real paid LLM call in CI (deliberate; mocked only).
-    - S-005/S-006 now run in the real-stack Compose smoke (PR to follow,
+    - S-005/S-006 now run in the real-stack Compose smoke (branch `feat/real-stack-sse`,
       `_GATE_EVIDENCE/real_stack_sse.md`); S-004 blind retry remains
       integration-only, and the smoke is still not a UI click-through for those
       two scenarios.
