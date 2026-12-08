@@ -1,0 +1,1002 @@
+diff --git a/_GATE_EVIDENCE/diagnostics_batch.md b/_GATE_EVIDENCE/diagnostics_batch.md
+new file mode 100644
+index 0000000..95ed35e
+--- /dev/null
++++ b/_GATE_EVIDENCE/diagnostics_batch.md
+@@ -0,0 +1,97 @@
++# Run diagnostics — timeline cursor pagination and `runs.error_code`
++
++**Date:** 2026-12-08
++**Branch:** `feat/run-diagnostics-timeline` (base `develop` `1ae166e`)
++**Scope:** two residuals from issue #33 / the PRD gap register: the 1000-row
++timeline cap with no server pagination, and `control.runs.error_code` being
++displayed but never populated. Not a Gate; Gates 0–7 remain
++`PASS`/`SUPERVISOR_REVIEWED`.
++
++## What changed
++
++### Timeline cursor pagination
++
++- `GET /api/v1/runs/{run_id}/timeline` accepts `after_sequence` and `limit`
++  (1–5000, default 1000), the same paging contract as `/events`. The response
++  adds `after_sequence`, `limit`, `has_more` and `next_after_sequence`; the
++  lane partition is unchanged. `has_more` is exact for limits below 5000 by
++  fetching one extra row; at the 5000 ceiling a full page reports no further
++  page.
++- The run detail page keeps a cursor and shows **Load more events from server**
++  when the API reports `has_more`. A page is merged into the existing lanes and
++  raw event list by `event_id` (deduplicated), the cursor advances, and the
++  button disappears on the final page. The existing per-lane render cap still
++  applies; loading a page also raises it by 100 so newly fetched events become
++  visible.
++- Merge logic lives in `apps/web/lib/timeline.ts` and is unit-tested.
++
++### `control.runs.error_code`
++
++- `RunStore.finalize_run` accepts an optional `error_code` and writes it in the
++  same UPDATE as the terminal state/result. Reconciliation finalizes with no
++  code, clearing any earlier one.
++- Stable codes are recorded on the failure paths:
++
++  | Path | Code |
++  |---|---|
++  | Unsupported fault plan at execution | `UNSUPPORTED_FAULT_PLAN` |
++  | All concurrent attempts failed | `CONCURRENT_ATTEMPT_FAILED` |
++  | Worker transport exception | `WORKER_TRANSPORT_ERROR` |
++  | SSE close not executed | `SSE_CLOSE_NOT_EXECUTED` |
++  | Crash after backend success before response record | `CRASH_AFTER_BACKEND_SUCCESS` |
++  | Run database creation failure (create or replay) | `RUN_DB_ISOLATION_UNAVAILABLE` |
++  | Component evidence channel failure (create or replay) | `COMPONENT_EVIDENCE_UNAVAILABLE` |
++  | Run max-duration timeout | `RUN_TIMEOUT` |
++  | Unhandled worker exception | `WORKER_ERROR` |
++  | Startup recovery of an orphaned run | `WORKER_LOST` |
++  | LLM preflight/model error | the adapter's own code, only when the run state is `ERROR` |
++
++- Cancellation is not an error and leaves `error_code` null. The run detail page
++  already rendered this column; it now shows a real value.
++
++## Verification
++
++| Command | Exit | Result |
++|---|---|---|
++| Focused integration tests (timeline pagination, recovery, crash, component evidence) | 0 | 8 passed in 35.27 s |
++| `pnpm lint` | 0 | Prettier + ESLint clean |
++| `pnpm --filter @asl/web test` | 0 | 25 passed |
++| `pnpm --filter @asl/web build` | 0 | production build |
++| `pnpm --filter @asl/web browser-check` | 0 | includes the two-page timeline fixture: 1 lane event → click Load more → 2 events, button disappears |
++| `uv run pytest -q` | 0 | 455 passed, 5 warnings in 510.92 s |
++| `ruff check` / `ruff format --check` | 0 | clean |
++| `mypy services tests packages` | 0 | no issues |
++
++The browser check's paginated run (`eeeeeeee-…`) is served by the mock Control
++API with a first page (`has_more=true`, one Agent event) and a second page (one
++Backend `provider.effect.committed` event, `has_more=false`), so the UI wiring
++is exercised end to end rather than only in unit tests.
++
++**Disclosed intermediate failure.** The first full-suite run on this branch
++failed 4 of 455: the `test_llm_runner.py` and `test_worker_concurrent.py` fake
++stores still had the old `finalize_run` signature and raised `TypeError` on the
++new `error_code` keyword. The fakes were updated to accept and record the code,
++the two LLM/worker tests now assert the recorded code, and the full suite was
++re-run green (455 passed in 510.92 s). No product behavior changed in that fix.
++
++## Residuals still open
++
++- Per-route titles, route announcer, skip link, full keyboard/a11y pass, theme
++  contrast and stacked-table layouts.
++- Workspace probe/create requests can still race a project switch.
++- Standalone Compose proxy has no per-run evidence channel and buffers
++  responses; managed HA/failure domain is absent.
++- No paid LLM call in CI; the real-stack smoke does not drive S-005/S-006 SSE
++  close scenarios end to end.
++- `error_code` is a stable source-level code, not a full user-facing error
++  taxonomy; no UI mapping or help text exists yet.
++
++## Limitations
++
++- The `has_more` probe fetches `limit + 1`, but `Repository.list_events` clamps
++  to 5000, so a full 5000-row page cannot report `has_more=true`. The UI uses
++  1000, well below the ceiling.
++- Loading more pages grows the client-side event list; the render cap still
++  bounds DOM nodes per lane.
++- The browser check runs against the mock Control API; the `real-stack` job
++  remains the live-topology gate.
+diff --git a/apps/web/app/runs/[id]/page.tsx b/apps/web/app/runs/[id]/page.tsx
+index ef6d448..5c5a5b4 100644
+--- a/apps/web/app/runs/[id]/page.tsx
++++ b/apps/web/app/runs/[id]/page.tsx
+@@ -5,6 +5,12 @@ import Link from "next/link";
+ import { useParams } from "next/navigation";
+ 
+ import { ApiError, apiJson } from "@/lib/client";
++import {
++  mergeEvents,
++  mergeTimelinePage,
++  type Timeline,
++  type TimelineEvent,
++} from "@/lib/timeline";
+ 
+ type Run = {
+   run_id: string;
+@@ -32,23 +38,7 @@ type Run = {
+   };
+ };
+ 
+-type Event = {
+-  event_id: string;
+-  sequence_no: number;
+-  event_type: string;
+-  occurred_at: string;
+-  source_component: string;
+-  attempt_origin: string;
+-  link_method: string;
+-  confidence: string;
+-  effect_id: string | null;
+-  attributes: Record<string, unknown>;
+-};
+-
+-type Timeline = {
+-  run_id: string;
+-  lanes: { lane: "agent" | "mcp" | "backend"; events: Event[] }[];
+-};
++type Event = TimelineEvent;
+ 
+ type Report = {
+   result: string;
+@@ -106,6 +96,7 @@ export default function RunDetailPage() {
+   const [linkFilter, setLinkFilter] = useState("all");
+   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+   const [visibleLimit, setVisibleLimit] = useState(100);
++  const [loadingMore, setLoadingMore] = useState(false);
+   const requestSeq = useRef(0);
+   const activeRequest = useRef<AbortController | null>(null);
+ 
+@@ -183,6 +174,35 @@ export default function RunDetailPage() {
+     return () => window.clearInterval(timer);
+   }, [run, load]);
+ 
++  async function loadMoreEvents() {
++    if (!runId || !timeline || loadingMore) return;
++    setLoadingMore(true);
++    try {
++      const page = await apiJson<Timeline>(
++        `/runs/${runId}/timeline?after_sequence=${timeline.next_after_sequence ?? 0}`,
++      );
++      setTimeline((current) =>
++        current ? mergeTimelinePage(current, page) : page,
++      );
++      setEvents((current) =>
++        mergeEvents(
++          current,
++          page.lanes.flatMap((lane) => lane.events),
++        ),
++      );
++      setVisibleLimit((value) => value + 100);
++      setError(null);
++    } catch (err) {
++      setError(
++        err instanceof Error && err.message
++          ? err.message
++          : "Could not load more events.",
++      );
++    } finally {
++      setLoadingMore(false);
++    }
++  }
++
+   async function cancel() {
+     setBusy(true);
+     try {
+@@ -622,6 +642,18 @@ export default function RunDetailPage() {
+             </div>
+           ))}
+         </div>
++        {timeline?.has_more ? (
++          <div className="row" style={{ marginTop: 12 }}>
++            <button
++              type="button"
++              className="secondary"
++              onClick={() => void loadMoreEvents()}
++              disabled={loadingMore}
++            >
++              {loadingMore ? "Loading…" : "Load more events from server"}
++            </button>
++          </div>
++        ) : null}
+         {totalFilteredEvents > shownEvents ? (
+           <div className="row" style={{ marginTop: 12 }}>
+             <button
+diff --git a/apps/web/lib/timeline.ts b/apps/web/lib/timeline.ts
+new file mode 100644
+index 0000000..6208ab9
+--- /dev/null
++++ b/apps/web/lib/timeline.ts
+@@ -0,0 +1,65 @@
++export type TimelineEvent = {
++  event_id: string;
++  sequence_no: number;
++  event_type: string;
++  occurred_at: string;
++  source_component: string;
++  attempt_origin: string;
++  link_method: string;
++  confidence: string;
++  effect_id: string | null;
++  attributes: Record<string, unknown>;
++};
++
++export type TimelineLaneName = "agent" | "mcp" | "backend";
++
++export type TimelineLane = {
++  lane: TimelineLaneName;
++  events: TimelineEvent[];
++};
++
++export type Timeline = {
++  run_id: string;
++  lanes: TimelineLane[];
++  after_sequence?: number;
++  limit?: number;
++  has_more?: boolean;
++  next_after_sequence?: number;
++};
++
++/**
++ * Append one server page to an already-loaded timeline.
++ *
++ * The API pages by global `sequence_no`, so a page can contain events for any
++ * lane. Events are deduplicated by `event_id` in case a page boundary is
++ * retried, and the page's `has_more`/`next_after_sequence` replace the current
++ * cursor values.
++ */
++export function mergeTimelinePage(current: Timeline, page: Timeline): Timeline {
++  const seen = new Set(
++    current.lanes.flatMap((lane) => lane.events.map((event) => event.event_id)),
++  );
++  const lanes = current.lanes.map((lane) => {
++    const incoming =
++      page.lanes.find((candidate) => candidate.lane === lane.lane)?.events ??
++      [];
++    const fresh = incoming.filter((event) => !seen.has(event.event_id));
++    return { ...lane, events: [...lane.events, ...fresh] };
++  });
++  return {
++    ...current,
++    lanes,
++    has_more: page.has_more ?? false,
++    next_after_sequence:
++      page.next_after_sequence ?? current.next_after_sequence,
++  };
++}
++
++/** Merge a page's events into the raw event list without duplicates. */
++export function mergeEvents(
++  current: TimelineEvent[],
++  incoming: TimelineEvent[],
++): TimelineEvent[] {
++  const seen = new Set(current.map((event) => event.event_id));
++  return [...current, ...incoming.filter((event) => !seen.has(event.event_id))];
++}
+diff --git a/apps/web/tests/browser-check.mjs b/apps/web/tests/browser-check.mjs
+index 47b26b5..a09daff 100644
+--- a/apps/web/tests/browser-check.mjs
++++ b/apps/web/tests/browser-check.mjs
+@@ -255,6 +255,45 @@ async function main() {
+       fullPage: true,
+     });
+ 
++    await page.goto(`${base}/runs/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee`, {
++      waitUntil: "networkidle",
++    });
++    await page.waitForSelector("h2:has-text('Three-lane effect timeline')", {
++      timeout: 15000,
++    });
++    assert.equal(
++      await page.locator(".lane .event").count(),
++      1,
++      "first timeline page should expose one lane event",
++    );
++    const loadMore = page.getByRole("button", {
++      name: "Load more events from server",
++    });
++    assert.equal(await loadMore.count(), 1);
++    await loadMore.click();
++    await page.waitForFunction(
++      () => document.querySelectorAll(".lane .event").length === 2,
++      undefined,
++      { timeout: 15000 },
++    );
++    const pagedBackend = page
++      .locator(".lane")
++      .filter({ hasText: "provider.effect.committed" });
++    assert.equal(await pagedBackend.count(), 1);
++    assert.equal(
++      await page
++        .getByRole("button", {
++          name: "Load more events from server",
++        })
++        .count(),
++      0,
++      "load-more button should disappear on the final page",
++    );
++    await page.screenshot({
++      path: path.join(outputDir, "ui-run-paged.png"),
++      fullPage: true,
++    });
++
+     await page.goto(`${base}/demo`, { waitUntil: "networkidle" });
+     await page.waitForSelector("h1:has-text('Replay demo')", {
+       timeout: 15000,
+@@ -306,6 +345,7 @@ async function main() {
+           run_screenshot: path.join(outputDir, "ui-run.png"),
+           unknown_run_screenshot: path.join(outputDir, "ui-run-unknown.png"),
+           error_run_screenshot: path.join(outputDir, "ui-run-error.png"),
++          paged_run_screenshot: path.join(outputDir, "ui-run-paged.png"),
+           demo_screenshot: path.join(outputDir, "ui-demo.png"),
+           localStorage_keys: storage.local,
+           sessionStorage_keys: storage.session,
+diff --git a/apps/web/tests/mock-api.mjs b/apps/web/tests/mock-api.mjs
+index 03e939b..dd81280 100644
+--- a/apps/web/tests/mock-api.mjs
++++ b/apps/web/tests/mock-api.mjs
+@@ -147,6 +147,30 @@ const errorRun = {
+   error_code: "WORKER_TRANSPORT_ERROR",
+ };
+ 
++const pagedRun = {
++  ...run,
++  run_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
++  state: "COMPLETED",
++  result: "PASS",
++};
++
++const pagedEvents = [
++  {
++    ...events[0],
++    event_id: "f0000000-0000-4000-8000-000000000001",
++    run_id: pagedRun.run_id,
++    sequence_no: 1,
++  },
++  {
++    ...events[2],
++    event_id: "f0000000-0000-4000-8000-000000000002",
++    run_id: pagedRun.run_id,
++    sequence_no: 2,
++  },
++];
++
++const pagedReport = { ...report, run_id: pagedRun.run_id };
++
+ const unknownReport = {
+   ...report,
+   run_id: unknownRun.run_id,
+@@ -206,6 +230,12 @@ const server = http.createServer((request, response) => {
+       timeline: unknownTimeline,
+       report: unknownReport,
+     },
++    [pagedRun.run_id]: {
++      run: pagedRun,
++      events: pagedEvents,
++      timeline,
++      report: pagedReport,
++    },
+   };
+   const runMatch = url.pathname.match(
+     /^\/api\/v1\/runs\/([0-9a-f-]{36})(?:\/(events|timeline|report))?$/,
+@@ -221,6 +251,31 @@ const server = http.createServer((request, response) => {
+       );
+       return;
+     }
++    if (runMatch[1] === pagedRun.run_id && runMatch[2] === "timeline") {
++      const after = Number(url.searchParams.get("after_sequence") ?? "0");
++      const firstPage = after < 1;
++      response.end(
++        JSON.stringify({
++          run_id: pagedRun.run_id,
++          lanes: [
++            {
++              lane: "agent",
++              events: firstPage ? [pagedEvents[0]] : [],
++            },
++            { lane: "mcp", events: [] },
++            {
++              lane: "backend",
++              events: firstPage ? [] : [pagedEvents[1]],
++            },
++          ],
++          after_sequence: after,
++          limit: 1000,
++          has_more: firstPage,
++          next_after_sequence: firstPage ? 1 : 2,
++        }),
++      );
++      return;
++    }
+     const fixture = fixtures[runMatch[1]];
+     if (!fixture) {
+       response.statusCode = 404;
+diff --git a/apps/web/tests/timeline.test.ts b/apps/web/tests/timeline.test.ts
+new file mode 100644
+index 0000000..64287a0
+--- /dev/null
++++ b/apps/web/tests/timeline.test.ts
+@@ -0,0 +1,76 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++
++import {
++  mergeEvents,
++  mergeTimelinePage,
++  type Timeline,
++  type TimelineEvent,
++} from "../lib/timeline";
++
++function event(
++  sequence: number,
++  source: string,
++  id = `event-${sequence}`,
++): TimelineEvent {
++  return {
++    event_id: id,
++    sequence_no: sequence,
++    event_type: `event.${sequence}`,
++    occurred_at: "2026-12-08T00:00:00Z",
++    source_component: source,
++    attempt_origin: "AGENT",
++    link_method: "EXPLICIT",
++    confidence: "HIGH",
++    effect_id: null,
++    attributes: {},
++  };
++}
++
++const firstPage: Timeline = {
++  run_id: "run-1",
++  lanes: [
++    { lane: "agent", events: [event(1, "agent")] },
++    { lane: "mcp", events: [event(2, "mcp_server")] },
++    { lane: "backend", events: [] },
++  ],
++  has_more: true,
++  next_after_sequence: 2,
++};
++
++test("mergeTimelinePage appends page events into their lanes and dedupes", () => {
++  const secondPage: Timeline = {
++    run_id: "run-1",
++    lanes: [
++      { lane: "agent", events: [] },
++      { lane: "mcp", events: [] },
++      { lane: "backend", events: [event(3, "payment_simulator")] },
++    ],
++    has_more: false,
++    next_after_sequence: 3,
++  };
++  const merged = mergeTimelinePage(firstPage, secondPage);
++  assert.deepEqual(
++    merged.lanes.map((lane) => lane.events.map((item) => item.sequence_no)),
++    [[1], [2], [3]],
++  );
++  assert.equal(merged.has_more, false);
++  assert.equal(merged.next_after_sequence, 3);
++
++  const retried = mergeTimelinePage(merged, secondPage);
++  assert.deepEqual(
++    retried.lanes.map((lane) => lane.events.map((item) => item.sequence_no)),
++    [[1], [2], [3]],
++  );
++});
++
++test("mergeEvents keeps order and drops duplicate event ids", () => {
++  const merged = mergeEvents(
++    [event(1, "agent")],
++    [event(1, "agent"), event(2, "mcp_server")],
++  );
++  assert.deepEqual(
++    merged.map((item) => item.event_id),
++    ["event-1", "event-2"],
++  );
++});
+diff --git a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+index 88d57d4..0393d97 100644
+--- a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++++ b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+@@ -130,8 +130,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
+      mock-backed browser check runs in the `node` CI job, covering anonymous
+      redirect, a wrong bootstrap token, an upstream error state, the UNKNOWN
+      fixture and the three-lane demo.
+-   - Event/timeline views are still capped at 1000 rows; “show more” slices
+-     only the fetched page; no cursor pagination from the UI.
++   - Cursor pagination FIXED (2026-12-08 diagnostics batch): the timeline API
++     accepts `after_sequence`/`limit` and returns `has_more` /
++     `next_after_sequence`; the run page loads further pages into the existing
++     lanes with deduplication. The per-lane render cap still bounds DOM nodes.
+    - Per-route titles/route-announcer/focus management, skip link, full
+      keyboard/a11y pass, theme contrast and stacked-table layouts are incomplete.
+    - Some client requests (workspace probe/create) can still race a project
+@@ -204,8 +206,9 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
+ 
+ ## P2 — polish/documentation
+ 
+-- `control.runs.error_code` is never populated; run error details live only in
+-  events.
++- FIXED (2026-12-08): `control.runs.error_code` is populated on terminal failure
++  paths (see `_GATE_EVIDENCE/diagnostics_batch.md`); it is a source-level code,
++  not a user-facing error taxonomy.
+ - Observation settings are hidden in the UI when a fault plan is empty.
+ - Some demo/evidence screenshots and release notes are historical/contradictory.
+ - `apps/web/AGENTS.md` is generated by Next and ignored; not a package artifact.
+diff --git a/docs/IMPLEMENTATION_STATUS.md b/docs/IMPLEMENTATION_STATUS.md
+index c90d1b4..4e453fa 100644
+--- a/docs/IMPLEMENTATION_STATUS.md
++++ b/docs/IMPLEMENTATION_STATUS.md
+@@ -65,6 +65,7 @@ Contract freeze (2026-12-03): docs/schemas/SQL-reference contradictions resolved
+ | Post-RC iteration (worker recovery / real-stack CI / CodeQL JS) | DONE (GitHub verified) | `_GATE_EVIDENCE/post_rc_iteration.md`; `tests/integration/test_worker_recovery.py`; commit `e1f917d` (integration branch) | Coding Agent | Orphaned runs are reconciled at API startup to `ERROR`/`UNKNOWN` with an append-only `run.recovered` event (4 tests; full integration 36 passed). `real-stack` GitHub Actions job green in PR #16 (1m54s); GitHub default setup covers `javascript-typescript` (PR #16 Analyze success); the advanced workflow is a disabled placeholder pending deletion approval. Branch protection now requires 9 checks (including `real-stack`). |
+ | Gate 7 / EPIC-09 Competitor / Release | DONE (narrow GO; no broad novelty; PASS, supervisor-reviewed) | `_GATE_EVIDENCE/gate7_parity.md`; `_GATE_EVIDENCE/raw/gate7_self_check.md`; `_GATE_EVIDENCE/raw/gate7_supervisor_*`; reviewed commit `82c821e` | Coding Agent + Independent reviewer | Formal 2026-12-07 re-run: five competitor HEADs re-pinned and quickstarts re-run (Agent Effects 0/6 fully + 1 partial c, CATT 2/6, MCP Failure Lab 0/6, AgentCheck 0/6); ASL self-check 6/6. Material gap = late-commit/read-lag + independent Oracle + unified timeline. Independent supervisor re-run at `82c821e` passed (455 tests in 648.62 s; self-check 6/6; five pins match; MCP Failure Lab quickstart reproduced); the first supervisor run at `96467db` failed on load-induced timing and the executor hardened the tests (D2 `1416ad1`) rather than re-running into a pass. Limitations: LIMBO has no public harness; IdempotencyBench pristine Windows checkout blocked (documented); real-model pilots not run; CATT sealing blocked on Windows; AgentCheck Explore-only. |
+ | Issue #33 audit residuals (M9/M10/M11/M12/H4/H5) | DONE (browser e2e in CI; demo lane parity) | `_GATE_EVIDENCE/audit_residuals.md`; `apps/web/lib/lanes.ts`; `apps/web/tests/browser-check.mjs`; `.github/workflows/ci.yml` | Coding Agent | Static demo now uses the same source→lane partition as the Control API timeline (unknown producers fall into backend; `client` is Agent, not MCP); the mock-backed browser check self-hosts the mock API and `next start`, and runs in the `node` CI job covering anonymous redirect, wrong bootstrap token, upstream 500 error state, the deterministic UNKNOWN fixture and 3-lane/14-event demo parity. UI run-load failures now render `role="alert"`. M11 env names and M12 ESLint/jsx-a11y and H4 replay invariant scoping re-verified against the tree. Still open: 1000-row timeline cap/cursor pagination, route titles/skip link/focus depth, workspace race, proxy SSE scope, `error_code` population, HA. |
++| Run diagnostics (timeline pagination, error_code) | DONE | `_GATE_EVIDENCE/diagnostics_batch.md`; `services/api/app.py`; `services/worker/store.py`; `apps/web/lib/timeline.ts` | Coding Agent | The timeline API pages by `after_sequence`/`limit` with exact `has_more`/`next_after_sequence`; the run page loads further pages into the existing lanes with `event_id` deduplication and removes the button on the final page. `control.runs.error_code` is now written by finalization (unsupported plan, concurrent attempts, transport error, SSE close, crash, run-db/component-evidence failure, timeout, worker error, worker lost; LLM adapter codes only for ERROR). Focused integration 8 passed, web 25 passed, browser check covers the two-page flow. Still open: a11y depth, workspace race, proxy SSE scope, HA, real-stack SSE execution. |
+ | Batch 6 test gaps (Q15–Q18) | DONE (test coverage) | `tests/integration/test_run_executor_faults.py`; `tests/integration/test_worker_recovery.py`; `apps/web/tests/real-stack-check.mjs`; PR #67; issue #33 | Coding Agent | Three integration tests cover Q15 (replay + component evidence + proxy fault) and Q16 (blank API-side payment token → 503 on create and replay). Q18's worker-recovery assertions now scope idempotency and ERROR/UNKNOWN checks to the runs the test created, so stale runs left by other tests in the shared database no longer fail the sweep. The real-stack check (Q17) replays the Compose run through the UI and asserts `replay_of_run_id`, `component_evidence_required` and a second PASS. Gate status at the time of this batch: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`. |
+ | Replay chain / target identity / sealed-source switch (ADR-007) | DONE | `_GATE_EVIDENCE/p0_batch7_replay_provenance.md`; `services/api/replay_manifest.py`; `services/api/app.py`; `tests/unit/test_replay_manifest.py`; `tests/integration/test_run_executor_faults.py`; `docs/03_architecture/adr/ADR-007-replay-chain-and-target-identity.md` | Coding Agent | Replay snapshots record `replay_chain` and manifests record `chain` (root/depth, cap 3); manifests record `target` source/resolved refs, environment profiles and `environment_changed`; `snapshot_sealed` plus `ASL_REQUIRE_SEALED_REPLAY=1` enforce sealed sources while legacy unsealed runs stay replayable by default. Tests cover chain continuation, depth/malformed rejection, environment-change recording and strict mode. |
+ 
+diff --git a/services/api/app.py b/services/api/app.py
+index f916b7e..73ba4bd 100644
+--- a/services/api/app.py
++++ b/services/api/app.py
+@@ -1205,7 +1205,12 @@ def build_app(
+             except Exception as exc:
+                 logger.exception("failed to create run database for %s", run["run_id"])
+                 run_proxies.pop(run["run_id"], None)
+-                RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
++                RunStore().finalize_run(
++                    run["run_id"],
++                    state="ERROR",
++                    result="ERROR",
++                    error_code="RUN_DB_ISOLATION_UNAVAILABLE",
++                )
+                 raise HTTPException(503, "run database isolation is unavailable") from exc
+         component_evidence: dict[str, str] | None = None
+         if env_flag("ASL_COMPONENT_EVIDENCE") or _plan_requires_component_evidence(compiled_faults):
+@@ -1224,7 +1229,12 @@ def build_app(
+             except Exception as exc:
+                 logger.exception("failed to establish component evidence for %s", run["run_id"])
+                 run_proxies.pop(run["run_id"], None)
+-                RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
++                RunStore().finalize_run(
++                    run["run_id"],
++                    state="ERROR",
++                    result="ERROR",
++                    error_code="COMPONENT_EVIDENCE_UNAVAILABLE",
++                )
+                 raise HTTPException(503, "component evidence channel is unavailable") from exc
+             component_evidence = {
+                 key: value for key, value in issued.items() if key != "payment_token"
+@@ -1361,9 +1371,9 @@ def build_app(
+                 confidence="UNKNOWN",
+                 attributes={"max_duration_seconds": max_duration_seconds},
+             )
+-            store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
++            store.finalize_run(run_id, state="ERROR", result="UNKNOWN", error_code="RUN_TIMEOUT")
+         except Exception:  # noqa: BLE001 - a crashed worker must leave ERROR, never success
+-            store.finalize_run(run_id, state="ERROR", result="ERROR")
++            store.finalize_run(run_id, state="ERROR", result="ERROR", error_code="WORKER_ERROR")
+         finally:
+             run_proxies.pop(run_id, None)
+ 
+@@ -1422,11 +1432,23 @@ def build_app(
+         return repo.list_events(run_id, after_sequence, limit)
+ 
+     @app.get("/api/v1/runs/{run_id}/timeline")
+-    def get_timeline(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
++    def get_timeline(
++        run_id: str,
++        after_sequence: int = Query(default=0, ge=0),
++        limit: int = Query(default=1000, ge=1, le=5000),
++        _: None = Depends(require_bearer),
++    ) -> dict[str, Any]:
+         _require_uuid_path(run_id)
+         if repo.get_run(run_id) is None:
+             raise HTTPException(404, "run not found")
+-        events = repo.list_events(run_id)
++        # Fetch one extra row so ``has_more`` is exact rather than a full-page
++        # guess. ``list_events`` clamps to 5000, so the extra row is only
++        # available below that ceiling; at the ceiling a full page reports no
++        # further page.
++        fetch_limit = limit + 1 if limit < 5000 else limit
++        page = repo.list_events(run_id, after_sequence, fetch_limit)
++        has_more = len(page) > limit
++        events = page[:limit]
+         lanes: dict[str, list[dict[str, Any]]] = {"agent": [], "mcp": [], "backend": []}
+         for event in events:
+             source = event["source_component"]
+@@ -1439,6 +1461,10 @@ def build_app(
+         return {
+             "run_id": run_id,
+             "lanes": [{"lane": lane, "events": items} for lane, items in lanes.items()],
++            "after_sequence": after_sequence,
++            "limit": limit,
++            "has_more": has_more,
++            "next_after_sequence": (events[-1]["sequence_no"] if events else after_sequence),
+         }
+ 
+     @app.get("/api/v1/runs/{run_id}/report")
+@@ -1888,7 +1914,12 @@ def build_app(
+             except Exception as exc:
+                 logger.exception("failed to create replay run database for %s", replay["run_id"])
+                 run_proxies.pop(replay["run_id"], None)
+-                RunStore().finalize_run(replay["run_id"], state="ERROR", result="ERROR")
++                RunStore().finalize_run(
++                    replay["run_id"],
++                    state="ERROR",
++                    result="ERROR",
++                    error_code="RUN_DB_ISOLATION_UNAVAILABLE",
++                )
+                 raise HTTPException(503, "run database isolation is unavailable") from exc
+             replay_snapshot["isolation"] = {
+                 "profile": "database",
+@@ -1928,7 +1959,12 @@ def build_app(
+             except Exception as exc:
+                 logger.exception("failed to establish component evidence for %s", replay["run_id"])
+                 run_proxies.pop(replay["run_id"], None)
+-                RunStore().finalize_run(replay["run_id"], state="ERROR", result="ERROR")
++                RunStore().finalize_run(
++                    replay["run_id"],
++                    state="ERROR",
++                    result="ERROR",
++                    error_code="COMPONENT_EVIDENCE_UNAVAILABLE",
++                )
+                 raise HTTPException(503, "component evidence channel is unavailable") from exc
+             component_evidence = {
+                 key: value for key, value in issued.items() if key != "payment_token"
+diff --git a/services/worker/llm_runner.py b/services/worker/llm_runner.py
+index cb22854..14e0749 100644
+--- a/services/worker/llm_runner.py
++++ b/services/worker/llm_runner.py
+@@ -70,7 +70,12 @@ def _record_preflight_failure(
+         protocol_revision="2026-07-28",
+         attributes={"run_result": run_state, "error_code": error_code},
+     )
+-    store.finalize_run(run_id, state=run_state, result=run_state)
++    store.finalize_run(
++        run_id,
++        state=run_state,
++        result=run_state,
++        error_code=error_code if run_state == "ERROR" else None,
++    )
+     return {
+         "run_id": run_id,
+         "logical_action_id": action_id,
+diff --git a/services/worker/runner.py b/services/worker/runner.py
+index c3ea13f..4173a7b 100644
+--- a/services/worker/runner.py
++++ b/services/worker/runner.py
+@@ -1233,7 +1233,7 @@ def _finalize_unsupported_plan(
+             "detail": str(error),
+         },
+     )
+-    store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
++    store.finalize_run(run_id, state="ERROR", result="UNKNOWN", error_code="UNSUPPORTED_FAULT_PLAN")
+     return {
+         "run_id": run_id,
+         "result": "UNKNOWN",
+@@ -1805,7 +1805,12 @@ async def execute_scripted_refund(
+                     "effect_count": final["effect_count"],
+                 },
+             )
+-            store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
++            store.finalize_run(
++                run_id,
++                state="ERROR",
++                result="UNKNOWN",
++                error_code="CONCURRENT_ATTEMPT_FAILED",
++            )
+             return {
+                 "run_id": run_id,
+                 "logical_action_id": action_id,
+@@ -2333,7 +2338,12 @@ async def execute_scripted_refund(
+                 protocol_revision=protocol_revision,
+                 attributes={"run_result": "UNKNOWN", "reason": "worker_transport_error"},
+             )
+-            store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
++            store.finalize_run(
++                run_id,
++                state="ERROR",
++                result="UNKNOWN",
++                error_code="WORKER_TRANSPORT_ERROR",
++            )
+             return {
+                 "run_id": run_id,
+                 "logical_action_id": action_id,
+@@ -2388,7 +2398,9 @@ async def execute_scripted_refund(
+                 "effect_count": final["effect_count"],
+             },
+         )
+-        store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
++        store.finalize_run(
++            run_id, state="ERROR", result="UNKNOWN", error_code="SSE_CLOSE_NOT_EXECUTED"
++        )
+         return {
+             "run_id": run_id,
+             "logical_action_id": action_id,
+@@ -2529,7 +2541,12 @@ async def execute_scripted_refund(
+                 "effect_count": final["effect_count"],
+             },
+         )
+-        store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
++        store.finalize_run(
++            run_id,
++            state="ERROR",
++            result="UNKNOWN",
++            error_code="CRASH_AFTER_BACKEND_SUCCESS",
++        )
+         return {
+             "run_id": run_id,
+             "logical_action_id": action_id,
+diff --git a/services/worker/store.py b/services/worker/store.py
+index 1582ba7..da09600 100644
+--- a/services/worker/store.py
++++ b/services/worker/store.py
+@@ -747,6 +747,7 @@ class RunStore:
+         state: str,
+         result: str | None,
+         reason: str = "finalize",
++        error_code: str | None = None,
+     ) -> str | None:
+         """Write a terminal state and append one immutable verdict version.
+ 
+@@ -846,10 +847,10 @@ class RunStore:
+                 ),
+             )
+             cur.execute(
+-                "UPDATE control.runs SET state = %s, result = %s, "
++                "UPDATE control.runs SET state = %s, result = %s, error_code = %s, "
+                 "finished_at = COALESCE(finished_at, now()), last_sequence = %s "
+                 "WHERE id = %s",
+-                (state, effective_result, watermark, run_id),
++                (state, effective_result, error_code, watermark, run_id),
+             )
+         return effective_result
+ 
+@@ -923,9 +924,14 @@ class RunStore:
+                     (run_id, int(verdict_row[0]), recovered_result, sequence_no),
+                 )
+                 cur.execute(
+-                    "UPDATE control.runs SET state = %s, result = %s, "
++                    "UPDATE control.runs SET state = %s, result = %s, error_code = %s, "
+                     "finished_at = now() WHERE id = %s",
+-                    (recovered_state, recovered_result, run_id),
++                    (
++                        recovered_state,
++                        recovered_result,
++                        "WORKER_LOST" if recovered_state == "ERROR" else None,
++                        run_id,
++                    ),
+                 )
+                 recovered.append(
+                     {
+diff --git a/tests/integration/test_gate5.py b/tests/integration/test_gate5.py
+index 9eb47ae..ee70672 100644
+--- a/tests/integration/test_gate5.py
++++ b/tests/integration/test_gate5.py
+@@ -235,6 +235,27 @@ async def test_run_events_timeline_report_and_list(
+         assert len(lanes["mcp"]) == 2
+         assert len(lanes["backend"]) == 2
+ 
++        paged_sequences: list[int] = []
++        page_params: dict[str, int] = {"limit": 2}
++        expected_pages = [(True, 2), (True, 4), (False, 5)]
++        for expected_has_more, expected_next in expected_pages:
++            page_response = await client.get(
++                f"/api/v1/runs/{run_id}/timeline",
++                headers=_headers(),
++                params=page_params,
++            )
++            assert page_response.status_code == 200
++            page = page_response.json()
++            assert page["has_more"] is expected_has_more
++            assert page["next_after_sequence"] == expected_next
++            assert page["after_sequence"] == page_params.get("after_sequence", 0)
++            assert page["limit"] == 2
++            paged_sequences.extend(
++                event["sequence_no"] for lane in page["lanes"] for event in lane["events"]
++            )
++            page_params = {"after_sequence": page["next_after_sequence"], "limit": 2}
++        assert paged_sequences == [1, 2, 3, 4, 5]
++
+         report_response = await client.get(f"/api/v1/runs/{run_id}/report", headers=_headers())
+         assert report_response.status_code == 200
+         report = report_response.json()
+diff --git a/tests/integration/test_gate7_partial_commit.py b/tests/integration/test_gate7_partial_commit.py
+index 0d508e8..98e5803 100644
+--- a/tests/integration/test_gate7_partial_commit.py
++++ b/tests/integration/test_gate7_partial_commit.py
+@@ -119,6 +119,7 @@ async def test_crash_after_backend_success_is_unknown_not_pass(
+ 
+         assert run["state"] == "ERROR"
+         assert run["result"] == "UNKNOWN"
++        assert run["error_code"] == "CRASH_AFTER_BACKEND_SUCCESS"
+         assert run["result"] not in {"PASS", "FAIL"}
+ 
+         events = (
+diff --git a/tests/integration/test_run_executor_faults.py b/tests/integration/test_run_executor_faults.py
+index 8e9161d..185d3fd 100644
+--- a/tests/integration/test_run_executor_faults.py
++++ b/tests/integration/test_run_executor_faults.py
+@@ -998,13 +998,17 @@ async def test_create_run_with_blank_payment_internal_token_returns_503(
+     assert rejected.json()["message"] == "component evidence channel is unavailable"
+     with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+         cur.execute(
+-            "SELECT id, state, result FROM control.runs WHERE scenario_id = %s",
++            "SELECT id, state, result, error_code FROM control.runs WHERE scenario_id = %s",
+             (scenario_id,),
+         )
+         row = cur.fetchone()
+         assert row is not None
+-        run_id, state, result = row
+-        assert (state, result) == ("ERROR", "ERROR")
++        run_id, state, result, error_code = row
++        assert (state, result, error_code) == (
++            "ERROR",
++            "ERROR",
++            "COMPONENT_EVIDENCE_UNAVAILABLE",
++        )
+         cur.execute(
+             "SELECT count(*) FROM control.component_capabilities WHERE run_id = %s",
+             (run_id,),
+@@ -1051,13 +1055,13 @@ async def test_replay_with_blank_payment_internal_token_returns_503(
+     assert rejected.json()["message"] == "component evidence channel is unavailable"
+     with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
+         cur.execute(
+-            "SELECT state, result FROM control.runs "
++            "SELECT state, result, error_code FROM control.runs "
+             "WHERE config_snapshot->>'replay_of_run_id' = %s",
+             (str(source_id),),
+         )
+         row = cur.fetchone()
+     assert row is not None
+-    assert row == ("ERROR", "ERROR")
++    assert row == ("ERROR", "ERROR", "COMPONENT_EVIDENCE_UNAVAILABLE")
+ 
+ 
+ async def test_replay_restores_source_config_and_modified_seed(
+diff --git a/tests/integration/test_worker_recovery.py b/tests/integration/test_worker_recovery.py
+index 1352b41..bb62599 100644
+--- a/tests/integration/test_worker_recovery.py
++++ b/tests/integration/test_worker_recovery.py
+@@ -35,10 +35,10 @@ def _make_stale_running_run(store: RunStore) -> str:
+     return run_id
+ 
+ 
+-def _run_state(run_id: str) -> tuple[str, str | None, Any]:
++def _run_state(run_id: str) -> tuple[str, str | None, Any, str | None]:
+     with _control() as conn, conn.cursor() as cur:
+         cur.execute(
+-            "SELECT state, result, finished_at FROM control.runs WHERE id = %s",
++            "SELECT state, result, finished_at, error_code FROM control.runs WHERE id = %s",
+             (run_id,),
+         )
+         row = cur.fetchone()
+@@ -56,9 +56,10 @@ def test_recover_orphaned_running_run(gate1_services: dict[str, Any]) -> None:
+     # database; this test owns only its freshly-created stale run.
+     assert run_id in {item["run_id"] for item in recovered}
+     assert {item["run_id"]: item["previous_state"] for item in recovered}[run_id] == "RUNNING"
+-    state, result, finished_at = _run_state(run_id)
++    state, result, finished_at, error_code = _run_state(run_id)
+     assert state == "ERROR"
+     assert result == "UNKNOWN"
++    assert error_code == "WORKER_LOST"
+     assert finished_at is not None
+ 
+     with _control() as conn, conn.cursor() as cur:
+@@ -100,9 +101,10 @@ def test_fresh_running_run_is_not_recovered(gate1_services: dict[str, Any]) -> N
+     recovered = store.recover_orphaned_runs(stale_after_seconds=300)
+ 
+     assert all(item["run_id"] != run_id for item in recovered)
+-    state, result, finished_at = _run_state(run_id)
++    state, result, finished_at, error_code = _run_state(run_id)
+     assert state == "RUNNING"
+     assert result is None
++    assert error_code is None
+     assert finished_at is None
+ 
+ 
+@@ -122,10 +124,11 @@ def test_recovery_never_assigns_pass_or_fail(gate1_services: dict[str, Any]) ->
+     assert {item["run_id"]: item["previous_state"] for item in recovered}[queued_id] == "QUEUED"
+ 
+     for run_id in (running_id, queued_id):
+-        state, result, finished_at = _run_state(run_id)
++        state, result, finished_at, error_code = _run_state(run_id)
+         assert state == "ERROR"
+         assert result == "UNKNOWN"
+         assert result not in {"PASS", "FAIL"}
++        assert error_code == "WORKER_LOST"
+         assert finished_at is not None
+ 
+ 
+@@ -141,9 +144,10 @@ def test_api_startup_recovers_orphaned_runs(
+ 
+     api_factory()
+ 
+-    state, result, _finished_at = _run_state(run_id)
++    state, result, _finished_at, error_code = _run_state(run_id)
+     assert state == "ERROR"
+     assert result == "UNKNOWN"
++    assert error_code == "WORKER_LOST"
+     with _control() as conn, conn.cursor() as cur:
+         cur.execute(
+             "SELECT event_type FROM control.run_events WHERE run_id = %s ORDER BY sequence_no",
+diff --git a/tests/unit/test_llm_runner.py b/tests/unit/test_llm_runner.py
+index c2dd19a..a92d520 100644
+--- a/tests/unit/test_llm_runner.py
++++ b/tests/unit/test_llm_runner.py
+@@ -35,6 +35,7 @@ class FakeStore:
+         self.snapshots = 0
+         self.events: list[dict[str, Any]] = []
+         self.finalized: list[tuple[str, str]] = []
++        self.error_codes: list[str | None] = []
+ 
+     def start_run(self, run_id: str) -> None:
+         self.started.append(run_id)
+@@ -101,8 +102,16 @@ class FakeStore:
+         self.snapshots += 1
+         return f"snapshot-{self.snapshots}"
+ 
+-    def finalize_run(self, run_id: str, *, state: str, result: str | None) -> None:
++    def finalize_run(
++        self,
++        run_id: str,
++        *,
++        state: str,
++        result: str | None,
++        error_code: str | None = None,
++    ) -> None:
+         self.finalized.append((state, result or ""))
++        self.error_codes.append(error_code)
+ 
+ 
+ def _decision(*, error_code: str | None = None) -> LLMDecision:
+@@ -295,6 +304,7 @@ async def test_config_error_finalizes_error_without_mcp_call(
+     )
+ 
+     assert result["result"] == "ERROR"
++    assert store.error_codes[-1] == "llm_config_missing_key"
+     assert [event["event_type"] for event in store.events] == [
+         "agent.model.error",
+         "run.finalized",
+diff --git a/tests/unit/test_worker_concurrent.py b/tests/unit/test_worker_concurrent.py
+index d2dfe4a..70741e9 100644
+--- a/tests/unit/test_worker_concurrent.py
++++ b/tests/unit/test_worker_concurrent.py
+@@ -30,6 +30,7 @@ class RecordedStore:
+         self.events: list[dict[str, Any]] = []
+         self.snapshots: list[dict[str, Any]] = []
+         self.finalized: list[tuple[str, str | None]] = []
++        self.error_codes: list[str | None] = []
+ 
+     def start_run(self, run_id: str) -> None:
+         return None
+@@ -115,8 +116,16 @@ class RecordedStore:
+         )
+         return f"snapshot-{len(self.snapshots)}"
+ 
+-    def finalize_run(self, run_id: str, *, state: str, result: str | None) -> None:
++    def finalize_run(
++        self,
++        run_id: str,
++        *,
++        state: str,
++        result: str | None,
++        error_code: str | None = None,
++    ) -> None:
+         self.finalized.append((state, result))
++        self.error_codes.append(error_code)
+ 
+ 
+ class FakeOracle:
+@@ -178,6 +187,7 @@ async def test_concurrent_partial_failure_finalizes_error_unknown(
+ 
+     assert result["result"] == "UNKNOWN"
+     assert result["error"] == "concurrent_attempt_failed"
++    assert store.error_codes[-1] == "CONCURRENT_ATTEMPT_FAILED"
+     assert store.finalized == [("ERROR", "UNKNOWN")]
+     assert [snapshot["checkpoint"] for snapshot in store.snapshots] == ["baseline", "final"]
+ 

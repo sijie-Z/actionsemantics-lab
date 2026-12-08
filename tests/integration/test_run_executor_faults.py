@@ -998,13 +998,17 @@ async def test_create_run_with_blank_payment_internal_token_returns_503(
     assert rejected.json()["message"] == "component evidence channel is unavailable"
     with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
         cur.execute(
-            "SELECT id, state, result FROM control.runs WHERE scenario_id = %s",
+            "SELECT id, state, result, error_code FROM control.runs WHERE scenario_id = %s",
             (scenario_id,),
         )
         row = cur.fetchone()
         assert row is not None
-        run_id, state, result = row
-        assert (state, result) == ("ERROR", "ERROR")
+        run_id, state, result, error_code = row
+        assert (state, result, error_code) == (
+            "ERROR",
+            "ERROR",
+            "COMPONENT_EVIDENCE_UNAVAILABLE",
+        )
         cur.execute(
             "SELECT count(*) FROM control.component_capabilities WHERE run_id = %s",
             (run_id,),
@@ -1051,13 +1055,13 @@ async def test_replay_with_blank_payment_internal_token_returns_503(
     assert rejected.json()["message"] == "component evidence channel is unavailable"
     with psycopg.connect(CONTROL_URL) as conn, conn.cursor() as cur:
         cur.execute(
-            "SELECT state, result FROM control.runs "
+            "SELECT state, result, error_code FROM control.runs "
             "WHERE config_snapshot->>'replay_of_run_id' = %s",
             (str(source_id),),
         )
         row = cur.fetchone()
     assert row is not None
-    assert row == ("ERROR", "ERROR")
+    assert row == ("ERROR", "ERROR", "COMPONENT_EVIDENCE_UNAVAILABLE")
 
 
 async def test_replay_restores_source_config_and_modified_seed(

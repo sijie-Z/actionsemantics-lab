@@ -1,0 +1,40 @@
+UTC_START=2026-12-08T03:54:42Z
+--- remote -v ---
+origin	git@github.com:sijie-Z/actionsemantics-lab.git (fetch)
+origin	git@github.com:sijie-Z/actionsemantics-lab.git (push)
+--- branch -a ---
+* main
+  remotes/origin/HEAD -> origin/main
+  remotes/origin/develop
+  remotes/origin/docs/gate1-supervisor-evidence
+  remotes/origin/feat/gate1-truth-coverage
+  remotes/origin/feat/gate2-fault-coverage
+  remotes/origin/feat/gate3-contract-hardening
+  remotes/origin/feat/gate4-causal-evidence
+  remotes/origin/feat/gate5-e2e-closure
+  remotes/origin/feat/gate6-security-closure
+  remotes/origin/feat/gate7-parity
+  remotes/origin/feat/run-diagnostics-timeline
+  remotes/origin/fix/audit-residuals
+  remotes/origin/fix/s004-deterministic-visibility
+  remotes/origin/hardening/gate1-post-pass
+  remotes/origin/main
+  remotes/origin/release/v0.1.0
+  remotes/origin/test
+--- rev-parse HEAD ---
+8e55b3eae61b2cc5e132789c2ea9e71ae694534c
+--- rev-parse origin/feat/run-diagnostics-timeline ---
+9abb085972658ea718e16e2bc25bd814d9aacaec
+--- rev-parse origin/develop ---
+1ae166e03e0059333967035cbf9f7aa78f0a0992
+--- rev-parse origin/main ---
+8e55b3eae61b2cc5e132789c2ea9e71ae694534c
+--- status --porcelain BEFORE ---
+--- checkout feature branch ---
+branch 'review-target' set up to track 'origin/feat/run-diagnostics-timeline'.
+Switched to a new branch 'review-target'
+CHECKOUT_EXIT:0
+--- rev-parse HEAD after checkout ---
+9abb085972658ea718e16e2bc25bd814d9aacaec
+--- status --porcelain after checkout ---
+UTC_END=2026-12-08T03:54:49Z

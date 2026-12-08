@@ -1205,7 +1205,12 @@ def build_app(
             except Exception as exc:
                 logger.exception("failed to create run database for %s", run["run_id"])
                 run_proxies.pop(run["run_id"], None)
-                RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
+                RunStore().finalize_run(
+                    run["run_id"],
+                    state="ERROR",
+                    result="ERROR",
+                    error_code="RUN_DB_ISOLATION_UNAVAILABLE",
+                )
                 raise HTTPException(503, "run database isolation is unavailable") from exc
         component_evidence: dict[str, str] | None = None
         if env_flag("ASL_COMPONENT_EVIDENCE") or _plan_requires_component_evidence(compiled_faults):
@@ -1224,7 +1229,12 @@ def build_app(
             except Exception as exc:
                 logger.exception("failed to establish component evidence for %s", run["run_id"])
                 run_proxies.pop(run["run_id"], None)
-                RunStore().finalize_run(run["run_id"], state="ERROR", result="ERROR")
+                RunStore().finalize_run(
+                    run["run_id"],
+                    state="ERROR",
+                    result="ERROR",
+                    error_code="COMPONENT_EVIDENCE_UNAVAILABLE",
+                )
                 raise HTTPException(503, "component evidence channel is unavailable") from exc
             component_evidence = {
                 key: value for key, value in issued.items() if key != "payment_token"
@@ -1361,9 +1371,9 @@ def build_app(
                 confidence="UNKNOWN",
                 attributes={"max_duration_seconds": max_duration_seconds},
             )
-            store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
+            store.finalize_run(run_id, state="ERROR", result="UNKNOWN", error_code="RUN_TIMEOUT")
         except Exception:  # noqa: BLE001 - a crashed worker must leave ERROR, never success
-            store.finalize_run(run_id, state="ERROR", result="ERROR")
+            store.finalize_run(run_id, state="ERROR", result="ERROR", error_code="WORKER_ERROR")
         finally:
             run_proxies.pop(run_id, None)
 
@@ -1422,11 +1432,23 @@ def build_app(
         return repo.list_events(run_id, after_sequence, limit)
 
     @app.get("/api/v1/runs/{run_id}/timeline")
-    def get_timeline(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
+    def get_timeline(
+        run_id: str,
+        after_sequence: int = Query(default=0, ge=0),
+        limit: int = Query(default=1000, ge=1, le=5000),
+        _: None = Depends(require_bearer),
+    ) -> dict[str, Any]:
         _require_uuid_path(run_id)
         if repo.get_run(run_id) is None:
             raise HTTPException(404, "run not found")
-        events = repo.list_events(run_id)
+        # Fetch one extra row so ``has_more`` is exact rather than a full-page
+        # guess. ``list_events`` clamps to 5000, so the extra row is only
+        # available below that ceiling; at the ceiling a full page reports no
+        # further page.
+        fetch_limit = limit + 1 if limit < 5000 else limit
+        page = repo.list_events(run_id, after_sequence, fetch_limit)
+        has_more = len(page) > limit
+        events = page[:limit]
         lanes: dict[str, list[dict[str, Any]]] = {"agent": [], "mcp": [], "backend": []}
         for event in events:
             source = event["source_component"]
@@ -1439,6 +1461,10 @@ def build_app(
         return {
             "run_id": run_id,
             "lanes": [{"lane": lane, "events": items} for lane, items in lanes.items()],
+            "after_sequence": after_sequence,
+            "limit": limit,
+            "has_more": has_more,
+            "next_after_sequence": (events[-1]["sequence_no"] if events else after_sequence),
         }
 
     @app.get("/api/v1/runs/{run_id}/report")
@@ -1888,7 +1914,12 @@ def build_app(
             except Exception as exc:
                 logger.exception("failed to create replay run database for %s", replay["run_id"])
                 run_proxies.pop(replay["run_id"], None)
-                RunStore().finalize_run(replay["run_id"], state="ERROR", result="ERROR")
+                RunStore().finalize_run(
+                    replay["run_id"],
+                    state="ERROR",
+                    result="ERROR",
+                    error_code="RUN_DB_ISOLATION_UNAVAILABLE",
+                )
                 raise HTTPException(503, "run database isolation is unavailable") from exc
             replay_snapshot["isolation"] = {
                 "profile": "database",
@@ -1928,7 +1959,12 @@ def build_app(
             except Exception as exc:
                 logger.exception("failed to establish component evidence for %s", replay["run_id"])
                 run_proxies.pop(replay["run_id"], None)
-                RunStore().finalize_run(replay["run_id"], state="ERROR", result="ERROR")
+                RunStore().finalize_run(
+                    replay["run_id"],
+                    state="ERROR",
+                    result="ERROR",
+                    error_code="COMPONENT_EVIDENCE_UNAVAILABLE",
+                )
                 raise HTTPException(503, "component evidence channel is unavailable") from exc
             component_evidence = {
                 key: value for key, value in issued.items() if key != "payment_token"

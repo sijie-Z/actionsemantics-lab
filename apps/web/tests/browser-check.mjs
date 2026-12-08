@@ -255,6 +255,45 @@ async function main() {
       fullPage: true,
     });
 
+    await page.goto(`${base}/runs/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee`, {
+      waitUntil: "networkidle",
+    });
+    await page.waitForSelector("h2:has-text('Three-lane effect timeline')", {
+      timeout: 15000,
+    });
+    assert.equal(
+      await page.locator(".lane .event").count(),
+      1,
+      "first timeline page should expose one lane event",
+    );
+    const loadMore = page.getByRole("button", {
+      name: "Load more events from server",
+    });
+    assert.equal(await loadMore.count(), 1);
+    await loadMore.click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".lane .event").length === 2,
+      undefined,
+      { timeout: 15000 },
+    );
+    const pagedBackend = page
+      .locator(".lane")
+      .filter({ hasText: "provider.effect.committed" });
+    assert.equal(await pagedBackend.count(), 1);
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: "Load more events from server",
+        })
+        .count(),
+      0,
+      "load-more button should disappear on the final page",
+    );
+    await page.screenshot({
+      path: path.join(outputDir, "ui-run-paged.png"),
+      fullPage: true,
+    });
+
     await page.goto(`${base}/demo`, { waitUntil: "networkidle" });
     await page.waitForSelector("h1:has-text('Replay demo')", {
       timeout: 15000,
@@ -306,6 +345,7 @@ async function main() {
           run_screenshot: path.join(outputDir, "ui-run.png"),
           unknown_run_screenshot: path.join(outputDir, "ui-run-unknown.png"),
           error_run_screenshot: path.join(outputDir, "ui-run-error.png"),
+          paged_run_screenshot: path.join(outputDir, "ui-run-paged.png"),
           demo_screenshot: path.join(outputDir, "ui-demo.png"),
           localStorage_keys: storage.local,
           sessionStorage_keys: storage.session,

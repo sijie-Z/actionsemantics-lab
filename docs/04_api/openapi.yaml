@@ -550,6 +550,19 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: after_sequence
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          default: 1000
       responses:
         '200':
           description: Timeline
@@ -1177,6 +1190,18 @@ components:
                 type: array
                 items:
                   $ref: '#/components/schemas/RunEvent'
+        after_sequence:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 5000
+        has_more:
+          type: boolean
+        next_after_sequence:
+          type: integer
+          minimum: 0
     Error:
       type: object
       required:

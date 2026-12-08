@@ -1233,7 +1233,7 @@ def _finalize_unsupported_plan(
             "detail": str(error),
         },
     )
-    store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
+    store.finalize_run(run_id, state="ERROR", result="UNKNOWN", error_code="UNSUPPORTED_FAULT_PLAN")
     return {
         "run_id": run_id,
         "result": "UNKNOWN",
@@ -1805,7 +1805,12 @@ async def execute_scripted_refund(
                     "effect_count": final["effect_count"],
                 },
             )
-            store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
+            store.finalize_run(
+                run_id,
+                state="ERROR",
+                result="UNKNOWN",
+                error_code="CONCURRENT_ATTEMPT_FAILED",
+            )
             return {
                 "run_id": run_id,
                 "logical_action_id": action_id,
@@ -2333,7 +2338,12 @@ async def execute_scripted_refund(
                 protocol_revision=protocol_revision,
                 attributes={"run_result": "UNKNOWN", "reason": "worker_transport_error"},
             )
-            store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
+            store.finalize_run(
+                run_id,
+                state="ERROR",
+                result="UNKNOWN",
+                error_code="WORKER_TRANSPORT_ERROR",
+            )
             return {
                 "run_id": run_id,
                 "logical_action_id": action_id,
@@ -2388,7 +2398,9 @@ async def execute_scripted_refund(
                 "effect_count": final["effect_count"],
             },
         )
-        store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
+        store.finalize_run(
+            run_id, state="ERROR", result="UNKNOWN", error_code="SSE_CLOSE_NOT_EXECUTED"
+        )
         return {
             "run_id": run_id,
             "logical_action_id": action_id,
@@ -2529,7 +2541,12 @@ async def execute_scripted_refund(
                 "effect_count": final["effect_count"],
             },
         )
-        store.finalize_run(run_id, state="ERROR", result="UNKNOWN")
+        store.finalize_run(
+            run_id,
+            state="ERROR",
+            result="UNKNOWN",
+            error_code="CRASH_AFTER_BACKEND_SUCCESS",
+        )
         return {
             "run_id": run_id,
             "logical_action_id": action_id,

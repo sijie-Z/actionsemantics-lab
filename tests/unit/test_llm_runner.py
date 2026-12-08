@@ -35,6 +35,7 @@ class FakeStore:
         self.snapshots = 0
         self.events: list[dict[str, Any]] = []
         self.finalized: list[tuple[str, str]] = []
+        self.error_codes: list[str | None] = []
 
     def start_run(self, run_id: str) -> None:
         self.started.append(run_id)
@@ -101,8 +102,16 @@ class FakeStore:
         self.snapshots += 1
         return f"snapshot-{self.snapshots}"
 
-    def finalize_run(self, run_id: str, *, state: str, result: str | None) -> None:
+    def finalize_run(
+        self,
+        run_id: str,
+        *,
+        state: str,
+        result: str | None,
+        error_code: str | None = None,
+    ) -> None:
         self.finalized.append((state, result or ""))
+        self.error_codes.append(error_code)
 
 
 def _decision(*, error_code: str | None = None) -> LLMDecision:
@@ -295,6 +304,7 @@ async def test_config_error_finalizes_error_without_mcp_call(
     )
 
     assert result["result"] == "ERROR"
+    assert store.error_codes[-1] == "llm_config_missing_key"
     assert [event["event_type"] for event in store.events] == [
         "agent.model.error",
         "run.finalized",

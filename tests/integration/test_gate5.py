@@ -235,6 +235,27 @@ async def test_run_events_timeline_report_and_list(
         assert len(lanes["mcp"]) == 2
         assert len(lanes["backend"]) == 2
 
+        paged_sequences: list[int] = []
+        page_params: dict[str, int] = {"limit": 2}
+        expected_pages = [(True, 2), (True, 4), (False, 5)]
+        for expected_has_more, expected_next in expected_pages:
+            page_response = await client.get(
+                f"/api/v1/runs/{run_id}/timeline",
+                headers=_headers(),
+                params=page_params,
+            )
+            assert page_response.status_code == 200
+            page = page_response.json()
+            assert page["has_more"] is expected_has_more
+            assert page["next_after_sequence"] == expected_next
+            assert page["after_sequence"] == page_params.get("after_sequence", 0)
+            assert page["limit"] == 2
+            paged_sequences.extend(
+                event["sequence_no"] for lane in page["lanes"] for event in lane["events"]
+            )
+            page_params = {"after_sequence": page["next_after_sequence"], "limit": 2}
+        assert paged_sequences == [1, 2, 3, 4, 5]
+
         report_response = await client.get(f"/api/v1/runs/{run_id}/report", headers=_headers())
         assert report_response.status_code == 200
         report = report_response.json()

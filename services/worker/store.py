@@ -747,6 +747,7 @@ class RunStore:
         state: str,
         result: str | None,
         reason: str = "finalize",
+        error_code: str | None = None,
     ) -> str | None:
         """Write a terminal state and append one immutable verdict version.
 
@@ -846,10 +847,10 @@ class RunStore:
                 ),
             )
             cur.execute(
-                "UPDATE control.runs SET state = %s, result = %s, "
+                "UPDATE control.runs SET state = %s, result = %s, error_code = %s, "
                 "finished_at = COALESCE(finished_at, now()), last_sequence = %s "
                 "WHERE id = %s",
-                (state, effective_result, watermark, run_id),
+                (state, effective_result, error_code, watermark, run_id),
             )
         return effective_result
 
@@ -923,9 +924,14 @@ class RunStore:
                     (run_id, int(verdict_row[0]), recovered_result, sequence_no),
                 )
                 cur.execute(
-                    "UPDATE control.runs SET state = %s, result = %s, "
+                    "UPDATE control.runs SET state = %s, result = %s, error_code = %s, "
                     "finished_at = now() WHERE id = %s",
-                    (recovered_state, recovered_result, run_id),
+                    (
+                        recovered_state,
+                        recovered_result,
+                        "WORKER_LOST" if recovered_state == "ERROR" else None,
+                        run_id,
+                    ),
                 )
                 recovered.append(
                     {
