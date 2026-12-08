@@ -195,9 +195,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
 
 14. **Test coverage gaps remain.**
     - No real paid LLM call in CI (deliberate; mocked only).
-    - S-004/S-005/S-006 product-path tests are integration tests that require a
-      local PostgreSQL plus the reference services; the real-stack CI smoke does
-      not yet drive the SSE-close scenarios end to end.
+    - S-005/S-006 now run in the real-stack Compose smoke (branch `feat/real-stack-sse`,
+      `_GATE_EVIDENCE/real_stack_sse.md`); S-004 blind retry remains
+      integration-only, and the smoke is still not a UI click-through for those
+      two scenarios.
     - The two-instance split test for Oracle uses a cloned database; the actual
       overlay is exercised by real-stack CI, not a focused unit/integration test.
     - Worker recovery test creates a stale row but does not start/kill a real

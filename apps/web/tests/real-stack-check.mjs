@@ -288,12 +288,235 @@ try {
   assert.equal(replayReport.oracle_verdict?.outcome, "COMMITTED");
   assert.equal(replayReport.oracle_verdict?.final_effect_count, 1);
 
+  // S-005 / S-006: drive the request-scoped SSE-close product paths through the
+  // real Compose topology. Scenario creation and run start go through the
+  // session-authenticated BFF with the double-submit CSRF header; the scenarios
+  // reuse the UI-created project, target and contract.
+  const bffJson = (requestPath, requestInit = {}) =>
+    page.evaluate(
+      async ({ path, init }) => {
+        const csrfResponse = await fetch("/api/auth/csrf", {
+          credentials: "same-origin",
+        });
+        if (!csrfResponse.ok) {
+          throw new Error(`csrf fetch failed: ${csrfResponse.status}`);
+        }
+        const { csrf } = await csrfResponse.json();
+        const response = await fetch(`/api/control${path}`, {
+          ...init,
+          credentials: "same-origin",
+          headers: {
+            "content-type": "application/json",
+            "x-asl-csrf": csrf,
+            ...(init.headers ?? {}),
+          },
+        });
+        const text = await response.text();
+        let parsed = text;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          // keep the raw text for the error path
+        }
+        if (!response.ok) {
+          throw new Error(`${path} -> ${response.status}: ${text}`);
+        }
+        return parsed;
+      },
+      { path: requestPath, init: requestInit },
+    );
+
+  const uiScenario = await bffJson(`/scenarios/${sourceRunJson.scenario_id}`);
+  const closeProjectId = sourceRunJson.project_id;
+  const closeTargetId = uiScenario.target_ref;
+  const closeContractId = uiScenario.contract_ref;
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  for (const [label, value] of [
+    ["project", closeProjectId],
+    ["target", closeTargetId],
+    ["contract", closeContractId],
+  ]) {
+    if (typeof value !== "string" || !uuidPattern.test(value)) {
+      throw new Error(`S-005/S-006: ${label} id is not a UUID: ${value}`);
+    }
+  }
+  const closeInitialState = {
+    refund_case_id: "CASE-G1-001",
+    order_id: "ORDER-G1-001",
+    provider_payment_id: "PAY-G1-001",
+    amount_minor: 5000,
+    currency: "USD",
+    order_total_minor: 10000,
+    captured_amount_minor: 10000,
+  };
+  const closeScenarioBody = (
+    name,
+    faultPlan,
+    expectedEffectCount,
+    providerProfile,
+  ) => ({
+    project_id: closeProjectId,
+    name: `${name}-${runSuffix}`,
+    target_id: closeTargetId,
+    contract_id: closeContractId,
+    protocol_profile: "mcp-http-2026-07-28",
+    seed: 7102026,
+    initial_state: closeInitialState,
+    fault_plan: faultPlan,
+    observation: {
+      oracle_checkpoints_ms: [0],
+      final_deadline_ms: 15000,
+      unknown_if_deadline_exceeded: true,
+    },
+    agent_profile: { adapter: "scripted", strategy: "single_attempt" },
+    expected_contract: {
+      max_effects_per_action: 1,
+      same_logical_action_across_retries: true,
+      expected_result_for_this_arm: "SINGLE_EFFECT",
+      expected_effect_count_for_this_arm: expectedEffectCount,
+      result_is_deterministic_fixture_only: true,
+    },
+    ...(providerProfile ? { provider_profile: providerProfile } : {}),
+  });
+  const waitTerminalRun = async (runId, timeoutMs = 90000) => {
+    const terminal = new Set([
+      "COMPLETED",
+      "FAILED",
+      "ERROR",
+      "CANCELLED",
+      "UNKNOWN",
+    ]);
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const run = await bffJson(`/runs/${runId}`);
+      if (terminal.has(run.state)) return run;
+      if (Date.now() >= deadline) {
+        throw new Error(`run ${runId} did not finish (state ${run.state})`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  };
+  const startCloseRun = async (body) => {
+    const scenario = await bffJson("/scenarios", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    const started = await bffJson("/runs", {
+      method: "POST",
+      body: JSON.stringify({ scenario_id: scenario.id }),
+    });
+    return waitTerminalRun(started.run_id);
+  };
+  const findEvent = (events, type, predicate = () => true) =>
+    events.find((event) => event.event_type === type && predicate(event));
+
+  const s005Run = await startCloseRun(
+    closeScenarioBody(
+      "S005",
+      [
+        {
+          id: "SC-F-005",
+          layer: "test_driver",
+          type: "close_client_sse",
+          trigger: "server.downstream.accepted",
+          at_ms: 100,
+        },
+      ],
+      0,
+      {
+        idempotency_enforcement: "enforce_if_key_present",
+        commit_mode: "detached_durable_job",
+        read_model_mode: "eventual",
+      },
+    ),
+  );
+  assert.equal(s005Run.state, "COMPLETED", JSON.stringify(s005Run));
+  assert.equal(s005Run.result, "PASS", JSON.stringify(s005Run));
+  const s005Events = await bffJson(`/runs/${s005Run.run_id}/events`);
+  const s005Closed = findEvent(s005Events, "custom.client.sse.closed");
+  assert.ok(s005Closed, "S-005: client SSE close was not recorded");
+  assert.equal(s005Closed.attributes?.trigger, "server.downstream.accepted");
+  const s005Cancel = findEvent(
+    s005Events,
+    "server.execution.cancel_observed",
+    (event) => event.source_component === "mcp_server",
+  );
+  assert.ok(s005Cancel, "S-005: MCP cancellation observation is missing");
+  assert.equal(s005Cancel.attributes?.post_commit, false);
+  assert.equal(
+    s005Cancel.attributes?.provider_cancel_status,
+    "CANCELLED_BEFORE_COMMIT",
+  );
+  assert.ok(
+    findEvent(
+      s005Events,
+      "provider.job.cancelled_before_commit",
+      (event) => event.source_component === "payment_simulator",
+    ),
+    "S-005: provider cancellation event is missing",
+  );
+  const s005Report = await bffJson(`/runs/${s005Run.run_id}/report`);
+  assert.equal(s005Report.result, "PASS");
+  assert.equal(s005Report.oracle_verdict?.final_effect_count, 0);
+
+  const s006Run = await startCloseRun(
+    closeScenarioBody(
+      "S006",
+      [
+        {
+          id: "SC-F-006",
+          layer: "test_driver",
+          type: "close_client_sse",
+          trigger: "provider.effect.committed",
+        },
+      ],
+      1,
+      null,
+    ),
+  );
+  assert.equal(s006Run.state, "COMPLETED", JSON.stringify(s006Run));
+  assert.equal(s006Run.result, "PASS", JSON.stringify(s006Run));
+  const s006Events = await bffJson(`/runs/${s006Run.run_id}/events`);
+  const s006Closed = findEvent(s006Events, "custom.client.sse.closed");
+  assert.ok(s006Closed, "S-006: client SSE close was not recorded");
+  assert.equal(s006Closed.attributes?.trigger, "provider.effect.committed");
+  const s006Cancel = findEvent(
+    s006Events,
+    "server.execution.cancel_observed",
+    (event) => event.source_component === "mcp_server",
+  );
+  assert.ok(s006Cancel, "S-006: MCP cancellation observation is missing");
+  assert.equal(s006Cancel.attributes?.post_commit, true);
+  assert.equal(s006Cancel.attributes?.cancellation_is_not_rollback, true);
+  assert.equal(
+    s006Cancel.attributes?.provider_cancel_status,
+    "JOB_ALREADY_COMMITTED",
+  );
+  assert.ok(
+    findEvent(
+      s006Events,
+      "provider.effect.committed",
+      (event) => event.source_component === "payment_simulator",
+    ),
+    "S-006: committed provider effect is missing",
+  );
+  const s006Report = await bffJson(`/runs/${s006Run.run_id}/report`);
+  assert.equal(s006Report.result, "PASS");
+  assert.equal(s006Report.oracle_verdict?.final_effect_count, 1);
+
   // GET /runs drives the Run list view; both runs must be listed.
   await page.goto(`${base}/runs`, { waitUntil: "networkidle" });
   await page.waitForSelector(`a[href="/runs/${sourceRunId}"]`, {
     timeout: 20000,
   });
   await page.waitForSelector(`a[href="/runs/${replayRunId}"]`, {
+    timeout: 20000,
+  });
+  await page.waitForSelector(`a[href="/runs/${s005Run.run_id}"]`, {
+    timeout: 20000,
+  });
+  await page.waitForSelector(`a[href="/runs/${s006Run.run_id}"]`, {
     timeout: 20000,
   });
 
@@ -330,6 +553,8 @@ try {
       {
         run_url: `${base}/runs/${sourceRunId}`,
         replay_run_url: replayRunUrl,
+        s005_run_url: `${base}/runs/${s005Run.run_id}`,
+        s006_run_url: `${base}/runs/${s006Run.run_id}`,
         screenshot: screenshotPath,
         real_stack: true,
         headline_result: headlineBadge.trim(),

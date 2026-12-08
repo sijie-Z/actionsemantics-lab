@@ -1,0 +1,383 @@
+START 2026-12-08T12:50:47Z HEAD=8857aa61182ecedbd9ca4fc9f29e485bc2a8ab94 pwd=/d/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/sse_review/repo
+ENV ASL_PG_PUBLISH_PORT=55434 ASL_WEB_PUBLISH_PORT=3102 ASL_ALLOWED_ORIGINS=http://127.0.0.1:3102,http://localhost:3102
+ Image actionsemantics-lab/web:local Building 
+ Image actionsemantics-lab/python:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.49kB 0.0s done
+#1 DONE 0.0s
+
+#2 [web internal] load build definition from Dockerfile.web
+#2 transferring dockerfile: 314B 0.0s done
+#2 DONE 0.1s
+
+#3 [migrate internal] load build definition from Dockerfile.python
+#3 transferring dockerfile: 482B 0.0s done
+#3 DONE 0.1s
+
+#4 [migrate internal] load metadata for docker.io/library/python:3.12-slim
+#4 ...
+
+#5 [web internal] load metadata for docker.io/library/node:22-slim
+#5 DONE 0.3s
+
+#4 [migrate internal] load metadata for docker.io/library/python:3.12-slim
+#4 DONE 0.3s
+
+#6 [web internal] load .dockerignore
+#6 transferring context: 160B done
+#6 DONE 0.0s
+
+#7 [web internal] load build context
+#7 DONE 0.0s
+
+#8 [migrate internal] load build context
+#8 ...
+
+#9 [web 1/8] FROM docker.io/library/node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#9 resolve docker.io/library/node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb 0.1s done
+#9 DONE 0.1s
+
+#10 [migrate  1/11] FROM docker.io/library/python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159
+#10 resolve docker.io/library/python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159 0.1s done
+#10 DONE 0.1s
+
+#8 [migrate internal] load build context
+#8 transferring context: 1.13MB 0.3s done
+#8 DONE 0.4s
+
+#7 [web internal] load build context
+#7 transferring context: 348.57kB 0.2s done
+#7 DONE 0.3s
+
+#11 [web 3/8] WORKDIR /repo
+#11 CACHED
+
+#12 [web 2/8] RUN corepack enable
+#12 CACHED
+
+#13 [web 4/8] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+#13 CACHED
+
+#14 [migrate  9/11] COPY packages ./packages
+#14 CACHED
+
+#15 [migrate  8/11] COPY docs/04_api ./docs/04_api
+#15 CACHED
+
+#16 [migrate  5/11] RUN pip install --no-cache-dir "uv==0.12.13" && uv sync --frozen --no-dev
+#16 CACHED
+
+#17 [migrate  7/11] COPY database ./database
+#17 CACHED
+
+#18 [migrate  4/11] COPY pyproject.toml uv.lock ./
+#18 CACHED
+
+#19 [migrate 10/11] COPY services ./services
+#19 CACHED
+
+#20 [migrate  3/11] WORKDIR /app
+#20 CACHED
+
+#21 [migrate  2/11] RUN useradd --create-home --uid 10001 app
+#21 CACHED
+
+#22 [migrate  6/11] COPY alembic.ini ./
+#22 CACHED
+
+#23 [migrate 11/11] COPY scripts ./scripts
+#23 CACHED
+
+#24 [migrate] exporting to image
+#24 exporting layers
+#24 exporting layers 0.0s done
+#24 exporting manifest sha256:56fdb38f032cd348c2feb2055c04e7872c8a3e1682770998e91f89ec33934e57 0.1s done
+#24 exporting config sha256:e0f71e81c50532977b11185e6887cf4139c154a469608d4c89c3cd8e44b8243c 0.1s done
+#24 ...
+
+#25 [web 5/8] COPY apps/web ./apps/web
+#25 DONE 0.5s
+
+#24 [migrate] exporting to image
+#24 exporting attestation manifest sha256:4e7c3bec5be22d4ce71dd5fea6f920ce16e8bfefaecfde91f7679d1f34d54596
+#24 exporting attestation manifest sha256:4e7c3bec5be22d4ce71dd5fea6f920ce16e8bfefaecfde91f7679d1f34d54596 0.2s done
+#24 exporting manifest list sha256:2d5b2f134724456754e0270c6a11e2a56686f541bdb6772d7d59575e51e76813 0.1s done
+#24 naming to docker.io/actionsemantics-lab/python:local
+#24 naming to docker.io/actionsemantics-lab/python:local 0.0s done
+#24 unpacking to docker.io/actionsemantics-lab/python:local 0.0s done
+#24 DONE 0.7s
+
+#26 [web 6/8] RUN pnpm install --frozen-lockfile
+#26 ...
+
+#27 [migrate] resolving provenance for metadata file
+#27 DONE 0.0s
+
+#26 [web 6/8] RUN pnpm install --frozen-lockfile
+#26 2.563 ! Corepack is about to download https://registry.npmjs.org/pnpm/-/pnpm-10.15.1.tgz
+#26 6.462 Scope: all 2 workspace projects
+#26 6.631 Lockfile is up to date, resolution step is skipped
+#26 6.877 Progress: resolved 1, reused 0, downloaded 0, added 0
+#26 7.665 Packages: +254
+#26 7.665 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#26 8.053 Progress: resolved 254, reused 0, downloaded 0, added 0
+#26 10.22 Progress: resolved 254, reused 0, downloaded 1, added 0
+#26 10.54 
+#26 10.54    ╭───────────────────────────────────────────────╮
+#26 10.54    │                                               │
+#26 10.54    │     Update available! 10.15.1 → 12.26.0.      │
+#26 10.54    │     Changelog: https://pnpm.io/v/12.26.0      │
+#26 10.54    │   To update, run: corepack use pnpm@12.26.0   │
+#26 10.54    │                                               │
+#26 10.54    ╰───────────────────────────────────────────────╯
+#26 10.54 
+#26 11.23 Progress: resolved 254, reused 0, downloaded 11, added 8
+#26 12.24 Progress: resolved 254, reused 0, downloaded 49, added 46
+#26 13.24 Progress: resolved 254, reused 0, downloaded 102, added 100
+#26 14.24 Progress: resolved 254, reused 0, downloaded 199, added 199
+#26 15.26 Progress: resolved 254, reused 0, downloaded 218, added 217
+#26 16.32 Progress: resolved 254, reused 0, downloaded 228, added 223
+#26 17.32 Progress: resolved 254, reused 0, downloaded 248, added 246
+#26 18.98 Progress: resolved 254, reused 0, downloaded 251, added 250
+#26 19.98 Progress: resolved 254, reused 0, downloaded 251, added 251
+#26 20.98 Progress: resolved 254, reused 0, downloaded 252, added 252
+#26 30.09 Progress: resolved 254, reused 0, downloaded 253, added 252
+#26 31.09 Progress: resolved 254, reused 0, downloaded 253, added 253
+#26 39.50 Progress: resolved 254, reused 0, downloaded 254, added 253
+#26 40.78 Progress: resolved 254, reused 0, downloaded 254, added 254
+#26 40.78 Progress: resolved 254, reused 0, downloaded 254, added 254, done
+#26 41.10 
+#26 41.10 devDependencies:
+#26 41.10 + @typescript-eslint/parser 8.46.0
+#26 41.10 + eslint 9.39.1
+#26 41.10 + eslint-plugin-jsx-a11y 6.10.2
+#26 41.10 + prettier 3.10.1
+#26 41.10 
+#26 41.10 ╭ Warning ─────────────────────────────────────────────────────────────────────╮
+#26 41.10 │                                                                              │
+#26 41.10 │   Ignored build scripts: esbuild.                                            │
+#26 41.10 │   Run "pnpm approve-builds" to pick which dependencies should be allowed     │
+#26 41.10 │   to run scripts.                                                            │
+#26 41.10 │                                                                              │
+#26 41.10 ╰──────────────────────────────────────────────────────────────────────────────╯
+#26 41.10 
+#26 41.38 Done in 35.7s using pnpm v10.15.1
+#26 DONE 42.6s
+
+#28 [web 7/8] RUN pnpm --filter @asl/web build
+#28 2.836 
+#28 2.836 > @asl/web@0.2.0 build /repo/apps/web
+#28 2.836 > next build
+#28 2.836 
+#28 3.606 ▲ Next.js 16.5.0 (Turbopack)
+#28 3.660 ✓ Running next.config.mjs took 53ms
+#28 3.680 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+#28 3.680 This information is used to shape Next.js' roadmap and prioritize features.
+#28 3.680 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+#28 3.680 https://nextjs.org/telemetry
+#28 3.680 
+#28 4.413 
+#28 4.480   Creating an optimized production build ...
+#28 13.57 ✓ Compiled successfully in 9.1s
+#28 13.58   Running TypeScript ...
+#28 19.73   Finished TypeScript in 6.1s ...
+#28 19.73   Collecting page data using 15 workers ...
+#28 21.71   Generating static pages using 15 workers (0/8) ...
+#28 22.28   Generating static pages using 15 workers (2/8) 
+#28 22.29   Generating static pages using 15 workers (4/8) 
+#28 22.29   Generating static pages using 15 workers (6/8) 
+#28 22.29 ✓ Generating static pages using 15 workers (8/8) in 577ms
+#28 22.31   Finalizing page optimization ...
+#28 22.45 
+#28 22.46 Route (app)
+#28 22.46 ┌ ○ /
+#28 22.46 ├ ○ /_not-found
+#28 22.46 ├ ƒ /api/auth/csrf
+#28 22.46 ├ ƒ /api/auth/login
+#28 22.46 ├ ƒ /api/auth/logout
+#28 22.46 ├ ƒ /api/control/[...path]
+#28 22.46 ├ ○ /demo
+#28 22.46 ├ ƒ /demo/[datasetId]
+#28 22.46 ├ ○ /faults
+#28 22.46 ├ ○ /login
+#28 22.46 ├ ○ /matrix
+#28 22.46 ├ ○ /runs
+#28 22.46 └ ƒ /runs/[id]
+#28 22.46 
+#28 22.46 
+#28 22.46 ○  (Static)   prerendered as static content
+#28 22.46 ƒ  (Dynamic)  server-rendered on demand
+#28 22.46 
+#28 DONE 23.1s
+
+#29 [web 8/8] WORKDIR /repo/apps/web
+#29 DONE 0.3s
+
+#30 [web] exporting to image
+#30 exporting layers
+#30 exporting layers 39.5s done
+#30 exporting manifest sha256:337a13989b7d88d66f7be565d7ae6e6bf92c6c989a9cf96817d5ff0fc8b2f870 0.1s done
+#30 exporting config sha256:1cd841e3f2f38bf92044d138c486b2159da288c2a2af8e5493e578e92cda9037 0.0s done
+#30 exporting attestation manifest sha256:c0f0663988ac6e21eb5002e82e9935220104e14153f82f4b38e3312dbf009660 0.1s done
+#30 exporting manifest list sha256:15ab13e921b309883111591a647d8fd070a132d8fd728703e2734f35124733d1 0.0s done
+#30 naming to docker.io/actionsemantics-lab/web:local done
+#30 unpacking to docker.io/actionsemantics-lab/web:local
+#30 unpacking to docker.io/actionsemantics-lab/web:local 23.2s done
+#30 DONE 63.2s
+
+#31 [web] resolving provenance for metadata file
+#31 DONE 0.2s
+ Image actionsemantics-lab/python:local Built 
+ Image actionsemantics-lab/web:local Built 
+ Network asl-sse-review-8857aa6_asl-payment Creating 
+ Network asl-sse-review-8857aa6_asl-payment Created 
+ Network asl-sse-review-8857aa6_asl-dev Creating 
+ Network asl-sse-review-8857aa6_asl-dev Created 
+ Network asl-sse-review-8857aa6_asl-local Creating 
+ Network asl-sse-review-8857aa6_asl-local Created 
+ Network asl-sse-review-8857aa6_asl-oracle Creating 
+ Network asl-sse-review-8857aa6_asl-oracle Created 
+ Volume asl-sse-review-8857aa6_asl_pgdata Creating 
+ Volume asl-sse-review-8857aa6_asl_pgdata Created 
+ Volume asl-sse-review-8857aa6_asl_pgdata_provider Creating 
+ Volume asl-sse-review-8857aa6_asl_pgdata_provider Created 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Creating 
+ Container asl-sse-review-8857aa6-postgres-1 Creating 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Created 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Creating 
+ Container asl-sse-review-8857aa6-postgres-1 Created 
+ Container asl-sse-review-8857aa6-migrate-1 Creating 
+ Container asl-sse-review-8857aa6-migrate-1 Created 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Created 
+ Container asl-sse-review-8857aa6-oracle_service-1 Creating 
+ Container asl-sse-review-8857aa6-payment_simulator-1 Creating 
+ Container asl-sse-review-8857aa6-oracle_service-1 Created 
+ Container asl-sse-review-8857aa6-api-1 Creating 
+ Container asl-sse-review-8857aa6-payment_simulator-1 Created 
+ Container asl-sse-review-8857aa6-mcp-1 Creating 
+ Container asl-sse-review-8857aa6-api-1 Created 
+ Container asl-sse-review-8857aa6-web-1 Creating 
+ Container asl-sse-review-8857aa6-mcp-1 Created 
+ Container asl-sse-review-8857aa6-proxy-1 Creating 
+ Container asl-sse-review-8857aa6-web-1 Created 
+ Container asl-sse-review-8857aa6-proxy-1 Created 
+ Container asl-sse-review-8857aa6-postgres-1 Starting 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Starting 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Started 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-postgres-1 Started 
+ Container asl-sse-review-8857aa6-postgres-1 Waiting 
+ Container asl-sse-review-8857aa6-postgres-1 Healthy 
+ Container asl-sse-review-8857aa6-migrate-1 Starting 
+ Container asl-sse-review-8857aa6-migrate-1 Started 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Healthy 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Starting 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Started 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate-1 Exited 
+ Container asl-sse-review-8857aa6-migrate-1 Exited 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Exited 
+ Container asl-sse-review-8857aa6-oracle_service-1 Starting 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Exited 
+ Container asl-sse-review-8857aa6-payment_simulator-1 Starting 
+ Container asl-sse-review-8857aa6-payment_simulator-1 Started 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate-1 Waiting 
+ Container asl-sse-review-8857aa6-payment_simulator-1 Waiting 
+ Container asl-sse-review-8857aa6-oracle_service-1 Started 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate-1 Waiting 
+ Container asl-sse-review-8857aa6-oracle_service-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate-1 Exited 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Exited 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Exited 
+ Container asl-sse-review-8857aa6-migrate-1 Exited 
+ Container asl-sse-review-8857aa6-payment_simulator-1 Healthy 
+ Container asl-sse-review-8857aa6-mcp-1 Starting 
+ Container asl-sse-review-8857aa6-oracle_service-1 Healthy 
+ Container asl-sse-review-8857aa6-api-1 Starting 
+ Container asl-sse-review-8857aa6-mcp-1 Started 
+ Container asl-sse-review-8857aa6-mcp-1 Waiting 
+ Container asl-sse-review-8857aa6-api-1 Started 
+ Container asl-sse-review-8857aa6-api-1 Waiting 
+ Container asl-sse-review-8857aa6-mcp-1 Healthy 
+ Container asl-sse-review-8857aa6-proxy-1 Starting 
+ Container asl-sse-review-8857aa6-api-1 Healthy 
+ Container asl-sse-review-8857aa6-web-1 Starting 
+ Container asl-sse-review-8857aa6-proxy-1 Started 
+ Container asl-sse-review-8857aa6-web-1 Started 
+ Container asl-sse-review-8857aa6-postgres-1 Waiting 
+ Container asl-sse-review-8857aa6-web-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate-1 Waiting 
+ Container asl-sse-review-8857aa6-proxy-1 Waiting 
+ Container asl-sse-review-8857aa6-oracle_service-1 Waiting 
+ Container asl-sse-review-8857aa6-payment_simulator-1 Waiting 
+ Container asl-sse-review-8857aa6-api-1 Waiting 
+ Container asl-sse-review-8857aa6-mcp-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate-1 Exited 
+ Container asl-sse-review-8857aa6-oracle_service-1 Healthy 
+ Container asl-sse-review-8857aa6-api-1 Healthy 
+ Container asl-sse-review-8857aa6-mcp-1 Healthy 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Exited 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Healthy 
+ Container asl-sse-review-8857aa6-postgres-1 Healthy 
+ Container asl-sse-review-8857aa6-proxy-1 Healthy 
+ Container asl-sse-review-8857aa6-payment_simulator-1 Healthy 
+ Container asl-sse-review-8857aa6-web-1 Healthy 
+UP1_EXIT=0 2026-12-08T12:54:30Z
+ Container asl-sse-review-8857aa6-postgres_provider-1 Running 
+ Container asl-sse-review-8857aa6-postgres-1 Running 
+ Container asl-sse-review-8857aa6-oracle_service-1 Running 
+ Container asl-sse-review-8857aa6-api-1 Running 
+ Container asl-sse-review-8857aa6-web-1 Running 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-postgres-1 Waiting 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Healthy 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Starting 
+ Container asl-sse-review-8857aa6-postgres-1 Healthy 
+ Container asl-sse-review-8857aa6-migrate-1 Starting 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Started 
+ Container asl-sse-review-8857aa6-migrate-1 Started 
+ Container asl-sse-review-8857aa6-migrate-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate-1 Exited 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Exited 
+ Container asl-sse-review-8857aa6-migrate-1 Waiting 
+ Container asl-sse-review-8857aa6-oracle_service-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-oracle_service-1 Healthy 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Exited 
+ Container asl-sse-review-8857aa6-migrate-1 Exited 
+ Container asl-sse-review-8857aa6-api-1 Waiting 
+ Container asl-sse-review-8857aa6-api-1 Healthy 
+ Container asl-sse-review-8857aa6-migrate-1 Waiting 
+ Container asl-sse-review-8857aa6-postgres-1 Waiting 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-oracle_service-1 Waiting 
+ Container asl-sse-review-8857aa6-web-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Waiting 
+ Container asl-sse-review-8857aa6-api-1 Waiting 
+ Container asl-sse-review-8857aa6-migrate_provider-1 Exited 
+ Container asl-sse-review-8857aa6-oracle_service-1 Healthy 
+ Container asl-sse-review-8857aa6-migrate-1 Exited 
+ Container asl-sse-review-8857aa6-api-1 Healthy 
+ Container asl-sse-review-8857aa6-web-1 Healthy 
+ Container asl-sse-review-8857aa6-postgres-1 Healthy 
+ Container asl-sse-review-8857aa6-postgres_provider-1 Healthy 
+UP2_EXIT=0 2026-12-08T12:54:41Z
+NAME                                         IMAGE                              COMMAND                   SERVICE             CREATED              STATUS                        PORTS
+asl-sse-review-8857aa6-api-1                 actionsemantics-lab/python:local   "uvicorn services.ap…"   api                 About a minute ago   Up 53 seconds (healthy)       
+asl-sse-review-8857aa6-mcp-1                 actionsemantics-lab/python:local   "uvicorn services.mc…"   mcp                 About a minute ago   Up 53 seconds (healthy)       
+asl-sse-review-8857aa6-oracle_service-1      actionsemantics-lab/python:local   "uvicorn services.or…"   oracle_service      About a minute ago   Up About a minute (healthy)   
+asl-sse-review-8857aa6-payment_simulator-1   actionsemantics-lab/python:local   "uvicorn services.pa…"   payment_simulator   About a minute ago   Up About a minute (healthy)   
+asl-sse-review-8857aa6-postgres-1            postgres:17.6                      "docker-entrypoint.s…"   postgres            About a minute ago   Up About a minute (healthy)   127.0.0.1:55434->5432/tcp
+asl-sse-review-8857aa6-postgres_provider-1   postgres:17.6                      "docker-entrypoint.s…"   postgres_provider   About a minute ago   Up About a minute (healthy)   5432/tcp
+asl-sse-review-8857aa6-proxy-1               actionsemantics-lab/python:local   "uvicorn services.pr…"   proxy               About a minute ago   Up 39 seconds (healthy)       
+asl-sse-review-8857aa6-web-1                 actionsemantics-lab/web:local      "docker-entrypoint.s…"   web                 About a minute ago   Up 38 seconds (healthy)       127.0.0.1:3102->3000/tcp
+PS_EXIT=0
+DONE
