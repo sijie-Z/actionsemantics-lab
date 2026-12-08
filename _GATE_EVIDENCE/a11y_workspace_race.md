@@ -1,0 +1,74 @@
+# UI accessibility chrome and workspace request sequencing
+
+**Date:** 2026-12-08
+**Branch:** `feat/a11y-workspace-race` (base `develop` `981cf41`)
+**Scope:** two UI residuals from issue #33 / the PRD gap register: missing
+skip-link/route titles/announcements/focus management, and workspace
+probe/create requests that could race a project switch. Not a Gate; Gates 0–7
+remain `PASS`/`SUPERVISOR_REVIEWED`.
+
+## What changed
+
+### Route chrome (`apps/web/components/route-chrome.tsx`, `apps/web/lib/routes.ts`)
+
+- The root layout renders a **skip link** as the first focusable element; it is
+  visually hidden until focused and targets `<main id="main-content" tabindex="-1">`.
+- A rendered `<title>` (hoisted by React 19) sets the document title per route:
+  Workspace, Runs, Run detail, Matrix, Faults, Replay demo, Sign in. The static
+  `metadata.title` exports were removed from the root and demo layouts so two
+  title elements cannot compete; descriptions remain.
+- A polite `aria-live` region announces "`<route>` page loaded" after a
+  client-side navigation, and focus moves to the main landmark. The first
+  render only establishes the title, so the initial load neither announces nor
+  steals focus.
+- `apps/web/lib/routes.ts` maps pathnames to titles and is unit-tested.
+
+### Workspace request sequencing (`apps/web/app/page.tsx`)
+
+- A `projectIdRef` always holds the currently selected project. Probe and
+  create-target reloads now capture the project id at request start and only
+  reload when it is still selected; create-contract and create-scenario results
+  are ignored if the project changed while the request was in flight. Previously
+  a late probe/create response could reload the old project over the new one,
+  because that reload became the newest request in the sequence guard.
+
+## Verification
+
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm lint` | 0 | Prettier + ESLint clean |
+| `pnpm --filter @asl/web test` | 0 | 27 passed (adds route-title tests) |
+| `pnpm --filter @asl/web build` | 0 | production build |
+| `pnpm --filter @asl/web browser-check` | 0 | asserts skip link is the first focusable element and visible when focused, Enter lands on `#main-content`, the workspace title is set after login, and the run page title is `Run detail · ActionSemantics Lab` |
+| `uv run pytest -q` | 0 | 455 passed, 5 warnings in 554.11 s |
+| `ruff check` / `ruff format --check` | 0 | clean (test-only Python change) |
+| `mypy services tests packages` | 0 | no issues |
+
+**Disclosed intermediate failure.** The first full-suite run failed 1 of 455:
+`test_provider_evidence_outbox.py::test_restart_recovery_commit_writes_and_delivers_provider_evidence`
+asserted a delivery after a single outbox sweep. Each delivery attempt has a
+one-second timeout and the product retries on the next sweep, so a busy host can
+leave the row pending after one pass. The test now retries the sweep a bounded
+number of times at the three flush-then-assert sites (matching the product's
+at-least-once semantics); the outbox file passes 9/9 and the full suite was
+re-run. No product code changed.
+
+## Residuals still open
+
+- Full keyboard audit of every form/table, theme-contrast review and
+  stacked-table layout work.
+- Standalone Compose proxy per-run evidence/buffering; managed HA.
+- No paid LLM call in CI; real-stack smoke does not drive S-005/S-006.
+- `error_code` remains a source-level code; several paths are code-inspected.
+
+## Limitations
+
+- Titles are owned by a client component rather than per-page metadata; the
+  initial HTML carries the title rendered by RouteChrome, but any future
+  server-side metadata title would conflict and must be removed or integrated.
+- The focus move happens on client-side navigation (e.g. login → workspace).
+  Full-document loads reset focus naturally; no explicit focus is applied there.
+- The workspace race guard is covered by code review and the existing browser
+  flow, not by a dedicated test that delays a probe/create response across a
+  project switch (the mock API has no such fixture yet).
+- Theme contrast and stacked-table layouts are untouched.

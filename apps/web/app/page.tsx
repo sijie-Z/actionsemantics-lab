@@ -124,6 +124,7 @@ export default function WorkspacePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const projectRequest = useRef(0);
+  const projectIdRef = useRef(projectId);
 
   const [projectName, setProjectName] = useState("");
   const [targetName, setTargetName] = useState("local-refund");
@@ -189,6 +190,7 @@ export default function WorkspacePage() {
   }, [loadProjects]);
 
   useEffect(() => {
+    projectIdRef.current = projectId;
     void loadProjectData(projectId);
   }, [projectId, loadProjectData]);
 
@@ -222,23 +224,27 @@ export default function WorkspacePage() {
   async function createTarget(event: React.FormEvent) {
     event.preventDefault();
     if (!projectId) return;
+    const activeProjectId = projectId;
     await runAction(async () => {
       await apiJson<Target>("/targets", {
         method: "POST",
         body: JSON.stringify({
-          project_id: projectId,
+          project_id: activeProjectId,
           name: targetName,
           endpoint: targetEndpoint,
           protocol_profile: "mcp-http-2026-07-28",
           environment_profile: targetEnvironment,
         }),
       });
-      await loadProjectData(projectId);
+      if (projectIdRef.current === activeProjectId) {
+        await loadProjectData(activeProjectId);
+      }
     });
   }
 
   async function probeTarget(id: string) {
     if (!projectId) return;
+    const activeProjectId = projectId;
     await runAction(async () => {
       try {
         await apiJson<Target>(`/targets/${id}/probe`, {
@@ -246,7 +252,9 @@ export default function WorkspacePage() {
           body: JSON.stringify({}),
         });
       } finally {
-        await loadProjectData(projectId);
+        if (projectIdRef.current === activeProjectId) {
+          await loadProjectData(activeProjectId);
+        }
       }
     });
   }
@@ -254,12 +262,14 @@ export default function WorkspacePage() {
   async function createContract(event: React.FormEvent) {
     event.preventDefault();
     if (!projectId) return;
+    const activeProjectId = projectId;
     await runAction(async () => {
       const parsed = JSON.parse(contractText) as Record<string, unknown>;
       const created = await apiJson<ContractCreated>("/contracts", {
         method: "POST",
-        body: JSON.stringify({ project_id: projectId, contract: parsed }),
+        body: JSON.stringify({ project_id: activeProjectId, contract: parsed }),
       });
+      if (projectIdRef.current !== activeProjectId) return;
       setContract(created);
     });
   }
@@ -267,6 +277,7 @@ export default function WorkspacePage() {
   async function createScenario(event: React.FormEvent) {
     event.preventDefault();
     if (!projectId || !targets[0] || !contract) return;
+    const activeProjectId = projectId;
     await runAction(async () => {
       let faultPlan: unknown;
       try {
@@ -286,7 +297,7 @@ export default function WorkspacePage() {
       const created = await apiJson<ScenarioCreated>("/scenarios", {
         method: "POST",
         body: JSON.stringify({
-          project_id: projectId,
+          project_id: activeProjectId,
           name: scenarioName,
           target_id: selectedTarget.id,
           contract_id: contract.id,
@@ -321,6 +332,7 @@ export default function WorkspacePage() {
           },
         }),
       });
+      if (projectIdRef.current !== activeProjectId) return;
       setScenario(created);
     });
   }

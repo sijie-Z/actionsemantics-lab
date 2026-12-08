@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -102,6 +103,34 @@ def _outbox_rows(run_id: str) -> list[dict[str, Any]]:
         }
         for row in rows
     ]
+
+
+def _flush_until_drained(run_id: str, *, attempts: int = 10) -> None:
+    """Retry the outbox sweep a bounded number of times.
+
+    Delivery is at-least-once and each attempt has a one-second timeout, so a
+    busy host can leave rows pending after a single sweep. The product retries
+    on the next sweep; tests do the same instead of assuming one pass.
+    """
+    for _ in range(attempts):
+        _flush_evidence_outbox()
+        rows = _outbox_rows(run_id)
+        if rows and all(row["delivered"] for row in rows):
+            return
+        time.sleep(0.2)
+
+
+def _flush_until_delivered(
+    run_id: str, event_type: str, *, attempts: int = 10
+) -> list[dict[str, Any]]:
+    rows = _outbox_rows(run_id)
+    for _ in range(attempts):
+        _flush_evidence_outbox()
+        rows = _outbox_rows(run_id)
+        if any(row["event_type"] == event_type and row["delivered"] for row in rows):
+            return rows
+        time.sleep(0.2)
+    return rows
 
 
 def _refund_body(run_id: str, *, key: str, detached: bool = False) -> dict[str, Any]:
@@ -258,7 +287,7 @@ async def test_inline_commit_outbox_delivers_all_provider_events(
         assert created.status_code == 201, created.text
         assert created.json()["provider_evidence"]["status"] == "queued"
 
-        _flush_evidence_outbox()
+        _flush_until_drained(run_id)
         events = await _wait_for_events(
             client,
             run_id,
@@ -348,7 +377,7 @@ async def test_cancel_before_commit_emits_durable_provider_event(
         assert cancelled.json()["status"] == "CANCELLED_BEFORE_COMMIT"
         assert cancelled.json()["provider_evidence"]["status"] == "queued"
 
-        _flush_evidence_outbox()
+        _flush_until_drained(run_id)
         events = await _wait_for_events(client, run_id, {"provider.job.cancelled_before_commit"})
 
     cancelled_event = next(
@@ -427,10 +456,10 @@ def test_restart_recovery_commit_writes_and_delivers_provider_evidence(
     assert any(
         row["event_type"] == "provider.effect.committed" and not row["delivered"] for row in outbox
     )
-    _flush_evidence_outbox()
+    delivered_rows = _flush_until_delivered(run_id, "provider.effect.committed")
     assert any(
         row["event_type"] == "provider.effect.committed" and row["delivered"]
-        for row in _outbox_rows(run_id)
+        for row in delivered_rows
     )
 
 

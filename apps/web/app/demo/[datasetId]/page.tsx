@@ -11,7 +11,6 @@ import {
 import { laneForSource, type Lane } from "@/lib/lanes";
 
 export const metadata: Metadata = {
-  title: "Static Replay Demo | ActionSemantics Lab",
   description:
     "Read-only replay of a pre-recorded synthetic run. Not a live experiment; no target was executed.",
 };

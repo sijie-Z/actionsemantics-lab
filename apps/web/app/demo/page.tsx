@@ -4,7 +4,6 @@ import Link from "next/link";
 import { DEMO_DATASETS } from "./data/datasets";
 
 export const metadata: Metadata = {
-  title: "Static Replay Demo | ActionSemantics Lab",
   description:
     "Read-only replay datasets of pre-recorded synthetic runs. No target, Control API, or API key is used.",
 };

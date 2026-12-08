@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 import { LogoutButton } from "@/components/logout-button";
+import { RouteChrome } from "@/components/route-chrome";
 
 export const metadata: Metadata = {
-  title: "ActionSemantics Lab",
   description:
     "MCP stateful-write lifecycle and commit-boundary testing workbench",
 };
@@ -18,6 +18,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
+        <RouteChrome />
         <header className="topbar">
           <a className="brand" href="/">
             <span className="brand-mark">AS</span>
@@ -33,7 +34,9 @@ export default function RootLayout({
             <LogoutButton />
           </nav>
         </header>
-        <main>{children}</main>
+        <main id="main-content" tabIndex={-1}>
+          {children}
+        </main>
       </body>
     </html>
   );

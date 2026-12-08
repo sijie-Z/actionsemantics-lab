@@ -201,6 +201,52 @@ async function main() {
       fullPage: true,
     });
 
+    await page.waitForFunction(
+      () => document.title === "Workspace · ActionSemantics Lab",
+      undefined,
+      { timeout: 15000 },
+    );
+    await page.waitForFunction(() =>
+      document
+        .querySelector('[aria-live="polite"]')
+        ?.textContent?.includes("Workspace page loaded"),
+    );
+    assert.equal(
+      await page.evaluate(() =>
+        document.getElementById("main-content")?.getAttribute("tabindex"),
+      ),
+      "-1",
+    );
+    assert.equal(
+      await page.evaluate(() => {
+        const skip = document.querySelector('a[href="#main-content"]');
+        const focusables = Array.from(
+          document.querySelectorAll(
+            "a[href], button, input, select, textarea, [tabindex]",
+          ),
+        ).filter((element) => !element.disabled && element.tabIndex >= 0);
+        return focusables[0] === skip;
+      }),
+      true,
+      "skip link is not the first focusable element",
+    );
+    await page.locator("a.skip-link").focus();
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.textContent?.trim()),
+      "Skip to content",
+    );
+    const skipBox = await page.locator("a.skip-link").boundingBox();
+    assert.ok(
+      skipBox !== null && skipBox.x >= 0 && skipBox.y >= 0,
+      "skip link is not visible when focused",
+    );
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(
+      () => window.location.hash === "#main-content",
+      undefined,
+      { timeout: 5000 },
+    );
+
     const body = await page.locator("body").innerText();
     assert.match(body, /Workspace/);
     await page.goto(`${base}/runs/22222222-2222-4222-8222-222222222222`, {
@@ -209,6 +255,11 @@ async function main() {
     await page.waitForSelector("h2:has-text('Three-lane effect timeline')", {
       timeout: 15000,
     });
+    await page.waitForFunction(
+      () => document.title === "Run detail · ActionSemantics Lab",
+      undefined,
+      { timeout: 15000 },
+    );
     await page.screenshot({
       path: path.join(outputDir, "ui-run.png"),
       fullPage: true,
