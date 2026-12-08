@@ -59,7 +59,7 @@ write through `Repository` and bypass scenario-schema validation; the browser
 assertion is a row-level substring check. The older
 `_GATE_EVIDENCE/reliability_matrix.md` stays a historical pre-change document.
 
-Artifacts: `_GATE_EVIDENCE/raw/matrix_supervisor_*` and
+Artifacts: 18 files under `_GATE_EVIDENCE/raw/matrix_supervisor_*` and
 `matrix_supervisor_artifact_sha256.txt`.
 
 ## Limits
