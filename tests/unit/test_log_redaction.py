@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -44,3 +45,43 @@ def test_database_password_is_redacted_from_log_messages() -> None:
     message = record.getMessage()
     assert secret not in message
     assert "[redacted]@" in message
+
+
+def test_component_and_environment_tokens_are_redacted() -> None:
+    record = _redacted_record(
+        "evidence=%s env=%s",
+        (
+            "https://api/internal/run-events/abc?asl_component_token=component-secret",
+            "ASL_PAYMENT_EVIDENCE_TOKEN=payment-secret",
+        ),
+    )
+    message = record.getMessage()
+    assert "component-secret" not in message
+    assert "payment-secret" not in message
+    assert "asl_component_token=[redacted]" in message
+    assert "ASL_PAYMENT_EVIDENCE_TOKEN=[redacted]" in message
+
+
+def test_bearer_tokens_are_redacted() -> None:
+    record = _redacted_record(
+        "Authorization: %s",
+        ("Bearer eyJhbGciOiJIUzI1NiJ9.secret-token",),
+    )
+    message = record.getMessage()
+    assert "eyJhbGciOiJIUzI1NiJ9.secret-token" not in message
+    assert "Bearer [redacted]" in message
+
+
+SERVICE_FILES = (
+    "services/payment_simulator/app.py",
+    "services/mcp_refund_server/app.py",
+    "services/oracle_service/app.py",
+    "services/proxy/main.py",
+)
+
+
+@pytest.mark.parametrize("relative_path", SERVICE_FILES)
+def test_component_services_install_the_redaction_factory(relative_path: str) -> None:
+    root = Path(__file__).resolve().parents[2]
+    text = (root / relative_path).read_text(encoding="utf-8")
+    assert "install_log_redaction()" in text

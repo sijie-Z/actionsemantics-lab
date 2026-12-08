@@ -15,6 +15,9 @@ from typing import Any
 
 _PATTERNS = (
     (re.compile(r"(asl_proxy_token=)[^&\s\"']+"), r"\1[redacted]"),
+    (re.compile(r"(asl_component_token=)[^&\s\"']+"), r"\1[redacted]"),
+    (re.compile(r"(ASL_[A-Z0-9_]*TOKEN=)[^\s\"']+"), r"\1[redacted]"),
+    (re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/=-]+", re.IGNORECASE), r"\1[redacted]"),
     (re.compile(r"(postgresql(?:\+\w+)?://[^:/@\s]+:)[^@\s]+@"), r"\1[redacted]@"),
 )
 

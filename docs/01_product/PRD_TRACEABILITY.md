@@ -101,7 +101,7 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 |---|---|---|
 | NFR-001 loopback/internal default | DONE | target allowlist; Compose localhost binding |
 | NFR-002 Oracle isolation | DONE (Compose) | only standalone `oracle_service` receives Oracle DB URL; API/worker use scoped HTTP adapter with token/allowlist. Host-run local profile may still use direct DB adapter |
-| NFR-003 log redaction | PARTIAL | runtime token/log scans clean; no structured redaction middleware |
+| NFR-003 log redaction | DONE (2026-12-09) | A logging record factory redacts every record before handlers format it; installed in the API, Payment Simulator, MCP refund server, Oracle service and Compose proxy. Patterns cover proxy/component capability query tokens, ASL_*TOKEN env dumps, Bearer values and DB URL passwords; 8 unit tests. See `_GATE_EVIDENCE/log_redaction_services.md`. Pattern-based, not a secret manager. |
 | NFR-004 synthetic payment only | DONE | Payment Simulator only |
 | NFR-005 seeded reproducibility | DONE | seed + scheduler fingerprint; wall-clock report pending |
 | NFR-006 append-only audit | DONE | control role grants + negative test |
