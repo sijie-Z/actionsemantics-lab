@@ -23,26 +23,35 @@ standalone Compose proxy logged through the default factory.
   - `Authorization: Bearer <token>` values (case-insensitive),
   - database URL passwords (existing).
 
-The factory rewrites `record.msg` and every string in tuple/dict `record.args`,
-so access-log formatting (`%s` placeholders) cannot bypass it.
+When a record carries arguments, the factory formats it first and redacts the
+formatted string (the exact text a handler would emit), clearing the args. This
+catches secrets assembled across arguments and prevents a template such as
+`asl_component_token=%s` from losing its placeholder. Records without args are
+redacted directly; a malformed template falls back to per-argument redaction.
 
 ## Verification
 
 | Check | Result |
 |---|---|
-| `uv run pytest tests/unit/test_log_redaction.py -q` | 8 passed (existing + component/env token, bearer token, and one source assertion per service) |
+| `uv run pytest tests/unit/test_log_redaction.py -q` | 11 passed (existing + component/env token, bearer token, split-across-args secrets, token templates with `%s`, and one source assertion per service) |
 | Runtime import check (payment, MCP, Oracle, proxy) | `logging.getLogRecordFactory().__module__ == "services.security.log_redaction"`; a component-token record renders `asl_component_token=[redacted]` |
 | `uv run ruff check .` / `ruff format --check .` | exit 0 (213 files) |
 | `uv run mypy services tests packages` | exit 0 (116 files) |
 | `pnpm lint` | exit 0 |
 | `uv run pytest -q` | 464 passed, 5 warnings in 750.80 s |
 
-**Disclosed intermediate failure.** The first full-suite run ended 463 passed
-with one setup **error**: the integration fixture's TRUNCATE hit
-`DeadlockDetected` against another session holding an AccessShareLock (shared
-test database). The errored test passed alone in 20.44 s, and the suite re-ran
-alone on the idle host: 464 passed in 750.80 s. No redaction or DB code is
-involved in that deadlock.
+**Concurrent-suite contamination and the reviewer FAIL.** One suite run hit a
+shared-DB `DeadlockDetected` at setup (463 passed, one setup error); the test
+passed alone and an idle-host rerun passed 464. The independent reviewer then
+returned **FAIL** because *another* full suite (the matrix batch's) started on
+the same database mid-run: 17 failed / 5 errors, all shared-DB lifecycle tests,
+no redaction test — the same contamination pattern, not code-attributable. It
+also found a real weakness: redacting the template before formatting could
+consume a `%s` placeholder and miss secrets split across args. This commit
+fixes that with format-first redaction and adds three template-shape tests; the
+exclusive rerun is recorded in the verification table above. The reviewer
+re-checks the fix.
+
 
 ## Limits
 

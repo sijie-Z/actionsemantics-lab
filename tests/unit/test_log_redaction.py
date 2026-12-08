@@ -85,3 +85,24 @@ def test_component_services_install_the_redaction_factory(relative_path: str) ->
     root = Path(__file__).resolve().parents[2]
     text = (root / relative_path).read_text(encoding="utf-8")
     assert "install_log_redaction()" in text
+
+
+def test_secret_split_across_args_is_redacted() -> None:
+    record = _redacted_record("%s%s", ("asl_component_token=", "split-secret"))
+    message = record.getMessage()
+    assert "split-secret" not in message
+    assert "asl_component_token=[redacted]" in message
+
+
+def test_token_template_with_placeholder_does_not_break_formatting() -> None:
+    record = _redacted_record("asl_component_token=%s", ("template-secret",))
+    message = record.getMessage()
+    assert "template-secret" not in message
+    assert message == "asl_component_token=[redacted]"
+
+
+def test_bearer_placeholder_template_is_redacted() -> None:
+    record = _redacted_record("Authorization: Bearer %s", ("placeholder-secret",))
+    message = record.getMessage()
+    assert "placeholder-secret" not in message
+    assert "Bearer [redacted]" in message
