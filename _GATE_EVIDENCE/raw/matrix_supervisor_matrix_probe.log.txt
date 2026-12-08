@@ -1,0 +1,12 @@
+PROBE PASS: 11 rows for project 8d5b4ea2-26e0-42a4-b662-74e319d0fb46
+  faults='close_client_sse' idem='omit' recon='blind_retry_after_timeout' total=1
+  faults='concurrent_attempt' idem='stable_across_attempts' recon='blind_retry_after_timeout' total=1
+  faults='crash_after_commit' idem='disabled' recon='unspecified' total=1
+  faults='delay_visibility:{"delay_ms": 5}+drop_before_forward:{"bucket": "a"}:max_fires=2' idem='omit' recon='blind_retry' total=2
+  faults='detach_and_delay_commit' idem='unspecified' recon='unspecified' total=1
+  faults='drop_before_forward:{"bucket": "a"}:max_fires=2' idem='omit' recon='blind_retry' total=1
+  faults='drop_before_forward:{"bucket": "a"}:max_fires=3' idem='omit' recon='blind_retry' total=1
+  faults='drop_before_forward:{"bucket": "b"}:max_fires=2' idem='omit' recon='blind_retry' total=1
+  faults='duplicate_delivery:{"a": 2, "z": 1}' idem='omit' recon='blind_retry' total=2
+  faults='retry_with_new_idempotency_key' idem='enforce_if_key_present' recon='blind_retry_after_timeout' total=1
+  faults='return_timeout_to_client' idem='new_per_attempt' recon='wait_then_unknown' total=1

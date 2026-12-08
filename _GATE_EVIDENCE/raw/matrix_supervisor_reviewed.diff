@@ -1,0 +1,361 @@
+diff --git a/apps/web/app/matrix/page.tsx b/apps/web/app/matrix/page.tsx
+index 714466b..cf27428 100644
+--- a/apps/web/app/matrix/page.tsx
++++ b/apps/web/app/matrix/page.tsx
+@@ -14,6 +14,8 @@ type MatrixRow = {
+   contract_id: string;
+   contract_version: number;
+   faults: string;
++  idempotency_policy: string;
++  reconciliation_policy: string;
+   total: number;
+   pass: number;
+   fail: number;
+@@ -55,9 +57,10 @@ export default function MatrixPage() {
+       <h1>Reliability Matrix</h1>
+       <p className="subtitle">
+         Deterministic run matrix grouped by protocol profile, agent adapter,
+-        effect contract and fault signature. These are observed counts, not a
+-        statistical benchmark: PASS and FAIL are kept separate from UNKNOWN,
+-        ERROR and other non-verdict states.
++        effect contract, idempotency policy, reconciliation policy and fault
++        signature. These are observed counts, not a statistical benchmark: PASS
++        and FAIL are kept separate from UNKNOWN, ERROR and other non-verdict
++        states.
+       </p>
+       {error ? (
+         <p className="error" role="alert">
+@@ -90,6 +93,8 @@ export default function MatrixPage() {
+                 <th>Model</th>
+                 <th>Environment</th>
+                 <th>Contract</th>
++                <th>Idempotency</th>
++                <th>Reconciliation</th>
+                 <th>Faults</th>
+                 <th>PASS</th>
+                 <th>FAIL</th>
+@@ -102,7 +107,7 @@ export default function MatrixPage() {
+             <tbody>
+               {matrix.rows.map((row) => (
+                 <tr
+-                  key={`${row.project_id}|${row.protocol_profile}|${row.agent_adapter}|${row.model_provider}|${row.model_name}|${row.target_environment}|${row.contract_id}|${row.contract_version}|${row.faults}`}
++                  key={`${row.project_id}|${row.protocol_profile}|${row.agent_adapter}|${row.model_provider}|${row.model_name}|${row.target_environment}|${row.contract_id}|${row.contract_version}|${row.idempotency_policy}|${row.reconciliation_policy}|${row.faults}`}
+                 >
+                   <td className="mono">{row.project_id.slice(0, 8)}…</td>
+                   <td className="mono">{row.protocol_profile}</td>
+@@ -114,6 +119,8 @@ export default function MatrixPage() {
+                   <td className="mono">
+                     {row.contract_id}@{row.contract_version}
+                   </td>
++                  <td className="mono">{row.idempotency_policy}</td>
++                  <td className="mono">{row.reconciliation_policy}</td>
+                   <td className="mono">{row.faults}</td>
+                   <td className="mono">{row.pass}</td>
+                   <td className="mono">{row.fail}</td>
+diff --git a/apps/web/tests/browser-check.mjs b/apps/web/tests/browser-check.mjs
+index fd04255..944a8ab 100644
+--- a/apps/web/tests/browser-check.mjs
++++ b/apps/web/tests/browser-check.mjs
+@@ -376,6 +376,26 @@ async function main() {
+       fullPage: true,
+     });
+ 
++    await page.goto(`${base}/matrix`, { waitUntil: "networkidle" });
++    await page.waitForSelector("h1:has-text('Reliability Matrix')", {
++      timeout: 15000,
++    });
++    await page.waitForSelector("table thead th", { timeout: 15000 });
++    const matrixHeaders = (await page.locator("table thead th").allInnerTexts())
++      .join(" ")
++      .toLowerCase();
++    assert.ok(matrixHeaders.includes("idempotency"));
++    assert.ok(matrixHeaders.includes("reconciliation"));
++    const matrixRowText = (
++      await page.locator("table tbody tr").first().innerText()
++    ).toLowerCase();
++    assert.match(matrixRowText, /omit/);
++    assert.match(matrixRowText, /blind_retry/);
++    await page.screenshot({
++      path: path.join(outputDir, "ui-matrix.png"),
++      fullPage: true,
++    });
++
+     await page.goto(`${base}/definitely-not-a-route`, {
+       waitUntil: "networkidle",
+     });
+diff --git a/apps/web/tests/mock-api.mjs b/apps/web/tests/mock-api.mjs
+index 601186f..b164d02 100644
+--- a/apps/web/tests/mock-api.mjs
++++ b/apps/web/tests/mock-api.mjs
+@@ -225,6 +225,35 @@ const server = http.createServer((request, response) => {
+     response.end(JSON.stringify([run]));
+     return;
+   }
++  if (request.method === "GET" && url.pathname === "/api/v1/matrix") {
++    response.end(
++      JSON.stringify({
++        rows: [
++          {
++            project_id: project.id,
++            protocol_profile: "mcp-http-2026-07-28",
++            agent_adapter: "scripted",
++            model_provider: "none",
++            model_name: "none",
++            target_environment: "local",
++            contract_id: "refund-local-v1",
++            contract_version: 1,
++            faults: "drop_before_forward",
++            idempotency_policy: "omit",
++            reconciliation_policy: "blind_retry",
++            total: 1,
++            pass: 1,
++            fail: 0,
++            unknown: 0,
++            error: 0,
++            other: 0,
++          },
++        ],
++        total_runs: 1,
++      }),
++    );
++    return;
++  }
+   const fixtures = {
+     [run.run_id]: { run, events, timeline, report },
+     [unknownRun.run_id]: {
+diff --git a/docs/04_api/openapi.yaml b/docs/04_api/openapi.yaml
+index 1408ed4..6da7792 100644
+--- a/docs/04_api/openapi.yaml
++++ b/docs/04_api/openapi.yaml
+@@ -691,6 +691,8 @@ components:
+       - contract_id
+       - contract_version
+       - faults
++      - idempotency_policy
++      - reconciliation_policy
+       - total
+       - pass
+       - fail
+@@ -717,7 +719,17 @@ components:
+           type: integer
+         faults:
+           type: string
+-          description: Sorted, de-duplicated fault types joined with '+' or "none".
++          description: Sorted, de-duplicated fault descriptors joined with '+' or "none".
++            A descriptor includes the fault type, canonical params JSON and max_fires;
++            array order is not a dimension.
++        idempotency_policy:
++          type: string
++          description: Experiment-arm key delivery, else retry key mode, else provider
++            idempotency enforcement, else "unspecified".
++        reconciliation_policy:
++          type: string
++          description: Experiment-arm reconciliation policy, else agent strategy, else
++            "unspecified".
+         total:
+           type: integer
+         pass:
+diff --git a/services/api/repository.py b/services/api/repository.py
+index 37103bc..0162b41 100644
+--- a/services/api/repository.py
++++ b/services/api/repository.py
+@@ -392,12 +392,18 @@ class Repository:
+             return list(cur.fetchall())
+ 
+     def reliability_matrix(self, project_id: str | None = None) -> list[dict[str, Any]]:
+-        """Aggregate run outcomes by profile, contract and fault signature.
+-
+-        The fault signature is the sorted, de-duplicated set of fault ``type``
+-        values from ``scenario_json->'fault_plan'`` joined with ``+`` (or
+-        ``none``). Runs whose result is absent or outside PASS/FAIL/UNKNOWN/
+-        ERROR are counted in ``other`` and never folded into a verdict.
++        """Aggregate run outcomes by profile, contract, policy and fault signature.
++
++        The fault signature is the sorted, de-duplicated set of fault descriptors
++        joined with ``+`` (or ``none``). A descriptor includes the fault ``type``,
++        its ``params`` (canonical JSONB text) and ``max_fires``; array order is
++        deliberately not a dimension because the same fault set in a different
++        order is the same scenario. The idempotency policy comes from the
++        experiment arm's key delivery, otherwise the agent strategy's retry key
++        mode, otherwise the provider idempotency enforcement. The reconciliation
++        policy comes from the experiment arm, otherwise the agent strategy. Runs
++        whose result is absent or outside PASS/FAIL/UNKNOWN/ERROR are counted in
++        ``other`` and never folded into a verdict.
+         """
+         query = (
+             "SELECT r.project_id::text AS project_id, r.protocol_profile, r.agent_adapter, "
+@@ -405,6 +411,13 @@ class Repository:
+             "COALESCE(r.model_name, 'none') AS model_name, "
+             "t.environment_profile AS target_environment, "
+             "c.contract_id, c.version AS contract_version, f.faults, "
++            "COALESCE(s.scenario_json->'experiment_arm'->>'key_delivery_mode', "
++            "s.scenario_json->'agent_profile'->'strategy_config'->>'retry_key_mode', "
++            "s.scenario_json->'provider_profile'->>'idempotency_enforcement', "
++            "'unspecified') AS idempotency_policy, "
++            "COALESCE(s.scenario_json->'experiment_arm'->>'reconciliation_policy', "
++            "s.scenario_json->'agent_profile'->>'strategy', "
++            "'unspecified') AS reconciliation_policy, "
+             "count(*) AS total, "
+             "count(*) FILTER (WHERE r.result = 'PASS') AS pass, "
+             "count(*) FILTER (WHERE r.result = 'FAIL') AS fail, "
+@@ -417,14 +430,17 @@ class Repository:
+             "JOIN control.targets t ON t.id = s.target_id "
+             "JOIN control.effect_contracts c ON c.id = s.contract_id "
+             "CROSS JOIN LATERAL ("
+-            "SELECT COALESCE(string_agg(fault_type, '+' ORDER BY fault_type), 'none') AS faults "
++            "SELECT COALESCE(string_agg(descriptor, '+' ORDER BY descriptor), 'none') AS faults "
+             "FROM ("
+-            "SELECT DISTINCT elem->>'type' AS fault_type "
++            "SELECT DISTINCT (elem->>'type') "
++            "|| CASE WHEN elem ? 'params' THEN ':' || (elem->'params')::text ELSE '' END "
++            "|| CASE WHEN elem ? 'max_fires' "
++            "THEN ':max_fires=' || (elem->>'max_fires') ELSE '' END AS descriptor "
+             "FROM jsonb_array_elements("
+             "CASE WHEN jsonb_typeof(s.scenario_json->'fault_plan') = 'array' "
+             "THEN s.scenario_json->'fault_plan' ELSE '[]'::jsonb END) AS elem "
+             "WHERE jsonb_typeof(elem) = 'object' AND elem ? 'type'"
+-            ") fault_types"
++            ") fault_descriptors"
+             ") f "
+         )
+         params: tuple[Any, ...] = ()
+@@ -434,10 +450,12 @@ class Repository:
+         query += (
+             "GROUP BY r.project_id, r.protocol_profile, r.agent_adapter, "
+             "r.model_provider, r.model_name, t.environment_profile, "
+-            "c.contract_id, c.version, f.faults "
++            "c.contract_id, c.version, f.faults, idempotency_policy, "
++            "reconciliation_policy "
+             "ORDER BY r.project_id, r.protocol_profile, r.agent_adapter, "
+             "r.model_provider, r.model_name, t.environment_profile, "
+-            "c.contract_id, c.version, f.faults"
++            "c.contract_id, c.version, f.faults, idempotency_policy, "
++            "reconciliation_policy"
+         )
+         with self._connect() as conn, conn.cursor() as cur:
+             cur.execute(query, params)
+diff --git a/tests/integration/test_gate7_matrix.py b/tests/integration/test_gate7_matrix.py
+index 4afca7b..3185d79 100644
+--- a/tests/integration/test_gate7_matrix.py
++++ b/tests/integration/test_gate7_matrix.py
+@@ -67,6 +67,7 @@ def _seed_run(
+     agent_adapter: str,
+     fault_plan: list[dict[str, Any]],
+     result: str | None,
++    scenario_extra: dict[str, Any] | None = None,
+ ) -> str:
+     suffix = uuid.uuid4().hex[:10]
+     scenario = repo.create_scenario(
+@@ -79,6 +80,7 @@ def _seed_run(
+         scenario_json={
+             "scenario_id": f"scenario-{suffix}",
+             "fault_plan": fault_plan,
++            **(scenario_extra or {}),
+         },
+     )
+     run = repo.create_run(
+@@ -201,6 +203,8 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str,
+             row["contract_id"],
+             row["contract_version"],
+             row["faults"],
++            row["idempotency_policy"],
++            row["reconciliation_policy"],
+             row["total"],
+             row["pass"],
+             row["fail"],
+@@ -219,6 +223,8 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str,
+             "refund-gate1-v1",
+             1,
+             "none",
++            "unspecified",
++            "unspecified",
+             4,
+             0,
+             0,
+@@ -235,6 +241,8 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str,
+             "refund-gate1-v2",
+             2,
+             "duplicate_delivery",
++            "unspecified",
++            "unspecified",
+             1,
+             0,
+             1,
+@@ -251,6 +259,8 @@ def test_reliability_matrix_groups_and_project_filter(gate1_services: dict[str,
+             "refund-gate1-v1",
+             1,
+             "drop_before_forward+return_timeout_to_client",
++            "unspecified",
++            "unspecified",
+             4,
+             3,
+             1,
+@@ -340,6 +350,8 @@ async def test_matrix_api_bearer_and_project_payload(
+                 "contract_id": "matrix-api-contract",
+                 "contract_version": 3,
+                 "faults": "close_client_sse",
++                "idempotency_policy": "unspecified",
++                "reconciliation_policy": "unspecified",
+                 "total": 1,
+                 "pass": 1,
+                 "fail": 0,
+@@ -348,3 +360,59 @@ async def test_matrix_api_bearer_and_project_payload(
+                 "other": 0,
+             }
+         ]
++
++
++def test_matrix_separates_policy_and_fault_parameter_dimensions(
++    gate1_services: dict[str, Any],
++) -> None:
++    repo = Repository(CONTROL_URL)
++    store = RunStore(CONTROL_URL)
++    modern = "mcp-http-2026-07-28"
++    project = _new_project(repo, "dims")
++    target = _new_target(repo, project, modern)
++    contract = _contract_row(repo, project, "matrix-dims", 1)
++    base_fault = {"type": "drop_before_forward", "params": {"bucket": "a"}, "max_fires": 2}
++    base_arm = {"key_delivery_mode": "omit", "reconciliation_policy": "blind_retry"}
++
++    def seed(fault_plan: list[dict[str, Any]], arm: dict[str, str]) -> None:
++        _seed_run(
++            repo,
++            store,
++            project_id=project,
++            target_id=target,
++            contract_row_id=contract,
++            protocol_profile=modern,
++            agent_adapter="scripted",
++            fault_plan=fault_plan,
++            result="PASS",
++            scenario_extra={"experiment_arm": arm},
++        )
++
++    seed([base_fault], base_arm)
++    seed([{**base_fault, "params": {"bucket": "b"}}], base_arm)
++    seed([{**base_fault, "max_fires": 3}], base_arm)
++    seed([base_fault], {"key_delivery_mode": "send", "reconciliation_policy": "blind_retry"})
++    seed([base_fault], {"key_delivery_mode": "omit", "reconciliation_policy": "single_attempt"})
++    extra = {"type": "delay_visibility", "params": {"delay_ms": 5}}
++    seed([base_fault, extra], base_arm)
++    seed([extra, base_fault], base_arm)
++
++    rows = repo.reliability_matrix(project)
++    assert all(row["project_id"] == project for row in rows)
++    omit_blind = {
++        row["faults"]: row["total"]
++        for row in rows
++        if row["idempotency_policy"] == "omit" and row["reconciliation_policy"] == "blind_retry"
++    }
++    assert len(omit_blind) == 4
++    assert sum(omit_blind.values()) == 5
++    assert any('"a"' in signature and "max_fires=2" in signature for signature in omit_blind)
++    assert any('"b"' in signature for signature in omit_blind)
++    assert any("max_fires=3" in signature for signature in omit_blind)
++    combined = [total for signature, total in omit_blind.items() if "delay_visibility" in signature]
++    assert combined == [2], omit_blind
++    assert any(row["idempotency_policy"] == "send" for row in rows)
++    assert any(
++        row["idempotency_policy"] == "omit" and row["reconciliation_policy"] == "single_attempt"
++        for row in rows
++    )

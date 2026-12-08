@@ -39,6 +39,29 @@ columns and includes them in the row key.
 | Validators (`--check-commits`, `--check-manifest`) | exit 0 |
 | `uv run pytest -q` | 459 passed, 5 warnings in 870.80 s (exclusive run on an idle host) |
 
+## Independent review
+
+**Verdict: PASS** at `99cc4ee925eb1c867888e0c79b0afe240d78eeb1` from a fresh
+SSH clone (remote tip matched; clean before/after). The reviewer ran the matrix
+integration tests (3 passed), an independent repository/SQL probe (11 seeded
+cells) confirming every policy fallback, params vs `max_fires` splits,
+reversed-order collapse and params-key canonicalization, the mock browser check
+(headers + `omit`/`blind_retry` row), validators manifest-first (1024 files), and
+an exclusive full suite: **459 passed, 5 warnings in 906.02 s**. It confirmed
+every changed file matches the manifest.
+
+Non-blocking limits it recorded: the policy columns are declared-scenario
+heuristics, not effective runtime config; absent `max_fires` vs explicit `1`
+split cells although the compiler defaults to 1 (and product creation currently
+rejects `max_fires != 1`, so those splits mostly come from repository-seeded
+data); the descriptor omits trigger/at_ms/delay/layer/id; the new test and probe
+write through `Repository` and bypass scenario-schema validation; the browser
+assertion is a row-level substring check. The older
+`_GATE_EVIDENCE/reliability_matrix.md` stays a historical pre-change document.
+
+Artifacts: `_GATE_EVIDENCE/raw/matrix_supervisor_*` and
+`matrix_supervisor_artifact_sha256.txt`.
+
 ## Limits
 
 - Policy dimensions are derived from scenario JSON heuristics; older scenarios
