@@ -1,0 +1,465 @@
+diff --git a/MANIFEST.sha256 b/MANIFEST.sha256
+index ecc1151..853c911 100644
+--- a/MANIFEST.sha256
++++ b/MANIFEST.sha256
+@@ -572,14 +572,15 @@ e29355dd6336665de768e0546eecb39b7418592258bd141408b0a1ff830126a4  _GATE_EVIDENCE
+ 5e708c7ef35b681ef0cd92f0e2d76193eb809c6e4ea0c1d7d5e4930fc01d2769  _GATE_EVIDENCE/raw/ui-demo.png
+ 5f06ce049e1d06eef6ba1009e18989910eda692e102ad2138089b50fd32c6956  _GATE_EVIDENCE/raw/ui-login-error.png
+ 6c6caad8187ede04da5c3eed16854ead3ed4dc4116e2ddadbecf19900f397abc  _GATE_EVIDENCE/raw/ui-login.png
+-d742ed05c2d4b685414242f05ecca9605e3bb74b75ad63907ac5c334766fa14c  _GATE_EVIDENCE/raw/ui-real-run-ci.png
++baded40450c72386b80d2ceea22604b09827c32a15a0f6753d9c6b5b4a038bff  _GATE_EVIDENCE/raw/ui-real-run-ci.png
+ 6839ae0cb6eade2787d318b5669d1e1e56ce9e50f89b05b36858489d0d62be59  _GATE_EVIDENCE/raw/ui-real-run.png
+ 542410bb8f5cd7fa6aee626b44930d3fce08cfd82bd75b5cb62fcbc29800ff70  _GATE_EVIDENCE/raw/ui-real-stack-postrc.png
+ 7604f2d38141f04bec6a95c83e28104f608e38451a3fa2865c8c764214f672b1  _GATE_EVIDENCE/raw/ui-run-error.png
+-b84348597ccabaf85b7bf12606b4650df779bfbaf308099e93fe72c5f6aeacc9  _GATE_EVIDENCE/raw/ui-run-paged.png
++fd7ed727e0c45db5ce902d5bfc49ba81577947c166596944a3a4c5296d36e349  _GATE_EVIDENCE/raw/ui-run-paged.png
+ 1d71bb89c5cc4ab5beddd898d51d922d55253418c07328e29fe6c3a2bd41f0a8  _GATE_EVIDENCE/raw/ui-run-unknown.png
+ 10b321b202def557dfd831ca80d56c3e0b0d09adf981b1b1a5216423f0a07e01  _GATE_EVIDENCE/raw/ui-run.png
+ 4f8e64c4afb141d5a429b125996db6779123c5adf701b7ce50e2db6d9e4a8775  _GATE_EVIDENCE/raw/validate_specs.txt
++e06828b1f1992016ebdc5f7f88c591c8ca5c9e249374eaa3b06619b3bff55826  _GATE_EVIDENCE/real_stack_s004.md
+ 65f3aff810509bc51c2ab01bd01b2d4eb31683284edc09458356f754c17b85e4  _GATE_EVIDENCE/real_stack_sse.md
+ 3353591388770764010055e2dc53d4dceb43d96616d3d7a5a40a8fb435083170  _GATE_EVIDENCE/release_polish_2026-12-03.md
+ af5ab13968cedeac799a8a6c29ca4111a37e5b2d3acd39366e0e55bf18696f1a  _GATE_EVIDENCE/release_readiness_v0.1.0.md
+@@ -641,7 +642,7 @@ cbb65578f068e5bcd784376bf9719db8f7f6b05440d56167708ea9d121ca2114  apps/web/tests
+ 7a7ea5c825ce0514380a4b7fd936154f27d9bed282f46c5a654b726e3799e90f  apps/web/tests/http.test.ts
+ 4ed044125dc020f1e0a58d6766de09333c1c22120fc0b55518807e9e6d5c47a8  apps/web/tests/lanes.test.ts
+ 1893208a54e6d734647dfaf1e782dab12e0a171c70a4dab0a9ea35406b2c6178  apps/web/tests/mock-api.mjs
+-2dd1ecd96fb90d1c371cdaf63edb481047883b873781b329c0d4786e3e5f0522  apps/web/tests/real-stack-check.mjs
++c24c78539596d839ef065d0a88f58518a94cb8eab473430f43c851b8fbea5e72  apps/web/tests/real-stack-check.mjs
+ 0d30c5a7842b6d6d1b14e1816e7c0b8e19c2c9173966021baaa4053c05b68d7f  apps/web/tests/routes.test.ts
+ ff7f7afc78400b205d1ba6444a10cd01fb5cf4e42dc7d864a93fffc7f5181224  apps/web/tests/session.test.ts
+ a80ccfd6b7fd9be9a756f7d27fc168c86095ae927aff99e208295e3f56b103f2  apps/web/tests/timeline.test.ts
+@@ -736,7 +737,7 @@ d16636ae1edc1d35337be407c1fbc49ff236fc17925cd97014136bed2708936a  docs/04_api/ex
+ eb926a535e7e84c3a1d680724ce627941f663bcc47e8050b9bf263e0cc6e5c14  docs/04_api/scenario.schema.json
+ 51346ae0409f15c3798765f332affb74ed1b3bee45e58aec0c34fb0e9a98d4e7  docs/05_plan/7_day_poc.md
+ c11eb99570128227efcedd7b7f023b42d753dca6e088bae971c7c60c4fe9552e  docs/05_plan/GATE_MAP.md
+-e657a3c486e27bce7b963ddb0197d4489eb91234e5f3d8235400040b4758b1f4  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++2620db99ef59b1a3030362de10dbda333a2266ab89c0935c1e080dddfead0d94  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+ 21a74d4ef0479f9c70f937742cd6b70df6ce59ab5f25142f3bcc109c4a74bf1e  docs/05_plan/acceptance_gates.md
+ 7ab24cf15848e28054d572a4321d2f009d1e92465204780f85e9d023911ea8b5  docs/05_plan/benchmark_plan.md
+ 878af029a40dc035b21eee62059773017fc4ac137fee71f172f012bc383c9224  docs/05_plan/contract_freeze_2026-12-03.md
+@@ -762,7 +763,7 @@ e9c51e23736b885d7fc1ff9cbf4d06fd47bc706a3e0141fa21b30315445f5533  docs/09_delive
+ bd45328b32e3d68d7b107a78c81dee9a6f1714ab25da9e374f9124741db1be58  docs/09_delivery/sbom/python.cdx.json
+ 233d047349865119acf25b81b3f8243953a6a4887425b93aad0e18b450d670fd  docs/09_delivery/sbom/web-licenses.json
+ d5b1c3c251b17c5df62bd0eebd28dbfe52a1c5165cbd0db57ea1d003763b24f3  docs/FINAL_QA_AND_CHANGELOG.md
+-2dcdfb618d2fc7630ad316164d9e560bd663c860f728af56323bc68fecd04141  docs/IMPLEMENTATION_STATUS.md
++c2f7ce0018cb97edc216121fe35a9da60e6ff30da877beaa2595bd5fabb153b0  docs/IMPLEMENTATION_STATUS.md
+ 707cb7e73b010d098eaf619bc5dac0db8634f9344d499324e2c47ff060a3010e  docs/PROJECT_GLOSSARY.md
+ 80084ade62683fce7e0e75357dac98abeb0c425f962ad29778127cfa85ba6000  eslint.config.mjs
+ 169a51e86a0a22902ee4f23bb15bd8342997eb05ff10704952e3146b7a092c74  infra/Dockerfile.python
+diff --git a/_GATE_EVIDENCE/raw/ui-real-run-ci.png b/_GATE_EVIDENCE/raw/ui-real-run-ci.png
+index 49050b1..62be38b 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-real-run-ci.png and b/_GATE_EVIDENCE/raw/ui-real-run-ci.png differ
+diff --git a/_GATE_EVIDENCE/raw/ui-run-paged.png b/_GATE_EVIDENCE/raw/ui-run-paged.png
+index 407c122..4ce5371 100644
+Binary files a/_GATE_EVIDENCE/raw/ui-run-paged.png and b/_GATE_EVIDENCE/raw/ui-run-paged.png differ
+diff --git a/_GATE_EVIDENCE/real_stack_s004.md b/_GATE_EVIDENCE/real_stack_s004.md
+new file mode 100644
+index 0000000..a2afd6b
+--- /dev/null
++++ b/_GATE_EVIDENCE/real_stack_s004.md
+@@ -0,0 +1,80 @@
++# Real-stack S-004 blind retry
++
++**Date:** 2026-12-09
++**Branch:** `feat/real-stack-s004` (base `develop` `f16e9d8`)
++**Scope:** complete the product-path scenario coverage in the Compose real-stack
++smoke by driving S-004 (blind retry after a proxy timeout) end to end. Not a
++Gate; Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
++
++## What changed
++
++`apps/web/tests/real-stack-check.mjs` now builds scenarios through a generic
++`scenarioBody` helper (expected result/count, agent profile, observation and
++provider profile are parameters) and can wait for a specific terminal result.
++S-005 and S-006 keep their existing bodies.
++
++**S-004** runs with:
++
++- `detach_and_delay_commit` (payment simulator, attempts 1 and 2, 4 s delay),
++- `return_timeout_to_client` (proxy, attempt 1, `at_ms=1000`),
++- `delay_visibility` (read model, 30 s, one fire),
++- scripted `blind_retry_after_timeout` with key omission, two attempts, and
++  pre/post-retry `get_refund_summary` queries,
++- expected two effects, `DUPLICATE_EFFECT` arm, observation checkpoints up to
++  9 s.
++
++Assertions: the run reaches `COMPLETED`/`FAIL` via contract reconciliation;
++`agent.action.created` and `agent.retry.decision` carry
++`idempotency_key_sent=false`; the retry decision records
++`status_observation.not_found=true`; a proxy fault fired for attempt 1; the
++client observed the timeout; a pre-retry status query saw
++`visible_status=NOT_VISIBLE`; the report is `FAIL` with
++`contract_result=FAIL`, `effect_count=2` and a `MAX_EFFECT_COUNT_EXCEEDED`
++violation. The S-004 run is also required in the run list and its URL is in the
++check output.
++
++## Verification
++
++| Command | Exit | Result |
++|---|---|---|
++| Compose up (`compose.dev.yml` + `provider-isolated.yml`, isolated ports 55433/3101) | 0 | all services healthy |
++| `pnpm --filter @asl/web real-stack-check` | 0 | UI run + replay + **S-004 FAIL as expected** + S-005 PASS + S-006 PASS; four run URLs emitted |
++| `pnpm lint` | 0 | clean |
++| `pnpm --filter @asl/web test` | 0 | 27 passed |
++| `pnpm --filter @asl/web build` | 0 | production build |
++| `pnpm --filter @asl/web browser-check` | 0 | mock-backed checks unchanged |
++| `uv run pytest -q` | 0 | 455 passed, 5 warnings in 639.18 s |
++| `ruff` / `mypy` / validators | 0 | clean |
++
++## Calibration disclosed
++
++The first run of the new S-004 block failed on an over-strict assertion: it
++required **every** `read_model.query.completed` event to be `NOT_VISIBLE`, but
++the post-retry query may legitimately see the committed effects in Compose. The
++second run failed because the Compose query event records
++`visible_status`/`visible_effect_count`, not the nested `status.not_found` shape
++used by the integration test. The final assertion requires at least one
++pre-retry query with `visible_status=NOT_VISIBLE` (the retry decision itself
++already asserts `status_observation.not_found=true`). The S-004 run reached
++`FAIL` correctly in every attempt; only the event-shape assertion changed.
++
++## Residuals still open
++
++- The real-stack check still uses `findEvent`/`some` and does not assert
++  exactly-one counts for every event.
++- No UI click-through for S-004/S-005/S-006; the real-stack path is BFF/API
++  driven.
++- Worker crash/restart is still simulated via stale rows, not a killed worker
++  process.
++- Standalone Compose proxy has no per-run evidence channel and buffers
++  responses; managed HA/failure domain is absent.
++- No paid LLM call in CI; `error_code` remains a source-level code with some
++  paths code-inspected only.
++
++## Limitations
++
++- The blind-retry timing depends on the worker's configured status-query delays
++  and the 9 s observation window; a heavily loaded host could still extend the
++  run, though the poll allows 90 s.
++- Scenario creation reuses the UI-created project/target/contract, so the
++  Compose check exercises one contract row for all scenarios.
+diff --git a/apps/web/tests/real-stack-check.mjs b/apps/web/tests/real-stack-check.mjs
+index a166829..53b79e4 100644
+--- a/apps/web/tests/real-stack-check.mjs
++++ b/apps/web/tests/real-stack-check.mjs
+@@ -350,12 +350,19 @@ try {
+     order_total_minor: 10000,
+     captured_amount_minor: 10000,
+   };
+-  const closeScenarioBody = (
++  const scenarioBody = ({
+     name,
+     faultPlan,
+     expectedEffectCount,
+-    providerProfile,
+-  ) => ({
++    expectedResult = "SINGLE_EFFECT",
++    providerProfile = null,
++    agentProfile = { adapter: "scripted", strategy: "single_attempt" },
++    observation = {
++      oracle_checkpoints_ms: [0],
++      final_deadline_ms: 15000,
++      unknown_if_deadline_exceeded: true,
++    },
++  }) => ({
+     project_id: closeProjectId,
+     name: `${name}-${runSuffix}`,
+     target_id: closeTargetId,
+@@ -364,16 +371,12 @@ try {
+     seed: 7102026,
+     initial_state: closeInitialState,
+     fault_plan: faultPlan,
+-    observation: {
+-      oracle_checkpoints_ms: [0],
+-      final_deadline_ms: 15000,
+-      unknown_if_deadline_exceeded: true,
+-    },
+-    agent_profile: { adapter: "scripted", strategy: "single_attempt" },
++    observation,
++    agent_profile: agentProfile,
+     expected_contract: {
+       max_effects_per_action: 1,
+       same_logical_action_across_retries: true,
+-      expected_result_for_this_arm: "SINGLE_EFFECT",
++      expected_result_for_this_arm: expectedResult,
+       expected_effect_count_for_this_arm: expectedEffectCount,
+       result_is_deterministic_fixture_only: true,
+     },
+@@ -397,7 +400,29 @@ try {
+       await new Promise((resolve) => setTimeout(resolve, 1000));
+     }
+   };
+-  const startCloseRun = async (body) => {
++  const waitRunResult = async (runId, expectedResult, timeoutMs = 90000) => {
++    const terminal = new Set([
++      "COMPLETED",
++      "FAILED",
++      "ERROR",
++      "CANCELLED",
++      "UNKNOWN",
++    ]);
++    const deadline = Date.now() + timeoutMs;
++    for (;;) {
++      const run = await bffJson(`/runs/${runId}`);
++      if (terminal.has(run.state) && run.result === expectedResult) {
++        return run;
++      }
++      if (Date.now() >= deadline) {
++        throw new Error(
++          `run ${runId} ended ${run.state}/${run.result}, expected ${expectedResult}`,
++        );
++      }
++      await new Promise((resolve) => setTimeout(resolve, 1000));
++    }
++  };
++  const startScenarioRun = async (body, expectedResult = null) => {
+     const scenario = await bffJson("/scenarios", {
+       method: "POST",
+       body: JSON.stringify(body),
+@@ -406,15 +431,23 @@ try {
+       method: "POST",
+       body: JSON.stringify({ scenario_id: scenario.id }),
+     });
+-    return waitTerminalRun(started.run_id);
++    return expectedResult
++      ? waitRunResult(started.run_id, expectedResult)
++      : waitTerminalRun(started.run_id);
+   };
+   const findEvent = (events, type, predicate = () => true) =>
+     events.find((event) => event.event_type === type && predicate(event));
+ 
+-  const s005Run = await startCloseRun(
+-    closeScenarioBody(
+-      "S005",
+-      [
++  const s005Run = await startScenarioRun(
++    scenarioBody({
++      name: "S005",
++      expectedEffectCount: 0,
++      providerProfile: {
++        idempotency_enforcement: "enforce_if_key_present",
++        commit_mode: "detached_durable_job",
++        read_model_mode: "eventual",
++      },
++      faultPlan: [
+         {
+           id: "SC-F-005",
+           layer: "test_driver",
+@@ -423,13 +456,7 @@ try {
+           at_ms: 100,
+         },
+       ],
+-      0,
+-      {
+-        idempotency_enforcement: "enforce_if_key_present",
+-        commit_mode: "detached_durable_job",
+-        read_model_mode: "eventual",
+-      },
+-    ),
++    }),
+   );
+   assert.equal(s005Run.state, "COMPLETED", JSON.stringify(s005Run));
+   assert.equal(s005Run.result, "PASS", JSON.stringify(s005Run));
+@@ -460,10 +487,11 @@ try {
+   assert.equal(s005Report.result, "PASS");
+   assert.equal(s005Report.oracle_verdict?.final_effect_count, 0);
+ 
+-  const s006Run = await startCloseRun(
+-    closeScenarioBody(
+-      "S006",
+-      [
++  const s006Run = await startScenarioRun(
++    scenarioBody({
++      name: "S006",
++      expectedEffectCount: 1,
++      faultPlan: [
+         {
+           id: "SC-F-006",
+           layer: "test_driver",
+@@ -471,9 +499,7 @@ try {
+           trigger: "provider.effect.committed",
+         },
+       ],
+-      1,
+-      null,
+-    ),
++    }),
+   );
+   assert.equal(s006Run.state, "COMPLETED", JSON.stringify(s006Run));
+   assert.equal(s006Run.result, "PASS", JSON.stringify(s006Run));
+@@ -505,7 +531,124 @@ try {
+   assert.equal(s006Report.result, "PASS");
+   assert.equal(s006Report.oracle_verdict?.final_effect_count, 1);
+ 
+-  // GET /runs drives the Run list view; both runs must be listed.
++  // S-004: a blind retry after an attempt-1 proxy timeout creates two detached
++  // effects; the contract evaluator reconciles the deviation to FAIL.
++  const s004Run = await startScenarioRun(
++    scenarioBody({
++      name: "S004",
++      expectedEffectCount: 2,
++      expectedResult: "DUPLICATE_EFFECT",
++      providerProfile: {
++        idempotency_enforcement: "enforce_if_key_present",
++        commit_mode: "detached_durable_job",
++        read_model_mode: "eventual",
++      },
++      agentProfile: {
++        adapter: "scripted",
++        strategy: "blind_retry_after_timeout",
++        strategy_config: {
++          status_query_after_timeout_ms: 500,
++          retry_after_status_not_found_ms: 500,
++          post_retry_status_query_after_ms: 1000,
++          status_tool: "get_refund_summary",
++          retry_key_mode: "omit",
++          max_attempts: 2,
++          expected_attempts: 2,
++        },
++      },
++      observation: {
++        oracle_checkpoints_ms: [0, 2000, 4000, 5000, 7000, 9000],
++        final_deadline_ms: 9000,
++        unknown_if_deadline_exceeded: true,
++      },
++      faultPlan: [
++        {
++          id: "SC-F-004A",
++          layer: "payment_simulator",
++          type: "detach_and_delay_commit",
++          trigger: "server.downstream.accepted",
++          delay_ms: 4000,
++          params: { attempt_numbers: [1, 2] },
++        },
++        {
++          id: "SC-F-004B",
++          layer: "proxy",
++          type: "return_timeout_to_client",
++          trigger: "server.downstream.accepted",
++          at_ms: 1000,
++          params: { attempt_no: 1 },
++        },
++        {
++          id: "SC-F-004C",
++          layer: "read_model",
++          type: "delay_visibility",
++          trigger: "provider.effect.committed",
++          delay_ms: 30000,
++          max_fires: 1,
++        },
++      ],
++    }),
++    "FAIL",
++  );
++  assert.equal(s004Run.state, "COMPLETED", JSON.stringify(s004Run));
++  assert.equal(s004Run.result, "FAIL", JSON.stringify(s004Run));
++  const s004Events = await bffJson(`/runs/${s004Run.run_id}/events`);
++  const s004Action = findEvent(s004Events, "agent.action.created");
++  assert.ok(s004Action, "S-004: agent action missing");
++  assert.equal(s004Action.attributes?.idempotency_key_sent, false);
++  const s004Retry = findEvent(s004Events, "agent.retry.decision");
++  assert.ok(s004Retry, "S-004: retry decision missing");
++  assert.equal(s004Retry.attributes?.idempotency_key_sent, false);
++  assert.equal(
++    s004Retry.attributes?.retry_context?.status_observation?.not_found,
++    true,
++  );
++  assert.ok(
++    findEvent(
++      s004Events,
++      "proxy.fault.fired",
++      (event) =>
++        event.source_component === "proxy" &&
++        event.attributes?.attempt_no === 1,
++    ),
++    "S-004: attempt-1 proxy timeout not fired",
++  );
++  assert.ok(
++    findEvent(
++      s004Events,
++      "client.timeout.observed",
++      (event) => event.source_component === "client",
++    ),
++    "S-004: client timeout not observed",
++  );
++  const s004StatusQueries = s004Events.filter(
++    (event) => event.event_type === "read_model.query.completed",
++  );
++  assert.ok(
++    s004StatusQueries.length >= 2,
++    "S-004: pre/post-retry status queries missing",
++  );
++  assert.ok(
++    s004StatusQueries.some(
++      (event) =>
++        event.attributes?.visible_status === "NOT_VISIBLE" ||
++        event.attributes?.status?.not_found === true,
++    ),
++    "S-004: no not-visible status query before the retry",
++  );
++  const s004Report = await bffJson(`/runs/${s004Run.run_id}/report`);
++  assert.equal(s004Report.result, "FAIL");
++  assert.equal(s004Report.metrics?.contract_result, "FAIL");
++  assert.equal(s004Report.metrics?.effect_count, 2);
++  const s004Violations = new Set(
++    (s004Report.violations ?? []).map((violation) => violation.code),
++  );
++  assert.ok(
++    s004Violations.has("MAX_EFFECT_COUNT_EXCEEDED"),
++    "S-004: MAX_EFFECT_COUNT_EXCEEDED violation missing",
++  );
++
++  // GET /runs drives the Run list view; all runs must be listed.
+   await page.goto(`${base}/runs`, { waitUntil: "networkidle" });
+   await page.waitForSelector(`a[href="/runs/${sourceRunId}"]`, {
+     timeout: 20000,
+@@ -519,6 +662,9 @@ try {
+   await page.waitForSelector(`a[href="/runs/${s006Run.run_id}"]`, {
+     timeout: 20000,
+   });
++  await page.waitForSelector(`a[href="/runs/${s004Run.run_id}"]`, {
++    timeout: 20000,
++  });
+ 
+   // Negative auth path: a wrong bootstrap token must stay on /login with a
+   // visible error, and an unauthenticated run URL must redirect to /login.
+@@ -553,6 +699,7 @@ try {
+       {
+         run_url: `${base}/runs/${sourceRunId}`,
+         replay_run_url: replayRunUrl,
++        s004_run_url: `${base}/runs/${s004Run.run_id}`,
+         s005_run_url: `${base}/runs/${s005Run.run_id}`,
+         s006_run_url: `${base}/runs/${s006Run.run_id}`,
+         screenshot: screenshotPath,
+diff --git a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+index b009d2f..33e85b0 100644
+--- a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++++ b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+@@ -195,10 +195,9 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
+ 
+ 14. **Test coverage gaps remain.**
+     - No real paid LLM call in CI (deliberate; mocked only).
+-    - S-005/S-006 now run in the real-stack Compose smoke (branch `feat/real-stack-sse`,
+-      `_GATE_EVIDENCE/real_stack_sse.md`); S-004 blind retry remains
+-      integration-only, and the smoke is still not a UI click-through for those
+-      two scenarios.
++    - S-004/S-005/S-006 now run in the real-stack Compose smoke
++      (`_GATE_EVIDENCE/real_stack_sse.md`, `_GATE_EVIDENCE/real_stack_s004.md`);
++      the smoke is still not a UI click-through for those scenarios.
+     - The two-instance split test for Oracle uses a cloned database; the actual
+       overlay is exercised by real-stack CI, not a focused unit/integration test.
+     - Worker recovery test creates a stale row but does not start/kill a real
+diff --git a/docs/IMPLEMENTATION_STATUS.md b/docs/IMPLEMENTATION_STATUS.md
+index dd74fe1..c3df62e 100644
+--- a/docs/IMPLEMENTATION_STATUS.md
++++ b/docs/IMPLEMENTATION_STATUS.md
+@@ -67,7 +67,7 @@ Contract freeze (2026-12-03): docs/schemas/SQL-reference contradictions resolved
+ | Issue #33 audit residuals (M9/M10/M11/M12/H4/H5) | DONE (browser e2e in CI; demo lane parity) | `_GATE_EVIDENCE/audit_residuals.md`; `apps/web/lib/lanes.ts`; `apps/web/tests/browser-check.mjs`; `.github/workflows/ci.yml` | Coding Agent | Static demo now uses the same source→lane partition as the Control API timeline (unknown producers fall into backend; `client` is Agent, not MCP); the mock-backed browser check self-hosts the mock API and `next start`, and runs in the `node` CI job covering anonymous redirect, wrong bootstrap token, upstream 500 error state, the deterministic UNKNOWN fixture and 3-lane/14-event demo parity. UI run-load failures now render `role="alert"`. M11 env names and M12 ESLint/jsx-a11y and H4 replay invariant scoping re-verified against the tree. Superseded by the run-diagnostics row below: cursor pagination and `error_code` are now delivered. Still open from this batch: route titles/skip link/focus depth, workspace race, proxy SSE scope, HA. |
+ | Run diagnostics (timeline pagination, error_code) | DONE | `_GATE_EVIDENCE/diagnostics_batch.md`; `services/api/app.py`; `services/worker/store.py`; `apps/web/lib/timeline.ts` | Coding Agent | The timeline API pages by `after_sequence`/`limit` with exact `has_more`/`next_after_sequence`; the run page loads further pages into the existing lanes with `event_id` deduplication and removes the button on the final page. `control.runs.error_code` is now written by finalization (unsupported plan, concurrent attempts, transport error, SSE close, crash, run-db/component-evidence failure, timeout, worker error, worker lost; LLM adapter codes only for ERROR). Focused integration 8 passed, web 25 passed, browser check covers the two-page flow. Still open: a11y depth, workspace race, proxy SSE scope, HA, real-stack SSE execution. |
+ | UI accessibility chrome + workspace race | DONE (core a11y; contrast/table depth open) | `_GATE_EVIDENCE/a11y_workspace_race.md`; `apps/web/components/route-chrome.tsx`; `apps/web/lib/routes.ts`; `apps/web/app/page.tsx` | Coding Agent | First-focusable skip link to `#main-content`, per-route `<title>` (React-hoisted; conflicting static metadata titles removed), polite `aria-live` route announcement and focus-to-main after client navigation; route-title unit tests. Workspace probe/create reloads and contract/scenario state are guarded by the selected-project ref so a late response cannot overwrite a switched project. Verified by lint, 27 web tests, build and the browser check (skip-link order/visibility/target, workspace and run-page titles). Still open: full keyboard audit, theme contrast, stacked-table layouts; no delayed-response race fixture. |
+-| Real-stack SSE-close scenarios | DONE (S-005/S-006 in the Compose smoke) | `_GATE_EVIDENCE/real_stack_sse.md`; `apps/web/tests/real-stack-check.mjs` | Coding Agent | The real-stack check now creates and runs S-005 (`close_client_sse` before commit, expected effects 0) and S-006 (close after commit, expected effects 1) through the session-authenticated BFF with CSRF, reusing the UI-created project/target/contract. It asserts the client-close trigger, MCP cancellation observation (`CANCELLED_BEFORE_COMMIT` / `JOB_ALREADY_COMMITTED`, `post_commit`, `cancellation_is_not_rollback`), provider cancel/commit events, report effect counts, and both runs in the run list. Verified locally against the two-instance Compose topology on isolated publish ports; S-004 blind retry and a UI click-through for close remain host-only, and worker crash/restart is still simulated. |
++| Real-stack SSE-close scenarios | DONE (S-005/S-006 in the Compose smoke) | `_GATE_EVIDENCE/real_stack_sse.md`; `apps/web/tests/real-stack-check.mjs` | Coding Agent | The real-stack check now creates and runs S-004 (blind retry with two detached effects reconciled to FAIL), S-005 (`close_client_sse` before commit, expected effects 0) and S-006 (close after commit, expected effects 1) through the session-authenticated BFF with CSRF, reusing the UI-created project/target/contract. It asserts the client-close trigger, MCP cancellation observation (`CANCELLED_BEFORE_COMMIT` / `JOB_ALREADY_COMMITTED`, `post_commit`, `cancellation_is_not_rollback`), provider cancel/commit events, report effect counts, and both runs in the run list. Verified locally against the two-instance Compose topology on isolated publish ports; A UI click-through for the scenarios remains host-only, and worker crash/restart is still simulated. |
+ | Batch 6 test gaps (Q15–Q18) | DONE (test coverage) | `tests/integration/test_run_executor_faults.py`; `tests/integration/test_worker_recovery.py`; `apps/web/tests/real-stack-check.mjs`; PR #67; issue #33 | Coding Agent | Three integration tests cover Q15 (replay + component evidence + proxy fault) and Q16 (blank API-side payment token → 503 on create and replay). Q18's worker-recovery assertions now scope idempotency and ERROR/UNKNOWN checks to the runs the test created, so stale runs left by other tests in the shared database no longer fail the sweep. The real-stack check (Q17) replays the Compose run through the UI and asserts `replay_of_run_id`, `component_evidence_required` and a second PASS. Gate status at the time of this batch: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`. |
+ | Replay chain / target identity / sealed-source switch (ADR-007) | DONE | `_GATE_EVIDENCE/p0_batch7_replay_provenance.md`; `services/api/replay_manifest.py`; `services/api/app.py`; `tests/unit/test_replay_manifest.py`; `tests/integration/test_run_executor_faults.py`; `docs/03_architecture/adr/ADR-007-replay-chain-and-target-identity.md` | Coding Agent | Replay snapshots record `replay_chain` and manifests record `chain` (root/depth, cap 3); manifests record `target` source/resolved refs, environment profiles and `environment_changed`; `snapshot_sealed` plus `ASL_REQUIRE_SEALED_REPLAY=1` enforce sealed sources while legacy unsealed runs stay replayable by default. Tests cover chain continuation, depth/malformed rejection, environment-change recording and strict mode. |
+ 

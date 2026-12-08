@@ -195,10 +195,9 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
 
 14. **Test coverage gaps remain.**
     - No real paid LLM call in CI (deliberate; mocked only).
-    - S-005/S-006 now run in the real-stack Compose smoke (branch `feat/real-stack-sse`,
-      `_GATE_EVIDENCE/real_stack_sse.md`); S-004 blind retry remains
-      integration-only, and the smoke is still not a UI click-through for those
-      two scenarios.
+    - S-004/S-005/S-006 now run in the real-stack Compose smoke
+      (`_GATE_EVIDENCE/real_stack_sse.md`, `_GATE_EVIDENCE/real_stack_s004.md`);
+      the smoke is still not a UI click-through for those scenarios.
     - The two-instance split test for Oracle uses a cloned database; the actual
       overlay is exercised by real-stack CI, not a focused unit/integration test.
     - Worker recovery test creates a stale row but does not start/kill a real

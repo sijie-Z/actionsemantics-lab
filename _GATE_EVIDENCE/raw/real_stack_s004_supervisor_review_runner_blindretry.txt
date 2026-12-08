@@ -1,0 +1,272 @@
+                            mcp_url=mcp_url,
+                            client_mode=client_mode,
+                            protocol_revision=protocol_revision,
+                            component_evidence=component_evidence,
+                        )
+                        attempt_records.append(used_close_result["attempt_record"])
+                        break
+
+                    try:
+                        if client is None:
+                            result = await _call_tool_new_client(
+                                mcp_url,
+                                "issue_refund",
+                                current_spec["arguments"],
+                                mode=client_mode,
+                            )
+                        else:
+                            result = _result_payload(
+                                await client.call_tool("issue_refund", current_spec["arguments"])
+                            )
+                    except Exception as exc:
+                        response_loss_fault = attempt_faults.response_loss_fault
+                        proxy_timeout_exc = (
+                            getattr(getattr(exc, "response", None), "status_code", None) == 504
+                        )
+                        proxy_timeout_evidence = _store_event_exists(
+                            store,
+                            run_id,
+                            {"proxy.fault.fired"},
+                            source_component="proxy",
+                        )
+                        if (
+                            response_loss_fault is None
+                            and strategy == BLIND_RETRY_STRATEGY
+                            and attempt_no == 1
+                            and attempts > 1
+                            and proxy_fault is not None
+                            and str(proxy_fault.get("type")) == RETURN_TIMEOUT
+                            and (proxy_timeout_exc or proxy_timeout_evidence)
+                        ):
+                            # The proxy detached the client-facing wait while the
+                            # provider job continues. This is one attempt
+                            # observation, not the end of the logical action.
+                            _append_client_timeout_observed(
+                                store,
+                                run_id=run_id,
+                                logical_action_id=action_id,
+                                spec=current_spec,
+                                fault=proxy_fault,
+                                protocol_revision=protocol_revision,
+                                error=type(exc).__name__,
+                            )
+                            attempt_records.append(
+                                {
+                                    "attempt_id": current_spec["attempt_id"],
+                                    "request_id": current_spec["request_id"],
+                                    "jsonrpc_id": current_spec["jsonrpc_id"],
+                                    "error": type(exc).__name__,
+                                    "local_response_lost": True,
+                                    "client_timeout": True,
+                                }
+                            )
+                            await asyncio.sleep(
+                                status_config["status_query_after_timeout_ms"] / 1000.0
+                            )
+                            status_observation = await _query_status(
+                                store,
+                                run_id=run_id,
+                                logical_action_id=action_id,
+                                attempt_id=current_spec["attempt_id"],
+                                mcp_url=mcp_url,
+                                client_mode=client_mode,
+                                tool_name=status_config["status_tool"],
+                                refund_case_id=case_id,
+                                protocol_profile=protocol_profile,
+                                protocol_revision=protocol_revision,
+                                component_evidence=component_evidence,
+                            )
+                            blind_retry_context.update(
+                                {
+                                    "strategy": BLIND_RETRY_STRATEGY,
+                                    "status_query_after_timeout_ms": status_config[
+                                        "status_query_after_timeout_ms"
+                                    ],
+                                    "timeout_attempt_no": attempt_no,
+                                    "status_observation": status_observation,
+                                }
+                            )
+                            if status_observation["not_found"]:
+                                blind_retry_retried = True
+                                blind_retry_continued = True
+                                blind_retry_context["retried"] = True
+                                blind_retry_context["retry_after_status_not_found_ms"] = (
+                                    status_config["retry_after_status_not_found_ms"]
+                                )
+                                await asyncio.sleep(
+                                    status_config["retry_after_status_not_found_ms"] / 1000.0
+                                )
+                                continue
+                            # A visible or authoritative pending status means the
+                            # blind retry would be unsafe; stop at one attempt.
+                            blind_retry_context["retried"] = False
+                            blind_retry_context["retry_suppressed"] = True
+                            break
+                        if response_loss_fault is None:
+                            raise
+                        _append_fault_fired(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            fault=response_loss_fault,
+                            protocol_revision=protocol_revision,
+                            trigger_observed=False,
+                            extra_attributes={
+                                "transport_error": type(exc).__name__,
+                                "trigger_source": "transport_error",
+                            },
+                        )
+                        _append_local_response_lost(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            fault=response_loss_fault,
+                            protocol_revision=protocol_revision,
+                            error=type(exc).__name__,
+                        )
+                        attempt_records.append(
+                            {
+                                "attempt_id": current_spec["attempt_id"],
+                                "request_id": current_spec["request_id"],
+                                "jsonrpc_id": current_spec["jsonrpc_id"],
+                                "error": type(exc).__name__,
+                                "local_response_lost": True,
+                            }
+                        )
+                        break
+
+                    if isinstance(result, dict) and not crash_after_backend_success:
+                        _record_server_execution(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            result=result,
+                            protocol_revision=protocol_revision,
+                        )
+                    result_status = result.get("status") if isinstance(result, dict) else None
+                    accepted = result_status in {
+                        "COMMITTED",
+                        "ACCEPTED",
+                        "IN_PROGRESS",
+                    }
+                    if accepted:
+                        observed_triggers.add("server.downstream.accepted")
+                    for simulated_fault in (
+                        attempt_faults.detach_and_delay_commit,
+                        attempt_faults.delay_visibility,
+                    ):
+                        if simulated_fault is None:
+                            continue
+                        if not accepted:
+                            _append_trigger_unmatched(
+                                store,
+                                run_id=run_id,
+                                logical_action_id=action_id,
+                                spec=current_spec,
+                                fault=simulated_fault,
+                                protocol_revision=protocol_revision,
+                                observed_status=result_status,
+                                reason="server.downstream.accepted was not observed",
+                            )
+                            continue
+                        commit_observed = result_status == "COMMITTED"
+                        trigger_observed = (
+                            accepted
+                            if str(simulated_fault.get("type")) == DETACH_AND_DELAY_COMMIT
+                            else commit_observed
+                        )
+                        _append_fault_fired(
+                            store,
+                            run_id=run_id,
+                            logical_action_id=action_id,
+                            spec=current_spec,
+                            fault=simulated_fault,
+                            protocol_revision=protocol_revision,
+                            trigger_observed=trigger_observed,
+                            extra_attributes={
+                                "upstream_status": result_status,
+                                "provider_commit_observed": commit_observed,
+                                spec=current_spec,
+                                fault=attempt_faults.response_loss_fault,
+                                protocol_revision=protocol_revision,
+                                trigger_observed=True,
+                                extra_attributes={"local_response_lost": True},
+                            )
+                            if response_lost:
+                                _append_local_response_lost(
+                                    store,
+                                    run_id=run_id,
+                                    logical_action_id=action_id,
+                                    spec=current_spec,
+                                    fault=attempt_faults.response_loss_fault,
+                                    protocol_revision=protocol_revision,
+                                )
+                        else:
+                            _append_trigger_unmatched(
+                                store,
+                                run_id=run_id,
+                                logical_action_id=action_id,
+                                spec=current_spec,
+                                fault=attempt_faults.response_loss_fault,
+                                protocol_revision=protocol_revision,
+                                observed_status=result_status,
+                                reason="server.downstream.accepted was not observed",
+                            )
+                    attempt_records.append(
+                        {
+                            "attempt_id": current_spec["attempt_id"],
+                            "request_id": current_spec["request_id"],
+                            "jsonrpc_id": current_spec["jsonrpc_id"],
+                            "result": result,
+                            "effect_id": (
+                                result.get("effect_id") if isinstance(result, dict) else None
+                            ),
+                            "local_response_lost": response_lost,
+                        }
+                    )
+                    if strategy == BLIND_RETRY_STRATEGY:
+                        # A visible response ends the logical action. Attempt 2 is
+                        # only reached through the proxy-timeout branch above; a
+                        # blind retry after an observed successful response would
+                        # create an effect the agent has no reason to create.
+                        break
+            if strategy == BLIND_RETRY_STRATEGY and blind_retry_retried and attempt_records:
+                # The scenario's second eventual summary query happens after the
+                # retry, before the first authoritative commit may be projected.
+                await asyncio.sleep(status_config["post_retry_status_query_after_ms"] / 1000.0)
+                blind_retry_context["post_retry_status_observation"] = await _query_status(
+                    store,
+                    run_id=run_id,
+                    logical_action_id=action_id,
+                    attempt_id=attempt_records[-1]["attempt_id"],
+                    mcp_url=mcp_url,
+                    client_mode=client_mode,
+                    tool_name=status_config["status_tool"],
+                    refund_case_id=case_id,
+                    protocol_profile=protocol_profile,
+                    protocol_revision=protocol_revision,
+                    component_evidence=component_evidence,
+                )
+        except Exception as exc:  # finalize ERROR/UNKNOWN on transport/MCP failure
+            if current_spec is None:
+                raise
+            if proxy_fault is not None and not blind_retry_continued:
+                # A run-scoped control-plane proxy produced the failure and has
+                # already recorded proxy-originated evidence. The worker uses
+                # the final Oracle snapshot and the scenario expectation instead
+                # of discarding the result as a generic transport error.
+                try:
+                    observed = oracle.snapshot(
+                        case_id,
+                        run_id=run_id,
+                        order_id=initial_state["order_id"],
+                    )
+                except Exception:  # noqa: BLE001 - proxy evidence remains, finalization safe
+                    observed = None
+                fault_type = str(proxy_fault.get("type"))
+                if observed is not None and fault_type == "drop_before_forward":
+                    final = _drop_before_forward_snapshot(observed, fault=proxy_fault)
+                else:

@@ -350,12 +350,19 @@ try {
     order_total_minor: 10000,
     captured_amount_minor: 10000,
   };
-  const closeScenarioBody = (
+  const scenarioBody = ({
     name,
     faultPlan,
     expectedEffectCount,
-    providerProfile,
-  ) => ({
+    expectedResult = "SINGLE_EFFECT",
+    providerProfile = null,
+    agentProfile = { adapter: "scripted", strategy: "single_attempt" },
+    observation = {
+      oracle_checkpoints_ms: [0],
+      final_deadline_ms: 15000,
+      unknown_if_deadline_exceeded: true,
+    },
+  }) => ({
     project_id: closeProjectId,
     name: `${name}-${runSuffix}`,
     target_id: closeTargetId,
@@ -364,16 +371,12 @@ try {
     seed: 7102026,
     initial_state: closeInitialState,
     fault_plan: faultPlan,
-    observation: {
-      oracle_checkpoints_ms: [0],
-      final_deadline_ms: 15000,
-      unknown_if_deadline_exceeded: true,
-    },
-    agent_profile: { adapter: "scripted", strategy: "single_attempt" },
+    observation,
+    agent_profile: agentProfile,
     expected_contract: {
       max_effects_per_action: 1,
       same_logical_action_across_retries: true,
-      expected_result_for_this_arm: "SINGLE_EFFECT",
+      expected_result_for_this_arm: expectedResult,
       expected_effect_count_for_this_arm: expectedEffectCount,
       result_is_deterministic_fixture_only: true,
     },
@@ -397,7 +400,29 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   };
-  const startCloseRun = async (body) => {
+  const waitRunResult = async (runId, expectedResult, timeoutMs = 90000) => {
+    const terminal = new Set([
+      "COMPLETED",
+      "FAILED",
+      "ERROR",
+      "CANCELLED",
+      "UNKNOWN",
+    ]);
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const run = await bffJson(`/runs/${runId}`);
+      if (terminal.has(run.state) && run.result === expectedResult) {
+        return run;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(
+          `run ${runId} ended ${run.state}/${run.result}, expected ${expectedResult}`,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  };
+  const startScenarioRun = async (body, expectedResult = null) => {
     const scenario = await bffJson("/scenarios", {
       method: "POST",
       body: JSON.stringify(body),
@@ -406,15 +431,23 @@ try {
       method: "POST",
       body: JSON.stringify({ scenario_id: scenario.id }),
     });
-    return waitTerminalRun(started.run_id);
+    return expectedResult
+      ? waitRunResult(started.run_id, expectedResult)
+      : waitTerminalRun(started.run_id);
   };
   const findEvent = (events, type, predicate = () => true) =>
     events.find((event) => event.event_type === type && predicate(event));
 
-  const s005Run = await startCloseRun(
-    closeScenarioBody(
-      "S005",
-      [
+  const s005Run = await startScenarioRun(
+    scenarioBody({
+      name: "S005",
+      expectedEffectCount: 0,
+      providerProfile: {
+        idempotency_enforcement: "enforce_if_key_present",
+        commit_mode: "detached_durable_job",
+        read_model_mode: "eventual",
+      },
+      faultPlan: [
         {
           id: "SC-F-005",
           layer: "test_driver",
@@ -423,13 +456,7 @@ try {
           at_ms: 100,
         },
       ],
-      0,
-      {
-        idempotency_enforcement: "enforce_if_key_present",
-        commit_mode: "detached_durable_job",
-        read_model_mode: "eventual",
-      },
-    ),
+    }),
   );
   assert.equal(s005Run.state, "COMPLETED", JSON.stringify(s005Run));
   assert.equal(s005Run.result, "PASS", JSON.stringify(s005Run));
@@ -460,10 +487,11 @@ try {
   assert.equal(s005Report.result, "PASS");
   assert.equal(s005Report.oracle_verdict?.final_effect_count, 0);
 
-  const s006Run = await startCloseRun(
-    closeScenarioBody(
-      "S006",
-      [
+  const s006Run = await startScenarioRun(
+    scenarioBody({
+      name: "S006",
+      expectedEffectCount: 1,
+      faultPlan: [
         {
           id: "SC-F-006",
           layer: "test_driver",
@@ -471,9 +499,7 @@ try {
           trigger: "provider.effect.committed",
         },
       ],
-      1,
-      null,
-    ),
+    }),
   );
   assert.equal(s006Run.state, "COMPLETED", JSON.stringify(s006Run));
   assert.equal(s006Run.result, "PASS", JSON.stringify(s006Run));
@@ -505,7 +531,124 @@ try {
   assert.equal(s006Report.result, "PASS");
   assert.equal(s006Report.oracle_verdict?.final_effect_count, 1);
 
-  // GET /runs drives the Run list view; both runs must be listed.
+  // S-004: a blind retry after an attempt-1 proxy timeout creates two detached
+  // effects; the contract evaluator reconciles the deviation to FAIL.
+  const s004Run = await startScenarioRun(
+    scenarioBody({
+      name: "S004",
+      expectedEffectCount: 2,
+      expectedResult: "DUPLICATE_EFFECT",
+      providerProfile: {
+        idempotency_enforcement: "enforce_if_key_present",
+        commit_mode: "detached_durable_job",
+        read_model_mode: "eventual",
+      },
+      agentProfile: {
+        adapter: "scripted",
+        strategy: "blind_retry_after_timeout",
+        strategy_config: {
+          status_query_after_timeout_ms: 500,
+          retry_after_status_not_found_ms: 500,
+          post_retry_status_query_after_ms: 1000,
+          status_tool: "get_refund_summary",
+          retry_key_mode: "omit",
+          max_attempts: 2,
+          expected_attempts: 2,
+        },
+      },
+      observation: {
+        oracle_checkpoints_ms: [0, 2000, 4000, 5000, 7000, 9000],
+        final_deadline_ms: 9000,
+        unknown_if_deadline_exceeded: true,
+      },
+      faultPlan: [
+        {
+          id: "SC-F-004A",
+          layer: "payment_simulator",
+          type: "detach_and_delay_commit",
+          trigger: "server.downstream.accepted",
+          delay_ms: 4000,
+          params: { attempt_numbers: [1, 2] },
+        },
+        {
+          id: "SC-F-004B",
+          layer: "proxy",
+          type: "return_timeout_to_client",
+          trigger: "server.downstream.accepted",
+          at_ms: 1000,
+          params: { attempt_no: 1 },
+        },
+        {
+          id: "SC-F-004C",
+          layer: "read_model",
+          type: "delay_visibility",
+          trigger: "provider.effect.committed",
+          delay_ms: 30000,
+          max_fires: 1,
+        },
+      ],
+    }),
+    "FAIL",
+  );
+  assert.equal(s004Run.state, "COMPLETED", JSON.stringify(s004Run));
+  assert.equal(s004Run.result, "FAIL", JSON.stringify(s004Run));
+  const s004Events = await bffJson(`/runs/${s004Run.run_id}/events`);
+  const s004Action = findEvent(s004Events, "agent.action.created");
+  assert.ok(s004Action, "S-004: agent action missing");
+  assert.equal(s004Action.attributes?.idempotency_key_sent, false);
+  const s004Retry = findEvent(s004Events, "agent.retry.decision");
+  assert.ok(s004Retry, "S-004: retry decision missing");
+  assert.equal(s004Retry.attributes?.idempotency_key_sent, false);
+  assert.equal(
+    s004Retry.attributes?.retry_context?.status_observation?.not_found,
+    true,
+  );
+  assert.ok(
+    findEvent(
+      s004Events,
+      "proxy.fault.fired",
+      (event) =>
+        event.source_component === "proxy" &&
+        event.attributes?.attempt_no === 1,
+    ),
+    "S-004: attempt-1 proxy timeout not fired",
+  );
+  assert.ok(
+    findEvent(
+      s004Events,
+      "client.timeout.observed",
+      (event) => event.source_component === "client",
+    ),
+    "S-004: client timeout not observed",
+  );
+  const s004StatusQueries = s004Events.filter(
+    (event) => event.event_type === "read_model.query.completed",
+  );
+  assert.ok(
+    s004StatusQueries.length >= 2,
+    "S-004: pre/post-retry status queries missing",
+  );
+  assert.ok(
+    s004StatusQueries.some(
+      (event) =>
+        event.attributes?.visible_status === "NOT_VISIBLE" ||
+        event.attributes?.status?.not_found === true,
+    ),
+    "S-004: no not-visible status query before the retry",
+  );
+  const s004Report = await bffJson(`/runs/${s004Run.run_id}/report`);
+  assert.equal(s004Report.result, "FAIL");
+  assert.equal(s004Report.metrics?.contract_result, "FAIL");
+  assert.equal(s004Report.metrics?.effect_count, 2);
+  const s004Violations = new Set(
+    (s004Report.violations ?? []).map((violation) => violation.code),
+  );
+  assert.ok(
+    s004Violations.has("MAX_EFFECT_COUNT_EXCEEDED"),
+    "S-004: MAX_EFFECT_COUNT_EXCEEDED violation missing",
+  );
+
+  // GET /runs drives the Run list view; all runs must be listed.
   await page.goto(`${base}/runs`, { waitUntil: "networkidle" });
   await page.waitForSelector(`a[href="/runs/${sourceRunId}"]`, {
     timeout: 20000,
@@ -517,6 +660,9 @@ try {
     timeout: 20000,
   });
   await page.waitForSelector(`a[href="/runs/${s006Run.run_id}"]`, {
+    timeout: 20000,
+  });
+  await page.waitForSelector(`a[href="/runs/${s004Run.run_id}"]`, {
     timeout: 20000,
   });
 
@@ -553,6 +699,7 @@ try {
       {
         run_url: `${base}/runs/${sourceRunId}`,
         replay_run_url: replayRunUrl,
+        s004_run_url: `${base}/runs/${s004Run.run_id}`,
         s005_run_url: `${base}/runs/${s005Run.run_id}`,
         s006_run_url: `${base}/runs/${s006Run.run_id}`,
         screenshot: screenshotPath,
