@@ -1,0 +1,11 @@
+UTC_START=2026-12-08T03:58:28Z
+--- status after browser-check ---
+ M _GATE_EVIDENCE/raw/ui-run-paged.png
+ M _GATE_EVIDENCE/raw/ui-run-unknown.png
+ M _GATE_EVIDENCE/raw/ui-run.png
+--- restore browser-check screenshots ---
+RESTORE_EXIT:0
+--- status after restore ---
+--- HEAD ---
+9abb085972658ea718e16e2bc25bd814d9aacaec
+UTC_END=2026-12-08T03:58:29Z

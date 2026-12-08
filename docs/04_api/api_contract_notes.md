@@ -70,6 +70,8 @@ Changing a Contract or Scenario after a Run begins creates a new version; histor
 
 `GET /runs/{run_id}/events?after_sequence=N` returns events where `sequence_no > N`, ordered ascending. `sequence_no` is monotonic per Run. Event rows are append-only. Corrections are represented as additional events; never update old evidence.
 
+`GET /runs/{run_id}/timeline` uses the same cursor (`after_sequence`, `limit`) over the same global sequence and returns `has_more` / `next_after_sequence` with the three lanes. Paging the timeline never changes lane membership; a page can contain events for any lane, and clients append by `event_id`.
+
 A later UI may use SSE/WebSocket for live updates, but event retrieval semantics must remain sequence-based so reconnection does not depend on MCP `Last-Event-ID` semantics. The control-plane OpenAPI does not define an SSE endpoint in this freeze; treat it as a deferred implementation choice, not a missing contract.
 
 ## 5. Oracle report baseline and delta semantics

@@ -21,15 +21,19 @@ displayed but never populated. Not a Gate; Gates 0–7 remain
   when the API reports `has_more`. A page is merged into the existing lanes and
   raw event list by `event_id` (deduplicated), the cursor advances, and the
   button disappears on the final page. The existing per-lane render cap still
-  applies; loading a page also raises it by 100 so newly fetched events become
-  visible.
+  applies; loading a page also raises it by 100, which makes the new page
+  visible when a lane held fewer than cap−100 events.
+- `docs/04_api/openapi.yaml` now documents the timeline query parameters and the
+  four response fields, and `docs/04_api/api_contract_notes.md` states that the
+  timeline uses the same global sequence cursor as `/events`.
 - Merge logic lives in `apps/web/lib/timeline.ts` and is unit-tested.
 
 ### `control.runs.error_code`
 
 - `RunStore.finalize_run` accepts an optional `error_code` and writes it in the
-  same UPDATE as the terminal state/result. Reconciliation finalizes with no
-  code, clearing any earlier one.
+  same UPDATE as the terminal state/result. Reconciliation passes no code, so
+  its UPDATE would write NULL; in practice reconciliation only finalizes
+  COMPLETED projections, so it does not clear an ERROR run's code.
 - Stable codes are recorded on the failure paths:
 
   | Path | Code |
@@ -68,11 +72,54 @@ Backend `provider.effect.committed` event, `has_more=false`), so the UI wiring
 is exercised end to end rather than only in unit tests.
 
 **Disclosed intermediate failure.** The first full-suite run on this branch
-failed 4 of 455: the `test_llm_runner.py` and `test_worker_concurrent.py` fake
-stores still had the old `finalize_run` signature and raised `TypeError` on the
-new `error_code` keyword. The fakes were updated to accept and record the code,
-the two LLM/worker tests now assert the recorded code, and the full suite was
-re-run green (455 passed in 510.92 s). No product behavior changed in that fix.
+failed 4 of 455: three `test_llm_runner.py` tests and one
+`test_worker_concurrent.py` test hit strict fake stores that still had the old
+`finalize_run` signature and raised `TypeError` on the new `error_code` keyword.
+(There are two such strict fakes; the third fake in the suite already accepts
+`**kwargs`. The commit message's "four test fakes" wording is inaccurate — it
+was four tests across two fakes.) The fakes were updated to accept and record
+the code, the tests now assert the recorded code, and the full suite was re-run
+green (455 passed in 510.92 s). No product behavior changed in that fix.
+
+## Independent review
+
+**Verdict: PASS.** Reviewed commit `9abb085972658ea718e16e2bc25bd814d9aacaec`
+from a fresh SSH clone that confirmed the remote tip; window
+2026-12-07T03:52:17Z–04:08:44Z UTC; ~936 MB free RAM at start. The clone stayed
+clean and no tracked file was modified.
+
+| Check | Result |
+|---|---|
+| Focused pytest set | 8 passed in 26.55 s |
+| `pnpm lint` / web tests / build | exit 0; 25 passed |
+| Browser check | exit 0; paged flow 1 → 2 events, button disappears |
+| Full suite `uv run pytest -q` | **455 passed**, 5 warnings, 541.43 s |
+| ruff / format / mypy | exit 0 |
+| validate_specs `--check-commits` / `--check-manifest` | exit 0; 785 files |
+
+The reviewer independently verified the `limit + 1` paging math, the unchanged
+lane partition, the UI merge/dedupe and button behavior, the `error_code`
+writes (including null cancellation and recovery `WORKER_LOST`), that no
+assertion was weakened, and the evidence counts. Findings and dispositions:
+
+- **OpenAPI/contract notes were not updated** for the new timeline fields —
+  fixed in this addendum (`docs/04_api/openapi.yaml`,
+  `docs/04_api/api_contract_notes.md`). Code unchanged.
+- `docs/IMPLEMENTATION_STATUS.md` still described pagination/`error_code` as
+  open in the previous audit row — that row now says it is superseded.
+- The commit message says "four test fakes"; it was four tests across two
+  strict fakes (corrected here; the pushed commit message is unchanged).
+- Six error codes (`UNSUPPORTED_FAULT_PLAN`, `WORKER_TRANSPORT_ERROR`,
+  `SSE_CLOSE_NOT_EXECUTED`, `RUN_DB_ISOLATION_UNAVAILABLE`, `RUN_TIMEOUT`,
+  `WORKER_ERROR`) are code-inspected only; four paths plus `WORKER_LOST` have
+  direct assertions. Cancellation-null has no dedicated assertion.
+- Narrow, undocumented race: while a run is non-terminal, the 1.5 s auto-refresh
+  reloads the first page; a load-more in flight can merge a later page onto the
+  reset page and skip a middle page. Listed under Limitations.
+
+Artifacts: `_GATE_EVIDENCE/raw/diagnostics_supervisor_00_env.txt` through
+`diagnostics_supervisor_17_final_state.txt` and
+`diagnostics_supervisor_artifact_sha256.txt` (LF-normalized copies).
 
 ## Residuals still open
 
@@ -95,3 +142,9 @@ re-run green (455 passed in 510.92 s). No product behavior changed in that fix.
   bounds DOM nodes per lane.
 - The browser check runs against the mock Control API; the `real-stack` job
   remains the live-topology gate.
+- While a run is non-terminal, the 1.5 s auto-refresh reloads the first timeline
+  page; a load-more request in flight can merge a later page onto that reset
+  page and skip a middle page. This narrow race has no test.
+- Several error codes are covered by code inspection only (see the review
+  findings); cancellation-null and practical reconciliation clearing have no
+  dedicated assertions.

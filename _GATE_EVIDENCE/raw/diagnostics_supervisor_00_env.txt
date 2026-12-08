@@ -1,0 +1,15 @@
+UTC_START=2026-12-08T03:52:23Z
+HOST=Windows 11 Home 10.0.26300
+SHELL=Git Bash
+CPU=AMD Ryzen 7 6800H, 8 cores / 16 logical processors
+RAM_TOTAL_MB=14357448 (visible), FreePhysicalMemory_MB=958728 at start
+PWD=/d/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack
+PATH_GH=/c/Users/lenovo/AppData/Roaming/npm/gh
+NODE=v22.13.1
+PNPM=10.15.1
+UV=uv 0.12.13 (0ebbd9274 2026-09-10 x86_64-pc-windows-msvc)
+PYTHON=Python 3.12.8
+GIT=git version 2.49.0.windows.1
+SSH_TEST_BEGIN
+Hi sijie-Z! You've successfully authenticated, but GitHub does not provide shell access.
+SSH_TEST_END
