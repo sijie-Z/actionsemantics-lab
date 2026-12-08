@@ -43,7 +43,7 @@ check output.
 | `pnpm --filter @asl/web test` | 0 | 27 passed |
 | `pnpm --filter @asl/web build` | 0 | production build |
 | `pnpm --filter @asl/web browser-check` | 0 | mock-backed checks unchanged |
-| `uv run pytest -q` | pending | Executor rerun in progress; CI `test`/`integration` also run the full suite |
+| `uv run pytest -q` | 0 | 455 passed, 5 warnings in 639.18 s |
 | `ruff` / `mypy` / validators | 0 | clean |
 
 ## Calibration disclosed
