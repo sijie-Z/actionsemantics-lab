@@ -161,12 +161,16 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
     - Refs: FR-068/FR-072; `services/api/app.py`,
       `services/api/replay_manifest.py`.
 
-11. **Pytest export is honest but limited.**
-    - No-fault export is target-only and ignores absolute contract maxima/tool
-      status; control replay export asserts the report result but uses the run
-      creation endpoint, not the replay/sandbox endpoint.
-    - Fault-plan export requires a running Control API/token.
-    - Refs: FR-068; `services/api/export.py`.
+11. **Pytest export depth improved (2026-12-09).**
+    - FIXED: the no-fault export now asserts the absolute contract maximum
+      (`max_effects_per_action`) and the tool response status, in addition to the
+      delta/amount checks; the fault-plan export now calls the persisted run's
+      replay endpoint and asserts `replay_of_run_id`, so the source seed, fault
+      plan/attempt plan, observation window and sandbox are restored.
+    - Fault-plan export still requires a running Control API/token (inherent);
+      the no-fault export remains target-only by design.
+    - Evidence: `_GATE_EVIDENCE/pytest_export_depth.md`; FR-068;
+      `services/api/export.py`.
 
 12. **Matrix dimensions now match the UX spec (2026-12-09).**
     - FIXED: grouping adds `idempotency_policy` (experiment-arm key delivery,

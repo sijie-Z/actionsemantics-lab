@@ -1,0 +1,363 @@
+diff --git a/MANIFEST.sha256 b/MANIFEST.sha256
+index c792e6e..3618873 100644
+--- a/MANIFEST.sha256
++++ b/MANIFEST.sha256
+@@ -72,6 +72,7 @@ b89e305a16d656f20e1fcbb1953bc80e874deb7fd515413d7e394b4ca898b3f4  _GATE_EVIDENCE
+ be58995853d88e4383393651a798b021c8dde3741fd683c1f3b4b7a7f4a7bfcd  _GATE_EVIDENCE/provider_instance_isolation.md
+ 66b173173a8f56e0103505ecf9493a9212172ab6b4b52f247b5375b0a12b85db  _GATE_EVIDENCE/proxy_evidence.md
+ fd276ddf0fa2d980a821bdfcd7d7d31f57df3322fc692f371c15227230f1bb45  _GATE_EVIDENCE/proxy_p95_benchmark.md
++14635c2a9bfdc0775491c282b405b831102a3fbfbf43f3ae66f7e84589d3fe6f  _GATE_EVIDENCE/pytest_export_depth.md
+ 56950ca3588f43425b4d2ec023d6781bdfe3c056a9625769078291416d18e33c  _GATE_EVIDENCE/raw/a11y_supervisor_a11y_extra_check.json
+ 19d0cd0caa71f1db539204095dc2468338d6e3019456c2990f660cd31f97305f  _GATE_EVIDENCE/raw/a11y_supervisor_artifact_hashes.txt
+ 8dcb29831c7de1e841bbf29d0d8127c16fda8099adcdb0d42636352bc78d39dc  _GATE_EVIDENCE/raw/a11y_supervisor_artifact_sha256.txt
+@@ -858,7 +859,7 @@ da424bc5777cbc885e2d78b8050b9bc2aa080b6b0e006248d6dbdbae33a1c705  docs/04_api/op
+ eb926a535e7e84c3a1d680724ce627941f663bcc47e8050b9bf263e0cc6e5c14  docs/04_api/scenario.schema.json
+ 51346ae0409f15c3798765f332affb74ed1b3bee45e58aec0c34fb0e9a98d4e7  docs/05_plan/7_day_poc.md
+ c11eb99570128227efcedd7b7f023b42d753dca6e088bae971c7c60c4fe9552e  docs/05_plan/GATE_MAP.md
+-5cb309b779935f41259e53b4605f9154417b091564d71e2199ec8896cbfae0a9  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++9b7252d478cc949bfabcc24d95f5c724809e266cfd2d2532583ba319069519d4  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+ 21a74d4ef0479f9c70f937742cd6b70df6ce59ab5f25142f3bcc109c4a74bf1e  docs/05_plan/acceptance_gates.md
+ 7ab24cf15848e28054d572a4321d2f009d1e92465204780f85e9d023911ea8b5  docs/05_plan/benchmark_plan.md
+ 878af029a40dc035b21eee62059773017fc4ac137fee71f172f012bc383c9224  docs/05_plan/contract_freeze_2026-12-03.md
+@@ -884,7 +885,7 @@ e9c51e23736b885d7fc1ff9cbf4d06fd47bc706a3e0141fa21b30315445f5533  docs/09_delive
+ bd45328b32e3d68d7b107a78c81dee9a6f1714ab25da9e374f9124741db1be58  docs/09_delivery/sbom/python.cdx.json
+ 233d047349865119acf25b81b3f8243953a6a4887425b93aad0e18b450d670fd  docs/09_delivery/sbom/web-licenses.json
+ d5b1c3c251b17c5df62bd0eebd28dbfe52a1c5165cbd0db57ea1d003763b24f3  docs/FINAL_QA_AND_CHANGELOG.md
+-acc92fe74ed0cb21002968fdeb154cc6c2be795260adf567d8c9f238b06c9ba5  docs/IMPLEMENTATION_STATUS.md
++9c27a89bc6fe8c71467d877f5c427e58f07f66ae9408be2859c1cfd7a838d016  docs/IMPLEMENTATION_STATUS.md
+ 707cb7e73b010d098eaf619bc5dac0db8634f9344d499324e2c47ff060a3010e  docs/PROJECT_GLOSSARY.md
+ 80084ade62683fce7e0e75357dac98abeb0c425f962ad29778127cfa85ba6000  eslint.config.mjs
+ 169a51e86a0a22902ee4f23bb15bd8342997eb05ff10704952e3146b7a092c74  infra/Dockerfile.python
+@@ -925,7 +926,7 @@ fd6034557f26420dea148d556f1a85f7d1e5754a0b2d7d32bcaa16ae862f8aeb  services/agent
+ 180b1d4ccd2a1aeb2a38b02ed8b3da36547ef83a7654dc399b4a842693417717  services/api/README.md
+ ebf985fd5186f2746fd3510a5ae0146960abdd43526be3270c5f735ee29afd50  services/api/__init__.py
+ a941b79b21a7909e46d3cb06e7d0512af684c8127b175453d0eacdc71f5a4f66  services/api/app.py
+-2517c7d9deb3e4c503426b670e6ddcc5492b0fa6758f9594330da7946db72381  services/api/export.py
++eafbacb77502dc9d69a192473de3580bea43811c224315559ae5ed971fd0cc25  services/api/export.py
+ 3b1a4259a6877b8811960b9cb34ecdaf1592a53b533c9309f96075b403c2b2fe  services/api/reconciliation.py
+ 58945c5cc0284ce94c94c7d44252f4e7cb4a8dd5c0769149ef5a1476e07b4f7e  services/api/replay_manifest.py
+ fbd4be450ba54cbb5d8ff01f92028c986e2ad01e163af7debf2e872b16a3109b  services/api/reporting.py
+@@ -973,7 +974,7 @@ c0db844689e28be5839a93b66e9b9448b8ae3004d70b34339f815935ff9c34f7  services/worke
+ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  tests/e2e/.gitkeep
+ 2e92225dc0118a0ea89f3996f1f6bc8cbe087a0f6cf0c5f6b93d1005421fdd70  tests/fixtures/refund_gate1.contract.yaml
+ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  tests/integration/.gitkeep
+-43b2931128011543f8142d7d5b9442e8decd8b725bd198ec4fe0ec6d440a6dad  tests/integration/conftest.py
++f15ebe5f12ae732a552271768b0de83926d09f6c18e6cf6aa0cfd4c0a2436417  tests/integration/conftest.py
+ bfd50a18469e29ee33c98ff5cd36687a49cae9db009993c0d9da426da78d3cfa  tests/integration/test_batch4_scenarios.py
+ d5b193ac40c3f274cac2945721ce44336330f7eaf9a7d41849f2398c4752a9cd  tests/integration/test_component_evidence_ingest.py
+ 47b13e18c1e6d3fb1ac77cbd1184518621d48f4c3885ebe30159b419ce6a2bd8  tests/integration/test_compose_isolation.py
+@@ -985,7 +986,7 @@ c77c620dede7125482d06203a187fd15668bcdbcffcb45290a92f31b1abcf6ae  tests/integrat
+ d5248e7a3e5667edbb393bf5fc2a39f00c7840b1e5fb125d936901bfbef4db43  tests/integration/test_gate4_causal_evidence.py
+ c72575c19d80be01ca20c9ec7932d89b6052cc46ce8ff0e6242e1ef5413e9a75  tests/integration/test_gate4_event_api.py
+ dcffa31b4f710099891aa45fc98c1d1dee8494db2f3668cdcfefacf868b1142d  tests/integration/test_gate4_sdk_header_mismatch.py
+-f3ea3c07ec8bf70f330dfb9811a2ff3f807fc6fa31bb9a4f731cd89a6664d12b  tests/integration/test_gate5.py
++e71b4d1544c4de7fa5529a4bdb466c76c9b19221d3d779d5bd95c2e66ab73ff4  tests/integration/test_gate5.py
+ db2f397b2d1cc4e2e9062fec642b7dfee652855fd2771c2d31a5c529c2e594f1  tests/integration/test_gate6_security.py
+ 97d4acc7dcf8c2e69a6cea6510d7401098173553bea2eff34ed1df2025f4ecca  tests/integration/test_gate7_cancel.py
+ d0a38b94ae1fd69f06b4a766798c1e6acf38886a8eec2295332f4d174befe2ff  tests/integration/test_gate7_concurrent.py
+@@ -1004,7 +1005,7 @@ f362baf60d15e36394ea62f3535086b4f8a9a2d9e3846884a97686c4ed369f80  tests/integrat
+ 8f8b4f018fceb40370e62a60620db0e7cb7eb75363a7bed47d51653f457cfd8e  tests/integration/test_provider_instance_split.py
+ 22fa9fc7c99be42842cc14118fcc6a4b4241b86096df8134d8f5f8dd593b36d1  tests/integration/test_run_db_isolation.py
+ 9cc684d87642ea96d070632a578873aae4c298edfa77ed9fbc76f9dc2c09772d  tests/integration/test_run_db_retention.py
+-bd636cbb921746f3aa64c4c2349e80119804c390a27915d607b51e49c6d61d73  tests/integration/test_run_executor_faults.py
++85c8e40ab4c2711d9bcae84564246bc335e976df4f7f960991f1856799c4ba78  tests/integration/test_run_executor_faults.py
+ 64edc383f84b9da812bdf34280b26ed6d11c0d6d369f86c245b90ef01e67f2b9  tests/integration/test_run_verdicts.py
+ 81d8c2168139129826b0f327c8c179dddce8b86f8f3f6a6d10bbb9de5828d4b5  tests/integration/test_worker_recovery.py
+ 008139a1c09320fae2bb50908ec1b850fff8f3cca4419e3c76992962f9d869f4  tests/protocol/capture.py
+diff --git a/_GATE_EVIDENCE/pytest_export_depth.md b/_GATE_EVIDENCE/pytest_export_depth.md
+new file mode 100644
+index 0000000..5b66155
+--- /dev/null
++++ b/_GATE_EVIDENCE/pytest_export_depth.md
+@@ -0,0 +1,60 @@
++# Pytest export depth: replay endpoint and absolute contract/tool assertions
++
++**Date:** 2026-12-09
++**Branch:** `feat/pytest-export-depth` (base `develop` `680ac30`)
++**Scope:** close the Pytest-export limits recorded in the PRD gap register:
++the control-replay export created a fresh run from the scenario row instead of
++replaying the persisted run, and the no-fault export ignored the contract's
++absolute effect maximum and the tool response status. Not a Gate; Gates 0–7
++remain `PASS`/`SUPERVISOR_REVIEWED`.
++
++## What changed
++
++`services/api/export.py`:
++
++- **Fault-plan export** now generates a test that calls
++  `POST /api/v1/runs/{SOURCE_RUN_ID}/replay` and asserts the replay's
++  `config_snapshot.replay_of_run_id` equals the exported source run, in addition
++  to the terminal report result. Replaying restores the source seed, fault
++  plan/attempt plan, observation window and sandbox, instead of creating a new
++  run from the scenario row.
++- **No-fault export** now also asserts:
++  - the absolute contract maximum: `after_count <= MAX_EFFECTS`, where
++    `MAX_EFFECTS` comes from `expected_contract.max_effects_per_action`;
++  - the tool response status is one of `COMMITTED`/`ACCEPTED`/`IN_PROGRESS`
++    (the call result payload is parsed rather than ignored);
++  in addition to the existing delta/amount assertions and fresh-sandbox
++  provisioning.
++
++The generated tests stay standalone (stdlib/`psycopg`/`mcp` only) and the
++fault-plan export still requires a reachable Control API/token by design.
++
++## Verification
++
++| Check | Result |
++|---|---|
++| `uv run pytest tests/integration/test_gate5.py::test_run_events_timeline_report_and_list tests/integration/test_run_executor_faults.py::test_drop_before_forward_executes_from_scenario_fault_plan -q` | 2 passed in 50.65 s (the gate5 test executes the generated no-fault export) |
++| Generated source assertions | fault-plan source contains `SOURCE_RUN_ID`, `/replay`, `replay_of_run_id` and compiles; no-fault source contains `MAX_EFFECTS` and the tool-status assertion |
++| `ruff` / `format` / `mypy` | exit 0 (116 files) |
++| `pnpm lint` | exit 0 |
++| `uv run pytest -q` | 468 passed, 4 warnings in 1031.46 s (exclusive rerun) |
++
++**Disclosed intermediate suite failure.** The first full-suite run ended 466
++passed, one setup **error** and one failure: the fixture's TRUNCATE hit a
++`DeadlockDetected` against a leftover background timer thread, and a
++replay-of-replay run stayed `RUNNING` past `_wait_run`'s 20 s default under the
++long suite. Both tests pass alone. This batch hardens the fixture with a
++bounded TRUNCATE retry and widens `_wait_run`'s default to 60 s; the exclusive
++rerun is recorded in the verification table.
++
++## Limits
++
++- The fault-plan replay test still needs a running Control API and bearer token
++  (inherent to replay); it is not a target-only script.
++- The no-fault export remains target-only and cannot reproduce proxy faults or
++  observation windows; that is why fault-plan runs export the replay test.
++- The tool-status assertion accepts queued states (`ACCEPTED`/`IN_PROGRESS`) as
++  well as `COMMITTED`, because detached commit modes may return before commit.
++- The export embeds the absolute effect maximum but not the full contract
++  invariant set; the Control-API replay report remains the authoritative
++  evaluator.
+diff --git a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+index b901889..cf986f6 100644
+--- a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++++ b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+@@ -159,12 +159,16 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
+     - Refs: FR-068/FR-072; `services/api/app.py`,
+       `services/api/replay_manifest.py`.
+ 
+-11. **Pytest export is honest but limited.**
+-    - No-fault export is target-only and ignores absolute contract maxima/tool
+-      status; control replay export asserts the report result but uses the run
+-      creation endpoint, not the replay/sandbox endpoint.
+-    - Fault-plan export requires a running Control API/token.
+-    - Refs: FR-068; `services/api/export.py`.
++11. **Pytest export depth improved (2026-12-09).**
++    - FIXED: the no-fault export now asserts the absolute contract maximum
++      (`max_effects_per_action`) and the tool response status, in addition to the
++      delta/amount checks; the fault-plan export now calls the persisted run's
++      replay endpoint and asserts `replay_of_run_id`, so the source seed, fault
++      plan/attempt plan, observation window and sandbox are restored.
++    - Fault-plan export still requires a running Control API/token (inherent);
++      the no-fault export remains target-only by design.
++    - Evidence: `_GATE_EVIDENCE/pytest_export_depth.md`; FR-068;
++      `services/api/export.py`.
+ 
+ 12. **Matrix dimensions now match the UX spec (2026-12-09).**
+     - FIXED: grouping adds `idempotency_policy` (experiment-arm key delivery,
+diff --git a/docs/IMPLEMENTATION_STATUS.md b/docs/IMPLEMENTATION_STATUS.md
+index 7ef6243..17fc6a2 100644
+--- a/docs/IMPLEMENTATION_STATUS.md
++++ b/docs/IMPLEMENTATION_STATUS.md
+@@ -71,6 +71,7 @@ Contract freeze (2026-12-03): docs/schemas/SQL-reference contradictions resolved
+ | Proxy p95 benchmark (NFR-011) | DONE (both proxy paths measured locally) | `_GATE_EVIDENCE/proxy_p95_benchmark.md`; `scripts/benchmark_proxy.py`; `services/proxy/benchmark.py`; `tests/unit/test_proxy_benchmark.py` | Coding Agent | A formal benchmark starts a minimal upstream and the proxy under test on loopback, warms up 20 calls and measures 200 sequential POST /mcp requests. Both paths are measured with three archived runs each: the production strict proxy with modern headers/validation (p95 14.3-19.0 ms) and the Gate 0 transparent proxy (p95 10.9-14.0 ms), all under the PRD 50 ms target; the script gates on p95 with `--no-gate` opt-out and the percentile math is unit-tested. Not a CI SLO gate; loopback/Windows and a minimal upstream. |
+ | Component-service log redaction (NFR-003) | DONE (pattern-based record factory) | `_GATE_EVIDENCE/log_redaction_services.md`; `services/security/log_redaction.py`; `tests/unit/test_log_redaction.py` | Coding Agent | The logging record factory is now installed at import in the Payment Simulator, MCP refund server, Oracle service and Compose proxy (the API already had it). Patterns cover `asl_proxy_token`, `asl_component_token`, `ASL_*TOKEN=` env dumps, `Bearer` values and database URL passwords. Records with args are formatted first and the formatted string is redacted (clearing args), which catches secrets split across args and token templates; arg-less records are redacted directly. 11 unit tests include template-shape and per-service installation assertions; runtime import checks confirm the factory and redacted output. Limits: pattern-based, not a secret manager; structured JSON fields are not traversed. |
+ | Reliability-matrix dimensions | DONE (idempotency, reconciliation, fault params) | `_GATE_EVIDENCE/matrix_dimensions.md`; `services/api/repository.py`; `apps/web/app/matrix/page.tsx` | Coding Agent | The matrix now groups by an idempotency policy (experiment-arm key delivery, else retry key mode, else provider enforcement) and a reconciliation policy (experiment arm, else agent strategy). Fault descriptors include `params` and `max_fires`, so different parameters split cells; array order stays intentionally order-insensitive. OpenAPI MatrixRow documents both fields; the matrix page renders them and the browser check asserts the headers and an `omit`/`blind_retry` row. Integration tests 3 passed, including a new dimension test. |
++| Pytest export depth | DONE (replay endpoint + absolute assertions) | `_GATE_EVIDENCE/pytest_export_depth.md`; `services/api/export.py`; `tests/integration/test_gate5.py`; `tests/integration/test_run_executor_faults.py` | Coding Agent | Fault-plan runs export a test that calls `POST /runs/{source}/replay` and asserts `replay_of_run_id`, restoring the source seed/fault plan/observation/sandbox instead of creating a fresh run from the scenario row. The no-fault export now asserts the absolute contract maximum (`MAX_EFFECTS`) and the tool response status (COMMITTED/ACCEPTED/IN_PROGRESS) alongside delta/amount checks. The gate5 test executes the generated no-fault export; the fault-plan export test asserts the replay source and compiles the generated code. Fault-plan export still requires a live Control API/token. |
+ | Batch 6 test gaps (Q15–Q18) | DONE (test coverage) | `tests/integration/test_run_executor_faults.py`; `tests/integration/test_worker_recovery.py`; `apps/web/tests/real-stack-check.mjs`; PR #67; issue #33 | Coding Agent | Three integration tests cover Q15 (replay + component evidence + proxy fault) and Q16 (blank API-side payment token → 503 on create and replay). Q18's worker-recovery assertions now scope idempotency and ERROR/UNKNOWN checks to the runs the test created, so stale runs left by other tests in the shared database no longer fail the sweep. The real-stack check (Q17) replays the Compose run through the UI and asserts `replay_of_run_id`, `component_evidence_required` and a second PASS. Gate status at the time of this batch: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`. |
+ | Replay chain / target identity / sealed-source switch (ADR-007) | DONE | `_GATE_EVIDENCE/p0_batch7_replay_provenance.md`; `services/api/replay_manifest.py`; `services/api/app.py`; `tests/unit/test_replay_manifest.py`; `tests/integration/test_run_executor_faults.py`; `docs/03_architecture/adr/ADR-007-replay-chain-and-target-identity.md` | Coding Agent | Replay snapshots record `replay_chain` and manifests record `chain` (root/depth, cap 3); manifests record `target` source/resolved refs, environment profiles and `environment_changed`; `snapshot_sealed` plus `ASL_REQUIRE_SEALED_REPLAY=1` enforce sealed sources while legacy unsealed runs stay replayable by default. Tests cover chain continuation, depth/malformed rejection, environment-change recording and strict mode. |
+ 
+diff --git a/services/api/export.py b/services/api/export.py
+index 4d6ab77..4bc9606 100644
+--- a/services/api/export.py
++++ b/services/api/export.py
+@@ -19,16 +19,19 @@ def _render_control_replay(
+     scenario: dict[str, Any],
+     doc: dict[str, Any],
+ ) -> str:
+-    """Export a run through the Control API so fault plans/observations replay.
++    """Export a run through the Control API replay endpoint.
+ 
+     A target-only MCP script cannot reproduce proxy faults, attempt plans or
+-    observation windows. This generated test asks the local Control API to
+-    create the same persisted Scenario and asserts the same terminal result.
++    observation windows. The generated test asks the local Control API to
++    replay the persisted run, which restores the run's stored scenario, seed,
++    fault plan, sandbox and observation window, and asserts the replay's
++    manifest identity and terminal report result.
+     """
+     test_name = "test_control_replay_" + str(run["run_id"]).replace("-", "_")
+     max_seconds = int((run.get("config_snapshot") or {}).get("max_duration_seconds", 180)) + 30
+-    return f'''"""Generated Control-API regression test for ActionSemantics run {run["run_id"]}.
++    return f'''"""Generated Control-API replay test for ActionSemantics run {run["run_id"]}.
+ 
++Source run: {run["run_id"]}
+ Scenario row: {scenario["id"]}
+ Scenario key: {doc.get("scenario_id")}
+ Report result at export time: {report["result"]}
+@@ -37,8 +40,9 @@ Environment:
+   ASL_CONTROL_API_URL    Control API base URL (no trailing slash needed)
+   ASL_CONTROL_API_TOKEN  local control-plane bearer token
+ 
+-This replay covers proxy faults, attempt plans and observation windows; a
+-target-only single-call script cannot.
++This test replays the persisted run (not a fresh run from the scenario row), so
++the replay restores the source seed, fault plan/attempt plan, observation
++window and sandbox; a target-only single-call script cannot.
+ """
+ 
+ from __future__ import annotations
+@@ -49,7 +53,7 @@ import time
+ import urllib.error
+ import urllib.request
+ 
+-SCENARIO_ID = {_literal(str(scenario["id"]))}
++SOURCE_RUN_ID = {_literal(str(run["run_id"]))}
+ EXPECTED_RESULT = {_literal(str(report["result"]))}
+ TERMINAL = {{"COMPLETED", "FAILED", "ERROR", "CANCELLED", "UNKNOWN"}}
+ 
+@@ -74,7 +78,7 @@ def _request(method: str, path: str, body: dict | None = None) -> tuple[int, dic
+ 
+ def {test_name}() -> None:
+     status, started = _request(
+-        "POST", "/api/v1/runs", {{"scenario_id": SCENARIO_ID}}
++        "POST", f"/api/v1/runs/{{SOURCE_RUN_ID}}/replay", {{}}
+     )
+     assert status == 202, (status, started)
+     run_id = started["run_id"]
+@@ -87,6 +91,10 @@ def {test_name}() -> None:
+             break
+         time.sleep(0.1)
+     assert last.get("state") in TERMINAL, last
++    assert (
++        (last.get("config_snapshot") or {{}}).get("replay_of_run_id")
++        == SOURCE_RUN_ID
++    ), last
+     status, report = _request("GET", f"/api/v1/runs/{{run_id}}/report")
+     assert status == 200, (status, report)
+     assert report.get("result") == EXPECTED_RESULT, report
+@@ -108,6 +116,7 @@ def render_pytest(repo: Repository, run_id: str) -> str:
+     expected_count = int(
+         (doc.get("expected_contract") or {}).get("expected_effect_count_for_this_arm", 1)
+     )
++    max_effects = int((doc.get("expected_contract") or {}).get("max_effects_per_action", 1))
+     expected_amount = int(initial["amount_minor"]) * expected_count
+     test_name = "test_regression_" + run_id.replace("-", "_")
+     args = {
+@@ -125,6 +134,7 @@ def render_pytest(repo: Repository, run_id: str) -> str:
+ Scenario: {doc.get("scenario_id")}
+ Contract: {doc.get("contract_ref")}
+ Expected effects: {expected_count} / expected amount: {expected_amount} minor units
++Absolute contract maximum: {max_effects} effect(s)
+ Report result at export time: {report["result"]}
+ 
+ Environment:
+@@ -137,6 +147,7 @@ Environment:
+ from __future__ import annotations
+ 
+ import asyncio
++import json
+ import os
+ import uuid
+ 
+@@ -147,6 +158,7 @@ BASE_CASE = {_literal(initial["refund_case_id"])}
+ BASE_ARGS = {_literal(args)}
+ EXPECTED_EFFECTS = {expected_count}
+ EXPECTED_AMOUNT = {expected_amount}
++MAX_EFFECTS = {max_effects}
+ ORDER_TOTAL = {order_total}
+ CAPTURED = {captured}
+ 
+@@ -209,11 +221,17 @@ def {test_name}() -> None:
+ 
+     async def call() -> None:
+         async with Client(os.environ["ASL_REGRESSION_TARGET_URL"], mode="auto") as client:
+-            await client.call_tool("issue_refund", args)
++            result = await client.call_tool("issue_refund", args)
++        text = "".join(
++            getattr(item, "text", "") for item in getattr(result, "content", [])
++        )
++        payload = json.loads(text)
++        assert payload.get("status") in {{"COMMITTED", "ACCEPTED", "IN_PROGRESS"}}, payload
+ 
+     asyncio.run(call())
+     after_count, after_amount = _snapshot(case_id)
+     assert after_count - before_count == EXPECTED_EFFECTS
+     assert after_amount - before_amount == EXPECTED_AMOUNT
+     assert after_count >= EXPECTED_EFFECTS
++    assert after_count <= MAX_EFFECTS
+ '''
+diff --git a/tests/integration/conftest.py b/tests/integration/conftest.py
+index e3a896f..5b689ac 100644
+--- a/tests/integration/conftest.py
++++ b/tests/integration/conftest.py
+@@ -3,6 +3,7 @@
+ from __future__ import annotations
+ 
+ import os
++import time
+ from collections.abc import Callable, Iterator
+ from pathlib import Path
+ from typing import Any
+@@ -88,12 +89,23 @@ def _reset_database() -> None:
+ 
+ 
+ def _truncate_and_seed() -> None:
+-    _run_sql(
++    truncate = (
+         "TRUNCATE business.refund_read_model, business.refund_cases, business.orders, "
+         "provider.evidence_outbox, provider.evidence_channels, "
+         "provider.refund_effects, provider.refund_jobs, provider.idempotency_records, "
+         "provider.payment_authorizations RESTART IDENTITY CASCADE;"
+     )
++    # A background timer thread from a previous test can still hold a lock on a
++    # related table; retry the truncate a bounded number of times instead of
++    # failing the next test's setup with a deadlock.
++    for attempt in range(3):
++        try:
++            _run_sql(truncate)
++            break
++        except psycopg.errors.DeadlockDetected:
++            if attempt == 2:
++                raise
++            time.sleep(0.5)
+     _run_sql((ROOT / "database/seed/seed_gate1.sql").read_text(encoding="utf-8"))
+ 
+ 
+diff --git a/tests/integration/test_gate5.py b/tests/integration/test_gate5.py
+index ee70672..61af716 100644
+--- a/tests/integration/test_gate5.py
++++ b/tests/integration/test_gate5.py
+@@ -321,6 +321,8 @@ async def test_run_events_timeline_report_and_list(
+         assert exported.headers["content-type"].startswith("text/x-python")
+         assert exported.headers["x-content-type-options"] == "nosniff"
+         assert "def test_regression_" in exported.text
++        assert "MAX_EFFECTS" in exported.text
++        assert 'payload.get("status")' in exported.text
+         export_dir = ROOT / ".scratch" / "exports"
+         export_dir.mkdir(parents=True, exist_ok=True)
+         export_path = export_dir / f"test_{run_id.replace('-', '_')}.py"
+diff --git a/tests/integration/test_run_executor_faults.py b/tests/integration/test_run_executor_faults.py
+index 185d3fd..2ab2817 100644
+--- a/tests/integration/test_run_executor_faults.py
++++ b/tests/integration/test_run_executor_faults.py
+@@ -58,7 +58,7 @@ def _initial_state() -> dict[str, Any]:
+ 
+ 
+ async def _wait_run(
+-    client: httpx2.AsyncClient, run_id: str, timeout: float = 20.0
++    client: httpx2.AsyncClient, run_id: str, timeout: float = 60.0
+ ) -> dict[str, Any]:
+     deadline = time.monotonic() + timeout
+     last: dict[str, Any] = {}
+@@ -380,6 +380,8 @@ async def test_drop_before_forward_executes_from_scenario_fault_plan(
+         assert exported.status_code == 200, exported.text
+         source = exported.text
+         assert "ASL_CONTROL_API_URL" in source
++        assert "SOURCE_RUN_ID" in source
++        assert "/replay" in source and "replay_of_run_id" in source
+         compile(source, "exported_control_replay.py", "exec")
+ 
+         snapshots = _snapshot_rows(run["run_id"])
