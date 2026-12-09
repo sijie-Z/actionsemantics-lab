@@ -209,8 +209,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
       the smoke is still not a UI click-through for those scenarios.
     - The two-instance split test for Oracle uses a cloned database; the actual
       overlay is exercised by real-stack CI, not a focused unit/integration test.
-    - Worker recovery test creates a stale row but does not start/kill a real
-      worker.
+    - FIXED (2026-12-09): `test_worker_process_crash.py` spawns the API as a real
+      subprocess, starts a long detached-commit run, kills the process, restarts with
+      startup recovery and asserts ERROR/UNKNOWN plus `run.recovered` (never PASS).
+      See `_GATE_EVIDENCE/worker_process_crash.md`.
     - `test_compose_isolation.py` parses YAML; it does not assert merged Compose
       runtime wiring beyond the real-stack smoke.
 
