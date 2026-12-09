@@ -140,6 +140,8 @@ export default function WorkspacePage() {
   const [paymentId, setPaymentId] = useState("PAY-G1-001");
   const [amountMinor, setAmountMinor] = useState("5000");
   const [faultPlanText, setFaultPlanText] = useState("[]");
+  const [expectedEffectCount, setExpectedEffectCount] = useState("1");
+  const [providerProfile, setProviderProfile] = useState("default");
   const [agentAdapter, setAgentAdapter] = useState("scripted");
 
   const selectedProject =
@@ -292,6 +294,12 @@ export default function WorkspacePage() {
       if (!Array.isArray(faultPlan)) {
         throw new Error("Fault plan must be a JSON array.");
       }
+      const expectedEffects = Number(expectedEffectCount);
+      if (!Number.isInteger(expectedEffects) || expectedEffects < 0) {
+        throw new Error(
+          "Expected effect count must be a non-negative integer.",
+        );
+      }
       const selectedTarget =
         targets.find((target) => target.id === targetId) ?? targets[0];
       const created = await apiJson<ScenarioCreated>("/scenarios", {
@@ -324,12 +332,22 @@ export default function WorkspacePage() {
               agentAdapter === "llm" ? "single_attempt" : "single_attempt",
           },
           expected_contract: {
-            max_effects_per_action: 1,
+            max_effects_per_action: Math.max(1, expectedEffects),
             same_logical_action_across_retries: true,
-            expected_result_for_this_arm: "SINGLE_EFFECT",
-            expected_effect_count_for_this_arm: 1,
+            expected_result_for_this_arm:
+              expectedEffects > 1 ? "DUPLICATE_EFFECT" : "SINGLE_EFFECT",
+            expected_effect_count_for_this_arm: expectedEffects,
             result_is_deterministic_fixture_only: true,
           },
+          ...(providerProfile === "detached"
+            ? {
+                provider_profile: {
+                  idempotency_enforcement: "enforce_if_key_present",
+                  commit_mode: "detached_durable_job",
+                  read_model_mode: "eventual",
+                },
+              }
+            : {}),
         }),
       });
       if (projectIdRef.current !== activeProjectId) return;
@@ -608,6 +626,36 @@ export default function WorkspacePage() {
                 onChange={(event) => setAmountMinor(event.target.value)}
                 inputMode="numeric"
                 required
+              />
+            </div>
+          </div>
+          <div className="grid" style={{ marginTop: 14 }}>
+            <div>
+              <label htmlFor="expected-effects">Expected effect count</label>
+              <input
+                id="expected-effects"
+                value={expectedEffectCount}
+                onChange={(event) => setExpectedEffectCount(event.target.value)}
+                inputMode="numeric"
+                required
+              />
+              <label htmlFor="provider-profile">Provider profile</label>
+              <select
+                id="provider-profile"
+                value={providerProfile}
+                onChange={(event) => setProviderProfile(event.target.value)}
+              >
+                <option value="default">Default (immediate commit)</option>
+                <option value="detached">Detached durable job</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="fault-plan">Fault plan JSON</label>
+              <textarea
+                id="fault-plan"
+                value={faultPlanText}
+                onChange={(event) => setFaultPlanText(event.target.value)}
+                spellCheck={false}
               />
             </div>
           </div>
