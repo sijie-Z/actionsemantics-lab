@@ -88,7 +88,20 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --frozen
-      - run: uv run pytest -q
+      - name: Full suite with coverage gate
+        run: >
+          uv run pytest -q
+          --cov=services --cov=packages
+          --cov-report=term-missing:skip-covered
+          --cov-report=xml:coverage.xml
+          --cov-fail-under=84
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: ignore
 
   compose:
     runs-on: ubuntu-latest
