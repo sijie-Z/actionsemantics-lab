@@ -40,8 +40,17 @@ The first review returned **FAIL** on one repository-contract defect: the
 sink but was absent from the event catalog and schema enum (which validate
 `custom.*` names), so a run could store an out-of-vocabulary event. This commit
 registers it in the catalog, schema and design doc, and strengthens the test to
-assert the event through a sink and non-forwarding through a dead upstream. A
-delta re-check follows.
+assert the event through a sink and non-forwarding through a dead upstream.
+
+The delta at `d0d7ac6` is **PASS**: the event validates as
+`SCHEMA_ACCEPTED proxy.request.rejected`; the strengthened test passes in the two
+protocol files (7 passed in 66.29 s); manifest/commit validators and
+`sha256sum -c` pass; ruff/format/mypy clean. The reviewer independently
+confirmed the original behavior with a live script (string/array/number/boolean
+params -> -32602 over HTTP 200, zero upstream requests; null/omitted/{} forwarded
+once) and that other `_jsonrpc_error` sites still default to HTTP 400. Its
+original full suite was 472 passed with one environmental `ReadTimeout` flake
+that passed isolated. Artifacts: `proxy_review_d0d7ac6_*`.
 
 ## Limits
 
