@@ -110,6 +110,8 @@ services:
       PROXY_UPSTREAM_URL: http://mcp:58001/mcp
       PROXY_MODE: strict
       PROXY_PROTOCOL_PROFILE: ${PROXY_PROTOCOL_PROFILE:-}
+      ASL_PROXY_EVIDENCE_URL: ${ASL_PROXY_EVIDENCE_URL:-http://api:8080}
+      ASL_PROXY_EVIDENCE_TOKEN: ${ASL_PROXY_EVIDENCE_TOKEN:-local-only-proxy-evidence-token}
     depends_on:
       mcp:
         condition: service_healthy
@@ -172,6 +174,7 @@ services:
       PAYMENT_SIM_BASE_URL: http://payment_simulator:58002
       ASL_PAYMENT_API_TOKEN: ${ASL_PAYMENT_API_TOKEN:-local-only-payment-api-token}
       ASL_PAYMENT_EVIDENCE_TOKEN: ${ASL_PAYMENT_EVIDENCE_TOKEN:-local-only-payment-evidence-token}
+      ASL_PROXY_EVIDENCE_TOKEN: ${ASL_PROXY_EVIDENCE_TOKEN:-local-only-proxy-evidence-token}
       ASL_EVIDENCE_ALLOWED_HOSTS: api,127.0.0.1,localhost
       ASL_ALLOWED_TARGET_HOSTS: mcp,proxy,localhost,127.0.0.1
       ASL_HTTPS: "0"

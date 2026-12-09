@@ -81,7 +81,7 @@ Proxy 是受控测试环境中的协议观察与故障注入组件，不是通�
 
 故障注入以 `control.fault_executions` 为幂等账本：控制 API 插入 `SCHEDULED` 行时追加一次 `proxy.fault.scheduled`；Proxy/Worker 只有在原子 `SCHEDULED -> FIRED` 认领成功后才追加 `proxy.fault.fired`。Proxy 遵守 `max_fires`，只在上游非 5xx 响应上注入，并在事件中记录 `trigger_observed`。完整矩阵见 `docs/03_architecture/fault_capability_matrix.md`。
 
-实现状态（Batch 3）：产品 run 使用的 in-process Proxy 会把 `proxy.request.received`、`proxy.request.rejected`、`proxy.headers.validated`、`proxy.header_body.mismatch`、`proxy.upstream.request.started`、`proxy.response.first_byte`、`proxy.response.completed`、`proxy.response.dropped`、`proxy.client_stream.closed`、`proxy.upstream.abort.requested` 和 `proxy.fault.fired` 全部送入 control event sink。Standalone Compose Proxy 仍没有 run 级身份、fault 配置或事件 sink；它只承担协议透明转发，不能据此声称 per-run Proxy 证据。
+实现状态（Batch 3）：产品 run 使用的 in-process Proxy 会把 `proxy.request.received`、`proxy.request.rejected`、`proxy.headers.validated`、`proxy.header_body.mismatch`、`proxy.upstream.request.started`、`proxy.response.first_byte`、`proxy.response.completed`、`proxy.response.dropped`、`proxy.client_stream.closed`、`proxy.upstream.abort.requested` 和 `proxy.fault.fired` 全部送入 control event sink。Standalone Compose Proxy 在配置 `ASL_PROXY_EVIDENCE_URL` 与 `ASL_PROXY_EVIDENCE_TOKEN` 后，会对携带 `X-ASL-Run-Id` 的请求把同一组 `proxy.*` 事件以 best-effort 后台队列转发到 `POST /internal/runs/{run_id}/proxy-events`（独立的 proxy evidence bearer，非控制令牌；事件类型白名单、属性 4 KiB 上限；队列满时丢弃并计数）。它仍没有 run 级 fault 配置、GET 回传通道，响应仍然缓冲；未配置或请求未携带 run id 时只做协议透明转发，不能据此声称 per-run Proxy 证据。
 
 服务端事件必须由 Server 自己产生，不能由 Proxy 猜测：
 

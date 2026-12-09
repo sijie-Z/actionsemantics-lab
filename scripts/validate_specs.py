@@ -103,6 +103,8 @@ def all_files() -> list[Path]:
         for name in filenames:
             if name.endswith(IGNORED_FILE_SUFFIXES):
                 continue
+            if name == "coverage.xml" or name.startswith(".coverage"):
+                continue
             path = Path(dirpath) / name
             relative = path.relative_to(ROOT)
             # A linked git worktree has .git as a file, and an ignored directory
