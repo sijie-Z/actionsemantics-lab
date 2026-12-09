@@ -1,0 +1,2 @@
+SCHEMA_ACCEPTED proxy.request.rejected
+enum_has_rejected= True

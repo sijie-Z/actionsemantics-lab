@@ -1,0 +1,188 @@
+diff --git a/MANIFEST.sha256 b/MANIFEST.sha256
+index af7ef63..4b1f99f 100644
+--- a/MANIFEST.sha256
++++ b/MANIFEST.sha256
+@@ -72,6 +72,7 @@ b89e305a16d656f20e1fcbb1953bc80e874deb7fd515413d7e394b4ca898b3f4  _GATE_EVIDENCE
+ 6aa3295fc55c25c549f6803153c5ca3491427b410a7f5e073f80d27b61ca816a  _GATE_EVIDENCE/post_rc_iteration.md
+ be58995853d88e4383393651a798b021c8dde3741fd683c1f3b4b7a7f4a7bfcd  _GATE_EVIDENCE/provider_instance_isolation.md
+ 66b173173a8f56e0103505ecf9493a9212172ab6b4b52f247b5375b0a12b85db  _GATE_EVIDENCE/proxy_evidence.md
++724fa7a2f34a5883674c6079b2c311e33c58d3641ebdb639632726b5cf049b49  _GATE_EVIDENCE/proxy_invalid_params.md
+ fd276ddf0fa2d980a821bdfcd7d7d31f57df3322fc692f371c15227230f1bb45  _GATE_EVIDENCE/proxy_p95_benchmark.md
+ 80150f5f25d122f501e1e2151f1dd7a30419f39f4e4d9d868bfea626fbec2ee8  _GATE_EVIDENCE/pytest_export_depth.md
+ 56950ca3588f43425b4d2ec023d6781bdfe3c056a9625769078291416d18e33c  _GATE_EVIDENCE/raw/a11y_supervisor_a11y_extra_check.json
+@@ -909,7 +910,7 @@ da424bc5777cbc885e2d78b8050b9bc2aa080b6b0e006248d6dbdbae33a1c705  docs/04_api/op
+ eb926a535e7e84c3a1d680724ce627941f663bcc47e8050b9bf263e0cc6e5c14  docs/04_api/scenario.schema.json
+ 51346ae0409f15c3798765f332affb74ed1b3bee45e58aec0c34fb0e9a98d4e7  docs/05_plan/7_day_poc.md
+ c11eb99570128227efcedd7b7f023b42d753dca6e088bae971c7c60c4fe9552e  docs/05_plan/GATE_MAP.md
+-cd9bf8d98106f9a4ff81ab97ab9b08ef68081b0c4b844bd3bbcafbc849a53a26  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++7cf61d0c15a608e2eee8332253dbc02faae7140f239af6e3ed9979b54fff6765  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+ 21a74d4ef0479f9c70f937742cd6b70df6ce59ab5f25142f3bcc109c4a74bf1e  docs/05_plan/acceptance_gates.md
+ 7ab24cf15848e28054d572a4321d2f009d1e92465204780f85e9d023911ea8b5  docs/05_plan/benchmark_plan.md
+ 878af029a40dc035b21eee62059773017fc4ac137fee71f172f012bc383c9224  docs/05_plan/contract_freeze_2026-12-03.md
+@@ -935,7 +936,7 @@ e9c51e23736b885d7fc1ff9cbf4d06fd47bc706a3e0141fa21b30315445f5533  docs/09_delive
+ bd45328b32e3d68d7b107a78c81dee9a6f1714ab25da9e374f9124741db1be58  docs/09_delivery/sbom/python.cdx.json
+ 233d047349865119acf25b81b3f8243953a6a4887425b93aad0e18b450d670fd  docs/09_delivery/sbom/web-licenses.json
+ d5b1c3c251b17c5df62bd0eebd28dbfe52a1c5165cbd0db57ea1d003763b24f3  docs/FINAL_QA_AND_CHANGELOG.md
+-f5b6aebfa32b0002d6872357ae21c6dfad6c8dc71294f5365201cd62861decc1  docs/IMPLEMENTATION_STATUS.md
++37c4aeab2b13f34f58a6f48f21ac9718df0cdbc0de3741ead6611ae00f3c0652  docs/IMPLEMENTATION_STATUS.md
+ 707cb7e73b010d098eaf619bc5dac0db8634f9344d499324e2c47ff060a3010e  docs/PROJECT_GLOSSARY.md
+ 80084ade62683fce7e0e75357dac98abeb0c425f962ad29778127cfa85ba6000  eslint.config.mjs
+ 169a51e86a0a22902ee4f23bb15bd8342997eb05ff10704952e3146b7a092c74  infra/Dockerfile.python
+@@ -1003,7 +1004,7 @@ b9866750eb53c2fe2992c0ca6ce2ed7027c627e617016fba484fb7a380b1aa9f  services/oracl
+ 6f18bee7f4fecc16f858bbf0892f84bd9ec0b5ad435473225c7420adc5e84bd3  services/payment_simulator/app.py
+ 0f7bc8a70ae0aa611ff997ac20b2aceac5e319a2ba3ab703c3d2312ac577d4ca  services/proxy/README.md
+ f9777c2af93e8d846a34e809b894e31f1cd79cd4a7f83e0fabc95819c2c76158  services/proxy/__init__.py
+-d2a5dc85eddb320cda6935b81dfcf389b71f7aa8332d062f0011fd58208fb220  services/proxy/app.py
++84f91f50b506a35defd5d5f3a64ec1ac35c8bdb20307f9af8350ee7200263ba7  services/proxy/app.py
+ 8b95a58898842706ba07f3ba886448aa014e27a49e2295f697a48fbc6163dc49  services/proxy/benchmark.py
+ 7c6523cdb610f3f292f5a562ad08065313b42cfffdf0368df0f7b91c6283cda5  services/proxy/main.py
+ ad16f8c8c6d42d134887c5bfe20747138904bed304e141a5ebcf96d714c17b93  services/proxy/spike.py
+@@ -1061,7 +1062,7 @@ f362baf60d15e36394ea62f3535086b4f8a9a2d9e3846884a97686c4ed369f80  tests/integrat
+ 008139a1c09320fae2bb50908ec1b850fff8f3cca4419e3c76992962f9d869f4  tests/protocol/capture.py
+ 7c127df2416586945fd0a88888b77b5c9eb6146254fae8196b7d5c269ed9f556  tests/protocol/conftest.py
+ 234489852d942702485e54ce5d4d1e2951bd9ffaa93c8f5056023512c89cd77d  tests/protocol/helpers.py
+-07a99fdda4acd808026429263956f49504cea49803e07e11c085ba27db7d757c  tests/protocol/test_gate7_legacy_compat.py
++d0b76ecc6267cc113b4a03ac745d4aafa70fe6b86edae62bf365c67f9ce1898d  tests/protocol/test_gate7_legacy_compat.py
+ 6d0d43c05712109ea4c3a16e0fa7343a3559ddd6ecb8d2c004147b89c909a754  tests/protocol/test_proxy_spike.py
+ 443f325d100a42b9604445a3fc8bd8ff4b243b76124b8e3b08a3c68ff0a8d704  tests/protocol/test_raw_capture.py
+ 46204b3e3ae5d3dd6ae8c70c1331589a52d86005a09fec2b984bd1fd4c85eb29  tests/protocol/test_sdk_smoke.py
+diff --git a/_GATE_EVIDENCE/proxy_invalid_params.md b/_GATE_EVIDENCE/proxy_invalid_params.md
+new file mode 100644
+index 0000000..28a96fa
+--- /dev/null
++++ b/_GATE_EVIDENCE/proxy_invalid_params.md
+@@ -0,0 +1,36 @@
++# Proxy rejects malformed params as JSON-RPC -32602
++
++**Date:** 2026-12-09
++**Branch:** `feat/proxy-invalid-params` (base `develop` `9d753fe`)
++**Scope:** a concrete bullet from gap #8: malformed `params` were coerced to
++`{}` and forwarded, producing generic upstream errors. Gates 0–7 remain
++`PASS`/`SUPERVISOR_REVIEWED`.
++
++## What changed
++
++- `services/proxy/app.py`: after parsing, a `params` value that is neither an
++  object nor `null` is rejected with a JSON-RPC `-32602` error
++  (`"Invalid params: params must be an object"`), emitted as
++  `proxy.request.rejected` with `reason=InvalidParams`, and never forwarded.
++  `params: null` is still treated as absent for client compatibility.
++- `_jsonrpc_error` gained an optional `status_code` (default 400); invalid
++  params uses HTTP 200 because the request itself is valid JSON-RPC.
++- `tests/protocol/test_gate7_legacy_compat.py`: new test posts a string
++  `params` and asserts HTTP 200, id echo, code -32602 and the message.
++
++## Verification
++
++| Check | Result |
++|---|---|
++| `uv run pytest tests/protocol/test_gate7_legacy_compat.py -q` | 4 passed in 3.21 s |
++| `uv run pytest tests/protocol/test_gate7_legacy_compat.py tests/protocol/test_proxy_spike.py -q` | 7 passed in 35.82 s |
++| `ruff check` / `format` / `mypy` | exit 0 (117 files) |
++| `uv run pytest -q` | CI runs it (host DB occupied by the a11y reviewer) |
++
++## Limits
++
++- `null` params are still accepted as absent.
++- The other gap #8 bullets remain: the standalone proxy still has no per-run
++  SSE timeline/evidence scope or request-record-level correlation, and some
++  cancellation/cleanup paths are unchanged.
++- Only the POST `/mcp` path is covered; GET/DELETE remain 405 by design.
+diff --git a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+index 0d87d1d..aa989f0 100644
+--- a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++++ b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+@@ -117,8 +117,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
+    - Proxy event correlation records `attempt_no` for `issue_refund` calls
+      (attempt targeting is enforced), but there is no request-record-level
+      correlation and the internal run-proxy hop buffers responses.
+-   - Malformed `params` and some cancellation paths still return generic
+-     errors/500 or leave upstream cleanup incomplete.
++   - FIXED (2026-12-09): non-object `params` are rejected with JSON-RPC -32602
++     (HTTP 200) before forwarding and emit `proxy.request.rejected`
++     (`_GATE_EVIDENCE/proxy_invalid_params.md`); `null` stays accepted as
++     absent. Some cancellation/cleanup paths remain open.
+    - The modern request-scoped SSE close path is executed directly by the
+      worker (no proxy); proxy disconnect evidence remains out of scope for that
+      direct-client path.
+diff --git a/docs/IMPLEMENTATION_STATUS.md b/docs/IMPLEMENTATION_STATUS.md
+index ea90ae6..da66fb6 100644
+--- a/docs/IMPLEMENTATION_STATUS.md
++++ b/docs/IMPLEMENTATION_STATUS.md
+@@ -71,6 +71,7 @@ Contract freeze (2026-12-03): docs/schemas/SQL-reference contradictions resolved
+ | Proxy p95 benchmark (NFR-011) | DONE (both proxy paths measured locally) | `_GATE_EVIDENCE/proxy_p95_benchmark.md`; `scripts/benchmark_proxy.py`; `services/proxy/benchmark.py`; `tests/unit/test_proxy_benchmark.py` | Coding Agent | A formal benchmark starts a minimal upstream and the proxy under test on loopback, warms up 20 calls and measures 200 sequential POST /mcp requests. Both paths are measured with three archived runs each: the production strict proxy with modern headers/validation (p95 14.3-19.0 ms) and the Gate 0 transparent proxy (p95 10.9-14.0 ms), all under the PRD 50 ms target; the script gates on p95 with `--no-gate` opt-out and the percentile math is unit-tested. Not a CI SLO gate; loopback/Windows and a minimal upstream. |
+ | Component-service log redaction (NFR-003) | DONE (pattern-based record factory) | `_GATE_EVIDENCE/log_redaction_services.md`; `services/security/log_redaction.py`; `tests/unit/test_log_redaction.py` | Coding Agent | The logging record factory is now installed at import in the Payment Simulator, MCP refund server, Oracle service and Compose proxy (the API already had it). Patterns cover `asl_proxy_token`, `asl_component_token`, `ASL_*TOKEN=` env dumps, `Bearer` values and database URL passwords. Records with args are formatted first and the formatted string is redacted (clearing args), which catches secrets split across args and token templates; arg-less records are redacted directly. 11 unit tests include template-shape and per-service installation assertions; runtime import checks confirm the factory and redacted output. Limits: pattern-based, not a secret manager; structured JSON fields are not traversed. |
+ | Reliability-matrix dimensions | DONE (idempotency, reconciliation, fault params) | `_GATE_EVIDENCE/matrix_dimensions.md`; `services/api/repository.py`; `apps/web/app/matrix/page.tsx` | Coding Agent | The matrix now groups by an idempotency policy (experiment-arm key delivery, else retry key mode, else provider enforcement) and a reconciliation policy (experiment arm, else agent strategy). Fault descriptors include `params` and `max_fires`, so different parameters split cells; array order stays intentionally order-insensitive. OpenAPI MatrixRow documents both fields; the matrix page renders them and the browser check asserts the headers and an `omit`/`blind_retry` row. Integration tests 3 passed, including a new dimension test. |
++| Proxy malformed params | DONE (JSON-RPC -32602 before forwarding) | `_GATE_EVIDENCE/proxy_invalid_params.md`; `services/proxy/app.py` | Coding Agent | A non-object, non-null `params` is rejected with -32602 over HTTP 200 and is not forwarded; `null` is treated as absent. Protocol tests 7 passed (compat 4 + spike 3); ruff/mypy pass. The standalone proxy evidence scope/correlation and some cancellation paths remain open. |
+ | Pytest export depth | DONE (replay endpoint + absolute assertions) | `_GATE_EVIDENCE/pytest_export_depth.md`; `services/api/export.py`; `tests/integration/test_gate5.py`; `tests/integration/test_run_executor_faults.py` | Coding Agent | Fault-plan runs export a test that calls `POST /runs/{source}/replay` and asserts `replay_of_run_id`, restoring the source seed/fault plan/observation/sandbox instead of creating a fresh run from the scenario row. The no-fault export now asserts the absolute contract maximum (`MAX_EFFECTS`) and the tool response status (COMMITTED/ACCEPTED/IN_PROGRESS) alongside delta/amount checks. The gate5 test executes the generated no-fault export; the fault-plan export test asserts the replay source and compiles the generated code. Fault-plan export still requires a live Control API/token. |
+ | Payment per-caller identity | PARTIAL-improved (API/MCP tokens, channel scope) | `_GATE_EVIDENCE/payment_caller_tokens.md`; `services/payment_simulator/app.py`; `tests/unit/test_payment_caller_auth.py`; `tests/integration/test_payment_internal_auth.py` | Coding Agent | The payment service accepts `ASL_PAYMENT_API_TOKEN` and `ASL_PAYMENT_MCP_TOKEN` (legacy shared token still accepted), matches the bearer against every configured token in constant time and stores the caller identity on the request. Channel registration rejects the MCP caller with 403; the API/MCP clients prefer their service token with legacy fallback; Compose and `.env.example` pass the per-service tokens. Unit tests cover caller identification/401/503; the integration test covers both tokens on refund creation and the MCP channel-registration rejection. Remaining: static tokens, no rotation/revocation/mTLS, and the legacy token has no scope restriction. |
+ | Batch 6 test gaps (Q15–Q18) | DONE (test coverage) | `tests/integration/test_run_executor_faults.py`; `tests/integration/test_worker_recovery.py`; `apps/web/tests/real-stack-check.mjs`; PR #67; issue #33 | Coding Agent | Three integration tests cover Q15 (replay + component evidence + proxy fault) and Q16 (blank API-side payment token → 503 on create and replay). Q18's worker-recovery assertions now scope idempotency and ERROR/UNKNOWN checks to the runs the test created, so stale runs left by other tests in the shared database no longer fail the sweep. The real-stack check (Q17) replays the Compose run through the UI and asserts `replay_of_run_id`, `component_evidence_required` and a second PASS. Gate status at the time of this batch: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`. |
+diff --git a/services/proxy/app.py b/services/proxy/app.py
+index fedeb27..42bb556 100644
+--- a/services/proxy/app.py
++++ b/services/proxy/app.py
+@@ -89,10 +89,12 @@ def _decode_name(value: str) -> str:
+     return value
+ 
+ 
+-def _jsonrpc_error(request_id: Any, code: int, message: str) -> JSONResponse:
++def _jsonrpc_error(
++    request_id: Any, code: int, message: str, status_code: int = 400
++) -> JSONResponse:
+     return JSONResponse(
+         {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}},
+-        status_code=400,
++        status_code=status_code,
+     )
+ 
+ 
+@@ -286,6 +288,15 @@ def build_proxy_app(
+             except json.JSONDecodeError:
+                 return _jsonrpc_error(None, -32700, "Parse error")
+ 
++        raw_params = body_doc.get("params")
++        if raw_params is not None and not isinstance(raw_params, dict):
++            emit("proxy.request.rejected", reason="InvalidParams")
++            return _jsonrpc_error(
++                body_doc.get("id"),
++                -32602,
++                "Invalid params: params must be an object",
++                status_code=200,
++            )
+         if mode == "strict":
+             valid, reason = _validate_modern(
+                 request.headers,
+diff --git a/tests/protocol/test_gate7_legacy_compat.py b/tests/protocol/test_gate7_legacy_compat.py
+index 9773f52..8e425d2 100644
+--- a/tests/protocol/test_gate7_legacy_compat.py
++++ b/tests/protocol/test_gate7_legacy_compat.py
+@@ -136,6 +136,29 @@ async def test_legacy_2025_11_25_cancel_notification_reaches_upstream_handler(
+     assert state["finished"] is False
+ 
+ 
++async def test_malformed_params_are_rejected_as_invalid_params(
++    fixture_server_factory: Any,
++) -> None:
++    upstream_url, _state = fixture_server_factory(json_response=False, stateless_http=False)
++    with running_proxy(upstream_url) as (proxy_url, _capture):
++        async with httpx2.AsyncClient(timeout=5.0) as client:
++            response = await client.post(
++                proxy_url,
++                json={
++                    "jsonrpc": "2.0",
++                    "id": 7,
++                    "method": "tools/call",
++                    "params": "not-an-object",
++                },
++            )
++    assert response.status_code == 200, response.text
++    body = response.json()
++    assert body["jsonrpc"] == "2.0"
++    assert body["id"] == 7
++    assert body["error"]["code"] == -32602
++    assert "params" in body["error"]["message"]
++
++
+ async def test_legacy_get_backchannel_is_not_proxied_documented_limitation(
+     fixture_server_factory: Any,
+ ) -> None:
