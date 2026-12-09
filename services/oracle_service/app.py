@@ -29,8 +29,11 @@ from fastapi.responses import JSONResponse, Response
 from services.oracle.base import OracleAdapter
 from services.oracle.reader import PostgresOracleAdapter
 from services.runtime.component_evidence import EvidenceDeliveryError, post_evidence
+from services.security.log_redaction import install as install_log_redaction
 
 logger = logging.getLogger(__name__)
+
+install_log_redaction()
 
 SERVICE_NAME = "oracle"
 SERVICE_VERSION = "0.2.0"

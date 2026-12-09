@@ -30,9 +30,12 @@ from services.runtime.run_db import (
     profile_enabled,
     url_for_database,
 )
+from services.security.log_redaction import install as install_log_redaction
 
 PAYMENT_SCOPE = "refund"
 logger = logging.getLogger(__name__)
+
+install_log_redaction()
 
 
 def _db_url(run_id: str | None = None) -> str:
