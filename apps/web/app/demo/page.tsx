@@ -31,12 +31,12 @@ export default function DemoIndexPage() {
         <table>
           <thead>
             <tr>
-              <th>Dataset</th>
-              <th>Result</th>
-              <th>Protocol</th>
-              <th>Seed</th>
-              <th>Description</th>
-              <th>Open</th>
+              <th scope="col">Dataset</th>
+              <th scope="col">Result</th>
+              <th scope="col">Protocol</th>
+              <th scope="col">Seed</th>
+              <th scope="col">Description</th>
+              <th scope="col">Open</th>
             </tr>
           </thead>
           <tbody>

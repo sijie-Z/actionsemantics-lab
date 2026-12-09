@@ -211,8 +211,8 @@ export default function FaultsPage() {
           <table>
             <thead>
               <tr>
-                <th>Event</th>
-                <th>Faults</th>
+                <th scope="col">Event</th>
+                <th scope="col">Faults</th>
               </tr>
             </thead>
             <tbody>
