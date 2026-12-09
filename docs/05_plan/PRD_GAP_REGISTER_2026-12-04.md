@@ -153,10 +153,12 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      nav is labelled and marks the active section with aria-current, thead cells
      carry scope="col", and the workspace/run/matrix tables sit in horizontal
      scroll regions (`_GATE_EVIDENCE/a11y_depth.md`). DONE (2026-12-10): axe-core
-     scans the workspace and run detail in the browser check and fails on
-     serious/critical WCAG 2 A/AA violations; scroll regions and raw-data blocks
-     are keyboard-focusable (`_GATE_EVIDENCE/axe_a11y_scan.md`). A full keyboard
-     audit and theme-contrast review remain open.
+     scans the workspace, run detail, login, demo and matrix pages in the browser
+     check and fails on serious/critical WCAG 2 A/AA violations; scroll regions
+     and raw-data blocks are keyboard-focusable (`_GATE_EVIDENCE/axe_a11y_scan.md`).
+     A partial keyboard audit is automated (first Tab stops and visible focus,
+     `_GATE_EVIDENCE/keyboard_audit.md`); a full keyboard audit and
+     theme-contrast review remain open.
    - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`,
      `apps/web/lib/lanes.ts`, `apps/web/tests/browser-check.mjs`,
      `_GATE_EVIDENCE/audit_residuals.md`.
