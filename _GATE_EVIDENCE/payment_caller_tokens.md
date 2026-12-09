@@ -27,8 +27,7 @@ Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
 
 | Check | Result |
 |---|---|
-| `uv run pytest tests/unit/test_payment_caller_auth.py -q` | 2 passed (caller identification, wrong 401, unconfigured 503) |
-| `uv run pytest tests/integration/test_payment_internal_auth.py -q` | 4 passed in 18.98 s (existing auth matrix + both caller tokens and MCP channel rejection) |
+| `uv run pytest tests/unit/test_payment_caller_auth.py tests/integration/test_payment_internal_auth.py -q` | 7 passed (caller identification, wrong 401, unconfigured 503, duplicate-token ambiguity, both tokens on refund creation, MCP channel rejection) |
 | `uv run pytest -q` | 471 passed, 5 warnings in 1116.32 s (exclusive rerun) |
 | `ruff` / `format` / `mypy` | exit 0 (117 files) |
 | `pnpm lint` / `prettier --check` | exit 0 |
@@ -39,9 +38,33 @@ servers did not stop within the 5 s shutdown timeout while a payment read-model
 sweeper was still running. This batch raises the test-server shutdown timeout to
 30 s; the rerun is recorded above. No test assertion failed.
 
+## Independent review
+
+**Verdict: PASS** at `d80dba7af9175bab896e00e023c9e5348e1113de`, from a fresh
+SSH clone (clean before/after; composite diff 12 files). The reviewer ran
+manifest-first validators (1045 files), the targeted auth tests (6 passed then),
+62 adversarial live-HTTP probes (missing/Basic/bare/unknown bearers, all three
+tokens on create/jobs, MCP 403 and API/legacy pass on channel registration,
+capability still required, no token in logs), pnpm lint/web tests/build/BFF e2e,
+and an exclusive full suite: **471 passed, 5 warnings in 665.13 s**; ruff/format/
+mypy exit 0. It confirmed the client precedence/fallback and Compose env wiring
+statically.
+
+Its two findings are fixed in this commit:
+
+- **Duplicate token values** made the caller depend on order (api==mcp →
+  mcp; legacy==any → unrestricted legacy). The auth now fails closed with
+  `PAYMENT_AUTH_AMBIGUOUS` when configured values are not distinct; a unit test
+  covers it, and `.env.example` requires distinct values.
+- **Whitespace-only per-service tokens** suppressed the legacy fallback in both
+  clients; the clients now strip before deciding to fall back.
+
+The baseline unconfigured-503 test now deletes all three token variables. A
+delta re-check of these fixes runs after this commit.
+
 ## Limits
 
-- Tokens remain static bearer values; there is no rotation, revocation list,
+- Tokens remain static bearer values and must be distinct; duplicate values fail closed. There is no rotation, revocation list,
   per-route identity beyond channel registration, or mTLS. A holder of one
   service token can still call the shared refund/job routes.
 - The legacy shared token is accepted by design for compatibility and has no

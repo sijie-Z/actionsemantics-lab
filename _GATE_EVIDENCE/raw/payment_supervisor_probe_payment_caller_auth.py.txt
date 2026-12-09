@@ -1,0 +1,766 @@
+"""Independent adversarial probes for the payment per-caller identity batch.
+
+Run against the reviewed clone (d80dba7) with the clone's venv and PYTHONPATH
+pointing at the clone. Starts two live Payment Simulator processes (configured
+and unconfigured), exercises HTTP auth/scope behavior, probes the clients'
+token preference in-process, and statically checks Compose/.env.example.
+
+No tracked file is modified; no Compose project is started.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+CLONE = Path(os.environ["ASL_REVIEW_CLONE"]).resolve()
+ARTIFACTS = Path(os.environ["ASL_REVIEW_ARTIFACTS"]).resolve()
+PY = CLONE / ".venv" / "Scripts" / "python.exe"
+
+CONFIGURED_PORT = 58102
+UNCONFIGURED_PORT = 58103
+PG_URL = (
+    "postgresql+psycopg://asl_payment_login:local-payment-only-change-me"
+    "@127.0.0.1:55432/actionsemantics"
+)
+HMAC_SECRET = "local-only-replace-with-32-random-bytes"
+
+API_TOKEN = "probe-api-token"
+MCP_TOKEN = "probe-mcp-token"
+LEGACY_TOKEN = "probe-legacy-token"
+EVIDENCE_TOKEN = "probe-evidence-token"
+ALL_SECRETS = [API_TOKEN, MCP_TOKEN, LEGACY_TOKEN, EVIDENCE_TOKEN]
+
+RESULTS: list[dict[str, str]] = []
+
+
+def record(status: str, name: str, detail: str) -> None:
+    RESULTS.append({"status": status, "name": name, "detail": detail})
+    print(f"{status} {name}: {detail}", flush=True)
+
+
+def check(condition: bool, name: str, detail: str = "") -> bool:
+    record("PASS" if condition else "FAIL", name, detail)
+    return condition
+
+
+def info(name: str, detail: str) -> None:
+    record("INFO", name, detail)
+
+
+# ---------------------------------------------------------------- HTTP helpers
+import urllib.error  # noqa: E402
+import urllib.request  # noqa: E402
+
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def http(
+    method: str,
+    url: str,
+    *,
+    authorization: str | None = None,
+    headers: dict[str, str] | None = None,
+    json_body: dict | None = None,
+    timeout: float = 10.0,
+) -> tuple[int | None, dict[str, str], str]:
+    hdrs = dict(headers or {})
+    if authorization is not None:
+        hdrs["Authorization"] = authorization
+    data = None
+    if json_body is not None:
+        data = json.dumps(json_body).encode("utf-8")
+        hdrs["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+    try:
+        with _OPENER.open(request, timeout=timeout) as response:
+            return response.status, dict(response.headers), response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        return exc.code, dict(exc.headers), exc.read().decode("utf-8", "replace")
+    except Exception as exc:  # noqa: BLE001 - probe reports transport failures
+        return None, {}, f"{type(exc).__name__}: {exc}"
+
+
+def wait_health(port: int, proc: subprocess.Popen, timeout: float = 25.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            return False
+        status, _, _ = http("GET", f"http://127.0.0.1:{port}/health", timeout=2.0)
+        if status == 200:
+            return True
+        time.sleep(0.25)
+    return False
+
+
+PARENT_ENV = {
+    key: value
+    for key, value in os.environ.items()
+    if not key.startswith("ASL_PAYMENT_") and key != "ASL_RUN_DB_PROFILE"
+}
+COMMON_ENV = {
+    **PARENT_ENV,
+    "PAYMENT_DATABASE_URL": PG_URL,
+    "PAYMENT_IDEMPOTENCY_HMAC_SECRET": HMAC_SECRET,
+    "ASL_RUN_DB_PROFILE": "shared",
+    "PYTHONPATH": str(CLONE),
+}
+CONFIGURED_ENV = {
+    **COMMON_ENV,
+    "ASL_PAYMENT_API_TOKEN": API_TOKEN,
+    "ASL_PAYMENT_MCP_TOKEN": MCP_TOKEN,
+    "ASL_PAYMENT_INTERNAL_TOKEN": LEGACY_TOKEN,
+    "ASL_PAYMENT_EVIDENCE_TOKEN": EVIDENCE_TOKEN,
+}
+UNCONFIGURED_ENV = dict(COMMON_ENV)
+
+
+def start_payment(port: int, env: dict[str, str], log_name: str):
+    log_path = ARTIFACTS / log_name
+    log_file = log_path.open("wb")
+    proc = subprocess.Popen(
+        [
+            str(PY),
+            "-m",
+            "uvicorn",
+            "services.payment_simulator.app:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--log-level",
+            "info",
+        ],
+        cwd=str(CLONE),
+        env=env,
+        stdout=log_file,
+        stderr=subprocess.STDOUT,
+    )
+    healthy = wait_health(port, proc)
+    return proc, log_file, healthy, log_path
+
+
+def stop_process(proc: subprocess.Popen, log_file) -> None:
+    proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=10)
+    log_file.close()
+
+
+def refund_body() -> dict:
+    return {
+        "refund_case_id": "CASE-G1-001",
+        "order_id": "ORDER-G1-001",
+        "provider_payment_id": "PAY-G1-001",
+        "amount_minor": 1000,
+        "currency": "USD",
+        "idempotency_key": f"probe-{uuid.uuid4()}",
+        "commit_mode": "detached",
+        "commit_delay_ms": 30000,
+    }
+
+
+def env_scope(**values: str | None):
+    """Temporarily set/delete ASL_PAYMENT_* env vars (None deletes)."""
+
+    class _Scope:
+        def __enter__(self):
+            self.saved = {
+                key: os.environ.get(key)
+                for key in (
+                    "ASL_PAYMENT_API_TOKEN",
+                    "ASL_PAYMENT_MCP_TOKEN",
+                    "ASL_PAYMENT_INTERNAL_TOKEN",
+                    "ASL_PAYMENT_EVIDENCE_TOKEN",
+                    "PAYMENT_SIM_BASE_URL",
+                )
+            }
+            self.saved_present = {
+                key: key in os.environ
+                for key in self.saved
+            }
+            for key, value in values.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+            return self
+
+        def __exit__(self, *exc):
+            for key, value in self.saved.items():
+                if self.saved_present[key] and value is not None:
+                    os.environ[key] = value
+                else:
+                    os.environ.pop(key, None)
+            return False
+
+    return _Scope()
+
+
+def main() -> int:
+    record("INFO", "clone", str(CLONE))
+    record("INFO", "commit", subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=str(CLONE), capture_output=True, text=True,
+        check=False,
+    ).stdout.strip())
+
+    if not PY.exists():
+        record("FAIL", "venv python", f"missing {PY}")
+        return 2
+
+    configured, conf_log, conf_ok, conf_log_path = start_payment(
+        CONFIGURED_PORT, CONFIGURED_ENV, "probe_payment_configured.log"
+    )
+    unconfigured, unconf_log, unconf_ok, unconf_log_path = start_payment(
+        UNCONFIGURED_PORT, UNCONFIGURED_ENV, "probe_payment_unconfigured.log"
+    )
+    try:
+        check(conf_ok, "configured payment server starts", f"port={CONFIGURED_PORT}")
+        check(unconf_ok, "unconfigured payment server starts", f"port={UNCONFIGURED_PORT}")
+
+        base = f"http://127.0.0.1:{CONFIGURED_PORT}"
+        jobs_url = f"{base}/internal/refunds/CASE-G1-001/jobs"
+
+        # ---- 1. Both per-service tokens accepted on create and jobs
+        creates: dict[str, str] = {}
+        for caller, token in (("api", API_TOKEN), ("mcp", MCP_TOKEN), ("legacy", LEGACY_TOKEN)):
+            status, _, text = http(
+                "POST", f"{base}/internal/refunds",
+                authorization=f"Bearer {token}", json_body=refund_body(),
+            )
+            ok = status == 201
+            if ok:
+                creates[caller] = json.loads(text)["provider_operation_id"]
+            check(ok, f"create accepts {caller} token", f"status={status} body={text[:100]}")
+
+            status, _, text = http(
+                "GET", jobs_url, authorization=f"Bearer {token}"
+            )
+            check(status == 200, f"jobs accepts {caller} token", f"status={status}")
+
+        # ---- 2. Channel registration scope
+        run_id = str(uuid.uuid4())
+        bad_evidence = {"evidence_url": "http://127.0.0.1:1/not-the-ingest", "token": "t"}
+        good_evidence = {
+            "evidence_url": f"http://127.0.0.1:1/internal/run-events/{run_id}",
+            "token": "t",
+        }
+        evidence_header = {"x-asl-internal-token": EVIDENCE_TOKEN}
+
+        def evidence(authorization: str | None, body: dict, *, header: bool) -> tuple:
+            return http(
+                "PUT",
+                f"{base}/internal/runs/{run_id}/evidence",
+                authorization=authorization,
+                headers=evidence_header if header else None,
+                json_body=body,
+            )
+
+        status, _, text = evidence(f"Bearer {MCP_TOKEN}", bad_evidence, header=True)
+        check(
+            status == 403 and "MCP token" in text,
+            "channel registration rejects mcp caller (403)",
+            f"status={status} body={text[:100]}",
+        )
+
+        status, _, text = evidence(f"Bearer {MCP_TOKEN}", good_evidence, header=True)
+        check(
+            status == 403,
+            "channel registration rejects mcp caller even with valid request",
+            f"status={status} body={text[:100]}",
+        )
+
+        status, _, text = evidence(f"Bearer {MCP_TOKEN}", bad_evidence, header=False)
+        check(
+            status == 403,
+            "mcp scope check precedes evidence-capability check",
+            f"status={status} body={text[:100]}",
+        )
+
+        status, _, text = evidence(f"Bearer {API_TOKEN}", bad_evidence, header=True)
+        check(
+            status == 422,
+            "channel registration: api caller passes auth then fails URL shape (422)",
+            f"status={status} body={text[:100]}",
+        )
+
+        status, _, text = evidence(f"Bearer {API_TOKEN}", good_evidence, header=True)
+        check(
+            status == 200 and json.loads(text).get("registered") is True,
+            "channel registration: api caller can register a valid channel",
+            f"status={status} body={text[:100]}",
+        )
+
+        status, _, text = evidence(f"Bearer {API_TOKEN}", bad_evidence, header=False)
+        check(
+            status == 403,
+            "evidence capability still required for api caller",
+            f"status={status} body={text[:100]}",
+        )
+
+        status, _, text = evidence(f"Bearer {LEGACY_TOKEN}", bad_evidence, header=True)
+        check(
+            status == 422,
+            "channel registration: legacy caller passes auth/scope then fails URL shape (422)",
+            f"status={status} body={text[:100]}",
+        )
+
+        status, _, text = evidence(f"Bearer {LEGACY_TOKEN}", good_evidence, header=True)
+        check(
+            status == 200,
+            "channel registration: legacy caller can register (documented unrestricted legacy)",
+            f"status={status} body={text[:100]}",
+        )
+
+        # ---- 3. 401 missing/malformed/unknown on create and jobs
+        unauthorized_cases = [
+            ("missing", None),
+            ("malformed-basic", "Basic abc"),
+            ("malformed-bearer-no-token", "Bearer"),
+            ("malformed-bearer-blank", "Bearer    "),
+            ("unknown", "Bearer unknown-probe-token"),
+        ]
+        for label, authorization in unauthorized_cases:
+            status, headers_out, text = http(
+                "GET", jobs_url, authorization=authorization
+            )
+            challenge = headers_out.get("WWW-Authenticate") or headers_out.get("www-authenticate")
+            check(
+                status == 401 and challenge == "Bearer",
+                f"jobs {label} bearer -> 401 with Bearer challenge",
+                f"status={status} challenge={challenge} body={text[:100]}",
+            )
+            status, _, text = http(
+                "POST", f"{base}/internal/refunds",
+                authorization=authorization, json_body=refund_body(),
+            )
+            check(
+                status == 401,
+                f"create {label} bearer -> 401",
+                f"status={status} body={text[:100]}",
+            )
+
+        # ---- 4. All tokens unset -> 503 (fail closed)
+        unconf_base = f"http://127.0.0.1:{UNCONFIGURED_PORT}"
+        status, _, text = http(
+            "GET", f"{unconf_base}/internal/refunds/CASE-G1-001/jobs",
+            authorization="Bearer anything",
+        )
+        check(
+            status == 503 and "PAYMENT_AUTH_NOT_CONFIGURED" in text,
+            "no tokens configured -> 503 PAYMENT_AUTH_NOT_CONFIGURED",
+            f"status={status} body={text[:100]}",
+        )
+        status, _, text = http(
+            "GET", f"{unconf_base}/internal/refunds/CASE-G1-001/jobs"
+        )
+        check(
+            status == 503,
+            "no tokens configured + no bearer -> 503 (fail closed before 401)",
+            f"status={status} body={text[:100]}",
+        )
+        status, _, text = http(
+            "POST", f"{unconf_base}/internal/refunds",
+            authorization=f"Bearer {API_TOKEN}", json_body=refund_body(),
+        )
+        check(
+            status == 503,
+            "no tokens configured -> create rejects even the API token value (503)",
+            f"status={status} body={text[:100]}",
+        )
+
+        # ---- 5. lowercase scheme (informational)
+        status, _, _ = http("GET", jobs_url, authorization=f"bearer {API_TOKEN}")
+        info("lowercase bearer scheme", f"status={status} (baseline behavior accepted 'bearer')")
+    finally:
+        stop_process(configured, conf_log)
+        stop_process(unconfigured, unconf_log)
+
+    # ---- 6. No secret is logged by the payment service
+    for log_path in (conf_log_path, unconf_log_path):
+        text = log_path.read_text(encoding="utf-8", errors="replace")
+        leaked = [secret for secret in ALL_SECRETS if secret in text]
+        check(
+            not leaked,
+            f"no token values in {log_path.name}",
+            f"leaked={leaked} size={len(text)}",
+        )
+        check(
+            "Authorization:" not in text,
+            f"no authorization header line in {log_path.name}",
+            "",
+        )
+
+    # ---------------------------------------------------------- in-process probes
+    sys.path.insert(0, str(CLONE))
+    import services.payment_simulator.app as payment_app  # noqa: E402
+    from fastapi import HTTPException  # noqa: E402
+    from starlette.requests import Request  # noqa: E402
+
+    def make_request() -> Request:
+        return Request({"type": "http", "method": "GET", "path": "/", "headers": []})
+
+    # 6a. per-request env reads (no module-level caching)
+    with env_scope(
+        ASL_PAYMENT_API_TOKEN="first-token",
+        ASL_PAYMENT_MCP_TOKEN=None,
+        ASL_PAYMENT_INTERNAL_TOKEN=None,
+    ):
+        first = payment_app._configured_caller_tokens()
+        os.environ["ASL_PAYMENT_API_TOKEN"] = "second-token"
+        second = payment_app._configured_caller_tokens()
+    check(
+        first != second and ("api", "second-token") in second,
+        "tokens are read per call (configuration change visible without reimport)",
+        f"first={first} second={second}",
+    )
+
+    # 6b. caller identification + request.state.payment_caller
+    with env_scope(
+        ASL_PAYMENT_API_TOKEN="unit-api",
+        ASL_PAYMENT_MCP_TOKEN="unit-mcp",
+        ASL_PAYMENT_INTERNAL_TOKEN="unit-legacy",
+    ):
+        req = make_request()
+        returned = payment_app.require_internal_bearer(req, "Bearer unit-api")
+        check(
+            returned == "api" and req.state.payment_caller == "api",
+            "returns caller and stores request.state.payment_caller for api",
+            f"returned={returned} state={req.state.payment_caller}",
+        )
+        req = make_request()
+        returned = payment_app.require_internal_bearer(req, "Bearer unit-mcp")
+        check(
+            returned == "mcp" and getattr(req.state, "payment_caller", None) == "mcp",
+            "returns caller and stores request.state.payment_caller for mcp",
+            f"returned={returned} state={req.state.payment_caller}",
+        )
+        req = make_request()
+        returned = payment_app.require_internal_bearer(req, "Bearer unit-legacy")
+        check(
+            returned == "legacy" and req.state.payment_caller == "legacy",
+            "returns caller and stores request.state.payment_caller for legacy",
+            f"returned={returned} state={req.state.payment_caller}",
+        )
+
+        # 6c. every configured token is compared (no early exit)
+        original_compare = payment_app.hmac.compare_digest
+        calls = {"count": 0}
+
+        def counting_compare(left, right):
+            calls["count"] += 1
+            return original_compare(left, right)
+
+        payment_app.hmac.compare_digest = counting_compare
+        try:
+            payment_app.require_internal_bearer(make_request(), "Bearer unit-api")
+        finally:
+            payment_app.hmac.compare_digest = original_compare
+        check(
+            calls["count"] == 3,
+            "bearer is compared against every configured token (3 comparisons, no early exit)",
+            f"comparisons={calls['count']}",
+        )
+
+        # 6d. duplicate token values: later entry wins (operational edge)
+        with env_scope(
+            ASL_PAYMENT_API_TOKEN="duplicate-value",
+            ASL_PAYMENT_MCP_TOKEN=None,
+            ASL_PAYMENT_INTERNAL_TOKEN="duplicate-value",
+        ):
+            duplicate = payment_app.require_internal_bearer(
+                make_request(), "Bearer duplicate-value"
+            )
+        info(
+            "duplicate configured token values resolve to",
+            f"{duplicate!r} (tuple order api,mcp,legacy; last match wins)",
+        )
+
+    # 6e. 401 / 503 direct semantics
+    with env_scope(
+        ASL_PAYMENT_API_TOKEN="unit-api",
+        ASL_PAYMENT_MCP_TOKEN=None,
+        ASL_PAYMENT_INTERNAL_TOKEN=None,
+    ):
+        try:
+            payment_app.require_internal_bearer(make_request(), "Bearer wrong")
+            wrong_status = None
+        except HTTPException as exc:
+            wrong_status = exc.status_code
+        try:
+            payment_app.require_internal_bearer(make_request(), None)
+            missing_status = None
+        except HTTPException as exc:
+            missing_status = exc.status_code
+    with env_scope(
+        ASL_PAYMENT_API_TOKEN=None,
+        ASL_PAYMENT_MCP_TOKEN=None,
+        ASL_PAYMENT_INTERNAL_TOKEN=None,
+    ):
+        try:
+            payment_app.require_internal_bearer(make_request(), "Bearer anything")
+            unconfigured_status = None
+        except HTTPException as exc:
+            unconfigured_status = exc.status_code
+    check(wrong_status == 401, "direct: wrong bearer -> 401", f"status={wrong_status}")
+    check(missing_status == 401, "direct: missing bearer -> 401", f"status={missing_status}")
+    check(
+        unconfigured_status == 503,
+        "direct: unconfigured -> 503",
+        f"status={unconfigured_status}",
+    )
+
+    # 6f. MCP client prefers MCP token, legacy fallback
+    import services.mcp_refund_server.app as mcp_app  # noqa: E402
+
+    with env_scope(
+        ASL_PAYMENT_MCP_TOKEN="mcp-preferred",
+        ASL_PAYMENT_INTERNAL_TOKEN="legacy-fallback",
+    ):
+        headers_out = mcp_app._payment_headers()
+        check(
+            headers_out == {"Authorization": "Bearer mcp-preferred"},
+            "mcp client prefers ASL_PAYMENT_MCP_TOKEN",
+            str(headers_out),
+        )
+    with env_scope(
+        ASL_PAYMENT_MCP_TOKEN=None,
+        ASL_PAYMENT_INTERNAL_TOKEN="legacy-fallback",
+    ):
+        headers_out = mcp_app._payment_headers()
+        check(
+            headers_out == {"Authorization": "Bearer legacy-fallback"},
+            "mcp client falls back to legacy token",
+            str(headers_out),
+        )
+    with env_scope(ASL_PAYMENT_MCP_TOKEN=None, ASL_PAYMENT_INTERNAL_TOKEN=None):
+        headers_out = mcp_app._payment_headers()
+        check(
+            headers_out == {},
+            "mcp client sends no Authorization when unconfigured (payment fails closed)",
+            str(headers_out),
+        )
+    with env_scope(
+        ASL_PAYMENT_MCP_TOKEN="   ",
+        ASL_PAYMENT_INTERNAL_TOKEN="legacy-fallback",
+    ):
+        headers_out = mcp_app._payment_headers()
+        info(
+            "mcp client whitespace-only MCP token + legacy",
+            f"headers={headers_out} (whitespace suppresses fallback and sends nothing)",
+        )
+
+    # 6g. API client prefers API token, legacy fallback (stub capture server)
+    class CaptureHandler(BaseHTTPRequestHandler):
+        def do_PUT(self):  # noqa: N802 - BaseHTTPRequestHandler API
+            length = int(self.headers.get("Content-Length", "0"))
+            self.server.last_auth = self.headers.get("Authorization")
+            self.server.last_body = self.rfile.read(length)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, *args):  # noqa: D401 - silence probe server
+            pass
+
+    stub = HTTPServer(("127.0.0.1", 0), CaptureHandler)
+    stub_thread = threading.Thread(target=stub.serve_forever, daemon=True)
+    stub_thread.start()
+    stub_url = f"http://127.0.0.1:{stub.server_address[1]}"
+
+    os.environ.pop("ASL_CONTROL_API_TOKEN", None)
+    import services.api.app as api_app  # noqa: E402
+
+    try:
+        with env_scope(
+            PAYMENT_SIM_BASE_URL=stub_url,
+            ASL_PAYMENT_API_TOKEN="api-preferred",
+            ASL_PAYMENT_INTERNAL_TOKEN="legacy-fallback",
+        ):
+            api_app._register_payment_evidence_channel(
+                str(uuid.uuid4()), evidence_url="http://127.0.0.1:1/x", token="t"
+            )
+            check(
+                stub.last_auth == "Bearer api-preferred",
+                "api client prefers ASL_PAYMENT_API_TOKEN",
+                f"authorization={stub.last_auth!r}",
+            )
+        with env_scope(
+            PAYMENT_SIM_BASE_URL=stub_url,
+            ASL_PAYMENT_API_TOKEN="",
+            ASL_PAYMENT_INTERNAL_TOKEN="legacy-fallback",
+        ):
+            api_app._register_payment_evidence_channel(
+                str(uuid.uuid4()), evidence_url="http://127.0.0.1:1/x", token="t"
+            )
+            check(
+                stub.last_auth == "Bearer legacy-fallback",
+                "api client falls back to legacy token when API token is blank",
+                f"authorization={stub.last_auth!r}",
+            )
+        with env_scope(
+            PAYMENT_SIM_BASE_URL=stub_url,
+            ASL_PAYMENT_API_TOKEN=None,
+            ASL_PAYMENT_INTERNAL_TOKEN=None,
+        ):
+            try:
+                api_app._register_payment_evidence_channel(
+                    str(uuid.uuid4()), evidence_url="http://127.0.0.1:1/x", token="t"
+                )
+                api_error = None
+            except RuntimeError as exc:
+                api_error = str(exc)
+            check(
+                api_error is not None
+                and "ASL_PAYMENT_API_TOKEN (or legacy ASL_PAYMENT_INTERNAL_TOKEN)" in api_error,
+                "api client fails closed when no payment token is configured",
+                f"error={api_error}",
+            )
+        with env_scope(
+            PAYMENT_SIM_BASE_URL=stub_url,
+            ASL_PAYMENT_API_TOKEN="   ",
+            ASL_PAYMENT_INTERNAL_TOKEN="legacy-fallback",
+        ):
+            try:
+                api_app._register_payment_evidence_channel(
+                    str(uuid.uuid4()), evidence_url="http://127.0.0.1:1/x", token="t"
+                )
+                whitespace_error = None
+            except RuntimeError as exc:
+                whitespace_error = str(exc)
+            info(
+                "api client whitespace-only API token + legacy",
+                f"error={whitespace_error} (whitespace suppresses fallback)",
+            )
+    finally:
+        stub.shutdown()
+        stub.server_close()
+
+    # ---------------------------------------------------------------- static probes
+    import yaml  # noqa: E402
+
+    compose = yaml.safe_load((CLONE / "infra/compose.dev.yml").read_text(encoding="utf-8"))
+    services = compose["services"]
+    payment_env = services["payment_simulator"]["environment"]
+    mcp_env = services["mcp"]["environment"]
+    api_env = services["api"]["environment"]
+
+    check(
+        "ASL_PAYMENT_API_TOKEN" in payment_env and "ASL_PAYMENT_MCP_TOKEN" in payment_env,
+        "compose: payment service receives both per-service tokens",
+        f"keys={sorted(k for k in payment_env if 'PAYMENT' in k)}",
+    )
+    check(
+        "ASL_PAYMENT_MCP_TOKEN" in mcp_env and "ASL_PAYMENT_API_TOKEN" not in mcp_env,
+        "compose: mcp service receives only the MCP token",
+        f"keys={sorted(k for k in mcp_env if 'PAYMENT' in k)}",
+    )
+    check(
+        "ASL_PAYMENT_API_TOKEN" in api_env and "ASL_PAYMENT_MCP_TOKEN" not in api_env,
+        "compose: api service receives only the API token",
+        f"keys={sorted(k for k in api_env if 'PAYMENT' in k)}",
+    )
+    check(
+        payment_env["ASL_PAYMENT_API_TOKEN"] != payment_env["ASL_PAYMENT_MCP_TOKEN"],
+        "compose: default API and MCP tokens differ",
+        f"api={payment_env['ASL_PAYMENT_API_TOKEN']} mcp={payment_env['ASL_PAYMENT_MCP_TOKEN']}",
+    )
+    check(
+        "${ASL_PAYMENT_API_TOKEN" in payment_env["ASL_PAYMENT_API_TOKEN"]
+        and "${ASL_PAYMENT_MCP_TOKEN" in payment_env["ASL_PAYMENT_MCP_TOKEN"],
+        "compose: per-service tokens are environment-substitutable",
+        "",
+    )
+
+    env_example = (CLONE / ".env.example").read_text(encoding="utf-8")
+    for key in ("ASL_PAYMENT_API_TOKEN=", "ASL_PAYMENT_MCP_TOKEN=", "ASL_PAYMENT_INTERNAL_TOKEN="):
+        check(key in env_example, f".env.example documents {key.rstrip('=')}", "")
+    # Comments are hard-wrapped; normalize markers and whitespace before phrase checks.
+    normalized_env = " ".join(env_example.replace("#", " ").split()).lower()
+    check(
+        "prefer the per-service tokens" in normalized_env,
+        ".env.example documents per-service precedence over legacy",
+        "",
+    )
+    check(
+        "channel registration rejects the mcp token" in normalized_env,
+        ".env.example documents channel scope",
+        "",
+    )
+
+    # ------------------------------------------------------------ source audit
+    source = (CLONE / "services/payment_simulator/app.py").read_text(encoding="utf-8")
+    resolver_start = source.index("def _configured_caller_tokens")
+    resolver_end = source.index("def require_internal_bearer", resolver_start)
+    resolver_source = source[resolver_start:resolver_end]
+    start = source.index("def require_internal_bearer")
+    end = source.index("def _digest", start)
+    auth_source = source[start:end]
+    check(
+        "os.environ.get" in resolver_source
+        and "_configured_caller_tokens()" in auth_source,
+        "source: require_internal_bearer resolves env per request via helper",
+        "",
+    )
+    check(
+        auth_source.count("hmac.compare_digest") == 1
+        and "for caller, token in configured" in auth_source,
+        "source: constant-time comparison loop over configured tokens",
+        "",
+    )
+    check(
+        "request.state.payment_caller = matched" in auth_source
+        and "return matched" in auth_source,
+        "source: sets request.state.payment_caller and returns caller",
+        "",
+    )
+    check(
+        "logger." not in auth_source and "print(" not in auth_source,
+        "source: auth function contains no logging/print of credentials",
+        "",
+    )
+    evidence_start = source.index("def register_evidence_channel")
+    evidence_end = source.index("def create_refund", evidence_start)
+    evidence_source = source[evidence_start:evidence_end]
+    check(
+        'if caller == "mcp"' in evidence_source and "403" in evidence_source,
+        "source: channel registration rejects mcp caller with 403",
+        "",
+    )
+
+    # ------------------------------------------------------------------- summary
+    failures = [item for item in RESULTS if item["status"] == "FAIL"]
+    summary = {
+        "commit": subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=str(CLONE), capture_output=True, text=True,
+            check=False,
+        ).stdout.strip(),
+        "total": len(RESULTS),
+        "pass": sum(1 for item in RESULTS if item["status"] == "PASS"),
+        "fail": len(failures),
+        "info": sum(1 for item in RESULTS if item["status"] == "INFO"),
+        "failures": failures,
+        "results": RESULTS,
+    }
+    (ARTIFACTS / "probe_summary.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8"
+    )
+    print(
+        f"\nSUMMARY pass={summary['pass']} fail={summary['fail']} info={summary['info']}",
+        flush=True,
+    )
+    return 0 if not failures else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

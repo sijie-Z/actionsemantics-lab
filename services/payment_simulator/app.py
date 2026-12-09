@@ -86,6 +86,12 @@ def require_internal_bearer(
     configured = _configured_caller_tokens()
     if not configured:
         raise HTTPException(503, "PAYMENT_AUTH_NOT_CONFIGURED")
+    values = [token for _caller, token in configured]
+    if len(set(values)) != len(values):
+        # The same secret configured for two callers would make the caller
+        # identity depend on tuple order (and could downgrade scoping to
+        # legacy). Require distinct tokens and fail closed until fixed.
+        raise HTTPException(503, "PAYMENT_AUTH_AMBIGUOUS")
     if not authorization:
         raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
     scheme, _, supplied = authorization.partition(" ")

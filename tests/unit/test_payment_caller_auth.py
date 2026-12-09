@@ -22,6 +22,16 @@ def test_caller_tokens_identify_api_mcp_and_legacy(monkeypatch: pytest.MonkeyPat
     assert require_internal_bearer(_request(), "Bearer legacy-token") == "legacy"
 
 
+def test_duplicate_token_values_fail_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "same-token")
+    monkeypatch.setenv("ASL_PAYMENT_MCP_TOKEN", "same-token")
+    monkeypatch.delenv("ASL_PAYMENT_INTERNAL_TOKEN", raising=False)
+    with pytest.raises(HTTPException) as ambiguous:
+        require_internal_bearer(_request(), "Bearer same-token")
+    assert ambiguous.value.status_code == 503
+    assert ambiguous.value.detail == "PAYMENT_AUTH_AMBIGUOUS"
+
+
 def test_wrong_bearer_is_401_and_unconfigured_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "api-token")
     monkeypatch.delenv("ASL_PAYMENT_MCP_TOKEN", raising=False)

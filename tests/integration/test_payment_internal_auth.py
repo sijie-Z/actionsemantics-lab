@@ -80,7 +80,12 @@ def test_internal_routes_reject_missing_wrong_and_malformed_bearer(
 def test_internal_routes_fail_closed_when_bearer_is_unconfigured(
     gate1_services: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("ASL_PAYMENT_INTERNAL_TOKEN", raising=False)
+    for name in (
+        "ASL_PAYMENT_API_TOKEN",
+        "ASL_PAYMENT_MCP_TOKEN",
+        "ASL_PAYMENT_INTERNAL_TOKEN",
+    ):
+        monkeypatch.delenv(name, raising=False)
     payment_url = gate1_services["payment_url"]
     operation_id = f"op-{uuid.uuid4()}"
     with httpx2.Client(timeout=10.0) as client:
