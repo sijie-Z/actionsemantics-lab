@@ -260,6 +260,7 @@
     "yocto-queue@0.1.0"
   ],
   "MPL-2.0": [
+    "@axe-core/playwright@4.14.1",
     "axe-core@4.14.1"
   ],
   "Python-2.0": [
