@@ -45,6 +45,7 @@
             "client.timeout.observed",
             "client_sdk.header_mismatch",
             "proxy.request.received",
+            "proxy.request.rejected",
             "proxy.headers.validated",
             "proxy.body.parsed",
             "proxy.header_body.mismatch",

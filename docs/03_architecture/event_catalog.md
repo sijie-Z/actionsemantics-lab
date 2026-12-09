@@ -15,6 +15,7 @@
 | `client.timeout.observed` | MCP Client Adapter | Agent/Client | Client-side observation only |
 | `client_sdk.header_mismatch` | MCP SDK observer / test driver | MCP | SDK-internal re-list/retry observed on the wire; a rejected call must be verified to have zero effects before the retry. The product does not automatically instrument SDK internals. |
 | `proxy.request.received` | Proxy | MCP | Request received at proxy |
+| `proxy.request.rejected` | Proxy | MCP | Request rejected before forwarding with a JSON-RPC error (for example `-32602` invalid params); carries `reason` |
 | `proxy.headers.validated` | Proxy | MCP | Header syntax and profile validated |
 | `proxy.body.parsed` | Proxy | MCP | JSON-RPC envelope parsed |
 | `proxy.header_body.mismatch` | Proxy | MCP | Strict-mode rejection; no upstream dispatch |

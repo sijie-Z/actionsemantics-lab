@@ -15,17 +15,33 @@
   `params: null` is still treated as absent for client compatibility.
 - `_jsonrpc_error` gained an optional `status_code` (default 400); invalid
   params uses HTTP 200 because the request itself is valid JSON-RPC.
-- `tests/protocol/test_gate7_legacy_compat.py`: new test posts a string
-  `params` and asserts HTTP 200, id echo, code -32602 and the message.
+- `proxy.request.rejected` is registered in the event vocabulary:
+  `docs/03_architecture/event_catalog.md`, the `event.schema.json` enum and the
+  `proxy_design.md` event list. The reviewer found it emitted but unregistered,
+  which would have persisted an out-of-schema event in `control.run_events`.
+- `tests/protocol/test_gate7_legacy_compat.py`: the new test posts a string
+  `params` to a proxy whose upstream is a dead port (proving no forwarding) with
+  an event sink, and asserts HTTP 200, id echo, code -32602, the message, and
+  exactly one `proxy.request.rejected` event with `reason=InvalidParams`.
 
 ## Verification
 
 | Check | Result |
 |---|---|
-| `uv run pytest tests/protocol/test_gate7_legacy_compat.py -q` | 4 passed in 3.21 s |
-| `uv run pytest tests/protocol/test_gate7_legacy_compat.py tests/protocol/test_proxy_spike.py -q` | 7 passed in 35.82 s |
+| `uv run pytest tests/protocol/test_gate7_legacy_compat.py -q` | 4 passed (strengthened test with event sink + dead upstream) |
+| `uv run pytest tests/protocol/test_gate7_legacy_compat.py tests/protocol/test_proxy_spike.py -q` | 7 passed in 39.82 s |
 | `ruff check` / `format` / `mypy` | exit 0 (117 files) |
 | `uv run pytest -q` | CI runs it (host DB occupied by the a11y reviewer) |
+
+## Independent review
+
+The first review returned **FAIL** on one repository-contract defect: the
+`proxy.request.rejected` event was emitted and persisted by the proxy event
+sink but was absent from the event catalog and schema enum (which validate
+`custom.*` names), so a run could store an out-of-vocabulary event. This commit
+registers it in the catalog, schema and design doc, and strengthens the test to
+assert the event through a sink and non-forwarding through a dead upstream. A
+delta re-check follows.
 
 ## Limits
 
