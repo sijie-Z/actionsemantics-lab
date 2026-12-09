@@ -59,7 +59,9 @@ def _payment_base() -> str:
 def _payment_headers() -> dict[str, str]:
     """Internal payment bearer; blank means the payment service fails closed."""
 
-    token = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
+    token = (
+        os.environ.get("ASL_PAYMENT_MCP_TOKEN") or os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "")
+    ).strip()
     return {"Authorization": f"Bearer {token}"} if token else {}
 
 

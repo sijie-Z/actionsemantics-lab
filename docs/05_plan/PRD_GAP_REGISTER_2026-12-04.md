@@ -96,17 +96,19 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      `services/runtime/run_db_retention.py`. Managed HA is outside the
      single-node self-hosted MVP boundary; do not claim multi-node availability.
 
-7. **Payment boundary uses one shared static bearer, not per-caller identity.**
-   - Every Payment Simulator `/internal/*` route requires
-     `Authorization: Bearer <ASL_PAYMENT_INTERNAL_TOKEN>`; blank fails closed
-     with 503 and missing/wrong credentials return 401. The API and MCP server
-     share the same static token, so any holder can call create, cancel, jobs
-     and channel registration. There is no rotation, revocation list, per-service
-     identity or mTLS; the network split remains a second, non-cryptographic
-     boundary.
-   - Local default credentials remain fixed placeholders; roles.sql resets them
-     on bootstrap.
-   - Refs: NFR-001/007; `services/payment_simulator/app.py`, `database/roles.sql`.
+7. **Payment boundary identifies the API and MCP callers (2026-12-09).**
+   - PARTIAL-improved: the payment service accepts per-service tokens
+     (`ASL_PAYMENT_API_TOKEN`, `ASL_PAYMENT_MCP_TOKEN`) plus the legacy shared
+     `ASL_PAYMENT_INTERNAL_TOKEN`, matches them in constant time and stores the
+     caller identity on the request. Channel registration rejects the MCP token
+     (403), so only the control plane can register evidence channels.
+   - Remaining: tokens remain static; there is no rotation, revocation list,
+     per-route identity beyond channel registration, or mTLS. A holder of one
+     service token can still call the shared refund/job routes, and the legacy
+     token has no scope restriction (deployments should leave it blank). The
+     network split remains a second, non-cryptographic boundary.
+   - Evidence: `_GATE_EVIDENCE/payment_caller_tokens.md`; NFR-001/007;
+     `services/payment_simulator/app.py`, `database/roles.sql`.
 
 8. **Proxy/SSE scope is narrower than the PRD wording.**
    - Product runs with proxy faults use an in-process, buffered proxy; the
