@@ -84,54 +84,56 @@ export default function MatrixPage() {
           </p>
         ) : null}
         {loaded && !error && matrix.rows.length > 0 ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Project</th>
-                <th>Protocol</th>
-                <th>Agent</th>
-                <th>Model</th>
-                <th>Environment</th>
-                <th>Contract</th>
-                <th>Idempotency</th>
-                <th>Reconciliation</th>
-                <th>Faults</th>
-                <th>PASS</th>
-                <th>FAIL</th>
-                <th>UNKNOWN</th>
-                <th>ERROR</th>
-                <th>Other</th>
-                <th>Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {matrix.rows.map((row) => (
-                <tr
-                  key={`${row.project_id}|${row.protocol_profile}|${row.agent_adapter}|${row.model_provider}|${row.model_name}|${row.target_environment}|${row.contract_id}|${row.contract_version}|${row.idempotency_policy}|${row.reconciliation_policy}|${row.faults}`}
-                >
-                  <td className="mono">{row.project_id.slice(0, 8)}…</td>
-                  <td className="mono">{row.protocol_profile}</td>
-                  <td className="mono">{row.agent_adapter}</td>
-                  <td className="mono">
-                    {row.model_provider}/{row.model_name}
-                  </td>
-                  <td className="mono">{row.target_environment}</td>
-                  <td className="mono">
-                    {row.contract_id}@{row.contract_version}
-                  </td>
-                  <td className="mono">{row.idempotency_policy}</td>
-                  <td className="mono">{row.reconciliation_policy}</td>
-                  <td className="mono">{row.faults}</td>
-                  <td className="mono">{row.pass}</td>
-                  <td className="mono">{row.fail}</td>
-                  <td className="mono">{row.unknown}</td>
-                  <td className="mono">{row.error}</td>
-                  <td className="mono">{row.other}</td>
-                  <td className="mono">{row.total}</td>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Project</th>
+                  <th scope="col">Protocol</th>
+                  <th scope="col">Agent</th>
+                  <th scope="col">Model</th>
+                  <th scope="col">Environment</th>
+                  <th scope="col">Contract</th>
+                  <th scope="col">Idempotency</th>
+                  <th scope="col">Reconciliation</th>
+                  <th scope="col">Faults</th>
+                  <th scope="col">PASS</th>
+                  <th scope="col">FAIL</th>
+                  <th scope="col">UNKNOWN</th>
+                  <th scope="col">ERROR</th>
+                  <th scope="col">Other</th>
+                  <th scope="col">Total</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {matrix.rows.map((row) => (
+                  <tr
+                    key={`${row.project_id}|${row.protocol_profile}|${row.agent_adapter}|${row.model_provider}|${row.model_name}|${row.target_environment}|${row.contract_id}|${row.contract_version}|${row.idempotency_policy}|${row.reconciliation_policy}|${row.faults}`}
+                  >
+                    <td className="mono">{row.project_id.slice(0, 8)}…</td>
+                    <td className="mono">{row.protocol_profile}</td>
+                    <td className="mono">{row.agent_adapter}</td>
+                    <td className="mono">
+                      {row.model_provider}/{row.model_name}
+                    </td>
+                    <td className="mono">{row.target_environment}</td>
+                    <td className="mono">
+                      {row.contract_id}@{row.contract_version}
+                    </td>
+                    <td className="mono">{row.idempotency_policy}</td>
+                    <td className="mono">{row.reconciliation_policy}</td>
+                    <td className="mono">{row.faults}</td>
+                    <td className="mono">{row.pass}</td>
+                    <td className="mono">{row.fail}</td>
+                    <td className="mono">{row.unknown}</td>
+                    <td className="mono">{row.error}</td>
+                    <td className="mono">{row.other}</td>
+                    <td className="mono">{row.total}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : null}
       </div>
     </>

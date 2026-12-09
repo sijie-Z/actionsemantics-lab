@@ -417,3 +417,8 @@ pre {
 main:focus {
   outline: none;
 }
+
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}

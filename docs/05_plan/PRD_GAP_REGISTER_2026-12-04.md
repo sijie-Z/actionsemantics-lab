@@ -139,8 +139,11 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
    - FIXED (2026-12-08): a first-focusable skip link, per-route document
      titles, a polite route announcer and focus-to-main on client navigation
      are in place; workspace probe/create responses no longer reload or set
-     state for a project that is no longer selected. A full keyboard audit,
-     theme-contrast review and stacked-table layouts remain open.
+     state for a project that is no longer selected. DONE (2026-12-09): primary
+     nav is labelled and marks the active section with aria-current, thead cells
+     carry scope="col", and the workspace/run/matrix tables sit in horizontal
+     scroll regions (`_GATE_EVIDENCE/a11y_depth.md`). A full keyboard audit and
+     theme-contrast review remain open.
    - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`,
      `apps/web/lib/lanes.ts`, `apps/web/tests/browser-check.mjs`,
      `_GATE_EVIDENCE/audit_residuals.md`.

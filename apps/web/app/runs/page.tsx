@@ -67,42 +67,44 @@ export default function RunsPage() {
         ) : runs.length === 0 ? (
           <p className="muted">No runs yet. Start one from the workspace.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Run</th>
-                <th>State</th>
-                <th>Result</th>
-                <th>Protocol</th>
-                <th>Seed</th>
-                <th>Started</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map((run) => (
-                <tr key={run.run_id}>
-                  <td>
-                    <Link className="mono" href={`/runs/${run.run_id}`}>
-                      {run.run_id}
-                    </Link>
-                  </td>
-                  <td>
-                    <span className={badge(run.state)}>{run.state}</span>
-                  </td>
-                  <td>
-                    <span className={badge(run.result)}>
-                      {run.result ?? "—"}
-                    </span>
-                  </td>
-                  <td className="mono">{run.protocol_profile}</td>
-                  <td className="mono">{run.seed}</td>
-                  <td className="muted">
-                    {run.started_at?.replace("T", " ").slice(0, 19) ?? "—"}
-                  </td>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Run</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Protocol</th>
+                  <th scope="col">Seed</th>
+                  <th scope="col">Started</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {runs.map((run) => (
+                  <tr key={run.run_id}>
+                    <td>
+                      <Link className="mono" href={`/runs/${run.run_id}`}>
+                        {run.run_id}
+                      </Link>
+                    </td>
+                    <td>
+                      <span className={badge(run.state)}>{run.state}</span>
+                    </td>
+                    <td>
+                      <span className={badge(run.result)}>
+                        {run.result ?? "—"}
+                      </span>
+                    </td>
+                    <td className="mono">{run.protocol_profile}</td>
+                    <td className="mono">{run.seed}</td>
+                    <td className="muted">
+                      {run.started_at?.replace("T", " ").slice(0, 19) ?? "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </>

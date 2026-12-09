@@ -104,10 +104,16 @@ def all_files() -> list[Path]:
             if name.endswith(IGNORED_FILE_SUFFIXES):
                 continue
             path = Path(dirpath) / name
+            relative = path.relative_to(ROOT)
+            # A linked git worktree has .git as a file, and an ignored directory
+            # name could appear as a file; exclude either shape consistently so
+            # a manifest generated in a worktree matches a normal checkout.
+            if any(part in IGNORED_DIR_PARTS for part in relative.parts):
+                continue
             # Next.js 16 generates apps/web/AGENTS.md for its own dev tooling;
             # it is not a tracked package artifact and must not enter the
             # release manifest depending on whether a dev server ran locally.
-            if path.relative_to(ROOT).as_posix() == "apps/web/AGENTS.md":
+            if relative.as_posix() == "apps/web/AGENTS.md":
                 continue
             if path.is_file():
                 files.append(path)

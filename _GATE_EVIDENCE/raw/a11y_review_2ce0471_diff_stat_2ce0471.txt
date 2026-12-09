@@ -1,0 +1,19 @@
+ MANIFEST.sha256                             |  32 +++--
+ _GATE_EVIDENCE/a11y_depth.md                |  45 ++++++
+ _GATE_EVIDENCE/raw/ui-matrix.png            | Bin 135677 -> 113962 bytes
+ _GATE_EVIDENCE/raw/ui-run-unknown.png       | Bin 188307 -> 188442 bytes
+ apps/web/app/demo/[datasetId]/page.tsx      |  22 +--
+ apps/web/app/demo/page.tsx                  |  12 +-
+ apps/web/app/faults/page.tsx                |   4 +-
+ apps/web/app/globals.css                    |   5 +
+ apps/web/app/layout.tsx                     |  10 +-
+ apps/web/app/matrix/page.tsx                |  96 ++++++-------
+ apps/web/app/page.tsx                       | 178 ++++++++++++-----------
+ apps/web/app/runs/[id]/page.tsx             | 210 +++++++++++++++-------------
+ apps/web/app/runs/page.tsx                  |  72 +++++-----
+ apps/web/components/nav-links.tsx           |  36 +++++
+ apps/web/tests/browser-check.mjs            |  35 +++++
+ docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md |   7 +-
+ docs/IMPLEMENTATION_STATUS.md               |   1 +
+ scripts/validate_specs.py                   |   8 +-
+ 18 files changed, 461 insertions(+), 312 deletions(-)
