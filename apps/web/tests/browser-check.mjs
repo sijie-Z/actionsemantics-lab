@@ -314,6 +314,67 @@ async function main() {
     );
     await assertNoSeriousAxeViolations(page, "workspace");
 
+    // Keyboard audit: the skip link is first, the primary nav follows in
+    // order, and every Tab stop paints a visible focus indicator. Reload so
+    // the sequential focus starting point is the document start (the route
+    // announcer focuses <main> after client navigation).
+    await page.goto(`${base}/`, { waitUntil: "networkidle" });
+    await page.waitForSelector("h1:has-text('Workspace')", { timeout: 15000 });
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    });
+    const tabStops = [];
+    for (let index = 0; index < 9; index += 1) {
+      await page.keyboard.press("Tab");
+      tabStops.push(
+        await page.evaluate(() => {
+          const element = document.activeElement;
+          if (!(element instanceof HTMLElement)) {
+            return null;
+          }
+          const style = window.getComputedStyle(element);
+          return {
+            name: (
+              element.getAttribute("aria-label") ||
+              element.innerText ||
+              element.textContent ||
+              ""
+            )
+              .trim()
+              .replace(/\s+/g, " ")
+              .slice(0, 40),
+            tag: element.tagName.toLowerCase(),
+            visible:
+              (style.outlineStyle !== "none" && style.outlineWidth !== "0px") ||
+              style.boxShadow !== "none",
+          };
+        }),
+      );
+    }
+    assert.equal(
+      tabStops[0]?.name,
+      "Skip to content",
+      "skip link is not the first Tab stop",
+    );
+    assert.equal(
+      tabStops[1]?.name,
+      "AS ActionSemantics Lab",
+      "brand link should follow the skip link",
+    );
+    assert.deepEqual(
+      tabStops.slice(2, 8).map((stop) => stop?.name),
+      ["Workspace", "Runs", "Matrix", "Faults", "Demo", "Login"],
+      "primary navigation Tab order changed",
+    );
+    const withoutFocusRing = tabStops.filter((stop) => !stop?.visible);
+    assert.deepEqual(
+      withoutFocusRing,
+      [],
+      "Tab stops without a visible focus indicator",
+    );
+
     const body = await page.locator("body").innerText();
     assert.match(body, /Workspace/);
     await page.goto(`${base}/runs/22222222-2222-4222-8222-222222222222`, {
