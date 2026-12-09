@@ -48,29 +48,29 @@ def test_run_database_name_respects_profile(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_url_for_database_replaces_path_and_normalises_driver() -> None:
-    base = "postgresql+psycopg://user:pass@127.0.0.1:55432/actionsemantics"
+    base = "postgresql+psycopg://asl_control@127.0.0.1:55432/actionsemantics"
     assert url_for_database(base, None) == (
-        "postgresql://user:pass@127.0.0.1:55432/actionsemantics"
+        "postgresql://asl_control@127.0.0.1:55432/actionsemantics"
     )
     assert url_for_database(base, RUN_DB_NAME) == (
-        f"postgresql://user:pass@127.0.0.1:55432/{RUN_DB_NAME}"
+        f"postgresql://asl_control@127.0.0.1:55432/{RUN_DB_NAME}"
     )
-    with_query = "postgresql://user:pass@host/db?sslmode=disable"
+    with_query = "postgresql://asl_control@host/db?sslmode=disable"
     assert url_for_database(with_query, "other") == (
-        "postgresql://user:pass@host/other?sslmode=disable"
+        "postgresql://asl_control@host/other?sslmode=disable"
     )
 
 
 def test_database_url_for_run(monkeypatch: pytest.MonkeyPatch) -> None:
-    base = "postgresql+psycopg://user:pass@host/mydb"
-    assert database_url_for_run(base, RUN_ID) == "postgresql://user:pass@host/mydb"
+    base = "postgresql+psycopg://asl_control@host/mydb"
+    assert database_url_for_run(base, RUN_ID) == "postgresql://asl_control@host/mydb"
     monkeypatch.setenv("ASL_RUN_DB_PROFILE", "database")
-    assert database_url_for_run(base, RUN_ID) == f"postgresql://user:pass@host/{RUN_DB_NAME}"
+    assert database_url_for_run(base, RUN_ID) == f"postgresql://asl_control@host/{RUN_DB_NAME}"
 
 
 def test_run_template_url() -> None:
-    assert run_template_url("postgresql+psycopg://user:pass@host/db") == (
-        "postgresql://user:pass@host/asl_run_template"
+    assert run_template_url("postgresql+psycopg://asl_control@host/db") == (
+        "postgresql://asl_control@host/asl_run_template"
     )
 
 
@@ -87,6 +87,6 @@ def test_admin_url_requires_configuration(monkeypatch: pytest.MonkeyPatch) -> No
         _admin_url()
     monkeypatch.setenv(
         "RUN_DATABASE_ADMIN_URL",
-        "postgresql+psycopg://user:pass@127.0.0.1:55432/actionsemantics",
+        "postgresql+psycopg://asl_control@127.0.0.1:55432/actionsemantics",
     )
-    assert _admin_url() == "postgresql://user:pass@127.0.0.1:55432/actionsemantics"
+    assert _admin_url() == "postgresql://asl_control@127.0.0.1:55432/actionsemantics"
