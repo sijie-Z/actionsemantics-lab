@@ -34,6 +34,26 @@
 | `validate_specs.py --check-manifest` (worktree) | PASS, no `.git` entry |
 | `uv run pytest -q` | pending: UI-branch suite occupies the host DB; CI runs the full suite |
 
+## Independent review
+
+**Verdict: PASS** at `2ce0471`, from a fresh SSH clone (clean). The reviewer
+independently verified: exactly one `aria-current` link per route in the
+prerendered HTML (detail routes included; `_not-found` has none); 49/49 thead
+cells across 8 theads in 6 files have `scope="col"`, while body row headers have
+none; `.table-scroll` wraps every table 1:1 on the four required pages and the
+built CSS contains the overflow rule; the validator walker fix produces a
+manifest byte-identical to the committed one in a linked worktree (no `.git`
+entry). It ran validators, pnpm lint/tests/build/browser-check, browser-check
+assertions, ruff/format/mypy.
+
+Caveats it disclosed: the exclusive full suite exited 1 with two failures in
+untouched base-code seed/replay tests (`RemoteProtocolError`,
+`PytestUnhandledThreadExceptionWarning`); both pass alone (2 passed in 26.71 s)
+and are the same load/order flake seen on other branches. Intermediate commit
+`89b32ca` is not manifest-self-consistent; the reviewed tip `2ce0471` is. Body
+row headers still lack `scope="row"` (pre-existing, outside this change).
+Artifacts: `a11y_review_2ce0471_*` (the 58 files from the reviewer's own hash list) with `a11y_review_2ce0471_artifact_sha256.txt`.
+
 ## Limits
 
 - Colour contrast was not re-measured; the existing theme classes are unchanged.
