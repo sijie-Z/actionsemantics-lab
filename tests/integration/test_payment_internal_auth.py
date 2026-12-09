@@ -80,7 +80,12 @@ def test_internal_routes_reject_missing_wrong_and_malformed_bearer(
 def test_internal_routes_fail_closed_when_bearer_is_unconfigured(
     gate1_services: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("ASL_PAYMENT_INTERNAL_TOKEN", raising=False)
+    for name in (
+        "ASL_PAYMENT_API_TOKEN",
+        "ASL_PAYMENT_MCP_TOKEN",
+        "ASL_PAYMENT_INTERNAL_TOKEN",
+    ):
+        monkeypatch.delenv(name, raising=False)
     payment_url = gate1_services["payment_url"]
     operation_id = f"op-{uuid.uuid4()}"
     with httpx2.Client(timeout=10.0) as client:
@@ -113,3 +118,45 @@ def test_valid_bearer_allows_create_cancel_and_jobs(
     )
     assert cancelled.status_code == 200, cancelled.text
     assert cancelled.json()["status"] == "CANCELLED_BEFORE_COMMIT"
+
+
+def test_api_and_mcp_tokens_are_identified_and_channel_scoped(
+    gate1_services: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "api-caller-token")
+    monkeypatch.setenv("ASL_PAYMENT_MCP_TOKEN", "mcp-caller-token")
+    monkeypatch.setenv("ASL_PAYMENT_EVIDENCE_TOKEN", "evidence-capability")
+    payment_url = gate1_services["payment_url"]
+    with httpx2.Client(timeout=10.0) as client:
+        for caller in ("api", "mcp"):
+            token = f"{caller}-caller-token"
+            created = client.post(
+                f"{payment_url}/internal/refunds",
+                headers={"Authorization": f"Bearer {token}"},
+                json=_refund_body(),
+            )
+            assert created.status_code == 201, (caller, created.text)
+
+        run_id = str(uuid.uuid4())
+        bad_url = {"evidence_url": "http://127.0.0.1:1/not-the-ingest", "token": "t"}
+        mcp_attempt = client.put(
+            f"{payment_url}/internal/runs/{run_id}/evidence",
+            headers={
+                "Authorization": "Bearer mcp-caller-token",
+                "x-asl-internal-token": "evidence-capability",
+            },
+            json=bad_url,
+        )
+        assert mcp_attempt.status_code == 403, mcp_attempt.text
+        assert "MCP token" in mcp_attempt.json()["detail"]
+
+        api_attempt = client.put(
+            f"{payment_url}/internal/runs/{run_id}/evidence",
+            headers={
+                "Authorization": "Bearer api-caller-token",
+                "x-asl-internal-token": "evidence-capability",
+            },
+            json=bad_url,
+        )
+        # Authentication passed; the URL-shape check rejects the bad target.
+        assert api_attempt.status_code == 422, api_attempt.text

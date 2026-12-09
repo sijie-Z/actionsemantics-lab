@@ -1,0 +1,13 @@
+ .env.example                                    | 13 ++++--
+ MANIFEST.sha256                                 | 20 +++++-----
+ _GATE_EVIDENCE/payment_caller_tokens.md         | 52 ++++++++++++++++++++++++
+ docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md     | 24 ++++++-----
+ docs/IMPLEMENTATION_STATUS.md                   |  1 +
+ infra/compose.dev.yml                           |  6 ++-
+ services/api/app.py                             |  9 ++++-
+ services/mcp_refund_server/app.py               |  4 +-
+ services/payment_simulator/app.py               | 53 +++++++++++++++++++------
+ tests/integration/test_payment_internal_auth.py | 42 ++++++++++++++++++++
+ tests/protocol/uvicorn_runner.py                |  2 +-
+ tests/unit/test_payment_caller_auth.py          | 35 ++++++++++++++++
+ 12 files changed, 219 insertions(+), 42 deletions(-)
