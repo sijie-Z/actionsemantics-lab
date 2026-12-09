@@ -53,9 +53,12 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      rows are reported separately and never counted. `PENDING_VISIBILITY` and
      read-model visibility are produced, and drop-before-forward cannot
      synthesize PASS over incomplete coverage.
-   - Remaining: the default profile is still shared, so unscoped rows are
-     detected but not eliminated; making per-run isolation the product default
-     and removing direct/unscoped write paths remain open.
+   - DONE (2026-12-09): profile configuration now fails closed at startup; a typo
+     no longer behaves as shared and `database` without an admin URL aborts
+     instead of failing per run (`_GATE_EVIDENCE/run_db_profile_guard.md`).
+     Compose, the product topology, already sets `database` in all services.
+     Remaining: removing direct/unscoped write paths, and the bare local/test
+     default stays shared by design.
    - Refs: FR-044/Gate 4; `services/oracle/reader.py`,
      `services/worker/runner.py`.
 

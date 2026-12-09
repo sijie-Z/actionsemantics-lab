@@ -71,6 +71,7 @@ from services.runtime.run_db import (
     profile_enabled,
     run_database_name,
     url_for_database,
+    validate_profile_config,
 )
 from services.sandbox.reset import (
     ensure_sandbox_scope,
@@ -443,6 +444,7 @@ def build_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        validate_profile_config()
         if os.environ.get("ASL_RECOVER_ORPHANED_RUNS", "true").lower() != "false":
             try:
                 stale_after = (
