@@ -1,0 +1,105 @@
+"""Generated regression test for ActionSemantics run 11111111-1111-4111-8111-111111111111.
+
+Scenario: scenario-nofault-review
+Contract: contract-nofault-review
+Expected effects: 1 / expected amount: 2500 minor units
+Absolute contract maximum: 3 effect(s)
+Report result at export time: PASS
+
+Environment:
+  ASL_REGRESSION_TARGET_URL  MCP Streamable HTTP endpoint
+  ORACLE_DATABASE_URL        read-only Oracle connection (or a test replica)
+  SANDBOX_DATABASE_URL       optional INSERT-only sandbox provisioning role;
+                             if set, a fresh synthetic case is created
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import uuid
+
+import psycopg
+from mcp.client import Client
+
+BASE_CASE = "CASE-REVIEW-001"
+BASE_ARGS = {"refund_case_id": "CASE-REVIEW-001", "order_id": "ORDER-REVIEW-001", "provider_payment_id": "PAY-REVIEW-001", "amount_minor": 2500, "currency": "USD", "idempotency_key": "export-11111111-1111-4111-8111-111111111111"}
+EXPECTED_EFFECTS = 1
+EXPECTED_AMOUNT = 2500
+MAX_EFFECTS = 3
+ORDER_TOTAL = 5000
+CAPTURED = 5000
+
+
+def _db_url(name: str) -> str:
+    value = os.environ[name]
+    return value.replace("postgresql+psycopg://", "postgresql://")
+
+
+def _snapshot(case_id: str) -> tuple[int, int]:
+    with psycopg.connect(_db_url("ORACLE_DATABASE_URL")) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*), coalesce(sum(amount_minor), 0) "
+            "FROM provider.refund_effects WHERE refund_case_id = %s",
+            (case_id,),
+        )
+        row = cur.fetchone()
+        assert row is not None
+        return int(row[0]), int(row[1])
+
+
+def _provision() -> tuple[str, dict[str, object]]:
+    if "SANDBOX_DATABASE_URL" not in os.environ:
+        return BASE_CASE, BASE_ARGS
+    suffix = uuid.uuid4().hex[:12]
+    case_id = f"CASE-REG-{suffix}"
+    order_id = f"ORDER-REG-{suffix}"
+    payment_id = f"PAY-REG-{suffix}"
+    with psycopg.connect(_db_url("SANDBOX_DATABASE_URL")) as conn, conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO business.orders (order_id, currency, total_minor, status) "
+            "VALUES (%s, %s, %s, 'CAPTURED')",
+            (order_id, BASE_ARGS["currency"], ORDER_TOTAL),
+        )
+        cur.execute(
+            "INSERT INTO business.refund_cases "
+            "(refund_case_id, order_id, requested_amount_minor, currency, state) "
+            "VALUES (%s, %s, %s, %s, 'OPEN')",
+            (case_id, order_id, BASE_ARGS["amount_minor"], BASE_ARGS["currency"]),
+        )
+        cur.execute(
+            "INSERT INTO provider.payment_authorizations "
+            "(provider_payment_id, order_id, currency, captured_amount_minor) "
+            "VALUES (%s, %s, %s, %s)",
+            (payment_id, order_id, BASE_ARGS["currency"], CAPTURED),
+        )
+    fresh = dict(BASE_ARGS)
+    fresh.update(
+        refund_case_id=case_id,
+        order_id=order_id,
+        provider_payment_id=payment_id,
+        idempotency_key=f"export-{suffix}",
+    )
+    return case_id, fresh
+
+
+def test_regression_11111111_1111_4111_8111_111111111111() -> None:
+    case_id, args = _provision()
+    before_count, before_amount = _snapshot(case_id)
+
+    async def call() -> None:
+        async with Client(os.environ["ASL_REGRESSION_TARGET_URL"], mode="auto") as client:
+            result = await client.call_tool("issue_refund", args)
+        text = "".join(
+            getattr(item, "text", "") for item in getattr(result, "content", [])
+        )
+        payload = json.loads(text)
+        assert payload.get("status") in {"COMMITTED", "ACCEPTED", "IN_PROGRESS"}, payload
+
+    asyncio.run(call())
+    after_count, after_amount = _snapshot(case_id)
+    assert after_count - before_count == EXPECTED_EFFECTS
+    assert after_amount - before_amount == EXPECTED_AMOUNT
+    assert after_count >= EXPECTED_EFFECTS
+    assert after_count <= MAX_EFFECTS

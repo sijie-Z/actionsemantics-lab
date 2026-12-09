@@ -321,6 +321,8 @@ async def test_run_events_timeline_report_and_list(
         assert exported.headers["content-type"].startswith("text/x-python")
         assert exported.headers["x-content-type-options"] == "nosniff"
         assert "def test_regression_" in exported.text
+        assert "MAX_EFFECTS" in exported.text
+        assert 'payload.get("status")' in exported.text
         export_dir = ROOT / ".scratch" / "exports"
         export_dir.mkdir(parents=True, exist_ok=True)
         export_path = export_dir / f"test_{run_id.replace('-', '_')}.py"
