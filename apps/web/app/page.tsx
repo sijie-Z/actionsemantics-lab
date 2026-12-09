@@ -451,63 +451,67 @@ export default function WorkspacePage() {
             </div>
           </form>
           {targets.length > 0 ? (
-            <table style={{ marginTop: 12 }}>
-              <thead>
-                <tr>
-                  <th>Target</th>
-                  <th>Protocol</th>
-                  <th>Server</th>
-                  <th>Last seen</th>
-                  <th>Probe</th>
-                </tr>
-              </thead>
-              <tbody>
-                {targets.map((target) => (
-                  <tr key={target.id}>
-                    <td>
-                      <div>{target.name}</div>
-                      <div className="muted mono">{target.endpoint}</div>
-                      {target.last_probe_error ? (
-                        <div className="error" style={{ marginTop: 6 }}>
-                          {target.last_probe_error}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td>
-                      <div className="mono">{target.protocol_profile}</div>
-                      <div className="muted mono">
-                        {target.protocol_version ?? "not discovered"}
-                      </div>
-                    </td>
-                    <td>
-                      <div>
-                        {target.server_name ?? "Unknown server"}
-                        {target.server_version
-                          ? ` ${target.server_version}`
-                          : ""}
-                      </div>
-                      <div className="muted">
-                        {capabilitySummary(target.capabilities)}
-                      </div>
-                    </td>
-                    <td className="mono">
-                      {formatTimestamp(target.last_seen_at)}
-                      <div className="muted">probes: {target.probe_count}</div>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={busy}
-                        onClick={() => void probeTarget(target.id)}
-                      >
-                        Probe
-                      </button>
-                    </td>
+            <div className="table-scroll">
+              <table style={{ marginTop: 12 }}>
+                <thead>
+                  <tr>
+                    <th scope="col">Target</th>
+                    <th scope="col">Protocol</th>
+                    <th scope="col">Server</th>
+                    <th scope="col">Last seen</th>
+                    <th scope="col">Probe</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {targets.map((target) => (
+                    <tr key={target.id}>
+                      <td>
+                        <div>{target.name}</div>
+                        <div className="muted mono">{target.endpoint}</div>
+                        {target.last_probe_error ? (
+                          <div className="error" style={{ marginTop: 6 }}>
+                            {target.last_probe_error}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td>
+                        <div className="mono">{target.protocol_profile}</div>
+                        <div className="muted mono">
+                          {target.protocol_version ?? "not discovered"}
+                        </div>
+                      </td>
+                      <td>
+                        <div>
+                          {target.server_name ?? "Unknown server"}
+                          {target.server_version
+                            ? ` ${target.server_version}`
+                            : ""}
+                        </div>
+                        <div className="muted">
+                          {capabilitySummary(target.capabilities)}
+                        </div>
+                      </td>
+                      <td className="mono">
+                        {formatTimestamp(target.last_seen_at)}
+                        <div className="muted">
+                          probes: {target.probe_count}
+                        </div>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() => void probeTarget(target.id)}
+                        >
+                          Probe
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : null}
           <p className="muted" style={{ marginTop: 12 }}>
             {targets.length} registered target{targets.length === 1 ? "" : "s"}.
@@ -644,36 +648,40 @@ export default function WorkspacePage() {
         {runs.length === 0 ? (
           <p className="muted">No runs for this project yet.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Run</th>
-                <th>State</th>
-                <th>Result</th>
-                <th>Seed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.slice(0, 8).map((run) => (
-                <tr key={run.run_id}>
-                  <td>
-                    <Link className="mono" href={`/runs/${run.run_id}`}>
-                      {run.run_id.slice(0, 8)}…
-                    </Link>
-                  </td>
-                  <td>
-                    <span className={statusClass(run.state)}>{run.state}</span>
-                  </td>
-                  <td>
-                    <span className={statusClass(run.result)}>
-                      {run.result ?? "—"}
-                    </span>
-                  </td>
-                  <td className="mono">{run.seed}</td>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Run</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Seed</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {runs.slice(0, 8).map((run) => (
+                  <tr key={run.run_id}>
+                    <td>
+                      <Link className="mono" href={`/runs/${run.run_id}`}>
+                        {run.run_id.slice(0, 8)}…
+                      </Link>
+                    </td>
+                    <td>
+                      <span className={statusClass(run.state)}>
+                        {run.state}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={statusClass(run.result)}>
+                        {run.result ?? "—"}
+                      </span>
+                    </td>
+                    <td className="mono">{run.seed}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>

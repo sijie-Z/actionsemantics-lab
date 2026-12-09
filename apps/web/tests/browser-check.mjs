@@ -247,6 +247,25 @@ async function main() {
       { timeout: 5000 },
     );
 
+    assert.equal(
+      await page.locator('nav[aria-label="Primary"]').count(),
+      1,
+      "primary navigation is not labelled",
+    );
+    assert.equal(
+      await page.evaluate(() => {
+        const current = document.querySelectorAll(
+          'nav[aria-label="Primary"] a[aria-current="page"]',
+        );
+        return (
+          current.length === 1 &&
+          current[0]?.textContent?.trim() === "Workspace"
+        );
+      }),
+      true,
+      "workspace is not the single aria-current nav link",
+    );
+
     const body = await page.locator("body").innerText();
     assert.match(body, /Workspace/);
     await page.goto(`${base}/runs/22222222-2222-4222-8222-222222222222`, {
@@ -259,6 +278,22 @@ async function main() {
       () => document.title === "Run detail · ActionSemantics Lab",
       undefined,
       { timeout: 15000 },
+    );
+    assert.equal(
+      await page.evaluate(() => {
+        const current = document.querySelectorAll(
+          'nav[aria-label="Primary"] a[aria-current="page"]',
+        );
+        return (
+          current.length === 1 && current[0]?.textContent?.trim() === "Runs"
+        );
+      }),
+      true,
+      "run detail does not mark Runs as aria-current",
+    );
+    assert.ok(
+      (await page.locator(".table-scroll").count()) >= 1,
+      "run detail tables are not in a horizontal scroll region",
     );
     await page.screenshot({
       path: path.join(outputDir, "ui-run.png"),
