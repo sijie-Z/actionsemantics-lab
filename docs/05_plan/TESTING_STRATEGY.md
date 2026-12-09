@@ -70,7 +70,19 @@ isolation, record both runs, the load, and the isolated command in the
 evidence; do not add retries that mask the failure. Timing-sensitive tests get
 bounded waits or load-tolerant deadlines rather than sleeps.
 
-## 6. Evidence
+## 6. Local hooks
+
+`.pre-commit-config.yaml` mirrors the cheap CI lanes so the TDD loop stays fast:
+
+```
+uvx pre-commit install          # once per clone
+uvx pre-commit run --all-files  # ruff check/format, secret scan, prettier
+```
+
+The hooks are local (`language: system`) and use the repository's own `uv` and
+`pnpm` environments; they add no new supply-chain surface.
+
+## 7. Evidence
 
 Every batch links its test commands and results in `_GATE_EVIDENCE/`, with
 reviewer artifact hashes when independently reviewed. `MANIFEST.sha256` is
