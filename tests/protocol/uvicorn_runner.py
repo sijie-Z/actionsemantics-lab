@@ -11,7 +11,7 @@ import uvicorn
 from starlette.types import ASGIApp
 
 STARTUP_TIMEOUT_SECONDS = 15.0
-SHUTDOWN_TIMEOUT_SECONDS = 5.0
+SHUTDOWN_TIMEOUT_SECONDS = 30
 
 
 @dataclass

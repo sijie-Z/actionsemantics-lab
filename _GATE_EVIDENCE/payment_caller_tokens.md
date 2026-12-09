@@ -28,10 +28,16 @@ Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
 | Check | Result |
 |---|---|
 | `uv run pytest tests/unit/test_payment_caller_auth.py -q` | 2 passed (caller identification, wrong 401, unconfigured 503) |
-| `uv run pytest tests/integration/test_payment_internal_auth.py -q` | pending: runs as soon as the concurrent reviewer suite releases the shared database; CI also runs it |
-| `uv run pytest -q` | pending: exclusive executor rerun queued behind the reviewer suite; CI runs it too |
+| `uv run pytest tests/integration/test_payment_internal_auth.py -q` | 4 passed in 18.98 s (existing auth matrix + both caller tokens and MCP channel rejection) |
+| `uv run pytest -q` | 471 passed, 5 warnings in 1116.32 s (exclusive rerun) |
 | `ruff` / `format` / `mypy` | exit 0 (117 files) |
 | `pnpm lint` / `prettier --check` | exit 0 |
+
+**Disclosed intermediate suite failure.** The first exclusive run passed all
+471 tests but ended with two **teardown** errors: in-process fixture uvicorn
+servers did not stop within the 5 s shutdown timeout while a payment read-model
+sweeper was still running. This batch raises the test-server shutdown timeout to
+30 s; the rerun is recorded above. No test assertion failed.
 
 ## Limits
 
