@@ -47,6 +47,29 @@ long suite. Both tests pass alone. This batch hardens the fixture with a
 bounded TRUNCATE retry and widens `_wait_run`'s default to 60 s; the exclusive
 rerun is recorded in the verification table.
 
+## Independent review
+
+**Verdict: PASS** at `16a807d6dfcb8c213888511d4f296a8b0c7fe612` from a fresh
+SSH clone (remote tip matched; clean before/after). The reviewer inspected the
+generated fault-plan source (replay endpoint, `SOURCE_RUN_ID`, 202 poll,
+`replay_of_run_id`, report result) and the no-fault source (`MAX_EFFECTS` from
+the contract, tool-status parse, absolute-count assertion), rendered both
+independently (11/11 marker checks; synthetic max 3 emitted correctly), ran the
+two targeted integration tests (2 passed; gate5 executes the generated export),
+validators manifest-first (1044 files), ruff/format/mypy, pnpm lint/web
+tests/build, and an exclusive full suite: **468 passed, 5 warnings in
+1169.95 s**.
+
+Limits it confirmed: the fault-plan replay export is not executed end-to-end
+(it needs a live Control API/token) and was verified by endpoint code,
+markers and compilation; the no-fault export remains target-only and the
+status set accepts queued states. Its web e2e first attempt failed because a
+parallel build removed `.next` — self-induced, rerun passed. The reviewer's
+clone was unaffected by this session switchting the main checkout branches.
+
+Artifacts: `_GATE_EVIDENCE/raw/export_supervisor_*` and
+`export_supervisor_artifact_sha256.txt` (14 files).
+
 ## Limits
 
 - The fault-plan replay test still needs a running Control API and bearer token
