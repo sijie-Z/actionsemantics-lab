@@ -58,9 +58,12 @@ class _RequestCapture:
 
 
 @contextlib.contextmanager
-def running_proxy(upstream_url: str) -> Iterator[tuple[str, _RequestCapture]]:
+def running_proxy(
+    upstream_url: str, events: list[dict[str, Any]] | None = None
+) -> Iterator[tuple[str, _RequestCapture]]:
     """Run the Gate 2 proxy in-process and expose its ``/mcp`` endpoint."""
-    capture = _RequestCapture(build_proxy_app(upstream_url))
+    sink = events.append if events is not None else None
+    capture = _RequestCapture(build_proxy_app(upstream_url, event_sink=sink))
     running = start_asgi_app(capture)
     try:
         yield f"{running.base_url}/mcp", capture
@@ -134,6 +137,30 @@ async def test_legacy_2025_11_25_cancel_notification_reaches_upstream_handler(
                 lambda: any("notifications/cancelled" in body for body in capture.bodies), 3.0
             ), "legacy notifications/cancelled POST was not forwarded through the proxy"
     assert state["finished"] is False
+
+
+async def test_malformed_params_are_rejected_as_invalid_params() -> None:
+    events: list[dict[str, Any]] = []
+    # A dead upstream proves the request is rejected before any forwarding.
+    with running_proxy("http://127.0.0.1:9/mcp", events=events) as (proxy_url, _capture):
+        async with httpx2.AsyncClient(timeout=5.0) as client:
+            response = await client.post(
+                proxy_url,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 7,
+                    "method": "tools/call",
+                    "params": "not-an-object",
+                },
+            )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["jsonrpc"] == "2.0"
+    assert body["id"] == 7
+    assert body["error"]["code"] == -32602
+    assert "params" in body["error"]["message"]
+    assert [event["event_type"] for event in events] == ["proxy.request.rejected"]
+    assert events[0]["attributes"] == {"reason": "InvalidParams"}
 
 
 async def test_legacy_get_backchannel_is_not_proxied_documented_limitation(

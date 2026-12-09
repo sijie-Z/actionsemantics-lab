@@ -89,10 +89,12 @@ def _decode_name(value: str) -> str:
     return value
 
 
-def _jsonrpc_error(request_id: Any, code: int, message: str) -> JSONResponse:
+def _jsonrpc_error(
+    request_id: Any, code: int, message: str, status_code: int = 400
+) -> JSONResponse:
     return JSONResponse(
         {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}},
-        status_code=400,
+        status_code=status_code,
     )
 
 
@@ -286,6 +288,15 @@ def build_proxy_app(
             except json.JSONDecodeError:
                 return _jsonrpc_error(None, -32700, "Parse error")
 
+        raw_params = body_doc.get("params")
+        if raw_params is not None and not isinstance(raw_params, dict):
+            emit("proxy.request.rejected", reason="InvalidParams")
+            return _jsonrpc_error(
+                body_doc.get("id"),
+                -32602,
+                "Invalid params: params must be an object",
+                status_code=200,
+            )
         if mode == "strict":
             valid, reason = _validate_modern(
                 request.headers,

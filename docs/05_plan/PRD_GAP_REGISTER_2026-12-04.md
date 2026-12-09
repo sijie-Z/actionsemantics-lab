@@ -120,8 +120,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
    - Proxy event correlation records `attempt_no` for `issue_refund` calls
      (attempt targeting is enforced), but there is no request-record-level
      correlation and the internal run-proxy hop buffers responses.
-   - Malformed `params` and some cancellation paths still return generic
-     errors/500 or leave upstream cleanup incomplete.
+   - FIXED (2026-12-09): non-object `params` are rejected with JSON-RPC -32602
+     (HTTP 200) before forwarding and emit `proxy.request.rejected`
+     (`_GATE_EVIDENCE/proxy_invalid_params.md`); `null` stays accepted as
+     absent. Some cancellation/cleanup paths remain open.
    - The modern request-scoped SSE close path is executed directly by the
      worker (no proxy); proxy disconnect evidence remains out of scope for that
      direct-client path.

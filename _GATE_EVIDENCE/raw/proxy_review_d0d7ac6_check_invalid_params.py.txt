@@ -1,0 +1,99 @@
+"""Independent live checks for Batch B (proxy invalid params).
+
+Run from the reviewed clone with PYTHONPATH=. so services.* resolves.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import httpx2
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from services.proxy.app import build_proxy_app
+from tests.protocol.uvicorn_runner import start_asgi_app, stop_asgi_app
+
+upstream_bodies: list[bytes] = []
+
+
+async def upstream_endpoint(request: Request) -> JSONResponse:
+    upstream_bodies.append(await request.body())
+    return JSONResponse({"jsonrpc": "2.0", "id": 1, "result": {"forwarded": True}})
+
+
+def rejected_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [event for event in events if event.get("event_type") == "proxy.request.rejected"]
+
+
+async def main() -> None:
+    upstream = start_asgi_app(
+        Starlette(routes=[Route("/mcp", upstream_endpoint, methods=["POST"])])
+    )
+    events: list[dict[str, Any]] = []
+    proxy = start_asgi_app(build_proxy_app(f"{upstream.base_url}/mcp", event_sink=events.append))
+    proxy_url = f"{proxy.base_url}/mcp"
+    try:
+        invalid_count = 0
+        async with httpx2.AsyncClient(timeout=5.0) as client:
+            # Non-object params must be rejected before forwarding.
+            for label, params in (
+                ("string", "not-an-object"),
+                ("array", [1, 2]),
+                ("number", 3),
+                ("boolean", True),
+            ):
+                response = await client.post(
+                    proxy_url,
+                    json={"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": params},
+                )
+                assert response.status_code == 200, (label, response.status_code, response.text)
+                body = response.json()
+                assert body["jsonrpc"] == "2.0", (label, body)
+                assert body["id"] == 7, (label, body)
+                assert body["error"]["code"] == -32602, (label, body)
+                assert "params" in body["error"]["message"], (label, body)
+                assert not upstream_bodies, (label, "request was forwarded upstream")
+                invalid_count += 1
+                rejected = rejected_events(events)
+                assert len(rejected) == invalid_count, (label, rejected)
+                assert all(event["attributes"] == {"reason": "InvalidParams"} for event in rejected), (
+                    label,
+                    rejected,
+                )
+                print(f"PASS rejected {label} params with 200/-32602 and no forward")
+
+            # null params and omitted params remain accepted and forwarded.
+            for label, payload in (
+                ("null", {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": None}),
+                ("omitted", {"jsonrpc": "2.0", "id": 9, "method": "tools/call"}),
+            ):
+                response = await client.post(proxy_url, json=payload)
+                assert response.status_code == 200, (label, response.status_code, response.text)
+                assert len(upstream_bodies) == (1 if label == "null" else 2), (
+                    label,
+                    len(upstream_bodies),
+                )
+                assert len(rejected_events(events)) == invalid_count, (label, rejected_events(events))
+                print(f"PASS accepted {label} params and forwarded once")
+
+            # An empty object remains valid.
+            response = await client.post(
+                proxy_url,
+                json={"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {}},
+            )
+            assert response.status_code == 200, response.text
+            assert len(upstream_bodies) == 3, len(upstream_bodies)
+            print("PASS accepted empty object params and forwarded once")
+    finally:
+        stop_asgi_app(proxy)
+        stop_asgi_app(upstream)
+
+    print("ALL INVALID-PARAMS LIVE CHECKS PASSED")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
