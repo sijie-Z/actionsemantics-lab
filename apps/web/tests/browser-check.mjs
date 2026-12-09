@@ -220,6 +220,8 @@ async function main() {
       fullPage: true,
     });
 
+    await assertNoSeriousAxeViolations(page, "login (error state)");
+
     await page.fill("#bootstrap", bootstrap);
     await Promise.all([
       page.waitForURL(`${base}/`, { timeout: 15000 }),
@@ -436,6 +438,8 @@ async function main() {
       3,
       "demo index does not list fail, PASS and UNKNOWN datasets",
     );
+    await assertNoSeriousAxeViolations(page, "demo index");
+
     await page.goto(`${base}/demo/refund-fail-duplicate`, {
       waitUntil: "networkidle",
     });
@@ -453,6 +457,7 @@ async function main() {
       .filter({ hasText: "provider.effect.committed" });
     assert.equal(await demoBackend.count(), 1);
     assert.match(await demoBackend.locator("h3").innerText(), /backend/i);
+    await assertNoSeriousAxeViolations(page, "demo dataset");
     await page.screenshot({
       path: path.join(outputDir, "ui-demo.png"),
       fullPage: true,
@@ -473,6 +478,7 @@ async function main() {
     ).toLowerCase();
     assert.match(matrixRowText, /omit/);
     assert.match(matrixRowText, /blind_retry/);
+    await assertNoSeriousAxeViolations(page, "matrix");
     await page.screenshot({
       path: path.join(outputDir, "ui-matrix.png"),
       fullPage: true,
