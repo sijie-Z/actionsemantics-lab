@@ -1,7 +1,8 @@
 """Real-process worker crash: kill the API mid-run, restart, recover the run.
 
 The worker is an in-process background task, so a real crash is simulated by
-spawning the API as a subprocess, starting a long detached-commit run, killing
+spawning the API as a subprocess, starting a long detached-commit run and
+waiting until the target call is accepted (the fault fired), then killing
 the process, and restarting with startup recovery enabled. The run must become
 ERROR/UNKNOWN (never PASS) with a run.recovered event.
 """
@@ -172,6 +173,27 @@ def _wait_state(api_url: str, run_id: str, states: set[str], timeout: float) -> 
     raise AssertionError(f"run {run_id} did not reach {states}: {last.get('state')}")
 
 
+def _wait_event(api_url: str, run_id: str, event_type: str, timeout: float) -> dict[str, Any]:
+    """Wait until the target call has been accepted (the fault trigger fired)."""
+    deadline = time.monotonic() + timeout
+    seen: list[dict[str, Any]] = []
+    while time.monotonic() < deadline:
+        response = httpx2.get(
+            f"{api_url}/api/v1/runs/{run_id}/events",
+            headers=_HEADERS,
+            timeout=5.0,
+        )
+        assert response.status_code == 200, response.text
+        seen = response.json()
+        for event in seen:
+            if event["event_type"] == event_type:
+                return event
+        time.sleep(0.2)
+    raise AssertionError(
+        f"run {run_id} never emitted {event_type}: {[event['event_type'] for event in seen]}"
+    )
+
+
 def test_killed_api_run_is_recovered_on_restart(gate1_services: dict[str, Any]) -> None:
     port = _free_port()
     api_url = f"http://127.0.0.1:{port}"
@@ -183,6 +205,10 @@ def test_killed_api_run_is_recovered_on_restart(gate1_services: dict[str, Any]) 
     try:
         run_id = _create_run(api_url, gate1_services["mcp_url"])
         _wait_state(api_url, run_id, {"RUNNING", "PREPARING"}, timeout=30.0)
+        # Kill only after the target call reached the provider and the delayed
+        # commit fault actually fired, so recovery covers an in-flight action
+        # (not just a freshly queued RUNNING row).
+        _wait_event(api_url, run_id, "server.downstream.accepted", timeout=30.0)
     finally:
         process.kill()
         process.wait(timeout=10)
