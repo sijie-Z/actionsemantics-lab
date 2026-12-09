@@ -136,6 +136,29 @@ async def test_legacy_2025_11_25_cancel_notification_reaches_upstream_handler(
     assert state["finished"] is False
 
 
+async def test_malformed_params_are_rejected_as_invalid_params(
+    fixture_server_factory: Any,
+) -> None:
+    upstream_url, _state = fixture_server_factory(json_response=False, stateless_http=False)
+    with running_proxy(upstream_url) as (proxy_url, _capture):
+        async with httpx2.AsyncClient(timeout=5.0) as client:
+            response = await client.post(
+                proxy_url,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 7,
+                    "method": "tools/call",
+                    "params": "not-an-object",
+                },
+            )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["jsonrpc"] == "2.0"
+    assert body["id"] == 7
+    assert body["error"]["code"] == -32602
+    assert "params" in body["error"]["message"]
+
+
 async def test_legacy_get_backchannel_is_not_proxied_documented_limitation(
     fixture_server_factory: Any,
 ) -> None:
