@@ -469,7 +469,12 @@ export default function WorkspacePage() {
             </div>
           </form>
           {targets.length > 0 ? (
-            <div className="table-scroll">
+            <div
+              className="table-scroll"
+              role="region"
+              aria-label="Scrollable table"
+              tabIndex={0}
+            >
               <table style={{ marginTop: 12 }}>
                 <thead>
                   <tr>
@@ -696,7 +701,12 @@ export default function WorkspacePage() {
         {runs.length === 0 ? (
           <p className="muted">No runs for this project yet.</p>
         ) : (
-          <div className="table-scroll">
+          <div
+            className="table-scroll"
+            role="region"
+            aria-label="Scrollable table"
+            tabIndex={0}
+          >
             <table>
               <thead>
                 <tr>

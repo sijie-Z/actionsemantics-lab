@@ -22,7 +22,8 @@
     "@types/react-dom": "^19.0.0",
     "playwright-core": "^1.65.2",
     "tsx": "^4.20.0",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "@axe-core/playwright": "^4.10.2"
   },
   "license": "Apache-2.0"
 }

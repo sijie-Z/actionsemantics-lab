@@ -4,9 +4,46 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 
+import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright-core";
 
 const appDir = path.resolve(import.meta.dirname, "..");
+
+/**
+ * Run axe over the current page with the WCAG 2 A/AA rule set and fail on
+ * serious or critical violations. Moderate/minor findings are printed but do
+ * not gate the check.
+ */
+async function assertNoSeriousAxeViolations(page, label) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  const blocking = results.violations.filter(
+    (violation) =>
+      violation.impact === "serious" || violation.impact === "critical",
+  );
+  const described = blocking.map((violation) => ({
+    id: violation.id,
+    impact: violation.impact,
+    nodes: violation.nodes.length,
+    targets: violation.nodes.map((node) => node.target),
+    help: violation.help,
+  }));
+  assert.deepEqual(
+    described,
+    [],
+    `${label}: serious or critical accessibility violations`,
+  );
+  const advisory = results.violations
+    .filter(
+      (violation) =>
+        violation.impact !== "serious" && violation.impact !== "critical",
+    )
+    .map((violation) => violation.id);
+  if (advisory.length > 0) {
+    console.log(`axe ${label}: advisory findings ${advisory.join(",")}`);
+  }
+}
 const controlToken = "test-control-token";
 const bootstrap = process.env.UI_BOOTSTRAP_TOKEN ?? "test-bootstrap-token";
 const sessionSecret = "z".repeat(32);
@@ -164,9 +201,10 @@ async function main() {
     assert.equal(new URL(anonPage.url()).pathname, "/login");
     await anonContext.close();
 
-    const page = await browser.newPage({
+    const pageContext = await browser.newContext({
       viewport: { width: 1280, height: 900 },
     });
+    const page = await pageContext.newPage();
     await page.goto(`${base}/login`, { waitUntil: "networkidle" });
     await page.screenshot({
       path: path.join(outputDir, "ui-login.png"),
@@ -272,6 +310,7 @@ async function main() {
       true,
       "workspace is not the single aria-current nav link",
     );
+    await assertNoSeriousAxeViolations(page, "workspace");
 
     const body = await page.locator("body").innerText();
     assert.match(body, /Workspace/);
@@ -302,6 +341,7 @@ async function main() {
       (await page.locator(".table-scroll").count()) >= 1,
       "run detail tables are not in a horizontal scroll region",
     );
+    await assertNoSeriousAxeViolations(page, "run detail");
     await page.screenshot({
       path: path.join(outputDir, "ui-run.png"),
       fullPage: true,

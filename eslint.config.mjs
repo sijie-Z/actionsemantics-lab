@@ -28,6 +28,12 @@ export default [
       },
     },
     plugins: { "jsx-a11y": jsxA11y },
-    rules: a11yRules,
+    rules: {
+      ...a11yRules,
+      // axe's scrollable-region-focusable rule requires scrollable regions to
+      // be keyboard-focusable, which deliberately puts tabindex on
+      // non-interactive containers. The browser check enforces the axe rule.
+      "jsx-a11y/no-noninteractive-tabindex": "off",
+    },
   },
 ];
