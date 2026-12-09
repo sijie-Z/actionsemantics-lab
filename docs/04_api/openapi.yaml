@@ -540,6 +540,45 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /internal/runs/{run_id}/proxy-events:
+    post:
+      summary: Ingest a standalone-proxy evidence event
+      security:
+      - ProxyEvidenceBearer: []
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_type]
+              properties:
+                event_type:
+                  type: string
+                attributes:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '202':
+          description: Accepted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Run not found
+        '413':
+          description: Attributes too large
+        '422':
+          description: Unsupported event type or payload
+        '503':
+          description: Proxy evidence ingest is not configured
+
   /runs/{run_id}/timeline:
     get:
       summary: Get Agent/MCP/Backend three-lane timeline
@@ -1264,6 +1303,12 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   securitySchemes:
+    ProxyEvidenceBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque local proxy evidence token
+      description: Separate bearer token for the standalone proxy's run-scoped
+        evidence ingest; never the control API token.
     LocalControlBearer:
       type: http
       scheme: bearer

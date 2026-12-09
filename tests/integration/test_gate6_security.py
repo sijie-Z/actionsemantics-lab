@@ -274,11 +274,17 @@ def _api_route_matrix() -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
     assert internal == {
         ("POST", "/internal/run-events/{run_id}"),
         ("POST", "/internal/run-proxy/{run_id}/mcp"),
+        ("POST", "/internal/runs/{run_id}/proxy-events"),
     }
     return bearer, internal
 
 
-async def test_every_non_health_api_endpoint_requires_401(api_factory: Any) -> None:
+async def test_every_non_health_api_endpoint_requires_401(
+    api_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The proxy evidence endpoint returns 503 until its separate token is
+    # configured; configure it so the uniform 401 invariant is exercised.
+    monkeypatch.setenv("ASL_PROXY_EVIDENCE_TOKEN", "test-proxy-evidence-token")
     api_url = api_factory()
     bearer_routes, internal_routes = _api_route_matrix()
     async with httpx2.AsyncClient(base_url=api_url, timeout=10.0) as client:

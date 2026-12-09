@@ -59,6 +59,7 @@ from services.oracle.evidence import (
     set_oracle_evidence_channel,
 )
 from services.proxy.app import build_proxy_app
+from services.proxy.evidence import PROXY_EVENT_TYPES
 from services.runtime.component_evidence import (
     capability_ttl_seconds,
     env_flag,
@@ -467,6 +468,23 @@ def build_app(
             raise HTTPException(401, "missing or invalid bearer token")
         supplied = authorization.removeprefix("Bearer ").strip()
         if not hmac.compare_digest(supplied.encode("utf-8"), control_token.encode("utf-8")):
+            raise HTTPException(401, "missing or invalid bearer token")
+
+    async def require_proxy_evidence_bearer(
+        authorization: str | None = Header(default=None),
+    ) -> None:
+        """Bearer auth for the standalone proxy's evidence ingest.
+
+        A separate secret from the control API token, so the proxy never holds
+        a token that can read or mutate control-plane data.
+        """
+        configured = os.environ.get("ASL_PROXY_EVIDENCE_TOKEN", "").strip()
+        if not configured:
+            raise HTTPException(503, "PROXY_EVIDENCE_NOT_CONFIGURED")
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(401, "missing or invalid bearer token")
+        supplied = authorization.removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(supplied.encode("utf-8"), configured.encode("utf-8")):
             raise HTTPException(401, "missing or invalid bearer token")
 
     app = FastAPI(
@@ -1437,6 +1455,35 @@ def build_app(
         if repo.get_run(run_id) is None:
             raise HTTPException(404, "run not found")
         return repo.list_events(run_id, after_sequence, limit)
+
+    @app.post("/internal/runs/{run_id}/proxy-events", status_code=202)
+    def ingest_proxy_event(
+        run_id: str,
+        payload: dict[str, Any],
+        _: None = Depends(require_proxy_evidence_bearer),
+    ) -> dict[str, str]:
+        """Ingest one standalone-proxy event for a run (run-scoped evidence)."""
+        _require_uuid_path(run_id)
+        if repo.get_run(run_id) is None:
+            raise HTTPException(404, "run not found")
+        event_type = payload.get("event_type")
+        attributes = payload.get("attributes", {})
+        if not isinstance(event_type, str) or event_type not in PROXY_EVENT_TYPES:
+            raise HTTPException(422, "unsupported proxy event type")
+        if not isinstance(attributes, dict):
+            raise HTTPException(422, "attributes must be an object")
+        if len(json.dumps(attributes, separators=(",", ":"))) > 4096:
+            raise HTTPException(413, "attributes too large")
+        RunStore().append_event(
+            run_id,
+            event_type=event_type,
+            source_component="proxy",
+            attempt_origin="PROXY_FAULT",
+            link_method="UNKNOWN",
+            confidence="HIGH",
+            attributes=attributes,
+        )
+        return {"status": "accepted"}
 
     @app.get("/api/v1/runs/{run_id}/timeline")
     def get_timeline(

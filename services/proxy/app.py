@@ -14,6 +14,7 @@ import hashlib
 import json
 import time
 from collections.abc import AsyncIterator, Callable
+from contextvars import ContextVar
 from typing import Any
 
 import httpx2
@@ -21,6 +22,13 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
+
+from services.proxy.evidence import (
+    RUN_ID_HEADER,
+    EvidenceForwarder,
+    configured_evidence_target,
+    valid_run_id,
+)
 
 HOP_BY_HOP_HEADERS = frozenset(
     {
@@ -35,6 +43,8 @@ HOP_BY_HOP_HEADERS = frozenset(
     }
 )
 FRAMING_HEADERS = frozenset({"host", "content-length"})
+_RUN_ID: ContextVar[str | None] = ContextVar("proxy_run_id", default=None)
+
 MODERN_VERSION = "2026-07-28"
 MODERN_PROFILE = "mcp-http-2026-07-28"
 LEGACY_VERSION = "2025-11-25"
@@ -232,6 +242,7 @@ def build_proxy_app(
     mode: str = "strict",
     protocol_profile: str | None = None,
     event_sink: Callable[[dict[str, Any]], None] | None = None,
+    evidence_forwarder: EvidenceForwarder | None = None,
 ) -> Starlette:
     """Build the Gate 2 proxy. ``fault`` is a single proxy-layer fault.
 
@@ -252,14 +263,24 @@ def build_proxy_app(
     fault_fires = 0
     issue_refund_calls = 0
 
+    forwarder = evidence_forwarder
+    if forwarder is None:
+        target = configured_evidence_target()
+        if target is not None:
+            forwarder = EvidenceForwarder(*target)
+
     def emit(event_type: str, **attributes: Any) -> None:
         EVENTS.append(event_type)
-        if event_sink is None:
-            return
-        event_sink({"event_type": event_type, "attributes": attributes})
+        event = {"event_type": event_type, "attributes": attributes}
+        if event_sink is not None:
+            event_sink(event)
+        run_id = _RUN_ID.get()
+        if forwarder is not None and run_id is not None:
+            forwarder.submit(run_id, event)
 
     async def handle_mcp(request: Request) -> Response:
         nonlocal fault_fires, issue_refund_calls
+        _RUN_ID.set(valid_run_id(request.headers.get(RUN_ID_HEADER)))
         # Reject duplicate security-relevant headers instead of validating the
         # first and forwarding the last.
         for header_name in (
