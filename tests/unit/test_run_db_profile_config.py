@@ -4,7 +4,7 @@ import pytest
 
 from services.runtime.run_db import validate_profile_config
 
-ADMIN_URL = "postgresql://user:pass@127.0.0.1:55432/actionsemantics"
+ADMIN_URL = "postgresql://asl_run_admin@127.0.0.1:55432/actionsemantics"
 
 
 @pytest.fixture(autouse=True)
