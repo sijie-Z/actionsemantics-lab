@@ -51,7 +51,7 @@ It found one real limitation: the kill landed before the worker dispatched the
 target call (0 attempts, 0 MCP requests; fault stayed `SCHEDULED`), so it only
 covered a freshly queued RUNNING run. Fixed here: the test now waits for the
 `server.downstream.accepted` event before killing; the fault row is `COMPLETED`
-and both reruns pass (13.07 s / 17.02 s). A targeted delta re-check follows.
+and both reruns pass (13.07 s / 17.02 s). A targeted delta re-check at `67e52e2` is PASS: targeted runs 13.04 s / 11.61 s, the fault row is `COMPLETED` with `trigger_observed=true`, and progress rows show 1 attempt / 1 MCP request (previously 0/0); the copied artifacts verify against their hash table.
 
 ## Limits
 
