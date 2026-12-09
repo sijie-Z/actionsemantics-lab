@@ -166,12 +166,15 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
     - Fault-plan export requires a running Control API/token.
     - Refs: FR-068; `services/api/export.py`.
 
-12. **Matrix dimensions are still incomplete versus the UX spec.**
-    - Grouping includes project/protocol/adapter/model/environment/contract/fault
-      signature, but not idempotency/reconciliation dimensions; fault
-      parameters/order/max_fires are collapsed into the type signature.
-    - Refs: FR-072; `docs/07_ui/ux_spec.md`,
-      `services/api/repository.py`.
+12. **Matrix dimensions now match the UX spec (2026-12-09).**
+    - FIXED: grouping adds `idempotency_policy` (experiment-arm key delivery,
+      else retry key mode, else provider enforcement) and
+      `reconciliation_policy` (experiment arm, else agent strategy). The fault
+      signature includes each fault's `params` and `max_fires`; array order
+      remains intentionally collapsed because the same fault set in a different
+      order is the same scenario.
+    - Evidence: `_GATE_EVIDENCE/matrix_dimensions.md`; FR-072;
+      `services/api/repository.py`, `apps/web/app/matrix/page.tsx`.
 
 13. **Docs/evidence still overstate acceptance in places.**
     - FIXED (2026-12-08). Gate 0–7 are now `PASS`/`SUPERVISOR_REVIEWED` in

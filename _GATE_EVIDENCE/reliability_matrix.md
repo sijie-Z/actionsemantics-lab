@@ -52,3 +52,5 @@ GitHub Actions PR #17: 9/9 required checks green, including `real-stack` and
 - The UI currently shows all runs; the API supports `project_id` and the
   integration test covers filtered and unfiltered queries.
 - No per-cell `run_ids` are returned, keeping the payload compact.
+
+> Updated 2026-12-09: the reliability matrix gained idempotency and reconciliation policy dimensions and fault-parameter/max_fires descriptors; see `_GATE_EVIDENCE/matrix_dimensions.md`. This file remains the historical record of the original matrix work.

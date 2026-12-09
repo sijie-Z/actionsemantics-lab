@@ -691,6 +691,8 @@ components:
       - contract_id
       - contract_version
       - faults
+      - idempotency_policy
+      - reconciliation_policy
       - total
       - pass
       - fail
@@ -717,7 +719,17 @@ components:
           type: integer
         faults:
           type: string
-          description: Sorted, de-duplicated fault types joined with '+' or "none".
+          description: Sorted, de-duplicated fault descriptors joined with '+' or "none".
+            A descriptor includes the fault type, canonical params JSON and max_fires;
+            array order is not a dimension.
+        idempotency_policy:
+          type: string
+          description: Experiment-arm key delivery, else retry key mode, else provider
+            idempotency enforcement, else "unspecified".
+        reconciliation_policy:
+          type: string
+          description: Experiment-arm reconciliation policy, else agent strategy, else
+            "unspecified".
         total:
           type: integer
         pass:

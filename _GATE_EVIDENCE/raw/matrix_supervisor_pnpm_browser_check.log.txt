@@ -1,0 +1,23 @@
+
+> @asl/web@0.2.0 browser-check D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\matrix_review\repo\apps\web
+> node tests/browser-check.mjs
+
+⚠ Warning: Next.js ignored pnpm-workspace.yaml in D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack because it is outside the current Git repository (D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\matrix_review\repo).
+ To use this directory, set `outputFileTracingRoot` in your Next.js config.
+
+{
+  "anonymous_redirect": "http://127.0.0.1:65135/login",
+  "wrong_bootstrap_error": "invalid bootstrap token",
+  "run_error_displayed": "simulated control API failure",
+  "login_screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\matrix_review\\repo\\_GATE_EVIDENCE\\raw\\ui-login.png",
+  "login_error_screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\matrix_review\\repo\\_GATE_EVIDENCE\\raw\\ui-login-error.png",
+  "dashboard_screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\matrix_review\\repo\\_GATE_EVIDENCE\\raw\\ui-dashboard.png",
+  "run_screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\matrix_review\\repo\\_GATE_EVIDENCE\\raw\\ui-run.png",
+  "unknown_run_screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\matrix_review\\repo\\_GATE_EVIDENCE\\raw\\ui-run-unknown.png",
+  "error_run_screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\matrix_review\\repo\\_GATE_EVIDENCE\\raw\\ui-run-error.png",
+  "paged_run_screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\matrix_review\\repo\\_GATE_EVIDENCE\\raw\\ui-run-paged.png",
+  "demo_screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\matrix_review\\repo\\_GATE_EVIDENCE\\raw\\ui-demo.png",
+  "localStorage_keys": [],
+  "sessionStorage_keys": [],
+  "control_token_in_html": false
+}

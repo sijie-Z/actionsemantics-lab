@@ -376,6 +376,26 @@ async function main() {
       fullPage: true,
     });
 
+    await page.goto(`${base}/matrix`, { waitUntil: "networkidle" });
+    await page.waitForSelector("h1:has-text('Reliability Matrix')", {
+      timeout: 15000,
+    });
+    await page.waitForSelector("table thead th", { timeout: 15000 });
+    const matrixHeaders = (await page.locator("table thead th").allInnerTexts())
+      .join(" ")
+      .toLowerCase();
+    assert.ok(matrixHeaders.includes("idempotency"));
+    assert.ok(matrixHeaders.includes("reconciliation"));
+    const matrixRowText = (
+      await page.locator("table tbody tr").first().innerText()
+    ).toLowerCase();
+    assert.match(matrixRowText, /omit/);
+    assert.match(matrixRowText, /blind_retry/);
+    await page.screenshot({
+      path: path.join(outputDir, "ui-matrix.png"),
+      fullPage: true,
+    });
+
     await page.goto(`${base}/definitely-not-a-route`, {
       waitUntil: "networkidle",
     });

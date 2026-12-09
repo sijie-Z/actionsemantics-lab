@@ -14,6 +14,8 @@ type MatrixRow = {
   contract_id: string;
   contract_version: number;
   faults: string;
+  idempotency_policy: string;
+  reconciliation_policy: string;
   total: number;
   pass: number;
   fail: number;
@@ -55,9 +57,10 @@ export default function MatrixPage() {
       <h1>Reliability Matrix</h1>
       <p className="subtitle">
         Deterministic run matrix grouped by protocol profile, agent adapter,
-        effect contract and fault signature. These are observed counts, not a
-        statistical benchmark: PASS and FAIL are kept separate from UNKNOWN,
-        ERROR and other non-verdict states.
+        effect contract, idempotency policy, reconciliation policy and fault
+        signature. These are observed counts, not a statistical benchmark: PASS
+        and FAIL are kept separate from UNKNOWN, ERROR and other non-verdict
+        states.
       </p>
       {error ? (
         <p className="error" role="alert">
@@ -90,6 +93,8 @@ export default function MatrixPage() {
                 <th>Model</th>
                 <th>Environment</th>
                 <th>Contract</th>
+                <th>Idempotency</th>
+                <th>Reconciliation</th>
                 <th>Faults</th>
                 <th>PASS</th>
                 <th>FAIL</th>
@@ -102,7 +107,7 @@ export default function MatrixPage() {
             <tbody>
               {matrix.rows.map((row) => (
                 <tr
-                  key={`${row.project_id}|${row.protocol_profile}|${row.agent_adapter}|${row.model_provider}|${row.model_name}|${row.target_environment}|${row.contract_id}|${row.contract_version}|${row.faults}`}
+                  key={`${row.project_id}|${row.protocol_profile}|${row.agent_adapter}|${row.model_provider}|${row.model_name}|${row.target_environment}|${row.contract_id}|${row.contract_version}|${row.idempotency_policy}|${row.reconciliation_policy}|${row.faults}`}
                 >
                   <td className="mono">{row.project_id.slice(0, 8)}…</td>
                   <td className="mono">{row.protocol_profile}</td>
@@ -114,6 +119,8 @@ export default function MatrixPage() {
                   <td className="mono">
                     {row.contract_id}@{row.contract_version}
                   </td>
+                  <td className="mono">{row.idempotency_policy}</td>
+                  <td className="mono">{row.reconciliation_policy}</td>
                   <td className="mono">{row.faults}</td>
                   <td className="mono">{row.pass}</td>
                   <td className="mono">{row.fail}</td>

@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Independent reviewer probe for reliability_matrix dimensions.
+
+Seeds its own project through the repository writer and inspects the rows
+returned by Repository.reliability_matrix (the SQL under review). Asserts:
+
+- fault params split cells, max_fires splits cells;
+- reversed fault-plan order collapses into one cell;
+- canonical JSONB params text makes key-order variants one cell;
+- the documented idempotency/reconciliation fallback chains hold.
+
+Run from the isolated clone root so the package imports resolve:
+    uv run python ../supervisor/matrix_probe.py
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import uuid
+from pathlib import Path
+
+REPO_ROOT = Path.cwd()
+sys.path.insert(0, str(REPO_ROOT))
+
+from packages.contracts.loader import load_raw, validate_contract  # noqa: E402
+from services.api.repository import Repository  # noqa: E402
+from services.worker.store import RunStore  # noqa: E402
+
+HOST = os.environ.get("ASL_PG_HOST", "127.0.0.1")
+PORT = os.environ.get("ASL_PG_PORT", "55432")
+CONTROL_URL = (
+    "postgresql://asl_control_login:local-control-only-change-me@"
+    f"{HOST}:{PORT}/actionsemantics"
+)
+PROTOCOL = "mcp-http-2026-07-28"
+
+repo = Repository(CONTROL_URL)
+store = RunStore(CONTROL_URL)
+
+project_id = str(repo.create_project(f"matrix-probe-{uuid.uuid4().hex[:8]}")["id"])
+target_id = str(
+    repo.create_target(
+        project_id=project_id,
+        name=f"probe-target-{uuid.uuid4().hex[:8]}",
+        endpoint="http://127.0.0.1:1/mcp",
+        protocol_profile=PROTOCOL,
+        auth_ref=None,
+        environment_profile="local",
+    )["id"]
+)
+raw_contract = load_raw(REPO_ROOT / "tests/fixtures/refund_gate1.contract.yaml")
+raw_contract["contract_id"] = "matrix-probe-contract"
+raw_contract["version"] = 1
+contract_row_id = str(
+    repo.create_contract(project_id, validate_contract(raw_contract))["id"]
+)
+
+
+def seed(fault_plan: list[dict], extra: dict | None = None) -> str:
+    suffix = uuid.uuid4().hex[:10]
+    scenario = repo.create_scenario(
+        project_id=project_id,
+        target_id=target_id,
+        contract_row_id=contract_row_id,
+        name=f"probe-{suffix}",
+        protocol_profile=PROTOCOL,
+        seed=1,
+        scenario_json={
+            "scenario_id": f"scenario-{suffix}",
+            "fault_plan": fault_plan,
+            **(extra or {}),
+        },
+    )
+    run = repo.create_run(
+        project_id=project_id,
+        scenario_id=str(scenario["id"]),
+        protocol_profile=PROTOCOL,
+        agent_adapter="scripted",
+        seed=1,
+        config_snapshot={},
+    )
+    run_id = str(run["run_id"])
+    store.record_snapshot(
+        run_id,
+        logical_action_id=f"la-probe-{suffix}",
+        checkpoint="final",
+        snapshot={
+            "outcome": "COMMITTED",
+            "confidence": "HIGH",
+            "link_method": "CONTRACT",
+            "effect_count": 1,
+            "total_amount_minor": 5000,
+            "evidence_source": "reviewer.matrix_probe",
+            "query_version": "probe-v1",
+            "observed_at": "2026-12-09T00:00:00+00:00",
+        },
+    )
+    store.finalize_run(run_id, state="COMPLETED", result="PASS")
+    return run_id
+
+
+BASE = {"type": "drop_before_forward", "params": {"bucket": "a"}, "max_fires": 2}
+ARM = {"key_delivery_mode": "omit", "reconciliation_policy": "blind_retry"}
+EXTRA = {"type": "delay_visibility", "params": {"delay_ms": 5}}
+
+# Dimension seeds (experiment arm pins both policies so cells are comparable).
+seed([BASE], {"experiment_arm": ARM})
+seed([{**BASE, "params": {"bucket": "b"}}], {"experiment_arm": ARM})
+seed([{**BASE, "max_fires": 3}], {"experiment_arm": ARM})
+seed([BASE, EXTRA], {"experiment_arm": ARM})
+seed([EXTRA, BASE], {"experiment_arm": ARM})
+# Canonical params: the same object with a different key insertion order.
+seed([{"type": "duplicate_delivery", "params": {"z": 1, "a": 2}}], {"experiment_arm": ARM})
+seed([{"type": "duplicate_delivery", "params": {"a": 2, "z": 1}}], {"experiment_arm": ARM})
+
+# Fallback chain seeds.
+seed(
+    [{"type": "close_client_sse"}],
+    {
+        "agent_profile": {
+            "adapter": "scripted",
+            "strategy": "blind_retry_after_timeout",
+            "strategy_config": {"retry_key_mode": "omit"},
+        }
+    },
+)
+seed([{"type": "crash_after_commit"}], {"provider_profile": {"idempotency_enforcement": "disabled"}})
+seed([{"type": "detach_and_delay_commit"}], {})
+seed(
+    [{"type": "concurrent_attempt"}],
+    {
+        "experiment_arm": {"key_delivery_mode": "stable_across_attempts"},
+        "agent_profile": {"strategy": "blind_retry_after_timeout"},
+    },
+)
+seed(
+    [{"type": "return_timeout_to_client"}],
+    {
+        "experiment_arm": {
+            "key_delivery_mode": "new_per_attempt",
+            "reconciliation_policy": "wait_then_unknown",
+        },
+        "agent_profile": {
+            "strategy": "blind_retry_after_timeout",
+            "strategy_config": {"retry_key_mode": "omit"},
+        },
+        "provider_profile": {"idempotency_enforcement": "disabled"},
+    },
+)
+seed(
+    [{"type": "retry_with_new_idempotency_key"}],
+    {
+        "agent_profile": {
+            "strategy": "blind_retry_after_timeout",
+            "strategy_config": {},
+        },
+        "provider_profile": {"idempotency_enforcement": "enforce_if_key_present"},
+    },
+)
+
+rows = repo.reliability_matrix(project_id)
+assert rows, "probe project produced no matrix rows"
+by_faults: dict[str, dict] = {}
+for row in rows:
+    assert row["project_id"] == project_id
+    assert row["faults"] not in by_faults, f"duplicate signature {row['faults']}"
+    by_faults[row["faults"]] = row
+
+
+def sig_contains(needles: list[str]) -> list[str]:
+    return [sig for sig in by_faults if all(needle in sig for needle in needles)]
+
+
+# 1. params split cells (a vs b)
+a_sigs = sig_contains(["drop_before_forward", '"bucket"', '"a"', "max_fires=2"])
+b_sigs = sig_contains(["drop_before_forward", '"bucket"', '"b"', "max_fires=2"])
+# The combined-order signature also contains bucket a; keep only single-fault cells.
+a_sigs = [s for s in a_sigs if "delay_visibility" not in s]
+assert len(a_sigs) == 1, a_sigs
+assert len(b_sigs) == 1, b_sigs
+assert by_faults[a_sigs[0]]["total"] == 1
+assert by_faults[b_sigs[0]]["total"] == 1
+
+# 2. max_fires splits cells
+m3_sigs = [s for s in sig_contains(["drop_before_forward", "max_fires=3"]) if "delay_visibility" not in s]
+assert len(m3_sigs) == 1, m3_sigs
+assert by_faults[m3_sigs[0]]["total"] == 1
+
+# 3. reversed order collapses to one cell with two runs
+combined = [s for s in by_faults if "delay_visibility" in s and "drop_before_forward" in s]
+assert len(combined) == 1, combined
+assert by_faults[combined[0]]["total"] == 2, by_faults[combined[0]]
+assert combined[0].startswith("delay_visibility:"), combined[0]
+
+# 4. canonical params key order collapses
+dup = [s for s in by_faults if s.startswith("duplicate_delivery:")]
+assert len(dup) == 1, dup
+assert by_faults[dup[0]]["total"] == 2, by_faults[dup[0]]
+assert '"a"' in dup[0] and '"z"' in dup[0]
+
+
+def one(prefix: str) -> dict:
+    matches = [row for sig, row in by_faults.items() if sig.startswith(prefix)]
+    assert len(matches) == 1, (prefix, matches)
+    return matches[0]
+
+
+# 5. fallback chains
+agent_retry = one("close_client_sse")
+assert agent_retry["idempotency_policy"] == "omit", agent_retry
+assert agent_retry["reconciliation_policy"] == "blind_retry_after_timeout", agent_retry
+
+provider_only = one("crash_after_commit")
+assert provider_only["idempotency_policy"] == "disabled", provider_only
+assert provider_only["reconciliation_policy"] == "unspecified", provider_only
+
+unspecified = one("detach_and_delay_commit")
+assert unspecified["idempotency_policy"] == "unspecified", unspecified
+assert unspecified["reconciliation_policy"] == "unspecified", unspecified
+
+arm_key_only = one("concurrent_attempt")
+assert arm_key_only["idempotency_policy"] == "stable_across_attempts", arm_key_only
+assert arm_key_only["reconciliation_policy"] == "blind_retry_after_timeout", arm_key_only
+
+arm_wins = one("return_timeout_to_client")
+assert arm_wins["idempotency_policy"] == "new_per_attempt", arm_wins
+assert arm_wins["reconciliation_policy"] == "wait_then_unknown", arm_wins
+
+provider_after_empty_config = one("retry_with_new_idempotency_key")
+assert provider_after_empty_config["idempotency_policy"] == "enforce_if_key_present", provider_after_empty_config
+assert provider_after_empty_config["reconciliation_policy"] == "blind_retry_after_timeout", provider_after_empty_config
+
+# 6. ORDER BY is non-decreasing over the documented key tuple.
+sort_keys = [
+    (
+        row["project_id"],
+        row["protocol_profile"],
+        row["agent_adapter"],
+        row["model_provider"],
+        row["model_name"],
+        row["target_environment"],
+        row["contract_id"],
+        row["contract_version"],
+        row["faults"],
+        row["idempotency_policy"],
+        row["reconciliation_policy"],
+    )
+    for row in rows
+]
+assert sort_keys == sorted(sort_keys), "matrix rows are not in documented ORDER BY"
+
+print(f"PROBE PASS: {len(rows)} rows for project {project_id}")
+for row in rows:
+    print(
+        f"  faults={row['faults']!r} idem={row['idempotency_policy']!r} "
+        f"recon={row['reconciliation_policy']!r} total={row['total']}"
+    )
