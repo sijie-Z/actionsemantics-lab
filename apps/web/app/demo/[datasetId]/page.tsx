@@ -97,11 +97,11 @@ export default async function DemoPage({
         <table>
           <thead>
             <tr>
-              <th>Dataset</th>
-              <th>Result</th>
-              <th>Protocol</th>
-              <th>Seed</th>
-              <th>Open</th>
+              <th scope="col">Dataset</th>
+              <th scope="col">Result</th>
+              <th scope="col">Protocol</th>
+              <th scope="col">Seed</th>
+              <th scope="col">Open</th>
             </tr>
           </thead>
           <tbody>
@@ -235,12 +235,12 @@ export default async function DemoPage({
         <table>
           <thead>
             <tr>
-              <th>Fault</th>
-              <th>Type</th>
-              <th>Layer</th>
-              <th>Scheduled</th>
-              <th>Fired</th>
-              <th>Status</th>
+              <th scope="col">Fault</th>
+              <th scope="col">Type</th>
+              <th scope="col">Layer</th>
+              <th scope="col">Scheduled</th>
+              <th scope="col">Fired</th>
+              <th scope="col">Status</th>
             </tr>
           </thead>
           <tbody>

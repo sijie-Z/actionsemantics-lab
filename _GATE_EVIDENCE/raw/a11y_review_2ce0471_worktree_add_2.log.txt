@@ -1,0 +1,2 @@
+Preparing worktree (detached HEAD 2ce0471)
+HEAD is now at 2ce0471 fix(a11y): include the remaining scoped pages and screenshots

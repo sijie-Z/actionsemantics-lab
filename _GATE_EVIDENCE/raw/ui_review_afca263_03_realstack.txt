@@ -1,0 +1,17 @@
+
+> @asl/web@0.2.0 real-stack-check D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\ui_review\repo_afca263\apps\web
+> node tests/real-stack-check.mjs
+
+{
+  "run_url": "http://127.0.0.1:3104/runs/c21751be-48ba-49ef-91b0-c66adcabbd86",
+  "replay_run_url": "http://127.0.0.1:3104/runs/a6bbfeca-0a22-4b47-bbf2-5bb8f1334117",
+  "s004_run_url": "http://127.0.0.1:3104/runs/8b0a12e7-5d46-40cd-9acc-a44e03cf03dc",
+  "s005_run_url": "http://127.0.0.1:3104/runs/673ffc65-09e8-4e1f-bc4a-aaf42050a8c6",
+  "s006_run_url": "http://127.0.0.1:3104/runs/9a8e9956-e62d-412e-a728-8f5be1c0c4af",
+  "ui_s005_run_url": "http://127.0.0.1:3104/runs/ee1421aa-8909-4a80-83fe-1698a57b96da",
+  "ui_s006_run_url": "http://127.0.0.1:3104/runs/301ee0d9-3492-43b8-8553-c4a3e5334d93",
+  "screenshot": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\ui_review\\repo_afca263\\_GATE_EVIDENCE\\raw\\ui-real-run-ci.png",
+  "real_stack": true,
+  "headline_result": "PASS",
+  "component_evidence_required": true
+}

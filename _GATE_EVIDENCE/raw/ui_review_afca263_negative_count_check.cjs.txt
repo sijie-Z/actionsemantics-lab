@@ -1,0 +1,127 @@
+// Independent check: invalid expected-effect counts fail in the browser
+// before the scenario POST reaches the BFF. Runs against the reviewer stack.
+const { createRequire } = require("node:module");
+const path = require("node:path");
+
+const clone = process.env.REVIEW_CLONE;
+const req = createRequire(path.join(clone, "apps", "web", "package.json"));
+const { chromium } = req("playwright-core");
+
+const base = process.env.UI_BASE_URL || "http://127.0.0.1:3104";
+const bootstrap =
+  process.env.UI_BOOTSTRAP_TOKEN ||
+  "local-only-generate-a-different-random-32-byte-secret";
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM;
+
+(async () => {
+  const browser = await chromium.launch({ executablePath, headless: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+  const scenarioPosts = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/api/control/scenarios"
+    ) {
+      scenarioPosts.push(request.url());
+    }
+  });
+  try {
+    await page.goto(`${base}/login`, { waitUntil: "networkidle" });
+    await page.fill("#bootstrap", bootstrap);
+    await Promise.all([
+      page.waitForURL(`${base}/`, { timeout: 20000 }),
+      page.click('button[type="submit"]'),
+    ]);
+    await page.waitForSelector("h1:has-text('Workspace')", { timeout: 20000 });
+
+    // Pick the project the real-stack check created through the UI.
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll("#project-select option")].some((option) =>
+          option.textContent?.startsWith("Gate6 real stack "),
+        ),
+      undefined,
+      { timeout: 30000 },
+    );
+    const projectValue = await page.evaluate(() => {
+      const options = [...document.querySelectorAll("#project-select option")];
+      return options
+        .filter((option) => option.textContent?.startsWith("Gate6 real stack "))
+        .map((option) => option.value)
+        .pop();
+    });
+    await page.selectOption("#project-select", projectValue);
+    await page.waitForFunction(
+      () => {
+        const select = document.querySelector("#target-select");
+        return (
+          select instanceof HTMLSelectElement &&
+          select.options.length > 0 &&
+          !select.disabled
+        );
+      },
+      undefined,
+      { timeout: 20000 },
+    );
+    await page.click("button:has-text('Validate and create contract')");
+    await page.waitForSelector(".badge:has-text('refund-local-v1')", {
+      timeout: 20000,
+    });
+
+    const attemptInvalid = async (value) => {
+      await page.fill("#scenario-name", `negctl-${value}-${Date.now()}`);
+      await page.fill("#fault-plan", "[]");
+      await page.fill("#expected-effects", value);
+      await page.click("button:has-text('Create scenario')");
+      await page.waitForSelector("p.error[role='alert']", { timeout: 10000 });
+      const text = (await page.locator("p.error[role='alert']").innerText()).trim();
+      await page.waitForTimeout(600);
+      return text;
+    };
+
+    const negativeText = await attemptInvalid("-1");
+    const negativePosts = scenarioPosts.length;
+    const fractionalText = await attemptInvalid("1.5");
+    const fractionalPosts = scenarioPosts.length;
+
+    // Positive control: a valid count must produce exactly one scenario POST.
+    await page.fill("#scenario-name", `negctl-valid-${Date.now()}`);
+    await page.fill("#expected-effects", "1");
+    await page.click("button:has-text('Create scenario')");
+    await page.waitForFunction(
+      () => document.querySelectorAll("p.error[role='alert']").length === 0,
+      undefined,
+      { timeout: 10000 },
+    );
+    for (let i = 0; i < 50 && scenarioPosts.length < 1; i += 1) {
+      await page.waitForTimeout(100);
+    }
+    const validPosts = scenarioPosts.length;
+
+    const result = {
+      base,
+      project_label_prefix: "Gate6 real stack ",
+      negative_count_error: negativeText,
+      negative_count_scenario_posts: negativePosts,
+      fractional_count_error: fractionalText,
+      fractional_count_scenario_posts: fractionalPosts,
+      valid_count_scenario_posts: validPosts,
+      note:
+        "runAction maps non-ApiError throws to the generic 'Request failed.' " +
+        "message, so the specific count validation text is not shown.",
+      pass:
+        negativeText.length > 0 &&
+        negativePosts === 0 &&
+        fractionalText.length > 0 &&
+        fractionalPosts === 0 &&
+        validPosts === 1,
+    };
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.pass) process.exitCode = 1;
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

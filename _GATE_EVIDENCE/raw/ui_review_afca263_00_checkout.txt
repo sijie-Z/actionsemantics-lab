@@ -1,0 +1,22 @@
+reviewed_commit=afca2637f7526c8192bc76c14b89df72aa75c006
+remote_tip=afca2637f7526c8192bc76c14b89df72aa75c006
+merge_base=680ac30a951ab537a36e4d4431d5252e0e4750f7
+develop_local=9d753fe87cf616ee6e45751b1f9fad8cc1483d75
+status_porcelain_start:
+commit_subject=feat(ui): drive close scenarios through the workspace form
+commit_date=2026-12-09T19:22:11+08:00
+diff_stat:
+ MANIFEST.sha256                             |  19 ++---
+ _GATE_EVIDENCE/raw/ui-dashboard.png         | Bin 196419 -> 202672 bytes
+ _GATE_EVIDENCE/raw/ui-real-run-ci.png       | Bin 252363 -> 252719 bytes
+ _GATE_EVIDENCE/raw/ui-run-paged.png         | Bin 197722 -> 198166 bytes
+ _GATE_EVIDENCE/ui_close_scenarios.md        |  58 ++++++++++++++
+ apps/web/app/page.tsx                       |  54 ++++++++++++-
+ apps/web/tests/browser-check.mjs            |   7 ++
+ apps/web/tests/real-stack-check.mjs         | 115 ++++++++++++++++++++++++++++
+ docs/01_product/PRD_TRACEABILITY.md         |   3 +-
+ docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md |   4 +-
+ docs/IMPLEMENTATION_STATUS.md               |   1 +
+ 11 files changed, 247 insertions(+), 14 deletions(-)
+diff_sha256=32b20c7de4e0a1ee5d9f633d38445f8d19086cfbcd854efb0687aa4ef6628a64
+manifest_sha256=e6ac1ccab0f8bcbe86dd7196f7b017448c3e70c7c96380ef80f57d73b15eda82

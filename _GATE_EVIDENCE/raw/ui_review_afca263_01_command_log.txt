@@ -1,0 +1,31 @@
+# UI close-scenarios review — command log (afca2637f7526c8192bc76c14b89df72aa75c006)
+
+Clone: .scratch/ui_review/repo_afca263 (fresh SSH clone of git@github.com:sijie-Z/actionsemantics-lab.git)
+Remote branch tip matched: afca2637f7526c8192bc76c14b89df72aa75c006
+Merge base with origin/develop: 680ac30a951ab537a36e4d4431d5252e0e4750f7
+Checkout before/after verification: clean (`git status --porcelain` empty)
+
+| # | Command | Exit | Result |
+|---|---|---|---|
+| 1 | `pnpm install --frozen-lockfile` | 0 | 253 resolved, reused store; Done in 2m25.7s |
+| 2 | `uv run --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-commits` | 0 | ALL STATIC SPECIFICATION CHECKS PASSED; 8 gates, commit existence checked |
+| 3 | `uv run --offline --with-requirements scripts/requirements-validation.txt python scripts/validate_specs.py --check-manifest` | 0 | PASS manifest: 1044 files (first online attempt hit a transient PyPI TLS failure, exit 2, no validator verdict; retried offline from cache) |
+| 4 | `pnpm lint` | 0 | Prettier: all matched files; ESLint clean |
+| 5 | `pnpm --filter @asl/web test` | 0 | 27 tests, 27 pass, 0 fail |
+| 6 | `pnpm --filter @asl/web build` | 0 | Next.js production build, all routes generated |
+| 7 | `pnpm --filter @asl/web browser-check` | 0 | mock-backed UI checks incl. #fault-plan/#expected-effects/#provider-profile assertions; login/dashboard/run screenshots written then restored |
+| 8 | `uv run ruff check .` | 0 | All checks passed |
+| 9 | `uv run ruff format --check .` | 0 | 216 files already formatted |
+| 10 | `uv run mypy services tests packages` | 0 | Success: no issues found in 116 source files |
+| 11 | Compose up (`compose.dev.yml` + `provider-isolated.yml`, project asl-uirev, PG 55435, web 3104) | 0 | all services healthy; both migrate jobs exit 0 |
+| 12 | `UI_BASE_URL=http://127.0.0.1:3104 pnpm --filter @asl/web real-stack-check` | 0 | 7 run URLs incl. ui_s005/ui_s006; headline PASS; component_evidence_required=true |
+| 13 | Browser invalid-count check (supervisor/negative_count_check.cjs) | 0 | -1 and 1.5: alert shown, 0 scenario POSTs; valid 1: exactly 1 POST |
+| 14 | Compose down -v (project asl-uirev only) | 0 | containers, networks and both volumes removed |
+| 15 | `uv run pytest -q` | 0 | **468 passed, 4 warnings in 663.22s (0:11:03)**; run alone after stack teardown; log in 06_pytest.txt |
+| 16 | final `git status --porcelain` | 0 | empty (clean); HEAD unchanged at afca2637f7526c8192bc76c14b89df72aa75c006 |
+| 17 | final `validate_specs.py --check-commits --check-manifest` (offline) | 0 | PASS manifest: 1044 files; 8 gates; ALL STATIC SPECIFICATION CHECKS PASSED |
+
+Environment note: host port 3103 was held by a stale two-day-old `next start -p 3103`
+(PID 47560, from the main checkout), so the review stack used web port 3104 while
+keeping the assigned PG port 55435. ASL_ALLOWED_ORIGINS was set to the 3104 origins,
+verified in the running web container. User stacks on 3000/55432 were not touched.
