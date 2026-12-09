@@ -648,6 +648,113 @@ try {
     "S-004: MAX_EFFECT_COUNT_EXCEEDED violation missing",
   );
 
+  // UI click-through: create S-005 and S-006 through the workspace form
+  // (fault-plan editor, expected effect count, provider profile) instead of the
+  // BFF shortcut, and assert the same close/cancel evidence.
+  const uiProjectLabel = `Gate6 real stack ${runSuffix}`;
+  const createUiCloseRun = async ({
+    name,
+    faultPlan,
+    expectedEffects,
+    providerProfile,
+  }) => {
+    await page.goto(`${base}/`, { waitUntil: "networkidle" });
+    await page.waitForSelector("h1:has-text('Workspace')", { timeout: 20000 });
+    await page.selectOption("#project-select", { label: uiProjectLabel });
+    await page.waitForFunction(
+      () => {
+        const select = document.querySelector("#target-select");
+        return (
+          select instanceof HTMLSelectElement &&
+          select.options.length > 0 &&
+          !select.disabled
+        );
+      },
+      undefined,
+      { timeout: 20000 },
+    );
+    await page.click("button:has-text('Validate and create contract')");
+    await page.waitForSelector(".badge:has-text('refund-local-v1')", {
+      timeout: 20000,
+    });
+    await page.fill("#scenario-name", `${name}-${runSuffix}`);
+    await page.fill("#expected-effects", String(expectedEffects));
+    await page.selectOption("#provider-profile", providerProfile);
+    await page.fill("#fault-plan", JSON.stringify(faultPlan));
+    await page.click("button:has-text('Create scenario')");
+    await page.waitForSelector(
+      "button:has-text('Start scripted run'):not([disabled])",
+      { timeout: 20000 },
+    );
+    await page.click("button:has-text('Start scripted run')");
+    await page.waitForURL(/\/runs\/[0-9a-f-]{36}$/, { timeout: 20000 });
+    await page.waitForFunction(
+      () => document.querySelector("h1 .badge")?.textContent?.trim() === "PASS",
+      undefined,
+      { timeout: 60000 },
+    );
+    return new URL(page.url()).pathname.split("/").pop();
+  };
+
+  const uiS005RunId = await createUiCloseRun({
+    name: "S005-ui",
+    expectedEffects: 0,
+    providerProfile: "detached",
+    faultPlan: [
+      {
+        id: "SC-F-005",
+        layer: "test_driver",
+        type: "close_client_sse",
+        trigger: "server.downstream.accepted",
+        at_ms: 100,
+      },
+    ],
+  });
+  await waitForEvent(uiS005RunId, "custom.client.sse.closed");
+  const uiS005Events = await fetchRunEvents(uiS005RunId);
+  const uiS005Cancel = findEvent(
+    uiS005Events,
+    "server.execution.cancel_observed",
+    (event) => event.source_component === "mcp_server",
+  );
+  assert.ok(uiS005Cancel, "UI S-005: MCP cancellation observation missing");
+  assert.equal(
+    uiS005Cancel.attributes?.provider_cancel_status,
+    "CANCELLED_BEFORE_COMMIT",
+  );
+  const uiS005Report = await bffJson(`/runs/${uiS005RunId}/report`);
+  assert.equal(uiS005Report.result, "PASS");
+  assert.equal(uiS005Report.oracle_verdict?.final_effect_count, 0);
+
+  const uiS006RunId = await createUiCloseRun({
+    name: "S006-ui",
+    expectedEffects: 1,
+    providerProfile: "default",
+    faultPlan: [
+      {
+        id: "SC-F-006",
+        layer: "test_driver",
+        type: "close_client_sse",
+        trigger: "provider.effect.committed",
+      },
+    ],
+  });
+  await waitForEvent(uiS006RunId, "custom.client.sse.closed");
+  const uiS006Events = await fetchRunEvents(uiS006RunId);
+  const uiS006Cancel = findEvent(
+    uiS006Events,
+    "server.execution.cancel_observed",
+    (event) => event.source_component === "mcp_server",
+  );
+  assert.ok(uiS006Cancel, "UI S-006: MCP cancellation observation missing");
+  assert.equal(
+    uiS006Cancel.attributes?.provider_cancel_status,
+    "JOB_ALREADY_COMMITTED",
+  );
+  const uiS006Report = await bffJson(`/runs/${uiS006RunId}/report`);
+  assert.equal(uiS006Report.result, "PASS");
+  assert.equal(uiS006Report.oracle_verdict?.final_effect_count, 1);
+
   // GET /runs drives the Run list view; all runs must be listed.
   await page.goto(`${base}/runs`, { waitUntil: "networkidle" });
   await page.waitForSelector(`a[href="/runs/${sourceRunId}"]`, {
@@ -663,6 +770,12 @@ try {
     timeout: 20000,
   });
   await page.waitForSelector(`a[href="/runs/${s004Run.run_id}"]`, {
+    timeout: 20000,
+  });
+  await page.waitForSelector(`a[href="/runs/${uiS005RunId}"]`, {
+    timeout: 20000,
+  });
+  await page.waitForSelector(`a[href="/runs/${uiS006RunId}"]`, {
     timeout: 20000,
   });
 
@@ -702,6 +815,8 @@ try {
         s004_run_url: `${base}/runs/${s004Run.run_id}`,
         s005_run_url: `${base}/runs/${s005Run.run_id}`,
         s006_run_url: `${base}/runs/${s006Run.run_id}`,
+        ui_s005_run_url: `${base}/runs/${uiS005RunId}`,
+        ui_s006_run_url: `${base}/runs/${uiS006RunId}`,
         screenshot: screenshotPath,
         real_stack: true,
         headline_result: headlineBadge.trim(),

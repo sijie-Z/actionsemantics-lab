@@ -209,7 +209,9 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
     - No real paid LLM call in CI (deliberate; mocked only).
     - S-004/S-005/S-006 now run in the real-stack Compose smoke
       (`_GATE_EVIDENCE/real_stack_sse.md`, `_GATE_EVIDENCE/real_stack_s004.md`);
-      the smoke is still not a UI click-through for those scenarios.
+      The workspace now exposes the fault-plan editor (restored from dead state),
+      expected effect count and provider profile, and the real-stack check drives
+      S-005/S-006 through the UI as well (`_GATE_EVIDENCE/ui_close_scenarios.md`).
     - The two-instance split test for Oracle uses a cloned database; the actual
       overlay is exercised by real-stack CI, not a focused unit/integration test.
     - FIXED (2026-12-09): `test_worker_process_crash.py` spawns the API as a real

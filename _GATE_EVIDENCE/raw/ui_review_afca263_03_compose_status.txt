@@ -1,0 +1,15 @@
+compose_up_exit=0
+project=asl-uirev
+ports=pg 55435, web 3104 (3103 occupied by stale PID 47560)
+asl-uirev-proxy-1	Up About a minute (healthy)
+asl-uirev-web-1	Up About a minute (healthy)
+asl-uirev-api-1	Up About a minute (healthy)
+asl-uirev-mcp-1	Up About a minute (healthy)
+asl-uirev-oracle_service-1	Up 2 minutes (healthy)
+asl-uirev-payment_simulator-1	Up 2 minutes (healthy)
+asl-uirev-migrate-1	Exited (0) 2 minutes ago
+asl-uirev-migrate_provider-1	Exited (0) 2 minutes ago
+asl-uirev-postgres_provider-1	Up 2 minutes (healthy)
+asl-uirev-postgres-1	Up 2 minutes (healthy)
+web_image_id=sha256:6e153a572b93b3d01c04541357301eebef4144801edb19bc41b35aad6dc542b2
+web_image_digest=sha256:6e153a572b93b3d01c04541357301eebef4144801edb19bc41b35aad6dc542b2

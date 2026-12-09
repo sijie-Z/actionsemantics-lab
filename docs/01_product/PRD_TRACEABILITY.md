@@ -119,8 +119,8 @@ Status values: **DONE** = exercised by tests/evidence; **PARTIAL** = implemented
 - Backend product slice: **DONE** — CRUD, scripted Worker run, events/timeline, JSON/HTML/JUnit, GET /runs, replay endpoint.
 - UI/BFF: **DONE for the local single-user slice** — Next.js workspace/run views, session/CSRF, fixed allowlist proxy, browser screenshots.
 - Gate 5 closure: fresh sandbox provisioning, executable Pytest export and evaluator-backed report are DONE. The real-stack Compose smoke now drives S-005/S-006 SSE close (2026-12-08, `_GATE_EVIDENCE/real_stack_sse.md`); worker crash/restart is now covered by a real API-process kill test
-(`_GATE_EVIDENCE/worker_process_crash.md`); a UI click-through for the close
-scenarios remains.
+(`_GATE_EVIDENCE/worker_process_crash.md`); the close scenarios are also
+driven through the workspace UI now (`_GATE_EVIDENCE/ui_close_scenarios.md`).
 - Gate 6 is DONE for the implemented baseline: SSRF/DNS policy, full Compose, CSP baseline, secret scanning and Oracle service isolation are covered; missing-header/negative-browser cases remain in the audit backlog (issue #33).
 
 

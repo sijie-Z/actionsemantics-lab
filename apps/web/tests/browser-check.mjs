@@ -217,6 +217,13 @@ async function main() {
       ),
       "-1",
     );
+    for (const field of [
+      "#fault-plan",
+      "#expected-effects",
+      "#provider-profile",
+    ]) {
+      assert.equal(await page.locator(field).count(), 1, `missing ${field}`);
+    }
     assert.equal(
       await page.evaluate(() => {
         const skip = document.querySelector('a[href="#main-content"]');
