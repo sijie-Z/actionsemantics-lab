@@ -48,6 +48,26 @@ error with a dropped run DB. All three named tests passed in isolation
 failures are load/order flakes, not reproducible product failures; CI also runs
 the suite on every head.
 
+## Independent review
+
+**Verdict: PASS** at `afca263`, from a fresh SSH clone (clean before/after). The
+reviewer verified the dead-state fix, the three controlled fields and the body
+wiring in source and in the stack DB; `-1` and `1.5` counts produce an alert and
+**zero** scenario POSTs while a valid `1` produces exactly one. It ran its own
+Compose project (ports 3104/55435; 3103 was held by a stale `next start`), got
+7 runs (source, replay, BFF S-004/S-005/S-006, UI S-005/S-006), and independently
+read back UI S-005 (16 events, `CANCELLED_BEFORE_COMMIT`, final count 0) and UI
+S-006 (17 events, `JOB_ALREADY_COMMITTED` / `cancellation_is_not_rollback`,
+count 1). Validators, lint, 27 web tests, build and browser-check passed; the
+exclusive full suite passed **468 tests in 663.22 s**; ruff/format/mypy clean.
+
+Minor findings, documented but not changed: the count-validation message is
+swallowed by `runAction` (the request is still never sent); count 0 maps to
+`SINGLE_EFFECT` (matches the BFF S-005 body; no downstream consumer); the UI
+assertions check `provider_cancel_status` and the report but not `post_commit`
+or `cancellation_is_not_rollback`, which the reviewer read back independently.
+Artifacts: `ui_review_afca263_*` with `ui_review_afca263_artifact_sha256.txt`.
+
 ## Limits
 
 - The UI form still hardcodes the observation window (`[0]`, 15 s) and the

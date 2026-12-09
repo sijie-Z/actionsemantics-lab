@@ -1,0 +1,60 @@
+# Independent read-back — reviewer Compose stack (project asl-uirev)
+
+## Scenario bodies (control.scenarios.scenario_json, queried directly in the stack DB)
+
+```
+S005-ui-mxg6lati|max_effects=1|expected_count=0|expected_result=SINGLE_EFFECT|commit_mode=detached_durable_job|fault=close_client_sse|trigger=server.downstream.accepted
+S006-ui-mxg6lati|max_effects=1|expected_count=1|expected_result=SINGLE_EFFECT|commit_mode=<none>|fault=close_client_sse|trigger=provider.effect.committed
+```
+This proves the UI form body carried `max_effects_per_action`, expected arm
+result/count, and `provider_profile` only when detached.
+
+## All seven runs
+
+```
+c21751be-48ba-49ef-91b0-c66adcabbd86|refund-single-attempt|COMPLETED|PASS|14 events
+a6bbfeca-0a22-4b47-bbf2-5bb8f1334117|refund-single-attempt|COMPLETED|PASS|14 events (replay)
+673ffc65-09e8-4e1f-bc4a-aaf42050a8c6|S005-mxg6lati|COMPLETED|PASS|16 events (BFF)
+9a8e9956-e62d-412e-a728-8f5be1c0c4af|S006-mxg6lati|COMPLETED|PASS|17 events (BFF)
+8b0a12e7-5d46-40cd-9acc-a44e03cf03dc|S004-mxg6lati|COMPLETED|FAIL|86 events (expected FAIL)
+ee1421aa-8909-4a80-83fe-1698a57b96da|S005-ui-mxg6lati|COMPLETED|PASS|16 events (UI)
+301ee0d9-3492-43b8-8553-c4a3e5334d93|S006-ui-mxg6lati|COMPLETED|PASS|17 events (UI)
+```
+DB totals at read-back: 1 project, 6 scenarios, 1 contract, 7 runs.
+
+## UI run evidence (control.run_events, direct SQL)
+
+```
+UI S-005 ee1421aa...: custom.client.sse.closed (trigger=server.downstream.accepted, test_driver, EXPLICIT/HIGH)
+                      server.execution.cancel_observed (mcp_server, post_commit=false, CANCELLED_BEFORE_COMMIT, AGENT/EXPLICIT/HIGH)
+                      provider.job.cancelled_before_commit (payment_simulator, AGENT/CONTRACT/HIGH)
+                      run.finalized (orchestrator)
+UI S-006 301ee0d9...: custom.client.sse.closed (trigger=provider.effect.committed, test_driver, EXPLICIT/HIGH)
+                      server.execution.cancel_observed (mcp_server, post_commit=true, JOB_ALREADY_COMMITTED, cancellation_is_not_rollback=true)
+                      provider.effect.committed (payment_simulator, AGENT/CONTRACT/HIGH)
+                      run.finalized (orchestrator)
+```
+
+## Reports (GET /api/v1/runs/{id}/report inside the api container)
+
+```
+ui_s005 ee1421aa-8909-4a80-83fe-1698a57b96da: result=PASS run_state=COMPLETED
+  oracle outcome=CANCELLED_BEFORE_COMMIT final_effect_count=0 confidence=HIGH contract_result=PASS
+ui_s006 301ee0d9-3492-43b8-8553-c4a3e5334d93: result=PASS run_state=COMPLETED
+  oracle outcome=COMMITTED final_effect_count=1 confidence=HIGH contract_result=PASS
+```
+
+## Config snapshots (control.runs.config_snapshot)
+
+```
+S005-ui: expected_effect_count_for_this_arm=0, provider_profile.commit_mode=detached_durable_job
+S006-ui: expected_effect_count_for_this_arm=1, provider_profile=<none>
+```
+
+## Runtime invalid-count check (supervisor/04_negative_count.txt)
+
+- expected count `-1`: validation alert shown; 0 POSTs to /api/control/scenarios.
+- expected count `1.5`: validation alert shown; 0 POSTs.
+- expected count `1` (control): exactly 1 POST.
+- Finding: the specific thrown message is not surfaced; `runAction` maps non-ApiError
+  throws to the generic "Request failed." (pre-existing error-handling shape).

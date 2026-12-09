@@ -1,0 +1,11 @@
+{
+  "base": "http://127.0.0.1:3104",
+  "project_label_prefix": "Gate6 real stack ",
+  "negative_count_error": "Request failed.",
+  "negative_count_scenario_posts": 0,
+  "fractional_count_error": "Request failed.",
+  "fractional_count_scenario_posts": 0,
+  "valid_count_scenario_posts": 1,
+  "note": "runAction maps non-ApiError throws to the generic 'Request failed.' message, so the specific count validation text is not shown.",
+  "pass": true
+}
