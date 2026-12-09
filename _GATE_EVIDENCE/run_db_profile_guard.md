@@ -34,12 +34,29 @@ Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
 |---|---|
 | `uv run pytest tests/unit/test_run_db_profile_config.py -q` | 6 passed in 1.37 s |
 | `ruff check` / `format` / `mypy` | exit 0 (118 source files) |
-| `uv run pytest -q` | CI runs it (host DB was occupied by the a11y reviewer's suite) |
+| `uv run pytest -q` | reviewer: 474 passed, 4 failed (environmental load; see review); CI runs it on every head |
+
+## Independent review
+
+**Verdict: PASS** at `9a38606`, from a fresh SSH clone (clean). The reviewer
+confirmed the guard strips/lowers the profile and rejects anything outside
+`{shared, database}` (including empty) and `database` without a non-blank admin
+URL; the API lifespan calls it first, and entering the lifespan with a typo
+aborts with `RuntimeError`. Unit tests 6 passed in 1.57 s; validators,
+`s sha256sum`, secret scan, ruff/format/mypy all pass.
+
+Its exclusive full suite ran **474 passed, 4 failed in 23:33** under 94–100%
+external CPU load. All four failures are worker/timing tests in untouched code
+(`test_gate7_concurrent`, `test_gate7_duplicate`, two `test_run_executor_faults`);
+two passed on isolated rerun immediately, the other two passed on a second
+isolated rerun and on the base commit — environmental, not a batch regression.
+A single clean full-suite run was not achieved; CI runs the suite per head.
+Artifacts: `guard_review_9a38606_*`.
 
 ## Limits
 
-- The guard is unit-tested; no test starts a real uvicorn with an invalid
-  profile to observe the abort (the lifespan call is trivial).
+- The guard is unit-tested; the reviewer exercised the in-process lifespan, not
+  a real uvicorn/Compose startup with an invalid profile.
 - It validates the control API only; target services derive names but do not
   provision databases.
 - Physical isolation remains one PostgreSQL instance (single failure domain),

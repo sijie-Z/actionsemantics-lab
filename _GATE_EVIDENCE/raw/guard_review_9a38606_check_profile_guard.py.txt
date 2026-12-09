@@ -1,0 +1,103 @@
+"""Independent live checks for Batch A (run DB profile guard).
+
+Run from the reviewed clone with PYTHONPATH=. so services.* resolves.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+
+
+def clear() -> None:
+    for name in ("ASL_RUN_DB_PROFILE", "RUN_DATABASE_ADMIN_URL"):
+        os.environ.pop(name, None)
+
+
+def expect_ok(label: str, env: dict[str, str]) -> None:
+    from services.runtime.run_db import validate_profile_config
+
+    clear()
+    os.environ.update(env)
+    validate_profile_config()
+    print(f"PASS ok      {label}")
+
+
+def expect_fail(label: str, env: dict[str, str], needle: str) -> None:
+    from services.runtime.run_db import validate_profile_config
+
+    clear()
+    os.environ.update(env)
+    try:
+        validate_profile_config()
+    except RuntimeError as exc:
+        assert needle in str(exc), (label, str(exc))
+        print(f"PASS rejected {label}: {exc}")
+        return
+    raise AssertionError(f"{label}: validate_profile_config did not raise")
+
+
+def main() -> None:
+    clear()
+    os.environ.pop("ASL_CONTROL_API_TOKEN", None)
+    import services.api.app as api_app
+
+    expect_ok("unset defaults to shared", {})
+    expect_ok("explicit shared", {"ASL_RUN_DB_PROFILE": "shared"})
+    expect_ok("case-insensitive shared", {"ASL_RUN_DB_PROFILE": "SHARED"})
+    expect_ok(
+        "normalised database + admin URL",
+        {
+            "ASL_RUN_DB_PROFILE": " Database ",
+            "RUN_DATABASE_ADMIN_URL": "postgresql://asl_run_admin@127.0.0.1:55432/x",
+        },
+    )
+    expect_fail(
+        "typo value",
+        {
+            "ASL_RUN_DB_PROFILE": "databse",
+            "RUN_DATABASE_ADMIN_URL": "postgresql://asl_run_admin@127.0.0.1:55432/x",
+        },
+        "ASL_RUN_DB_PROFILE",
+    )
+    expect_fail(
+        "empty value is not shared",
+        {"ASL_RUN_DB_PROFILE": ""},
+        "ASL_RUN_DB_PROFILE",
+    )
+    expect_fail(
+        "database without admin URL",
+        {"ASL_RUN_DB_PROFILE": "database"},
+        "RUN_DATABASE_ADMIN_URL",
+    )
+    expect_fail(
+        "database with whitespace admin URL",
+        {"ASL_RUN_DB_PROFILE": "database", "RUN_DATABASE_ADMIN_URL": "   "},
+        "RUN_DATABASE_ADMIN_URL",
+    )
+
+    # The API must call the guard at lifespan start, before any recovery/DB work.
+    clear()
+    os.environ["ASL_RUN_DB_PROFILE"] = "databse"
+    os.environ["RUN_DATABASE_ADMIN_URL"] = "postgresql://asl_run_admin@127.0.0.1:55432/x"
+    os.environ["ASL_RECOVER_ORPHANED_RUNS"] = "false"
+    os.environ["DATABASE_URL"] = "postgresql://review@127.0.0.1:55432/actionsemantics"
+    app = api_app.build_app(token="review-token")
+
+    async def enter_lifespan() -> None:
+        async with app.router.lifespan_context(app):
+            raise AssertionError("lifespan started with an invalid ASL_RUN_DB_PROFILE")
+
+    try:
+        asyncio.run(enter_lifespan())
+    except RuntimeError as exc:
+        assert "ASL_RUN_DB_PROFILE" in str(exc), str(exc)
+        print(f"PASS API lifespan aborts on invalid profile: {exc}")
+    else:
+        raise AssertionError("API lifespan accepted an invalid ASL_RUN_DB_PROFILE")
+
+    print("ALL PROFILE GUARD LIVE CHECKS PASSED")
+
+
+if __name__ == "__main__":
+    main()
