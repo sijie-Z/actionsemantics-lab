@@ -84,7 +84,12 @@ export default function MatrixPage() {
           </p>
         ) : null}
         {loaded && !error && matrix.rows.length > 0 ? (
-          <div className="table-scroll">
+          <div
+            className="table-scroll"
+            role="region"
+            aria-label="Scrollable table"
+            tabIndex={0}
+          >
             <table>
               <thead>
                 <tr>

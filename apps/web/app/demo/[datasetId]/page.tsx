@@ -305,7 +305,9 @@ export default async function DemoPage({
         <p className="muted">
           Untouched event records bundled with this static demo.
         </p>
-        <pre>{JSON.stringify(dataset.events, null, 2)}</pre>
+        <pre tabIndex={0} aria-label="Scrollable raw data">
+          {JSON.stringify(dataset.events, null, 2)}
+        </pre>
       </details>
     </>
   );

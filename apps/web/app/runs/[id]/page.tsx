@@ -358,7 +358,12 @@ export default function RunDetailPage() {
                   confidence {report.oracle_verdict.confidence}
                 </span>
               </div>
-              <div className="table-scroll">
+              <div
+                className="table-scroll"
+                role="region"
+                aria-label="Scrollable table"
+                tabIndex={0}
+              >
                 <table style={{ marginTop: 12 }}>
                   <tbody>
                     <tr>
@@ -446,7 +451,12 @@ export default function RunDetailPage() {
 
         <section className="panel">
           <h2>Evidence summary</h2>
-          <div className="table-scroll">
+          <div
+            className="table-scroll"
+            role="region"
+            aria-label="Scrollable table"
+            tabIndex={0}
+          >
             <table>
               <tbody>
                 <tr>
@@ -691,14 +701,18 @@ export default function RunDetailPage() {
             <p className="muted mono">
               {selectedEvent.event_id} · {selectedEvent.occurred_at}
             </p>
-            <pre>{JSON.stringify(selectedEvent.attributes, null, 2)}</pre>
+            <pre tabIndex={0} aria-label="Scrollable raw data">
+              {JSON.stringify(selectedEvent.attributes, null, 2)}
+            </pre>
           </div>
         ) : null}
       </section>
 
       <section className="panel">
         <h2>Raw events</h2>
-        <pre>{JSON.stringify(events, null, 2)}</pre>
+        <pre tabIndex={0} aria-label="Scrollable raw data">
+          {JSON.stringify(events, null, 2)}
+        </pre>
       </section>
 
       <p>

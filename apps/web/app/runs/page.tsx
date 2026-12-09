@@ -67,7 +67,12 @@ export default function RunsPage() {
         ) : runs.length === 0 ? (
           <p className="muted">No runs yet. Start one from the workspace.</p>
         ) : (
-          <div className="table-scroll">
+          <div
+            className="table-scroll"
+            role="region"
+            aria-label="Scrollable table"
+            tabIndex={0}
+          >
             <table>
               <thead>
                 <tr>
