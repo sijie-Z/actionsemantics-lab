@@ -67,8 +67,8 @@ status set accepts queued states. Its web e2e first attempt failed because a
 parallel build removed `.next` — self-induced, rerun passed. The reviewer's
 clone was unaffected by this session switchting the main checkout branches.
 
-Artifacts: `_GATE_EVIDENCE/raw/export_supervisor_*` and
-`export_supervisor_artifact_sha256.txt` (14 files).
+Artifacts: 21 files under `_GATE_EVIDENCE/raw/export_supervisor_*` plus
+`export_supervisor_artifact_sha256.txt` (LF-normalized copies).
 
 ## Limits
 
