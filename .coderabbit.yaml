@@ -1,0 +1,20 @@
+# CodeRabbit configuration.
+# The app is installed, but reviews were disabled for the develop base branch;
+# this enables automatic reviews on PRs targeting main and develop.
+language: en-US
+reviews:
+  profile: chill
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - main
+      - develop
+  path_filters:
+    - "!_GATE_EVIDENCE/raw/**"
+    - "!_GATE_EVIDENCE/**/*.png"
