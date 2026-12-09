@@ -1,0 +1,503 @@
+diff --git a/.env.example b/.env.example
+index 251fc69..c5c6a96 100644
+--- a/.env.example
++++ b/.env.example
+@@ -32,13 +32,18 @@ CONTROL_API_BASE_URL=http://127.0.0.1:8080
+ MCP_SERVER_BASE_URL=http://127.0.0.1:58001/mcp
+ PAYMENT_SIM_BASE_URL=http://127.0.0.1:58002
+ PAYMENT_IDEMPOTENCY_HMAC_SECRET=local-only-replace-with-32-random-bytes
+-# Internal bearer required on every Payment Simulator /internal/* route (refund create,
+-# cancel, job status, evidence channel registration). The MCP server and API must send
+-# it; the payment service fails closed with 503 when it is blank. Never log this value.
++# Legacy shared bearer accepted on every Payment Simulator /internal/* route. Prefer the
++# per-service tokens below; the legacy value remains for local scripts. The payment service
++# fails closed with 503 when no token is configured. Never log these values.
+ ASL_PAYMENT_INTERNAL_TOKEN=
++# Per-service callers (preferred). The API sends ASL_PAYMENT_API_TOKEN; the MCP server sends
++# ASL_PAYMENT_MCP_TOKEN. The payment service accepts both; channel registration rejects the
++# MCP token so only the control plane can register evidence channels.
++ASL_PAYMENT_API_TOKEN=
++ASL_PAYMENT_MCP_TOKEN=
+ # Optional producer-originated evidence. When ASL_COMPONENT_EVIDENCE=true, the API
+ # installs a run-scoped payment channel. Channel registration requires BOTH
+-# ASL_PAYMENT_INTERNAL_TOKEN (Authorization: Bearer) and ASL_PAYMENT_EVIDENCE_TOKEN
++# ASL_PAYMENT_API_TOKEN (Authorization: Bearer; legacy token accepted) and ASL_PAYMENT_EVIDENCE_TOKEN
+ # (x-asl-internal-token); the payment service fails closed with 503 if either is
+ # blank. Neither value may be logged or placed in evidence.
+ ASL_COMPONENT_EVIDENCE=false
+diff --git a/MANIFEST.sha256 b/MANIFEST.sha256
+index c792e6e..eb503ec 100644
+--- a/MANIFEST.sha256
++++ b/MANIFEST.sha256
+@@ -2,7 +2,7 @@
+ 7e046fcf3715ef8c45a63c734fc4bd839ce8847d30a19a70a985c8dd57f6c1a5  .cursor/rules/actionsemantics.mdc
+ 4eaaf7df1e38cc7d0d69da14e26678b104181c316009a286ffc57c367e0ee758  .dockerignore
+ 8e1c9a78d4dedcde12bb3cd6279ce83942819d1cd178f1d9d731ef3a62606ac7  .editorconfig
+-9f24f1a43bbf86e86d5941a221dbf7bbeff72a4ddf7471d1729b85e94286506d  .env.example
++aa6b3b7d44f1132e15c7d9af333e9c1cf97180c5ace2ef5b77affc85d092116f  .env.example
+ f8d9be9af5b484416e80f49adda430d8bb312266063a49e0e85291504c670300  .gitattributes
+ 9efe49e7a76ef5283bf91c8be6e1de0711ef0430155d6dfdd17c3a92062cc1b7  .github/ISSUE_TEMPLATE/bug.yml
+ 1f103c6a9dd07cd13a9a6f17ace6b813f47747eb9cb7e00488cb2073caaf91bb  .github/ISSUE_TEMPLATE/config.yml
+@@ -68,6 +68,7 @@ b453c5566796b4cd23ca7b7c85656eecdf856bba59db3e3a9bb3e0a6226ceb2c  _GATE_EVIDENCE
+ 54cdfcab0c7f37a6996cc0be9ad267e8c660bc59c86dad2f9a2281726f3a9b91  _GATE_EVIDENCE/p0_producer_evidence.md
+ b89e305a16d656f20e1fcbb1953bc80e874deb7fd515413d7e394b4ca898b3f4  _GATE_EVIDENCE/parity_probe_2026-12-03.md
+ 172ebd33383d2c0bde411c1e6934ca0add45d68e134200ace07b818e1da1ccf9  _GATE_EVIDENCE/partial_commit.md
++840b5246151c0da5c9d1921317683791a35fd16d56f984c29be3c7bd79eac63f  _GATE_EVIDENCE/payment_caller_tokens.md
+ 6aa3295fc55c25c549f6803153c5ca3491427b410a7f5e073f80d27b61ca816a  _GATE_EVIDENCE/post_rc_iteration.md
+ be58995853d88e4383393651a798b021c8dde3741fd683c1f3b4b7a7f4a7bfcd  _GATE_EVIDENCE/provider_instance_isolation.md
+ 66b173173a8f56e0103505ecf9493a9212172ab6b4b52f247b5375b0a12b85db  _GATE_EVIDENCE/proxy_evidence.md
+@@ -858,7 +859,7 @@ da424bc5777cbc885e2d78b8050b9bc2aa080b6b0e006248d6dbdbae33a1c705  docs/04_api/op
+ eb926a535e7e84c3a1d680724ce627941f663bcc47e8050b9bf263e0cc6e5c14  docs/04_api/scenario.schema.json
+ 51346ae0409f15c3798765f332affb74ed1b3bee45e58aec0c34fb0e9a98d4e7  docs/05_plan/7_day_poc.md
+ c11eb99570128227efcedd7b7f023b42d753dca6e088bae971c7c60c4fe9552e  docs/05_plan/GATE_MAP.md
+-5cb309b779935f41259e53b4605f9154417b091564d71e2199ec8896cbfae0a9  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++88021ca0f376a226171ef24b536b4b6ae56eddffb5cdd05613da048229fdf986  docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+ 21a74d4ef0479f9c70f937742cd6b70df6ce59ab5f25142f3bcc109c4a74bf1e  docs/05_plan/acceptance_gates.md
+ 7ab24cf15848e28054d572a4321d2f009d1e92465204780f85e9d023911ea8b5  docs/05_plan/benchmark_plan.md
+ 878af029a40dc035b21eee62059773017fc4ac137fee71f172f012bc383c9224  docs/05_plan/contract_freeze_2026-12-03.md
+@@ -884,13 +885,13 @@ e9c51e23736b885d7fc1ff9cbf4d06fd47bc706a3e0141fa21b30315445f5533  docs/09_delive
+ bd45328b32e3d68d7b107a78c81dee9a6f1714ab25da9e374f9124741db1be58  docs/09_delivery/sbom/python.cdx.json
+ 233d047349865119acf25b81b3f8243953a6a4887425b93aad0e18b450d670fd  docs/09_delivery/sbom/web-licenses.json
+ d5b1c3c251b17c5df62bd0eebd28dbfe52a1c5165cbd0db57ea1d003763b24f3  docs/FINAL_QA_AND_CHANGELOG.md
+-acc92fe74ed0cb21002968fdeb154cc6c2be795260adf567d8c9f238b06c9ba5  docs/IMPLEMENTATION_STATUS.md
++fd5175f67f03dc6c879418c5c133b0e0e52a88dc006620a154b9825ca1097fa0  docs/IMPLEMENTATION_STATUS.md
+ 707cb7e73b010d098eaf619bc5dac0db8634f9344d499324e2c47ff060a3010e  docs/PROJECT_GLOSSARY.md
+ 80084ade62683fce7e0e75357dac98abeb0c425f962ad29778127cfa85ba6000  eslint.config.mjs
+ 169a51e86a0a22902ee4f23bb15bd8342997eb05ff10704952e3146b7a092c74  infra/Dockerfile.python
+ f6687992dc1e4cca1f08effa6cd2a711a88a2f0cd98ff4aff136be2364d832c7  infra/Dockerfile.web
+ 73651ea68ca9ba8509969a2c24c2513be788ee60c1fdb240820fd2badc636f89  infra/compose.cleantest.yml
+-253dd9d9b7f23b2444b1d35cbb6f2e019f530399d5122c14cdb0ecacdef885aa  infra/compose.dev.yml
++6850db30bfd583e610dd04de861189d26c8db9fbc528c8386b19f976be9e5271  infra/compose.dev.yml
+ 1640157872552a047d6facfe705a33dfd21ac2ae508c0ebe207aae5d3332429a  infra/compose.provider-isolated.yml
+ e074f9b45bfaf07fb8d0946f984392b5ce43409f2b88014feeaff424608f0611  package.json
+ 1244dbdf6af0acfef181dbe15ca8bccbb03168ed2115a76ea7325c9a3f606f8e  packages/agent_adapters/README.md
+@@ -924,7 +925,7 @@ fd6034557f26420dea148d556f1a85f7d1e5754a0b2d7d32bcaa16ae862f8aeb  services/agent
+ 119ea4d31f456dd2707d7f61dd7c03a75499ba0e11a3dc1e2b373907bd370600  services/agent/llm.py
+ 180b1d4ccd2a1aeb2a38b02ed8b3da36547ef83a7654dc399b4a842693417717  services/api/README.md
+ ebf985fd5186f2746fd3510a5ae0146960abdd43526be3270c5f735ee29afd50  services/api/__init__.py
+-a941b79b21a7909e46d3cb06e7d0512af684c8127b175453d0eacdc71f5a4f66  services/api/app.py
++af2841b75cd6294c5d64f479743fda11219eb7b275f95d110dbcb14d9b5a7bb7  services/api/app.py
+ 2517c7d9deb3e4c503426b670e6ddcc5492b0fa6758f9594330da7946db72381  services/api/export.py
+ 3b1a4259a6877b8811960b9cb34ecdaf1592a53b533c9309f96075b403c2b2fe  services/api/reconciliation.py
+ 58945c5cc0284ce94c94c7d44252f4e7cb4a8dd5c0769149ef5a1476e07b4f7e  services/api/replay_manifest.py
+@@ -938,7 +939,7 @@ b6e3fabbeedf70fca03c93cf3a19469bea2e04f0e073e8705d5e23407ba7c19a  services/mcp_f
+ 854c911a18d0c1ed03abddb52f5bfa0ee1493826783c6bdadd5be5ac6c8659cb  services/mcp_fixture/server.py
+ b34e33797f77cd958b88567ce8cb0e2aac8b8192124d81f3902096ade843e5a0  services/mcp_refund_server/README.md
+ 4844e2ee29020254db0f0c0ba50eb91321b27df3bc2950b3ec10b100c11d3461  services/mcp_refund_server/__init__.py
+-1a5939d8fc029e190d881eb6022b620daec6c1266df92c7ab5eabae2aef79de0  services/mcp_refund_server/app.py
++439dbfb10e078252d760aaab324d339962fa02a7b7d5cdabfa4612ecb83400a6  services/mcp_refund_server/app.py
+ f01c458881a4992a93cf425ec046d4ea89d2e154cb5ca4d2b2333a270f6327d6  services/oracle/__init__.py
+ 20cac979ce46ec45f41c6bcc057bb6a4b3c4153a47798bbb95d406caf98d1ed0  services/oracle/base.py
+ a824822a1df1b980c6cd2c4fd5b37f1fcc20beaad9343b8494f4f9e1b740a087  services/oracle/evidence.py
+@@ -949,7 +950,7 @@ b9866750eb53c2fe2992c0ca6ce2ed7027c627e617016fba484fb7a380b1aa9f  services/oracl
+ 37725ad2154b4589a8de5deb07148d45d6230e6e3f439c5268efdb631e415199  services/oracle_service/app.py
+ 3a544e2e04f14182a13ae335c802e87f7d27b0f04abfa4a1041dfe363aa731f5  services/payment_simulator/README.md
+ 8d57929d232fc16ce94cb47056f02481ab8b7a37bb4ddc69840d555e307f5451  services/payment_simulator/__init__.py
+-042f346a8b93d610080ab588f7260846c71fbe031d2a532ee2cc15f085566d62  services/payment_simulator/app.py
++c688e6113c201118c6ed83d3090dd1553672ab70df5291e60150c2fb40428f6d  services/payment_simulator/app.py
+ 0f7bc8a70ae0aa611ff997ac20b2aceac5e319a2ba3ab703c3d2312ac577d4ca  services/proxy/README.md
+ f9777c2af93e8d846a34e809b894e31f1cd79cd4a7f83e0fabc95819c2c76158  services/proxy/__init__.py
+ d2a5dc85eddb320cda6935b81dfcf389b71f7aa8332d062f0011fd58208fb220  services/proxy/app.py
+@@ -999,7 +1000,7 @@ d09bb9fb4d30317914dbcc028c1e4a4a9060dbd23fcc994f5c682df3cdd2eadf  tests/integrat
+ e2ee8748cca53dc31ffe21aacf9323222f63bb85bbd2ad728bff3cdcfc3689fb  tests/integration/test_llm_api.py
+ f362baf60d15e36394ea62f3535086b4f8a9a2d9e3846884a97686c4ed369f80  tests/integration/test_oracle_coverage.py
+ 84cdc9cc046818b39e4b89844fa20cf2357b50c48de17504a260cb67aa00ee27  tests/integration/test_oracle_service.py
+-7ed18d567c383e7c902c0baf68632114cd2132d086d482ec05209fbb553a31c0  tests/integration/test_payment_internal_auth.py
++153f0e54099893d44038b30111555f962a1777f5aa28562dd1c43b011a8a9d31  tests/integration/test_payment_internal_auth.py
+ 9ac2e3ba13b65f1ff1a5fee7a81671eb287f7e6c28328566b8630cba47369c0e  tests/integration/test_provider_evidence_outbox.py
+ 8f8b4f018fceb40370e62a60620db0e7cb7eb75363a7bed47d51653f457cfd8e  tests/integration/test_provider_instance_split.py
+ 22fa9fc7c99be42842cc14118fcc6a4b4241b86096df8134d8f5f8dd593b36d1  tests/integration/test_run_db_isolation.py
+@@ -1015,7 +1016,7 @@ bd636cbb921746f3aa64c4c2349e80119804c390a27915d607b51e49c6d61d73  tests/integrat
+ 443f325d100a42b9604445a3fc8bd8ff4b243b76124b8e3b08a3c68ff0a8d704  tests/protocol/test_raw_capture.py
+ 46204b3e3ae5d3dd6ae8c70c1331589a52d86005a09fec2b984bd1fd4c85eb29  tests/protocol/test_sdk_smoke.py
+ 9e013e7580560c1fb718ecb93944b43757e8462668ad8e8c7102b8296fb6b7be  tests/protocol/test_sse_cancel.py
+-818accd29089f2dafa6c9a04d75d469a0871ecf001f4cd848511f4e51fdfb114  tests/protocol/uvicorn_runner.py
++d59a57fa275f47b31462926768514fc917fe317434851518699a555b36bb92d1  tests/protocol/uvicorn_runner.py
+ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  tests/security/.gitkeep
+ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  tests/unit/.gitkeep
+ c04d87ad9ec4786faf123db12686dfc710e89ef7966efaf02bb09b388aabfd34  tests/unit/test_api_validation.py
+@@ -1034,6 +1035,7 @@ f8be519ff345ac5ca01dfa0f696c19e95fa4511686af8c3adc91bd3bb5b7070b  tests/unit/tes
+ 9a5680e6f5d31c710aa79bebc128e63256f782b96db5239de9473a3550ec6cc5  tests/unit/test_log_redaction.py
+ 14b9b97b049b07bc2bd0cf6b7283f2574a51888b74db36f8f59461613fee172e  tests/unit/test_mcp_producer_evidence.py
+ 550adaec7ca2db053b37cc534c23bb4a18a6f84e5c92be088f02aa1f7673522b  tests/unit/test_oracle_adapter.py
++767fc6a7e6674b4a6013cf8344281027cfa6af66514aea81ebf990b5340e8900  tests/unit/test_payment_caller_auth.py
+ 3c61a717782256e02da214b0c643222f3b5c57e241c72177596097efdb1fa5db  tests/unit/test_proxy_benchmark.py
+ 5e5dcc2d9f68d7e5876dbd025dd987e8b1af3ed6eaedd9f22bf4e456bf3a0afa  tests/unit/test_replay_llm_restore.py
+ e17bc4fe23f2f6aaf178487f55197f1536f4e43c2bac92e8c4910da56f449e4a  tests/unit/test_replay_manifest.py
+diff --git a/_GATE_EVIDENCE/payment_caller_tokens.md b/_GATE_EVIDENCE/payment_caller_tokens.md
+new file mode 100644
+index 0000000..9c6b18e
+--- /dev/null
++++ b/_GATE_EVIDENCE/payment_caller_tokens.md
+@@ -0,0 +1,52 @@
++# Payment per-caller identity (gap register #7)
++
++**Date:** 2026-12-09
++**Branch:** `feat/payment-caller-tokens` (base `develop` `680ac30`)
++**Scope:** narrow the payment-boundary gap where one shared static bearer was
++used by the Control API and the MCP server with no caller identity. Not a Gate;
++Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
++
++## What changed
++
++- `services/payment_simulator/app.py` resolves up to three caller tokens per
++  request: `ASL_PAYMENT_API_TOKEN` (api), `ASL_PAYMENT_MCP_TOKEN` (mcp) and the
++  legacy `ASL_PAYMENT_INTERNAL_TOKEN` (legacy). The bearer is compared with every
++  configured token in constant time; the matched caller is stored on
++  `request.state.payment_caller` and returned by the dependency. Missing
++  configuration is 503, missing/malformed/unknown bearer is 401.
++- **Channel-registration scoping:** `PUT /internal/runs/{run_id}/evidence`
++  rejects the MCP caller with 403, so only the control plane (API or legacy) can
++  register evidence channels. All other internal routes accept API/MCP/legacy.
++- The Control API client sends `ASL_PAYMENT_API_TOKEN` (legacy fallback); the MCP
++  refund server sends `ASL_PAYMENT_MCP_TOKEN` (legacy fallback).
++- Compose passes the API token to the API container, the MCP token to the MCP
++  container and both to the payment container; the legacy token remains for
++  local scripts. `.env.example` documents the precedence and the channel scope.
++
++## Verification
++
++| Check | Result |
++|---|---|
++| `uv run pytest tests/unit/test_payment_caller_auth.py -q` | 2 passed (caller identification, wrong 401, unconfigured 503) |
++| `uv run pytest tests/integration/test_payment_internal_auth.py -q` | 4 passed in 18.98 s (existing auth matrix + both caller tokens and MCP channel rejection) |
++| `uv run pytest -q` | 471 passed, 5 warnings in 1116.32 s (exclusive rerun) |
++| `ruff` / `format` / `mypy` | exit 0 (117 files) |
++| `pnpm lint` / `prettier --check` | exit 0 |
++
++**Disclosed intermediate suite failure.** The first exclusive run passed all
++471 tests but ended with two **teardown** errors: in-process fixture uvicorn
++servers did not stop within the 5 s shutdown timeout while a payment read-model
++sweeper was still running. This batch raises the test-server shutdown timeout to
++30 s; the rerun is recorded above. No test assertion failed.
++
++## Limits
++
++- Tokens remain static bearer values; there is no rotation, revocation list,
++  per-route identity beyond channel registration, or mTLS. A holder of one
++  service token can still call the shared refund/job routes.
++- The legacy shared token is accepted by design for compatibility and has no
++  scope restriction; deployments should leave it blank.
++- Caller identity is used for authorization and request state; it is not
++  persisted in provider evidence rows.
++- Compose separates services by network, but that is not cryptographic
++  identity.
+diff --git a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+index b901889..f191638 100644
+--- a/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
++++ b/docs/05_plan/PRD_GAP_REGISTER_2026-12-04.md
+@@ -96,17 +96,19 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
+      `services/runtime/run_db_retention.py`. Managed HA is outside the
+      single-node self-hosted MVP boundary; do not claim multi-node availability.
+ 
+-7. **Payment boundary uses one shared static bearer, not per-caller identity.**
+-   - Every Payment Simulator `/internal/*` route requires
+-     `Authorization: Bearer <ASL_PAYMENT_INTERNAL_TOKEN>`; blank fails closed
+-     with 503 and missing/wrong credentials return 401. The API and MCP server
+-     share the same static token, so any holder can call create, cancel, jobs
+-     and channel registration. There is no rotation, revocation list, per-service
+-     identity or mTLS; the network split remains a second, non-cryptographic
+-     boundary.
+-   - Local default credentials remain fixed placeholders; roles.sql resets them
+-     on bootstrap.
+-   - Refs: NFR-001/007; `services/payment_simulator/app.py`, `database/roles.sql`.
++7. **Payment boundary identifies the API and MCP callers (2026-12-09).**
++   - PARTIAL-improved: the payment service accepts per-service tokens
++     (`ASL_PAYMENT_API_TOKEN`, `ASL_PAYMENT_MCP_TOKEN`) plus the legacy shared
++     `ASL_PAYMENT_INTERNAL_TOKEN`, matches them in constant time and stores the
++     caller identity on the request. Channel registration rejects the MCP token
++     (403), so only the control plane can register evidence channels.
++   - Remaining: tokens remain static; there is no rotation, revocation list,
++     per-route identity beyond channel registration, or mTLS. A holder of one
++     service token can still call the shared refund/job routes, and the legacy
++     token has no scope restriction (deployments should leave it blank). The
++     network split remains a second, non-cryptographic boundary.
++   - Evidence: `_GATE_EVIDENCE/payment_caller_tokens.md`; NFR-001/007;
++     `services/payment_simulator/app.py`, `database/roles.sql`.
+ 
+ 8. **Proxy/SSE scope is narrower than the PRD wording.**
+    - Product runs with proxy faults use an in-process, buffered proxy; the
+diff --git a/docs/IMPLEMENTATION_STATUS.md b/docs/IMPLEMENTATION_STATUS.md
+index 7ef6243..37e81d3 100644
+--- a/docs/IMPLEMENTATION_STATUS.md
++++ b/docs/IMPLEMENTATION_STATUS.md
+@@ -71,6 +71,7 @@ Contract freeze (2026-12-03): docs/schemas/SQL-reference contradictions resolved
+ | Proxy p95 benchmark (NFR-011) | DONE (both proxy paths measured locally) | `_GATE_EVIDENCE/proxy_p95_benchmark.md`; `scripts/benchmark_proxy.py`; `services/proxy/benchmark.py`; `tests/unit/test_proxy_benchmark.py` | Coding Agent | A formal benchmark starts a minimal upstream and the proxy under test on loopback, warms up 20 calls and measures 200 sequential POST /mcp requests. Both paths are measured with three archived runs each: the production strict proxy with modern headers/validation (p95 14.3-19.0 ms) and the Gate 0 transparent proxy (p95 10.9-14.0 ms), all under the PRD 50 ms target; the script gates on p95 with `--no-gate` opt-out and the percentile math is unit-tested. Not a CI SLO gate; loopback/Windows and a minimal upstream. |
+ | Component-service log redaction (NFR-003) | DONE (pattern-based record factory) | `_GATE_EVIDENCE/log_redaction_services.md`; `services/security/log_redaction.py`; `tests/unit/test_log_redaction.py` | Coding Agent | The logging record factory is now installed at import in the Payment Simulator, MCP refund server, Oracle service and Compose proxy (the API already had it). Patterns cover `asl_proxy_token`, `asl_component_token`, `ASL_*TOKEN=` env dumps, `Bearer` values and database URL passwords. Records with args are formatted first and the formatted string is redacted (clearing args), which catches secrets split across args and token templates; arg-less records are redacted directly. 11 unit tests include template-shape and per-service installation assertions; runtime import checks confirm the factory and redacted output. Limits: pattern-based, not a secret manager; structured JSON fields are not traversed. |
+ | Reliability-matrix dimensions | DONE (idempotency, reconciliation, fault params) | `_GATE_EVIDENCE/matrix_dimensions.md`; `services/api/repository.py`; `apps/web/app/matrix/page.tsx` | Coding Agent | The matrix now groups by an idempotency policy (experiment-arm key delivery, else retry key mode, else provider enforcement) and a reconciliation policy (experiment arm, else agent strategy). Fault descriptors include `params` and `max_fires`, so different parameters split cells; array order stays intentionally order-insensitive. OpenAPI MatrixRow documents both fields; the matrix page renders them and the browser check asserts the headers and an `omit`/`blind_retry` row. Integration tests 3 passed, including a new dimension test. |
++| Payment per-caller identity | PARTIAL-improved (API/MCP tokens, channel scope) | `_GATE_EVIDENCE/payment_caller_tokens.md`; `services/payment_simulator/app.py`; `tests/unit/test_payment_caller_auth.py`; `tests/integration/test_payment_internal_auth.py` | Coding Agent | The payment service accepts `ASL_PAYMENT_API_TOKEN` and `ASL_PAYMENT_MCP_TOKEN` (legacy shared token still accepted), matches the bearer against every configured token in constant time and stores the caller identity on the request. Channel registration rejects the MCP caller with 403; the API/MCP clients prefer their service token with legacy fallback; Compose and `.env.example` pass the per-service tokens. Unit tests cover caller identification/401/503; the integration test covers both tokens on refund creation and the MCP channel-registration rejection. Remaining: static tokens, no rotation/revocation/mTLS, and the legacy token has no scope restriction. |
+ | Batch 6 test gaps (Q15–Q18) | DONE (test coverage) | `tests/integration/test_run_executor_faults.py`; `tests/integration/test_worker_recovery.py`; `apps/web/tests/real-stack-check.mjs`; PR #67; issue #33 | Coding Agent | Three integration tests cover Q15 (replay + component evidence + proxy fault) and Q16 (blank API-side payment token → 503 on create and replay). Q18's worker-recovery assertions now scope idempotency and ERROR/UNKNOWN checks to the runs the test created, so stale runs left by other tests in the shared database no longer fail the sweep. The real-stack check (Q17) replays the Compose run through the UI and asserts `replay_of_run_id`, `component_evidence_required` and a second PASS. Gate status at the time of this batch: Gate 0 `UNVERIFIED`, Gates 1–7 `PARTIAL`. |
+ | Replay chain / target identity / sealed-source switch (ADR-007) | DONE | `_GATE_EVIDENCE/p0_batch7_replay_provenance.md`; `services/api/replay_manifest.py`; `services/api/app.py`; `tests/unit/test_replay_manifest.py`; `tests/integration/test_run_executor_faults.py`; `docs/03_architecture/adr/ADR-007-replay-chain-and-target-identity.md` | Coding Agent | Replay snapshots record `replay_chain` and manifests record `chain` (root/depth, cap 3); manifests record `target` source/resolved refs, environment profiles and `environment_changed`; `snapshot_sealed` plus `ASL_REQUIRE_SEALED_REPLAY=1` enforce sealed sources while legacy unsealed runs stay replayable by default. Tests cover chain continuation, depth/malformed rejection, environment-change recording and strict mode. |
+ 
+diff --git a/infra/compose.dev.yml b/infra/compose.dev.yml
+index 4f64bce..f4b8a59 100644
+--- a/infra/compose.dev.yml
++++ b/infra/compose.dev.yml
+@@ -53,6 +53,8 @@ services:
+       PAYMENT_DATABASE_URL: postgresql+psycopg://asl_payment_login:local-payment-only-change-me@postgres:5432/actionsemantics
+       PAYMENT_IDEMPOTENCY_HMAC_SECRET: ${PAYMENT_IDEMPOTENCY_HMAC_SECRET:-local-only-replace-with-32-random-bytes}
+       ASL_PAYMENT_INTERNAL_TOKEN: ${ASL_PAYMENT_INTERNAL_TOKEN:-local-only-payment-internal-token}
++      ASL_PAYMENT_API_TOKEN: ${ASL_PAYMENT_API_TOKEN:-local-only-payment-api-token}
++      ASL_PAYMENT_MCP_TOKEN: ${ASL_PAYMENT_MCP_TOKEN:-local-only-payment-mcp-token}
+       ASL_PAYMENT_EVIDENCE_TOKEN: ${ASL_PAYMENT_EVIDENCE_TOKEN:-local-only-payment-evidence-token}
+       ASL_RUN_DB_PROFILE: database
+     depends_on:
+@@ -77,7 +79,7 @@ services:
+     environment:
+       BUSINESS_DATABASE_URL: postgresql+psycopg://asl_business_login:local-business-only-change-me@postgres:5432/actionsemantics
+       PAYMENT_SIM_BASE_URL: http://payment_simulator:58002
+-      ASL_PAYMENT_INTERNAL_TOKEN: ${ASL_PAYMENT_INTERNAL_TOKEN:-local-only-payment-internal-token}
++      ASL_PAYMENT_MCP_TOKEN: ${ASL_PAYMENT_MCP_TOKEN:-local-only-payment-mcp-token}
+       ASL_RUN_DB_PROFILE: database
+       ASL_COMPONENT_EVIDENCE_BASE_URL: http://api:8080
+       ASL_EVIDENCE_ALLOWED_HOSTS: api,127.0.0.1,localhost
+@@ -168,7 +170,7 @@ services:
+       ASL_COMPONENT_EVIDENCE: "true"
+       ASL_COMPONENT_EVIDENCE_BASE_URL: http://api:8080
+       PAYMENT_SIM_BASE_URL: http://payment_simulator:58002
+-      ASL_PAYMENT_INTERNAL_TOKEN: ${ASL_PAYMENT_INTERNAL_TOKEN:-local-only-payment-internal-token}
++      ASL_PAYMENT_API_TOKEN: ${ASL_PAYMENT_API_TOKEN:-local-only-payment-api-token}
+       ASL_PAYMENT_EVIDENCE_TOKEN: ${ASL_PAYMENT_EVIDENCE_TOKEN:-local-only-payment-evidence-token}
+       ASL_EVIDENCE_ALLOWED_HOSTS: api,127.0.0.1,localhost
+       ASL_ALLOWED_TARGET_HOSTS: mcp,proxy,localhost,127.0.0.1
+diff --git a/services/api/app.py b/services/api/app.py
+index 73ba4bd..5fb231a 100644
+--- a/services/api/app.py
++++ b/services/api/app.py
+@@ -197,9 +197,14 @@ def _register_payment_evidence_channel(
+     base_url = os.environ.get("PAYMENT_SIM_BASE_URL", "").rstrip("/")
+     if not base_url:
+         raise RuntimeError("PAYMENT_SIM_BASE_URL is required for component evidence")
+-    internal_auth = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
++    internal_auth = (
++        os.environ.get("ASL_PAYMENT_API_TOKEN") or os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "")
++    ).strip()
+     if not internal_auth:
+-        raise RuntimeError("ASL_PAYMENT_INTERNAL_TOKEN is required for component evidence")
++        raise RuntimeError(
++            "ASL_PAYMENT_API_TOKEN (or legacy ASL_PAYMENT_INTERNAL_TOKEN) "
++            "is required for component evidence"
++        )
+     with httpx2.Client(timeout=5.0) as client:
+         headers = {"Authorization": f"Bearer {internal_auth}"}
+         internal_token = os.environ.get("ASL_PAYMENT_EVIDENCE_TOKEN", "").strip()
+diff --git a/services/mcp_refund_server/app.py b/services/mcp_refund_server/app.py
+index 7265567..2dd6df4 100644
+--- a/services/mcp_refund_server/app.py
++++ b/services/mcp_refund_server/app.py
+@@ -59,7 +59,9 @@ def _payment_base() -> str:
+ def _payment_headers() -> dict[str, str]:
+     """Internal payment bearer; blank means the payment service fails closed."""
+ 
+-    token = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
++    token = (
++        os.environ.get("ASL_PAYMENT_MCP_TOKEN") or os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "")
++    ).strip()
+     return {"Authorization": f"Bearer {token}"} if token else {}
+ 
+ 
+diff --git a/services/payment_simulator/app.py b/services/payment_simulator/app.py
+index 24bb151..bc99e62 100644
+--- a/services/payment_simulator/app.py
++++ b/services/payment_simulator/app.py
+@@ -19,7 +19,7 @@ from typing import Any, Literal
+ from urllib.parse import urlsplit
+ 
+ import psycopg
+-from fastapi import Depends, FastAPI, Header, HTTPException
++from fastapi import Depends, FastAPI, Header, HTTPException, Request
+ from psycopg.types.json import Jsonb
+ from pydantic import BaseModel, Field
+ 
+@@ -52,20 +52,39 @@ def _secret() -> bytes:
+     return value.encode("utf-8")
+ 
+ 
+-PAYMENT_INTERNAL_TOKEN_ENV = "ASL_PAYMENT_INTERNAL_TOKEN"
++# Per-caller internal tokens. The legacy shared token remains accepted for
++# local scripts and existing environments; the service-specific tokens let the
++# payment boundary identify the caller and revoke one service independently.
++PAYMENT_CALLER_TOKEN_ENVS = (
++    ("api", "ASL_PAYMENT_API_TOKEN"),
++    ("mcp", "ASL_PAYMENT_MCP_TOKEN"),
++    ("legacy", "ASL_PAYMENT_INTERNAL_TOKEN"),
++)
++
++
++def _configured_caller_tokens() -> list[tuple[str, str]]:
++    tokens = [
++        (caller, os.environ.get(env_name, "").strip())
++        for caller, env_name in PAYMENT_CALLER_TOKEN_ENVS
++    ]
++    return [(caller, token) for caller, token in tokens if token]
+ 
+ 
+-def require_internal_bearer(authorization: str | None = Header(default=None)) -> None:
+-    """Require the shared internal bearer for every payment ``/internal/*`` route.
++def require_internal_bearer(
++    request: Request, authorization: str | None = Header(default=None)
++) -> str:
++    """Authenticate a payment ``/internal/*`` caller and return its identity.
+ 
+-    The token is read per request so tests and local restarts can configure it
+-    without re-importing this module. Missing configuration fails closed with
+-    503; a missing or wrong bearer is 401 with the standard challenge. The
+-    supplied value is never logged or echoed.
++    Tokens are read per request so tests and local restarts can configure them
++    without re-importing this module. The supplied bearer is compared with every
++    configured caller token (API, MCP, legacy shared) in constant time; the
++    matched caller is stored on ``request.state.payment_caller``. Missing
++    configuration fails closed with 503; a missing, malformed or unknown bearer
++    is 401 with the standard challenge. Values are never logged or echoed.
+     """
+ 
+-    expected = os.environ.get(PAYMENT_INTERNAL_TOKEN_ENV, "").strip()
+-    if not expected:
++    configured = _configured_caller_tokens()
++    if not configured:
+         raise HTTPException(503, "PAYMENT_AUTH_NOT_CONFIGURED")
+     if not authorization:
+         raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
+@@ -73,8 +92,15 @@ def require_internal_bearer(authorization: str | None = Header(default=None)) ->
+     supplied = supplied.strip()
+     if scheme.lower() != "bearer" or not supplied:
+         raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
+-    if not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
++    supplied_bytes = supplied.encode("utf-8")
++    matched: str | None = None
++    for caller, token in configured:
++        if hmac.compare_digest(supplied_bytes, token.encode("utf-8")):
++            matched = caller
++    if matched is None:
+         raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
++    request.state.payment_caller = matched
++    return matched
+ 
+ 
+ def _digest(idempotency_key: str | None) -> str | None:
+@@ -249,10 +275,11 @@ def _flush_evidence_outbox(limit: int = 100) -> int:
+     return delivered
+ 
+ 
+-@app.put("/internal/runs/{run_id}/evidence", dependencies=[Depends(require_internal_bearer)])
++@app.put("/internal/runs/{run_id}/evidence")
+ def register_evidence_channel(
+     run_id: str,
+     body: EvidenceChannelIn,
++    caller: str = Depends(require_internal_bearer),
+     x_asl_internal_token: str | None = Header(default=None),
+ ) -> dict[str, Any]:
+     """Register the run-scoped control endpoint used by the outbox.
+@@ -264,6 +291,8 @@ def register_evidence_channel(
+     """
+     from services.runtime.component_evidence import validate_evidence_url
+ 
++    if caller == "mcp":
++        raise HTTPException(403, "MCP token may not register evidence channels")
+     expected_internal = os.environ.get("ASL_PAYMENT_EVIDENCE_TOKEN", "").strip()
+     if not expected_internal:
+         raise HTTPException(503, "internal evidence capability is not configured")
+diff --git a/tests/integration/test_payment_internal_auth.py b/tests/integration/test_payment_internal_auth.py
+index e1a2fa7..59eb050 100644
+--- a/tests/integration/test_payment_internal_auth.py
++++ b/tests/integration/test_payment_internal_auth.py
+@@ -113,3 +113,45 @@ def test_valid_bearer_allows_create_cancel_and_jobs(
+     )
+     assert cancelled.status_code == 200, cancelled.text
+     assert cancelled.json()["status"] == "CANCELLED_BEFORE_COMMIT"
++
++
++def test_api_and_mcp_tokens_are_identified_and_channel_scoped(
++    gate1_services: dict[str, Any], monkeypatch: pytest.MonkeyPatch
++) -> None:
++    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "api-caller-token")
++    monkeypatch.setenv("ASL_PAYMENT_MCP_TOKEN", "mcp-caller-token")
++    monkeypatch.setenv("ASL_PAYMENT_EVIDENCE_TOKEN", "evidence-capability")
++    payment_url = gate1_services["payment_url"]
++    with httpx2.Client(timeout=10.0) as client:
++        for caller in ("api", "mcp"):
++            token = f"{caller}-caller-token"
++            created = client.post(
++                f"{payment_url}/internal/refunds",
++                headers={"Authorization": f"Bearer {token}"},
++                json=_refund_body(),
++            )
++            assert created.status_code == 201, (caller, created.text)
++
++        run_id = str(uuid.uuid4())
++        bad_url = {"evidence_url": "http://127.0.0.1:1/not-the-ingest", "token": "t"}
++        mcp_attempt = client.put(
++            f"{payment_url}/internal/runs/{run_id}/evidence",
++            headers={
++                "Authorization": "Bearer mcp-caller-token",
++                "x-asl-internal-token": "evidence-capability",
++            },
++            json=bad_url,
++        )
++        assert mcp_attempt.status_code == 403, mcp_attempt.text
++        assert "MCP token" in mcp_attempt.json()["detail"]
++
++        api_attempt = client.put(
++            f"{payment_url}/internal/runs/{run_id}/evidence",
++            headers={
++                "Authorization": "Bearer api-caller-token",
++                "x-asl-internal-token": "evidence-capability",
++            },
++            json=bad_url,
++        )
++        # Authentication passed; the URL-shape check rejects the bad target.
++        assert api_attempt.status_code == 422, api_attempt.text
+diff --git a/tests/protocol/uvicorn_runner.py b/tests/protocol/uvicorn_runner.py
+index 9491a47..f607839 100644
+--- a/tests/protocol/uvicorn_runner.py
++++ b/tests/protocol/uvicorn_runner.py
+@@ -11,7 +11,7 @@ import uvicorn
+ from starlette.types import ASGIApp
+ 
+ STARTUP_TIMEOUT_SECONDS = 15.0
+-SHUTDOWN_TIMEOUT_SECONDS = 5.0
++SHUTDOWN_TIMEOUT_SECONDS = 30
+ 
+ 
+ @dataclass
+diff --git a/tests/unit/test_payment_caller_auth.py b/tests/unit/test_payment_caller_auth.py
+new file mode 100644
+index 0000000..8f6987c
+--- /dev/null
++++ b/tests/unit/test_payment_caller_auth.py
+@@ -0,0 +1,35 @@
++from __future__ import annotations
++
++import pytest
++from fastapi import HTTPException
++from starlette.requests import Request
++
++from services.payment_simulator.app import require_internal_bearer
++
++
++def _request() -> Request:
++    return Request({"type": "http", "method": "GET", "path": "/", "headers": []})
++
++
++def test_caller_tokens_identify_api_mcp_and_legacy(monkeypatch: pytest.MonkeyPatch) -> None:
++    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "api-token")
++    monkeypatch.setenv("ASL_PAYMENT_MCP_TOKEN", "mcp-token")
++    monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "legacy-token")
++    request = _request()
++    assert require_internal_bearer(request, "Bearer api-token") == "api"
++    assert request.state.payment_caller == "api"
++    assert require_internal_bearer(_request(), "Bearer mcp-token") == "mcp"
++    assert require_internal_bearer(_request(), "Bearer legacy-token") == "legacy"
++
++
++def test_wrong_bearer_is_401_and_unconfigured_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
++    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "api-token")
++    monkeypatch.delenv("ASL_PAYMENT_MCP_TOKEN", raising=False)
++    monkeypatch.delenv("ASL_PAYMENT_INTERNAL_TOKEN", raising=False)
++    with pytest.raises(HTTPException) as wrong:
++        require_internal_bearer(_request(), "Bearer nope")
++    assert wrong.value.status_code == 401
++    monkeypatch.delenv("ASL_PAYMENT_API_TOKEN", raising=False)
++    with pytest.raises(HTTPException) as missing:
++        require_internal_bearer(_request(), "Bearer anything")
++    assert missing.value.status_code == 503

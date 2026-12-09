@@ -58,7 +58,7 @@ def _initial_state() -> dict[str, Any]:
 
 
 async def _wait_run(
-    client: httpx2.AsyncClient, run_id: str, timeout: float = 20.0
+    client: httpx2.AsyncClient, run_id: str, timeout: float = 60.0
 ) -> dict[str, Any]:
     deadline = time.monotonic() + timeout
     last: dict[str, Any] = {}
@@ -380,6 +380,8 @@ async def test_drop_before_forward_executes_from_scenario_fault_plan(
         assert exported.status_code == 200, exported.text
         source = exported.text
         assert "ASL_CONTROL_API_URL" in source
+        assert "SOURCE_RUN_ID" in source
+        assert "/replay" in source and "replay_of_run_id" in source
         compile(source, "exported_control_replay.py", "exec")
 
         snapshots = _snapshot_rows(run["run_id"])

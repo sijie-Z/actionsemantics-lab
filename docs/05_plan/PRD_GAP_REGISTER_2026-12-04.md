@@ -96,17 +96,19 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      `services/runtime/run_db_retention.py`. Managed HA is outside the
      single-node self-hosted MVP boundary; do not claim multi-node availability.
 
-7. **Payment boundary uses one shared static bearer, not per-caller identity.**
-   - Every Payment Simulator `/internal/*` route requires
-     `Authorization: Bearer <ASL_PAYMENT_INTERNAL_TOKEN>`; blank fails closed
-     with 503 and missing/wrong credentials return 401. The API and MCP server
-     share the same static token, so any holder can call create, cancel, jobs
-     and channel registration. There is no rotation, revocation list, per-service
-     identity or mTLS; the network split remains a second, non-cryptographic
-     boundary.
-   - Local default credentials remain fixed placeholders; roles.sql resets them
-     on bootstrap.
-   - Refs: NFR-001/007; `services/payment_simulator/app.py`, `database/roles.sql`.
+7. **Payment boundary identifies the API and MCP callers (2026-12-09).**
+   - PARTIAL-improved: the payment service accepts per-service tokens
+     (`ASL_PAYMENT_API_TOKEN`, `ASL_PAYMENT_MCP_TOKEN`) plus the legacy shared
+     `ASL_PAYMENT_INTERNAL_TOKEN`, matches them in constant time and stores the
+     caller identity on the request. Channel registration rejects the MCP token
+     (403), so only the control plane can register evidence channels.
+   - Remaining: tokens remain static; there is no rotation, revocation list,
+     per-route identity beyond channel registration, or mTLS. A holder of one
+     service token can still call the shared refund/job routes, and the legacy
+     token has no scope restriction (deployments should leave it blank). The
+     network split remains a second, non-cryptographic boundary.
+   - Evidence: `_GATE_EVIDENCE/payment_caller_tokens.md`; NFR-001/007;
+     `services/payment_simulator/app.py`, `database/roles.sql`.
 
 8. **Proxy/SSE scope is narrower than the PRD wording.**
    - Product runs with proxy faults use an in-process, buffered proxy; the
@@ -159,12 +161,16 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
     - Refs: FR-068/FR-072; `services/api/app.py`,
       `services/api/replay_manifest.py`.
 
-11. **Pytest export is honest but limited.**
-    - No-fault export is target-only and ignores absolute contract maxima/tool
-      status; control replay export asserts the report result but uses the run
-      creation endpoint, not the replay/sandbox endpoint.
-    - Fault-plan export requires a running Control API/token.
-    - Refs: FR-068; `services/api/export.py`.
+11. **Pytest export depth improved (2026-12-09).**
+    - FIXED: the no-fault export now asserts the absolute contract maximum
+      (`max_effects_per_action`) and the tool response status, in addition to the
+      delta/amount checks; the fault-plan export now calls the persisted run's
+      replay endpoint and asserts `replay_of_run_id`, so the source seed, fault
+      plan/attempt plan, observation window and sandbox are restored.
+    - Fault-plan export still requires a running Control API/token (inherent);
+      the no-fault export remains target-only by design.
+    - Evidence: `_GATE_EVIDENCE/pytest_export_depth.md`; FR-068;
+      `services/api/export.py`.
 
 12. **Matrix dimensions now match the UX spec (2026-12-09).**
     - FIXED: grouping adds `idempotency_policy` (experiment-arm key delivery,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -88,12 +89,23 @@ def _reset_database() -> None:
 
 
 def _truncate_and_seed() -> None:
-    _run_sql(
+    truncate = (
         "TRUNCATE business.refund_read_model, business.refund_cases, business.orders, "
         "provider.evidence_outbox, provider.evidence_channels, "
         "provider.refund_effects, provider.refund_jobs, provider.idempotency_records, "
         "provider.payment_authorizations RESTART IDENTITY CASCADE;"
     )
+    # A background timer thread from a previous test can still hold a lock on a
+    # related table; retry the truncate a bounded number of times instead of
+    # failing the next test's setup with a deadlock.
+    for attempt in range(3):
+        try:
+            _run_sql(truncate)
+            break
+        except psycopg.errors.DeadlockDetected:
+            if attempt == 2:
+                raise
+            time.sleep(0.5)
     _run_sql((ROOT / "database/seed/seed_gate1.sql").read_text(encoding="utf-8"))
 
 

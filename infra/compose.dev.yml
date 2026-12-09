@@ -53,6 +53,8 @@ services:
       PAYMENT_DATABASE_URL: postgresql+psycopg://asl_payment_login:local-payment-only-change-me@postgres:5432/actionsemantics
       PAYMENT_IDEMPOTENCY_HMAC_SECRET: ${PAYMENT_IDEMPOTENCY_HMAC_SECRET:-local-only-replace-with-32-random-bytes}
       ASL_PAYMENT_INTERNAL_TOKEN: ${ASL_PAYMENT_INTERNAL_TOKEN:-local-only-payment-internal-token}
+      ASL_PAYMENT_API_TOKEN: ${ASL_PAYMENT_API_TOKEN:-local-only-payment-api-token}
+      ASL_PAYMENT_MCP_TOKEN: ${ASL_PAYMENT_MCP_TOKEN:-local-only-payment-mcp-token}
       ASL_PAYMENT_EVIDENCE_TOKEN: ${ASL_PAYMENT_EVIDENCE_TOKEN:-local-only-payment-evidence-token}
       ASL_RUN_DB_PROFILE: database
     depends_on:
@@ -77,7 +79,7 @@ services:
     environment:
       BUSINESS_DATABASE_URL: postgresql+psycopg://asl_business_login:local-business-only-change-me@postgres:5432/actionsemantics
       PAYMENT_SIM_BASE_URL: http://payment_simulator:58002
-      ASL_PAYMENT_INTERNAL_TOKEN: ${ASL_PAYMENT_INTERNAL_TOKEN:-local-only-payment-internal-token}
+      ASL_PAYMENT_MCP_TOKEN: ${ASL_PAYMENT_MCP_TOKEN:-local-only-payment-mcp-token}
       ASL_RUN_DB_PROFILE: database
       ASL_COMPONENT_EVIDENCE_BASE_URL: http://api:8080
       ASL_EVIDENCE_ALLOWED_HOSTS: api,127.0.0.1,localhost
@@ -168,7 +170,7 @@ services:
       ASL_COMPONENT_EVIDENCE: "true"
       ASL_COMPONENT_EVIDENCE_BASE_URL: http://api:8080
       PAYMENT_SIM_BASE_URL: http://payment_simulator:58002
-      ASL_PAYMENT_INTERNAL_TOKEN: ${ASL_PAYMENT_INTERNAL_TOKEN:-local-only-payment-internal-token}
+      ASL_PAYMENT_API_TOKEN: ${ASL_PAYMENT_API_TOKEN:-local-only-payment-api-token}
       ASL_PAYMENT_EVIDENCE_TOKEN: ${ASL_PAYMENT_EVIDENCE_TOKEN:-local-only-payment-evidence-token}
       ASL_EVIDENCE_ALLOWED_HOSTS: api,127.0.0.1,localhost
       ASL_ALLOWED_TARGET_HOSTS: mcp,proxy,localhost,127.0.0.1
