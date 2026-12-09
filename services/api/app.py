@@ -197,9 +197,14 @@ def _register_payment_evidence_channel(
     base_url = os.environ.get("PAYMENT_SIM_BASE_URL", "").rstrip("/")
     if not base_url:
         raise RuntimeError("PAYMENT_SIM_BASE_URL is required for component evidence")
-    internal_auth = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
+    internal_auth = (os.environ.get("ASL_PAYMENT_API_TOKEN") or "").strip()
     if not internal_auth:
-        raise RuntimeError("ASL_PAYMENT_INTERNAL_TOKEN is required for component evidence")
+        internal_auth = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
+    if not internal_auth:
+        raise RuntimeError(
+            "ASL_PAYMENT_API_TOKEN (or legacy ASL_PAYMENT_INTERNAL_TOKEN) "
+            "is required for component evidence"
+        )
     with httpx2.Client(timeout=5.0) as client:
         headers = {"Authorization": f"Bearer {internal_auth}"}
         internal_token = os.environ.get("ASL_PAYMENT_EVIDENCE_TOKEN", "").strip()

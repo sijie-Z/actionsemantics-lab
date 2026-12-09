@@ -1,0 +1,9 @@
+commit d80dba7af9175bab896e00e023c9e5348e1113de
+Author:     sijie-Z <zsj1683039482@gmail.com>
+AuthorDate: Wed Dec 9 17:25:29 2026 +0800
+Commit:     sijie-Z <zsj1683039482@gmail.com>
+CommitDate: Wed Dec 9 17:25:29 2026 +0800
+
+    test(infra): widen fixture uvicorn shutdown timeout
+    
+    A payment read-model sweeper could keep a fixture server from stopping within 5 s and fail teardown. Raise the bounded shutdown wait to 30 s. Exclusive suite: 471 passed in 1116.32 s.

@@ -19,7 +19,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import psycopg
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -52,29 +52,61 @@ def _secret() -> bytes:
     return value.encode("utf-8")
 
 
-PAYMENT_INTERNAL_TOKEN_ENV = "ASL_PAYMENT_INTERNAL_TOKEN"
+# Per-caller internal tokens. The legacy shared token remains accepted for
+# local scripts and existing environments; the service-specific tokens let the
+# payment boundary identify the caller and revoke one service independently.
+PAYMENT_CALLER_TOKEN_ENVS = (
+    ("api", "ASL_PAYMENT_API_TOKEN"),
+    ("mcp", "ASL_PAYMENT_MCP_TOKEN"),
+    ("legacy", "ASL_PAYMENT_INTERNAL_TOKEN"),
+)
 
 
-def require_internal_bearer(authorization: str | None = Header(default=None)) -> None:
-    """Require the shared internal bearer for every payment ``/internal/*`` route.
+def _configured_caller_tokens() -> list[tuple[str, str]]:
+    tokens = [
+        (caller, os.environ.get(env_name, "").strip())
+        for caller, env_name in PAYMENT_CALLER_TOKEN_ENVS
+    ]
+    return [(caller, token) for caller, token in tokens if token]
 
-    The token is read per request so tests and local restarts can configure it
-    without re-importing this module. Missing configuration fails closed with
-    503; a missing or wrong bearer is 401 with the standard challenge. The
-    supplied value is never logged or echoed.
+
+def require_internal_bearer(
+    request: Request, authorization: str | None = Header(default=None)
+) -> str:
+    """Authenticate a payment ``/internal/*`` caller and return its identity.
+
+    Tokens are read per request so tests and local restarts can configure them
+    without re-importing this module. The supplied bearer is compared with every
+    configured caller token (API, MCP, legacy shared) in constant time; the
+    matched caller is stored on ``request.state.payment_caller``. Missing
+    configuration fails closed with 503; a missing, malformed or unknown bearer
+    is 401 with the standard challenge. Values are never logged or echoed.
     """
 
-    expected = os.environ.get(PAYMENT_INTERNAL_TOKEN_ENV, "").strip()
-    if not expected:
+    configured = _configured_caller_tokens()
+    if not configured:
         raise HTTPException(503, "PAYMENT_AUTH_NOT_CONFIGURED")
+    values = [token for _caller, token in configured]
+    if len(set(values)) != len(values):
+        # The same secret configured for two callers would make the caller
+        # identity depend on tuple order (and could downgrade scoping to
+        # legacy). Require distinct tokens and fail closed until fixed.
+        raise HTTPException(503, "PAYMENT_AUTH_AMBIGUOUS")
     if not authorization:
         raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
     scheme, _, supplied = authorization.partition(" ")
     supplied = supplied.strip()
     if scheme.lower() != "bearer" or not supplied:
         raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
-    if not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+    supplied_bytes = supplied.encode("utf-8")
+    matched: str | None = None
+    for caller, token in configured:
+        if hmac.compare_digest(supplied_bytes, token.encode("utf-8")):
+            matched = caller
+    if matched is None:
         raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
+    request.state.payment_caller = matched
+    return matched
 
 
 def _digest(idempotency_key: str | None) -> str | None:
@@ -249,10 +281,11 @@ def _flush_evidence_outbox(limit: int = 100) -> int:
     return delivered
 
 
-@app.put("/internal/runs/{run_id}/evidence", dependencies=[Depends(require_internal_bearer)])
+@app.put("/internal/runs/{run_id}/evidence")
 def register_evidence_channel(
     run_id: str,
     body: EvidenceChannelIn,
+    caller: str = Depends(require_internal_bearer),
     x_asl_internal_token: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Register the run-scoped control endpoint used by the outbox.
@@ -264,6 +297,8 @@ def register_evidence_channel(
     """
     from services.runtime.component_evidence import validate_evidence_url
 
+    if caller == "mcp":
+        raise HTTPException(403, "MCP token may not register evidence channels")
     expected_internal = os.environ.get("ASL_PAYMENT_EVIDENCE_TOKEN", "").strip()
     if not expected_internal:
         raise HTTPException(503, "internal evidence capability is not configured")

@@ -1,0 +1,4 @@
+api==mcp: ('mcp', 'mcp')
+api==legacy: ('legacy', 'legacy')
+mcp==legacy: ('legacy', 'legacy')
+all equal: ('legacy', 'legacy')
