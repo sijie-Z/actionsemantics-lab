@@ -140,6 +140,8 @@ export default function WorkspacePage() {
   const [paymentId, setPaymentId] = useState("PAY-G1-001");
   const [amountMinor, setAmountMinor] = useState("5000");
   const [faultPlanText, setFaultPlanText] = useState("[]");
+  const [expectedEffectCount, setExpectedEffectCount] = useState("1");
+  const [providerProfile, setProviderProfile] = useState("default");
   const [agentAdapter, setAgentAdapter] = useState("scripted");
 
   const selectedProject =
@@ -292,6 +294,12 @@ export default function WorkspacePage() {
       if (!Array.isArray(faultPlan)) {
         throw new Error("Fault plan must be a JSON array.");
       }
+      const expectedEffects = Number(expectedEffectCount);
+      if (!Number.isInteger(expectedEffects) || expectedEffects < 0) {
+        throw new Error(
+          "Expected effect count must be a non-negative integer.",
+        );
+      }
       const selectedTarget =
         targets.find((target) => target.id === targetId) ?? targets[0];
       const created = await apiJson<ScenarioCreated>("/scenarios", {
@@ -324,12 +332,22 @@ export default function WorkspacePage() {
               agentAdapter === "llm" ? "single_attempt" : "single_attempt",
           },
           expected_contract: {
-            max_effects_per_action: 1,
+            max_effects_per_action: Math.max(1, expectedEffects),
             same_logical_action_across_retries: true,
-            expected_result_for_this_arm: "SINGLE_EFFECT",
-            expected_effect_count_for_this_arm: 1,
+            expected_result_for_this_arm:
+              expectedEffects > 1 ? "DUPLICATE_EFFECT" : "SINGLE_EFFECT",
+            expected_effect_count_for_this_arm: expectedEffects,
             result_is_deterministic_fixture_only: true,
           },
+          ...(providerProfile === "detached"
+            ? {
+                provider_profile: {
+                  idempotency_enforcement: "enforce_if_key_present",
+                  commit_mode: "detached_durable_job",
+                  read_model_mode: "eventual",
+                },
+              }
+            : {}),
         }),
       });
       if (projectIdRef.current !== activeProjectId) return;
@@ -451,63 +469,67 @@ export default function WorkspacePage() {
             </div>
           </form>
           {targets.length > 0 ? (
-            <table style={{ marginTop: 12 }}>
-              <thead>
-                <tr>
-                  <th>Target</th>
-                  <th>Protocol</th>
-                  <th>Server</th>
-                  <th>Last seen</th>
-                  <th>Probe</th>
-                </tr>
-              </thead>
-              <tbody>
-                {targets.map((target) => (
-                  <tr key={target.id}>
-                    <td>
-                      <div>{target.name}</div>
-                      <div className="muted mono">{target.endpoint}</div>
-                      {target.last_probe_error ? (
-                        <div className="error" style={{ marginTop: 6 }}>
-                          {target.last_probe_error}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td>
-                      <div className="mono">{target.protocol_profile}</div>
-                      <div className="muted mono">
-                        {target.protocol_version ?? "not discovered"}
-                      </div>
-                    </td>
-                    <td>
-                      <div>
-                        {target.server_name ?? "Unknown server"}
-                        {target.server_version
-                          ? ` ${target.server_version}`
-                          : ""}
-                      </div>
-                      <div className="muted">
-                        {capabilitySummary(target.capabilities)}
-                      </div>
-                    </td>
-                    <td className="mono">
-                      {formatTimestamp(target.last_seen_at)}
-                      <div className="muted">probes: {target.probe_count}</div>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={busy}
-                        onClick={() => void probeTarget(target.id)}
-                      >
-                        Probe
-                      </button>
-                    </td>
+            <div className="table-scroll">
+              <table style={{ marginTop: 12 }}>
+                <thead>
+                  <tr>
+                    <th scope="col">Target</th>
+                    <th scope="col">Protocol</th>
+                    <th scope="col">Server</th>
+                    <th scope="col">Last seen</th>
+                    <th scope="col">Probe</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {targets.map((target) => (
+                    <tr key={target.id}>
+                      <td>
+                        <div>{target.name}</div>
+                        <div className="muted mono">{target.endpoint}</div>
+                        {target.last_probe_error ? (
+                          <div className="error" style={{ marginTop: 6 }}>
+                            {target.last_probe_error}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td>
+                        <div className="mono">{target.protocol_profile}</div>
+                        <div className="muted mono">
+                          {target.protocol_version ?? "not discovered"}
+                        </div>
+                      </td>
+                      <td>
+                        <div>
+                          {target.server_name ?? "Unknown server"}
+                          {target.server_version
+                            ? ` ${target.server_version}`
+                            : ""}
+                        </div>
+                        <div className="muted">
+                          {capabilitySummary(target.capabilities)}
+                        </div>
+                      </td>
+                      <td className="mono">
+                        {formatTimestamp(target.last_seen_at)}
+                        <div className="muted">
+                          probes: {target.probe_count}
+                        </div>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() => void probeTarget(target.id)}
+                        >
+                          Probe
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : null}
           <p className="muted" style={{ marginTop: 12 }}>
             {targets.length} registered target{targets.length === 1 ? "" : "s"}.
@@ -611,6 +633,36 @@ export default function WorkspacePage() {
               />
             </div>
           </div>
+          <div className="grid" style={{ marginTop: 14 }}>
+            <div>
+              <label htmlFor="expected-effects">Expected effect count</label>
+              <input
+                id="expected-effects"
+                value={expectedEffectCount}
+                onChange={(event) => setExpectedEffectCount(event.target.value)}
+                inputMode="numeric"
+                required
+              />
+              <label htmlFor="provider-profile">Provider profile</label>
+              <select
+                id="provider-profile"
+                value={providerProfile}
+                onChange={(event) => setProviderProfile(event.target.value)}
+              >
+                <option value="default">Default (immediate commit)</option>
+                <option value="detached">Detached durable job</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="fault-plan">Fault plan JSON</label>
+              <textarea
+                id="fault-plan"
+                value={faultPlanText}
+                onChange={(event) => setFaultPlanText(event.target.value)}
+                spellCheck={false}
+              />
+            </div>
+          </div>
           <div className="row" style={{ marginTop: 14 }}>
             <button
               type="submit"
@@ -644,36 +696,40 @@ export default function WorkspacePage() {
         {runs.length === 0 ? (
           <p className="muted">No runs for this project yet.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Run</th>
-                <th>State</th>
-                <th>Result</th>
-                <th>Seed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.slice(0, 8).map((run) => (
-                <tr key={run.run_id}>
-                  <td>
-                    <Link className="mono" href={`/runs/${run.run_id}`}>
-                      {run.run_id.slice(0, 8)}…
-                    </Link>
-                  </td>
-                  <td>
-                    <span className={statusClass(run.state)}>{run.state}</span>
-                  </td>
-                  <td>
-                    <span className={statusClass(run.result)}>
-                      {run.result ?? "—"}
-                    </span>
-                  </td>
-                  <td className="mono">{run.seed}</td>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Run</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Seed</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {runs.slice(0, 8).map((run) => (
+                  <tr key={run.run_id}>
+                    <td>
+                      <Link className="mono" href={`/runs/${run.run_id}`}>
+                        {run.run_id.slice(0, 8)}…
+                      </Link>
+                    </td>
+                    <td>
+                      <span className={statusClass(run.state)}>
+                        {run.state}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={statusClass(run.result)}>
+                        {run.result ?? "—"}
+                      </span>
+                    </td>
+                    <td className="mono">{run.seed}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>

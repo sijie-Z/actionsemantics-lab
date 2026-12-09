@@ -53,9 +53,12 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      rows are reported separately and never counted. `PENDING_VISIBILITY` and
      read-model visibility are produced, and drop-before-forward cannot
      synthesize PASS over incomplete coverage.
-   - Remaining: the default profile is still shared, so unscoped rows are
-     detected but not eliminated; making per-run isolation the product default
-     and removing direct/unscoped write paths remain open.
+   - DONE (2026-12-09): profile configuration now fails closed at startup; a typo
+     no longer behaves as shared and `database` without an admin URL aborts
+     instead of failing per run (`_GATE_EVIDENCE/run_db_profile_guard.md`).
+     Compose, the product topology, already sets `database` in all services.
+     Remaining: removing direct/unscoped write paths, and the bare local/test
+     default stays shared by design.
    - Refs: FR-044/Gate 4; `services/oracle/reader.py`,
      `services/worker/runner.py`.
 
@@ -141,8 +144,11 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
    - FIXED (2026-12-08): a first-focusable skip link, per-route document
      titles, a polite route announcer and focus-to-main on client navigation
      are in place; workspace probe/create responses no longer reload or set
-     state for a project that is no longer selected. A full keyboard audit,
-     theme-contrast review and stacked-table layouts remain open.
+     state for a project that is no longer selected. DONE (2026-12-09): primary
+     nav is labelled and marks the active section with aria-current, thead cells
+     carry scope="col", and the workspace/run/matrix tables sit in horizontal
+     scroll regions (`_GATE_EVIDENCE/a11y_depth.md`). A full keyboard audit and
+     theme-contrast review remain open.
    - Refs: Gate 6/7 UI; `apps/web/app/**`, `apps/web/lib/allowlist.ts`,
      `apps/web/lib/lanes.ts`, `apps/web/tests/browser-check.mjs`,
      `_GATE_EVIDENCE/audit_residuals.md`.
@@ -208,11 +214,15 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
     - No real paid LLM call in CI (deliberate; mocked only).
     - S-004/S-005/S-006 now run in the real-stack Compose smoke
       (`_GATE_EVIDENCE/real_stack_sse.md`, `_GATE_EVIDENCE/real_stack_s004.md`);
-      the smoke is still not a UI click-through for those scenarios.
+      The workspace now exposes the fault-plan editor (restored from dead state),
+      expected effect count and provider profile, and the real-stack check drives
+      S-005/S-006 through the UI as well (`_GATE_EVIDENCE/ui_close_scenarios.md`).
     - The two-instance split test for Oracle uses a cloned database; the actual
       overlay is exercised by real-stack CI, not a focused unit/integration test.
-    - Worker recovery test creates a stale row but does not start/kill a real
-      worker.
+    - FIXED (2026-12-09): `test_worker_process_crash.py` spawns the API as a real
+      subprocess, starts a long detached-commit run, kills the process, restarts with
+      startup recovery and asserts ERROR/UNKNOWN plus `run.recovered` (never PASS).
+      See `_GATE_EVIDENCE/worker_process_crash.md`.
     - `test_compose_isolation.py` parses YAML; it does not assert merged Compose
       runtime wiring beyond the real-stack smoke.
 

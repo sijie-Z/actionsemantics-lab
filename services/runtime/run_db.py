@@ -20,6 +20,7 @@ import psycopg
 from psycopg import sql
 
 RUN_DB_PROFILE = "database"
+VALID_PROFILES = frozenset({"shared", RUN_DB_PROFILE})
 RUN_DB_PREFIX = "asl_run_"
 RUN_TEMPLATE = "asl_run_template"
 RUN_ID_RE = re.compile(
@@ -30,6 +31,22 @@ RUN_ID_RE = re.compile(
 
 def profile_enabled() -> bool:
     return os.environ.get("ASL_RUN_DB_PROFILE", "shared").strip().lower() == RUN_DB_PROFILE
+
+
+def validate_profile_config() -> None:
+    """Fail closed on a mistyped profile or a missing admin URL.
+
+    Without this, ``ASL_RUN_DB_PROFILE=databse`` silently behaved as the shared
+    profile, and ``database`` without an admin URL failed only when the first
+    run was created. Call at service startup.
+    """
+    raw = os.environ.get("ASL_RUN_DB_PROFILE", "shared").strip().lower()
+    if raw not in VALID_PROFILES:
+        raise RuntimeError(
+            f"ASL_RUN_DB_PROFILE must be one of {sorted(VALID_PROFILES)}, got {raw!r}"
+        )
+    if raw == RUN_DB_PROFILE and not os.environ.get("RUN_DATABASE_ADMIN_URL", "").strip():
+        raise RuntimeError("RUN_DATABASE_ADMIN_URL is required when ASL_RUN_DB_PROFILE=database")
 
 
 def database_name_for_run(run_id: str | None) -> str | None:

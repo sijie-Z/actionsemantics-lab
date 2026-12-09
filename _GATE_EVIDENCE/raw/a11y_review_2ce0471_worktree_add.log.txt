@@ -1,0 +1,3 @@
+Preparing worktree (detached HEAD 2ce0471)
+Updating files:  86% (927/1069)Updating files:  87% (931/1069)Updating files:  88% (941/1069)Updating files:  89% (952/1069)Updating files:  90% (963/1069)Updating files:  91% (973/1069)Updating files:  92% (984/1069)Updating files:  93% (995/1069)Updating files:  94% (1005/1069)Updating files:  95% (1016/1069)Updating files:  96% (1027/1069)Updating files:  97% (1037/1069)Updating files:  98% (1048/1069)Updating files:  99% (1059/1069)Updating files: 100% (1069/1069)Updating files: 100% (1069/1069), done.
+HEAD is now at 2ce0471 fix(a11y): include the remaining scoped pages and screenshots

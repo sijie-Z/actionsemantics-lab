@@ -1,0 +1,13 @@
+Full suite (exclusive, sequential): uv run pytest -q
+Window: 2026-12-09T11:59:26Z .. 2026-12-09T12:19:41Z (wall 1215s; pytest 1203.52s)
+Exit: 1 (PYTEST_EXIT=1)
+Totals: 2 failed, 466 passed, 5 warnings
+Failures (both in tests/integration/test_run_executor_faults.py, base code untouched by feat/a11y-depth):
+1) test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed
+   httpx2.RemoteProtocolError: Server disconnected without sending a response (API 127.0.0.1:56278) during _wait_run GET /api/v1/runs/{id}
+2) test_database_rejects_seeds_above_the_jcs_safe_maximum
+   AssertionError: run did not finish: state=RUNNING past _start_run/_wait_run default 20s
+   Captured log: "recovered 10 orphaned run(s) after worker restart"
+Focused rerun (sequential, after the full suite):
+   uv run pytest -q <both node ids> -> 2 passed, 4 warnings in 26.71s, exit 0
+Interpretation: order/load-dependent in-process API/worker instability (orphaned RUNNING runs, API process disconnect), not a deterministic assertion about the seed checks; unrelated to the a11y diff (branch changes no Python runtime/test code; validate_specs.py is not imported by tests).

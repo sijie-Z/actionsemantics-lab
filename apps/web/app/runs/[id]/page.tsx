@@ -358,46 +358,50 @@ export default function RunDetailPage() {
                   confidence {report.oracle_verdict.confidence}
                 </span>
               </div>
-              <table style={{ marginTop: 12 }}>
-                <tbody>
-                  <tr>
-                    <th>Contract result</th>
-                    <td>
-                      {report.metrics?.contract_result ? (
-                        <span className={badge(report.metrics.contract_result)}>
-                          {report.metrics.contract_result}
-                        </span>
-                      ) : (
-                        "UNKNOWN"
-                      )}
-                    </td>
-                  </tr>
-                  <tr>
-                    <th>Final effects</th>
-                    <td>
-                      {report.oracle_verdict.final_effect_count ?? "UNKNOWN"}
-                    </td>
-                  </tr>
-                  <tr>
-                    <th>Final amount</th>
-                    <td>
-                      {report.oracle_verdict.final_amount_minor === null
-                        ? "UNKNOWN"
-                        : `${report.oracle_verdict.final_amount_minor} minor units`}
-                    </td>
-                  </tr>
-                  <tr>
-                    <th>Delta effects</th>
-                    <td>
-                      {report.oracle_verdict.delta_effect_count ?? "UNKNOWN"}
-                    </td>
-                  </tr>
-                  <tr>
-                    <th>Link method</th>
-                    <td>{report.oracle_verdict.link_method}</td>
-                  </tr>
-                </tbody>
-              </table>
+              <div className="table-scroll">
+                <table style={{ marginTop: 12 }}>
+                  <tbody>
+                    <tr>
+                      <th>Contract result</th>
+                      <td>
+                        {report.metrics?.contract_result ? (
+                          <span
+                            className={badge(report.metrics.contract_result)}
+                          >
+                            {report.metrics.contract_result}
+                          </span>
+                        ) : (
+                          "UNKNOWN"
+                        )}
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Final effects</th>
+                      <td>
+                        {report.oracle_verdict.final_effect_count ?? "UNKNOWN"}
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Final amount</th>
+                      <td>
+                        {report.oracle_verdict.final_amount_minor === null
+                          ? "UNKNOWN"
+                          : `${report.oracle_verdict.final_amount_minor} minor units`}
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Delta effects</th>
+                      <td>
+                        {report.oracle_verdict.delta_effect_count ?? "UNKNOWN"}
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Link method</th>
+                      <td>{report.oracle_verdict.link_method}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
               <div className="row" style={{ marginTop: 14 }}>
                 <a
                   className="button secondary"
@@ -442,77 +446,81 @@ export default function RunDetailPage() {
 
         <section className="panel">
           <h2>Evidence summary</h2>
-          <table>
-            <tbody>
-              <tr>
-                <th>Events</th>
-                <td>{events.length}</td>
-              </tr>
-              <tr>
-                <th>Started</th>
-                <td>{run.started_at?.replace("T", " ").slice(0, 19) ?? "—"}</td>
-              </tr>
-              <tr>
-                <th>Finished</th>
-                <td>
-                  {run.finished_at?.replace("T", " ").slice(0, 19) ?? "—"}
-                </td>
-              </tr>
-              <tr>
-                <th>Error</th>
-                <td>{run.error_code ?? "—"}</td>
-              </tr>
-              {run.config_snapshot?.isolation?.database ? (
+          <div className="table-scroll">
+            <table>
+              <tbody>
                 <tr>
-                  <th>Isolation</th>
-                  <td className="mono">
-                    {run.config_snapshot.isolation.profile ?? "database"} ·{" "}
-                    {run.config_snapshot.isolation.database}
-                    {run.config_snapshot.isolation.provider_instance
-                      ? " · separate provider instance"
-                      : ""}
+                  <th>Events</th>
+                  <td>{events.length}</td>
+                </tr>
+                <tr>
+                  <th>Started</th>
+                  <td>
+                    {run.started_at?.replace("T", " ").slice(0, 19) ?? "—"}
                   </td>
                 </tr>
-              ) : null}
-              {report?.metrics ? (
-                <>
+                <tr>
+                  <th>Finished</th>
+                  <td>
+                    {run.finished_at?.replace("T", " ").slice(0, 19) ?? "—"}
+                  </td>
+                </tr>
+                <tr>
+                  <th>Error</th>
+                  <td>{run.error_code ?? "—"}</td>
+                </tr>
+                {run.config_snapshot?.isolation?.database ? (
                   <tr>
-                    <th>Attempts</th>
-                    <td>{report.metrics.attempt_count ?? "—"}</td>
-                  </tr>
-                  <tr>
-                    <th>Duration</th>
-                    <td>
-                      {report.metrics.duration_ms === null ||
-                      report.metrics.duration_ms === undefined
-                        ? "—"
-                        : `${report.metrics.duration_ms} ms`}
+                    <th>Isolation</th>
+                    <td className="mono">
+                      {run.config_snapshot.isolation.profile ?? "database"} ·{" "}
+                      {run.config_snapshot.isolation.database}
+                      {run.config_snapshot.isolation.provider_instance
+                        ? " · separate provider instance"
+                        : ""}
                     </td>
                   </tr>
+                ) : null}
+                {report?.metrics ? (
+                  <>
+                    <tr>
+                      <th>Attempts</th>
+                      <td>{report.metrics.attempt_count ?? "—"}</td>
+                    </tr>
+                    <tr>
+                      <th>Duration</th>
+                      <td>
+                        {report.metrics.duration_ms === null ||
+                        report.metrics.duration_ms === undefined
+                          ? "—"
+                          : `${report.metrics.duration_ms} ms`}
+                      </td>
+                    </tr>
+                    <tr>
+                      <th>Duplicate effects</th>
+                      <td>{report.metrics.duplicate_effect_count ?? "—"}</td>
+                    </tr>
+                  </>
+                ) : null}
+                {report?.scenario_hash ? (
                   <tr>
-                    <th>Duplicate effects</th>
-                    <td>{report.metrics.duplicate_effect_count ?? "—"}</td>
+                    <th>Scenario hash</th>
+                    <td className="mono" style={{ wordBreak: "break-all" }}>
+                      {report.scenario_hash}
+                    </td>
                   </tr>
-                </>
-              ) : null}
-              {report?.scenario_hash ? (
-                <tr>
-                  <th>Scenario hash</th>
-                  <td className="mono" style={{ wordBreak: "break-all" }}>
-                    {report.scenario_hash}
-                  </td>
-                </tr>
-              ) : null}
-              {report?.contract_hash ? (
-                <tr>
-                  <th>Contract hash</th>
-                  <td className="mono" style={{ wordBreak: "break-all" }}>
-                    {report.contract_hash}
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
+                ) : null}
+                {report?.contract_hash ? (
+                  <tr>
+                    <th>Contract hash</th>
+                    <td className="mono" style={{ wordBreak: "break-all" }}>
+                      {report.contract_hash}
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
           {run.config_snapshot?.fault_plan?.length ? (
             <>
               <h2 style={{ marginTop: 18 }}>Fault schedule</h2>
