@@ -99,9 +99,7 @@ def test_proxy_event_ingest_persists_for_the_run(
         assert response.json() == {"status": "accepted"}
         events = client.get(f"/api/v1/runs/{run_id}/events", headers=_HEADERS)
         assert events.status_code == 200, events.text
-    proxied = [
-        event for event in events.json() if event["event_type"] == "proxy.request.received"
-    ]
+    proxied = [event for event in events.json() if event["event_type"] == "proxy.request.received"]
     assert len(proxied) == 1, events.text
     assert proxied[0]["source_component"] == "proxy"
     assert proxied[0]["attributes"] == attributes
@@ -121,7 +119,10 @@ def test_proxy_event_ingest_is_unavailable_without_a_configured_token(
         )
     assert response.status_code == 503
     body = response.json()
-    assert body.get("code") == "PROXY_EVIDENCE_NOT_CONFIGURED" or "PROXY_EVIDENCE_NOT_CONFIGURED" in response.text
+    assert (
+        body.get("code") == "PROXY_EVIDENCE_NOT_CONFIGURED"
+        or "PROXY_EVIDENCE_NOT_CONFIGURED" in response.text
+    )
 
 
 def test_proxy_event_ingest_requires_the_evidence_bearer(
