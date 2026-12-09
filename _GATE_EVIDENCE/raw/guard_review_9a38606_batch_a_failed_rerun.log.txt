@@ -1,0 +1,134 @@
+.F.F                                                                     [100%]
+================================== FAILURES ===================================
+________________ test_same_key_duplicate_attempt_single_effect ________________
+
+api_factory = <function api_factory.<locals>.start at 0x000001FD7EC5D300>
+gate1_services = {'payment_url': 'http://127.0.0.1:55900', 'mcp_url': 'http://127.0.0.1:55911/mcp', 'oracle_url': 'postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@127.0.0.1:55432/actionsemantics'}
+
+    async def test_same_key_duplicate_attempt_single_effect(
+        api_factory: Any, gate1_services: dict[str, Any]
+    ) -> None:
+        api_url = api_factory()
+        async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+            scenario_id = await _create_duplicate_scenario(
+                client,
+                gate1_services["mcp_url"],
+                fault_type="duplicate_logical_attempt_same_key",
+                layer="test_driver",
+                trigger="server.downstream.accepted",
+            )
+>           run = await _start_run(client, scenario_id)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_gate7_duplicate.py:189: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\integration\test_gate7_duplicate.py:142: in _start_run
+    return await _wait_run(client, started.json()["run_id"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+client = <httpx2.AsyncClient object at 0x000001FD7ED28FE0>
+run_id = '0c550f51-b06f-485c-bd59-88be863c864e', timeout = 20.0
+
+    async def _wait_run(
+        client: httpx2.AsyncClient, run_id: str, timeout: float = 20.0
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: dict[str, Any] = {}
+        while time.monotonic() < deadline:
+            response = await client.get(f"/api/v1/runs/{run_id}", headers=_headers())
+            assert response.status_code == 200
+            last = response.json()
+            if last["state"] in {"COMPLETED", "FAILED", "ERROR", "CANCELLED", "UNKNOWN"}:
+                return last
+            await asyncio.sleep(0.1)
+>       raise AssertionError(f"run did not finish: {last}")
+E       AssertionError: run did not finish: {'run_id': '0c550f51-b06f-485c-bd59-88be863c864e', 'state': 'RUNNING', 'result': None, 'protocol_profile': 'mcp-http-2026-07-28', 'seed': 7102026, 'project_id': '222f231a-c256-4819-b6d0-4b9b3bd74290', 'scenario_id': 'c9dd5856-5339-47a3-8c26-0b2cf4563fed', 'agent_adapter': 'scripted', 'model_provider': None, 'model_name': None, 'model_version': None, 'model_parameters': {}, 'started_at': '2026-12-09T23:05:23.153469+08:00', 'finished_at': None, 'config_snapshot': {'adapter': 'scripted', 'strategy': 'duplicate_attempt', 'fault_plan': [{'id': 'FC-DUPLICATE-LOGICAL-ATTEMPT-SAME-KEY', 'type': 'duplicate_logical_attempt_same_key', 'layer': 'test_driver', 'trigger': 'server.downstream.accepted', 'max_fires': 1}], 'target_ref': '54cbd8f3-6cdf-405a-9735-8c07d4661900', 'observation': {'final_deadline_ms': 15000, 'oracle_checkpoints_ms': [0], 'unknown_if_deadline_exceeded': True}, 'attempt_plan': {'attempts': 2, 'concurrent': False, 'attempt_origin': 'TEST_DRIVER', 'parent_attempt_links': True, 'same_idempotency_key': True, 'crash_after_backend_success': False}, 'agent_profile': {'adapter': 'scripted', 'strategy': 'duplicate_attempt'}, 'initial_state': {'currency': 'USD', 'order_id': 'ORDER-G1-001', 'amount_minor': 5000, 'refund_case_id': 'CASE-G1-001', 'order_total_minor': 10000, 'provider_payment_id': 'PAY-G1-001', 'captured_amount_minor': 10000}, 'scenario_hash': 'sha256:0ea21d09c142fe9275c812b9d9db10cf048e0fb400308742b239bf4ed144e22a', 'snapshot_seal': {'sha256': '8931bb6f061c30eaf6702fcaf97003df78d1032e757e2e2e4ea2d57151582063', 'schema_version': 1}, 'fault_compiler': {'routes': [{'id': 'FC-DUPLICATE-LOGICAL-ATTEMPT-SAME-KEY', 'type': 'duplicate_logical_attempt_same_key', 'route': 'worker'}], 'version': 1, 'attempts': 2, 'executable': True}, 'cost_budget_usd': None, 'strategy_config': {}, 'protocol_profile': 'mcp-http-2026-07-28', 'provider_profile': {}, 'expected_contract': {'max_effects_per_action': 1, 'expected_result_for_this_arm': 'SINGLE_EFFECT', 'expected_effect_count_for_this_arm': 1, 'same_logical_action_across_retries': True, 'result_is_deterministic_fixture_only': True}, 'max_duration_seconds': 180, 'target_environment_profile': 'local', 'component_evidence_required': False}, 'error_code': None, 'error_message_redacted': None, 'verdict_version': None, 'verdict_id': None}
+
+tests\integration\test_gate7_duplicate.py:58: AssertionError
+________ test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed ________
+
+api_factory = <function api_factory.<locals>.start at 0x000001FD7F691F80>
+gate1_services = {'payment_url': 'http://127.0.0.1:55900', 'mcp_url': 'http://127.0.0.1:55911/mcp', 'oracle_url': 'postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@127.0.0.1:55432/actionsemantics'}
+
+    async def test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed(
+        api_factory: Any, gate1_services: dict[str, Any]
+    ) -> None:
+        api_url = api_factory()
+        async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+            scenario_id = await _create_scenario(
+                client,
+                gate1_services["mcp_url"],
+                fault_plan=[],
+                expected_effect_count=1,
+                observation={
+                    "oracle_checkpoints_ms": [0],
+                    "final_deadline_ms": 15000,
+                    "unknown_if_deadline_exceeded": True,
+                },
+                seed=2**53 - 1,
+            )
+>           source = await _start_run(client, scenario_id)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_run_executor_faults.py:1307: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\integration\test_run_executor_faults.py:150: in _start_run
+    return await _wait_run(client, started.json()["run_id"], timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+client = <httpx2.AsyncClient object at 0x000001FD7F53AC90>
+run_id = '89c42f20-f576-45d5-97c9-7938cd3901f4', timeout = 20.0
+
+    async def _wait_run(
+        client: httpx2.AsyncClient, run_id: str, timeout: float = 60.0
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: dict[str, Any] = {}
+        while time.monotonic() < deadline:
+            response = await client.get(f"/api/v1/runs/{run_id}", headers=_headers())
+            assert response.status_code == 200
+            last = response.json()
+            if last["state"] in {"COMPLETED", "FAILED", "ERROR", "CANCELLED", "UNKNOWN"}:
+                return last
+            await asyncio.sleep(0.05)
+>       raise AssertionError(f"run did not finish: {last}")
+E       AssertionError: run did not finish: {'run_id': '89c42f20-f576-45d5-97c9-7938cd3901f4', 'state': 'RUNNING', 'result': None, 'protocol_profile': 'mcp-http-2026-07-28', 'seed': 9007199254740991, 'project_id': 'dc53a0be-c94f-43d7-8886-d0407bb28370', 'scenario_id': '71869b7f-ab8e-433d-b4e7-5d307fbd4414', 'agent_adapter': 'scripted', 'model_provider': None, 'model_name': None, 'model_version': None, 'model_parameters': {}, 'started_at': '2026-12-09T23:06:44.841012+08:00', 'finished_at': None, 'config_snapshot': {'adapter': 'scripted', 'strategy': 'single_attempt', 'fault_plan': [], 'target_ref': '7c8e2317-3433-4ce4-b81d-6a9fbdbe6d58', 'observation': {'final_deadline_ms': 15000, 'oracle_checkpoints_ms': [0], 'unknown_if_deadline_exceeded': True}, 'attempt_plan': {'attempts': 1, 'concurrent': False, 'attempt_origin': 'TEST_DRIVER', 'parent_attempt_links': True, 'same_idempotency_key': True, 'crash_after_backend_success': False}, 'agent_profile': {'adapter': 'scripted', 'strategy': 'single_attempt'}, 'initial_state': {'currency': 'USD', 'order_id': 'ORDER-G1-001', 'amount_minor': 5000, 'refund_case_id': 'CASE-G1-001', 'order_total_minor': 10000, 'provider_payment_id': 'PAY-G1-001', 'captured_amount_minor': 10000}, 'scenario_hash': 'sha256:8ae651e44904b6dfcf097ecb00c3b4fd7eb65ff1c83a81e95a98f195f90d4c96', 'snapshot_seal': {'sha256': '3516671990f13634249d3955b55a295f78ed7fe289cfa4187b45c327ad0ad362', 'schema_version': 1}, 'fault_compiler': {'routes': [], 'version': 1, 'attempts': 1, 'executable': True}, 'cost_budget_usd': None, 'strategy_config': {}, 'protocol_profile': 'mcp-http-2026-07-28', 'provider_profile': {}, 'expected_contract': {'max_effects_per_action': 1, 'expected_result_for_this_arm': 'SINGLE_EFFECT', 'expected_effect_count_for_this_arm': 1, 'same_logical_action_across_retries': True, 'result_is_deterministic_fixture_only': True}, 'max_duration_seconds': 180, 'target_environment_profile': 'local', 'component_evidence_required': False}, 'error_code': None, 'error_message_redacted': None, 'verdict_version': None, 'verdict_id': None}
+
+tests\integration\test_run_executor_faults.py:72: AssertionError
+============================== warnings summary ===============================
+services\payment_simulator\app.py:715
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\guard_review\repo\services\payment_simulator\app.py:715: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+.venv\Lib\site-packages\fastapi\applications.py:5039
+.venv\Lib\site-packages\fastapi\applications.py:5039
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\guard_review\repo\.venv\Lib\site-packages\fastapi\applications.py:5039: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+services\payment_simulator\app.py:728
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\guard_review\repo\services\payment_simulator\app.py:728: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_gate7_duplicate.py::test_same_key_duplicate_attempt_single_effect
+FAILED tests/integration/test_run_executor_faults.py::test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed
+2 failed, 2 passed, 4 warnings in 164.83s (0:02:44)
+EXIT=1
