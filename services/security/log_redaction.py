@@ -15,6 +15,9 @@ from typing import Any
 
 _PATTERNS = (
     (re.compile(r"(asl_proxy_token=)[^&\s\"']+"), r"\1[redacted]"),
+    (re.compile(r"(asl_component_token=)[^&\s\"']+"), r"\1[redacted]"),
+    (re.compile(r"(ASL_[A-Z0-9_]*TOKEN=)[^\s\"']+"), r"\1[redacted]"),
+    (re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/=-]+", re.IGNORECASE), r"\1[redacted]"),
     (re.compile(r"(postgresql(?:\+\w+)?://[^:/@\s]+:)[^@\s]+@"), r"\1[redacted]@"),
 )
 
@@ -34,13 +37,28 @@ def _redact_argument(value: Any) -> Any:
 
 def _redacting_factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
     record = _previous_factory(*args, **kwargs)
-    if isinstance(record.msg, str):
-        record.msg = redact(record.msg)
     if record.args:
+        # Format first: a secret may be assembled across arguments, and a
+        # template such as "asl_component_token=%s" would lose its placeholder
+        # if the template itself were redacted. The formatted string is
+        # exactly what the handler would emit, so redacting it is sufficient.
+        try:
+            formatted = record.getMessage()
+        except Exception:  # noqa: BLE001 - malformed records still get per-arg redaction
+            formatted = None
+        if formatted is not None:
+            record.msg = redact(formatted)
+            record.args = ()
+            return record
+        if isinstance(record.msg, str):
+            record.msg = redact(record.msg)
         if isinstance(record.args, tuple):
             record.args = tuple(_redact_argument(item) for item in record.args)
         elif isinstance(record.args, dict):
             record.args = {key: _redact_argument(item) for key, item in record.args.items()}
+        return record
+    if isinstance(record.msg, str):
+        record.msg = redact(record.msg)
     return record
 
 

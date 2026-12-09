@@ -24,9 +24,12 @@ from starlette.routing import Route
 
 from services.runtime.component_evidence import post_evidence, validate_evidence_url
 from services.runtime.run_db import database_url_for_run, profile_enabled
+from services.security.log_redaction import install as install_log_redaction
 
 server = MCPServer(name="asl-refund-reference", version="0.2.0")
 logger = logging.getLogger(__name__)
+
+install_log_redaction()
 
 
 def _business_url(run_id: str | None = None) -> str:
