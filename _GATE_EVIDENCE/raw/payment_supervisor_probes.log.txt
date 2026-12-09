@@ -1,0 +1,73 @@
+INFO clone: D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\payment_review\repo
+INFO commit: d80dba7af9175bab896e00e023c9e5348e1113de
+PASS configured payment server starts: port=58102
+PASS unconfigured payment server starts: port=58103
+PASS create accepts api token: status=201 body={"provider_operation_id":"op-dd08419b-b99e-4e6b-96bd-f4a24f8c9c3f","refund_case_id":"CASE-G1-001","s
+PASS jobs accepts api token: status=200
+PASS create accepts mcp token: status=201 body={"provider_operation_id":"op-e85e54bd-531f-4f2a-8009-a1e63e31ed6d","refund_case_id":"CASE-G1-001","s
+PASS jobs accepts mcp token: status=200
+PASS create accepts legacy token: status=201 body={"provider_operation_id":"op-eea81c52-d060-4bbf-92af-76683b4a6022","refund_case_id":"CASE-G1-001","s
+PASS jobs accepts legacy token: status=200
+PASS channel registration rejects mcp caller (403): status=403 body={"detail":"MCP token may not register evidence channels"}
+PASS channel registration rejects mcp caller even with valid request: status=403 body={"detail":"MCP token may not register evidence channels"}
+PASS mcp scope check precedes evidence-capability check: status=403 body={"detail":"MCP token may not register evidence channels"}
+PASS channel registration: api caller passes auth then fails URL shape (422): status=422 body={"detail":"evidence URL does not target this run"}
+PASS channel registration: api caller can register a valid channel: status=200 body={"registered":true,"run_id":"d461797d-c3b4-4b94-a4f9-537136e9042e"}
+PASS evidence capability still required for api caller: status=403 body={"detail":"invalid internal evidence capability"}
+PASS channel registration: legacy caller passes auth/scope then fails URL shape (422): status=422 body={"detail":"evidence URL does not target this run"}
+PASS channel registration: legacy caller can register (documented unrestricted legacy): status=200 body={"registered":true,"run_id":"d461797d-c3b4-4b94-a4f9-537136e9042e"}
+PASS jobs missing bearer -> 401 with Bearer challenge: status=401 challenge=Bearer body={"detail":"UNAUTHORIZED"}
+PASS create missing bearer -> 401: status=401 body={"detail":"UNAUTHORIZED"}
+PASS jobs malformed-basic bearer -> 401 with Bearer challenge: status=401 challenge=Bearer body={"detail":"UNAUTHORIZED"}
+PASS create malformed-basic bearer -> 401: status=401 body={"detail":"UNAUTHORIZED"}
+PASS jobs malformed-bearer-no-token bearer -> 401 with Bearer challenge: status=401 challenge=Bearer body={"detail":"UNAUTHORIZED"}
+PASS create malformed-bearer-no-token bearer -> 401: status=401 body={"detail":"UNAUTHORIZED"}
+PASS jobs malformed-bearer-blank bearer -> 401 with Bearer challenge: status=401 challenge=Bearer body={"detail":"UNAUTHORIZED"}
+PASS create malformed-bearer-blank bearer -> 401: status=401 body={"detail":"UNAUTHORIZED"}
+PASS jobs unknown bearer -> 401 with Bearer challenge: status=401 challenge=Bearer body={"detail":"UNAUTHORIZED"}
+PASS create unknown bearer -> 401: status=401 body={"detail":"UNAUTHORIZED"}
+PASS no tokens configured -> 503 PAYMENT_AUTH_NOT_CONFIGURED: status=503 body={"detail":"PAYMENT_AUTH_NOT_CONFIGURED"}
+PASS no tokens configured + no bearer -> 503 (fail closed before 401): status=503 body={"detail":"PAYMENT_AUTH_NOT_CONFIGURED"}
+PASS no tokens configured -> create rejects even the API token value (503): status=503 body={"detail":"PAYMENT_AUTH_NOT_CONFIGURED"}
+INFO lowercase bearer scheme: status=200 (baseline behavior accepted 'bearer')
+PASS no token values in probe_payment_configured.log: leaked=[] size=301904
+PASS no authorization header line in probe_payment_configured.log: 
+PASS no token values in probe_payment_unconfigured.log: leaked=[] size=47763
+PASS no authorization header line in probe_payment_unconfigured.log: 
+PASS tokens are read per call (configuration change visible without reimport): first=[('api', 'first-token')] second=[('api', 'second-token')]
+PASS returns caller and stores request.state.payment_caller for api: returned=api state=api
+PASS returns caller and stores request.state.payment_caller for mcp: returned=mcp state=mcp
+PASS returns caller and stores request.state.payment_caller for legacy: returned=legacy state=legacy
+PASS bearer is compared against every configured token (3 comparisons, no early exit): comparisons=3
+INFO duplicate configured token values resolve to: 'legacy' (tuple order api,mcp,legacy; last match wins)
+PASS direct: wrong bearer -> 401: status=401
+PASS direct: missing bearer -> 401: status=401
+PASS direct: unconfigured -> 503: status=503
+PASS mcp client prefers ASL_PAYMENT_MCP_TOKEN: {'Authorization': 'Bearer mcp-preferred'}
+PASS mcp client falls back to legacy token: {'Authorization': 'Bearer legacy-fallback'}
+PASS mcp client sends no Authorization when unconfigured (payment fails closed): {}
+INFO mcp client whitespace-only MCP token + legacy: headers={} (whitespace suppresses fallback and sends nothing)
+HTTP Request: PUT http://127.0.0.1:55015/internal/runs/66e781ee-544e-49af-9c4d-313e6c175fd8/evidence "HTTP/1.0 200 OK"
+PASS api client prefers ASL_PAYMENT_API_TOKEN: authorization='Bearer api-preferred'
+HTTP Request: PUT http://127.0.0.1:55015/internal/runs/18f3c839-3b5b-4b72-ae46-f82e4ef17ee6/evidence "HTTP/1.0 200 OK"
+PASS api client falls back to legacy token when API token is blank: authorization='Bearer legacy-fallback'
+PASS api client fails closed when no payment token is configured: error=ASL_PAYMENT_API_TOKEN (or legacy ASL_PAYMENT_INTERNAL_TOKEN) is required for component evidence
+INFO api client whitespace-only API token + legacy: error=ASL_PAYMENT_API_TOKEN (or legacy ASL_PAYMENT_INTERNAL_TOKEN) is required for component evidence (whitespace suppresses fallback)
+PASS compose: payment service receives both per-service tokens: keys=['ASL_PAYMENT_API_TOKEN', 'ASL_PAYMENT_EVIDENCE_TOKEN', 'ASL_PAYMENT_INTERNAL_TOKEN', 'ASL_PAYMENT_MCP_TOKEN', 'PAYMENT_DATABASE_URL', 'PAYMENT_IDEMPOTENCY_HMAC_SECRET']
+PASS compose: mcp service receives only the MCP token: keys=['ASL_PAYMENT_MCP_TOKEN', 'PAYMENT_SIM_BASE_URL']
+PASS compose: api service receives only the API token: keys=['ASL_PAYMENT_API_TOKEN', 'ASL_PAYMENT_EVIDENCE_TOKEN', 'PAYMENT_SIM_BASE_URL']
+PASS compose: default API and MCP tokens differ: api=${ASL_PAYMENT_API_TOKEN:-local-only-payment-api-token} mcp=${ASL_PAYMENT_MCP_TOKEN:-local-only-payment-mcp-token}
+PASS compose: per-service tokens are environment-substitutable: 
+PASS .env.example documents ASL_PAYMENT_API_TOKEN: 
+PASS .env.example documents ASL_PAYMENT_MCP_TOKEN: 
+PASS .env.example documents ASL_PAYMENT_INTERNAL_TOKEN: 
+PASS .env.example documents per-service precedence over legacy: 
+PASS .env.example documents channel scope: 
+PASS source: require_internal_bearer resolves env per request via helper: 
+PASS source: constant-time comparison loop over configured tokens: 
+PASS source: sets request.state.payment_caller and returns caller: 
+PASS source: auth function contains no logging/print of credentials: 
+PASS source: channel registration rejects mcp caller with 403: 
+
+SUMMARY pass=62 fail=0 info=6
+EXIT=0

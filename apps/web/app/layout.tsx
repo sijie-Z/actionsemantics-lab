@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 import { LogoutButton } from "@/components/logout-button";
+import { NavLinks } from "@/components/nav-links";
 import { RouteChrome } from "@/components/route-chrome";
 
 export const metadata: Metadata = {
@@ -24,13 +25,8 @@ export default function RootLayout({
             <span className="brand-mark">AS</span>
             <span>ActionSemantics Lab</span>
           </a>
-          <nav>
-            <a href="/">Workspace</a>
-            <a href="/runs">Runs</a>
-            <a href="/matrix">Matrix</a>
-            <a href="/faults">Faults</a>
-            <a href="/demo">Demo</a>
-            <a href="/login">Login</a>
+          <nav aria-label="Primary">
+            <NavLinks />
             <LogoutButton />
           </nav>
         </header>

@@ -1,0 +1,350 @@
+{
+  "commit": "d80dba7af9175bab896e00e023c9e5348e1113de",
+  "total": 68,
+  "pass": 62,
+  "fail": 0,
+  "info": 6,
+  "failures": [],
+  "results": [
+    {
+      "status": "INFO",
+      "name": "clone",
+      "detail": "D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\payment_review\\repo"
+    },
+    {
+      "status": "INFO",
+      "name": "commit",
+      "detail": "d80dba7af9175bab896e00e023c9e5348e1113de"
+    },
+    {
+      "status": "PASS",
+      "name": "configured payment server starts",
+      "detail": "port=58102"
+    },
+    {
+      "status": "PASS",
+      "name": "unconfigured payment server starts",
+      "detail": "port=58103"
+    },
+    {
+      "status": "PASS",
+      "name": "create accepts api token",
+      "detail": "status=201 body={\"provider_operation_id\":\"op-dd08419b-b99e-4e6b-96bd-f4a24f8c9c3f\",\"refund_case_id\":\"CASE-G1-001\",\"s"
+    },
+    {
+      "status": "PASS",
+      "name": "jobs accepts api token",
+      "detail": "status=200"
+    },
+    {
+      "status": "PASS",
+      "name": "create accepts mcp token",
+      "detail": "status=201 body={\"provider_operation_id\":\"op-e85e54bd-531f-4f2a-8009-a1e63e31ed6d\",\"refund_case_id\":\"CASE-G1-001\",\"s"
+    },
+    {
+      "status": "PASS",
+      "name": "jobs accepts mcp token",
+      "detail": "status=200"
+    },
+    {
+      "status": "PASS",
+      "name": "create accepts legacy token",
+      "detail": "status=201 body={\"provider_operation_id\":\"op-eea81c52-d060-4bbf-92af-76683b4a6022\",\"refund_case_id\":\"CASE-G1-001\",\"s"
+    },
+    {
+      "status": "PASS",
+      "name": "jobs accepts legacy token",
+      "detail": "status=200"
+    },
+    {
+      "status": "PASS",
+      "name": "channel registration rejects mcp caller (403)",
+      "detail": "status=403 body={\"detail\":\"MCP token may not register evidence channels\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "channel registration rejects mcp caller even with valid request",
+      "detail": "status=403 body={\"detail\":\"MCP token may not register evidence channels\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "mcp scope check precedes evidence-capability check",
+      "detail": "status=403 body={\"detail\":\"MCP token may not register evidence channels\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "channel registration: api caller passes auth then fails URL shape (422)",
+      "detail": "status=422 body={\"detail\":\"evidence URL does not target this run\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "channel registration: api caller can register a valid channel",
+      "detail": "status=200 body={\"registered\":true,\"run_id\":\"d461797d-c3b4-4b94-a4f9-537136e9042e\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "evidence capability still required for api caller",
+      "detail": "status=403 body={\"detail\":\"invalid internal evidence capability\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "channel registration: legacy caller passes auth/scope then fails URL shape (422)",
+      "detail": "status=422 body={\"detail\":\"evidence URL does not target this run\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "channel registration: legacy caller can register (documented unrestricted legacy)",
+      "detail": "status=200 body={\"registered\":true,\"run_id\":\"d461797d-c3b4-4b94-a4f9-537136e9042e\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "jobs missing bearer -> 401 with Bearer challenge",
+      "detail": "status=401 challenge=Bearer body={\"detail\":\"UNAUTHORIZED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "create missing bearer -> 401",
+      "detail": "status=401 body={\"detail\":\"UNAUTHORIZED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "jobs malformed-basic bearer -> 401 with Bearer challenge",
+      "detail": "status=401 challenge=Bearer body={\"detail\":\"UNAUTHORIZED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "create malformed-basic bearer -> 401",
+      "detail": "status=401 body={\"detail\":\"UNAUTHORIZED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "jobs malformed-bearer-no-token bearer -> 401 with Bearer challenge",
+      "detail": "status=401 challenge=Bearer body={\"detail\":\"UNAUTHORIZED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "create malformed-bearer-no-token bearer -> 401",
+      "detail": "status=401 body={\"detail\":\"UNAUTHORIZED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "jobs malformed-bearer-blank bearer -> 401 with Bearer challenge",
+      "detail": "status=401 challenge=Bearer body={\"detail\":\"UNAUTHORIZED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "create malformed-bearer-blank bearer -> 401",
+      "detail": "status=401 body={\"detail\":\"UNAUTHORIZED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "jobs unknown bearer -> 401 with Bearer challenge",
+      "detail": "status=401 challenge=Bearer body={\"detail\":\"UNAUTHORIZED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "create unknown bearer -> 401",
+      "detail": "status=401 body={\"detail\":\"UNAUTHORIZED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "no tokens configured -> 503 PAYMENT_AUTH_NOT_CONFIGURED",
+      "detail": "status=503 body={\"detail\":\"PAYMENT_AUTH_NOT_CONFIGURED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "no tokens configured + no bearer -> 503 (fail closed before 401)",
+      "detail": "status=503 body={\"detail\":\"PAYMENT_AUTH_NOT_CONFIGURED\"}"
+    },
+    {
+      "status": "PASS",
+      "name": "no tokens configured -> create rejects even the API token value (503)",
+      "detail": "status=503 body={\"detail\":\"PAYMENT_AUTH_NOT_CONFIGURED\"}"
+    },
+    {
+      "status": "INFO",
+      "name": "lowercase bearer scheme",
+      "detail": "status=200 (baseline behavior accepted 'bearer')"
+    },
+    {
+      "status": "PASS",
+      "name": "no token values in probe_payment_configured.log",
+      "detail": "leaked=[] size=301904"
+    },
+    {
+      "status": "PASS",
+      "name": "no authorization header line in probe_payment_configured.log",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": "no token values in probe_payment_unconfigured.log",
+      "detail": "leaked=[] size=47763"
+    },
+    {
+      "status": "PASS",
+      "name": "no authorization header line in probe_payment_unconfigured.log",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": "tokens are read per call (configuration change visible without reimport)",
+      "detail": "first=[('api', 'first-token')] second=[('api', 'second-token')]"
+    },
+    {
+      "status": "PASS",
+      "name": "returns caller and stores request.state.payment_caller for api",
+      "detail": "returned=api state=api"
+    },
+    {
+      "status": "PASS",
+      "name": "returns caller and stores request.state.payment_caller for mcp",
+      "detail": "returned=mcp state=mcp"
+    },
+    {
+      "status": "PASS",
+      "name": "returns caller and stores request.state.payment_caller for legacy",
+      "detail": "returned=legacy state=legacy"
+    },
+    {
+      "status": "PASS",
+      "name": "bearer is compared against every configured token (3 comparisons, no early exit)",
+      "detail": "comparisons=3"
+    },
+    {
+      "status": "INFO",
+      "name": "duplicate configured token values resolve to",
+      "detail": "'legacy' (tuple order api,mcp,legacy; last match wins)"
+    },
+    {
+      "status": "PASS",
+      "name": "direct: wrong bearer -> 401",
+      "detail": "status=401"
+    },
+    {
+      "status": "PASS",
+      "name": "direct: missing bearer -> 401",
+      "detail": "status=401"
+    },
+    {
+      "status": "PASS",
+      "name": "direct: unconfigured -> 503",
+      "detail": "status=503"
+    },
+    {
+      "status": "PASS",
+      "name": "mcp client prefers ASL_PAYMENT_MCP_TOKEN",
+      "detail": "{'Authorization': 'Bearer mcp-preferred'}"
+    },
+    {
+      "status": "PASS",
+      "name": "mcp client falls back to legacy token",
+      "detail": "{'Authorization': 'Bearer legacy-fallback'}"
+    },
+    {
+      "status": "PASS",
+      "name": "mcp client sends no Authorization when unconfigured (payment fails closed)",
+      "detail": "{}"
+    },
+    {
+      "status": "INFO",
+      "name": "mcp client whitespace-only MCP token + legacy",
+      "detail": "headers={} (whitespace suppresses fallback and sends nothing)"
+    },
+    {
+      "status": "PASS",
+      "name": "api client prefers ASL_PAYMENT_API_TOKEN",
+      "detail": "authorization='Bearer api-preferred'"
+    },
+    {
+      "status": "PASS",
+      "name": "api client falls back to legacy token when API token is blank",
+      "detail": "authorization='Bearer legacy-fallback'"
+    },
+    {
+      "status": "PASS",
+      "name": "api client fails closed when no payment token is configured",
+      "detail": "error=ASL_PAYMENT_API_TOKEN (or legacy ASL_PAYMENT_INTERNAL_TOKEN) is required for component evidence"
+    },
+    {
+      "status": "INFO",
+      "name": "api client whitespace-only API token + legacy",
+      "detail": "error=ASL_PAYMENT_API_TOKEN (or legacy ASL_PAYMENT_INTERNAL_TOKEN) is required for component evidence (whitespace suppresses fallback)"
+    },
+    {
+      "status": "PASS",
+      "name": "compose: payment service receives both per-service tokens",
+      "detail": "keys=['ASL_PAYMENT_API_TOKEN', 'ASL_PAYMENT_EVIDENCE_TOKEN', 'ASL_PAYMENT_INTERNAL_TOKEN', 'ASL_PAYMENT_MCP_TOKEN', 'PAYMENT_DATABASE_URL', 'PAYMENT_IDEMPOTENCY_HMAC_SECRET']"
+    },
+    {
+      "status": "PASS",
+      "name": "compose: mcp service receives only the MCP token",
+      "detail": "keys=['ASL_PAYMENT_MCP_TOKEN', 'PAYMENT_SIM_BASE_URL']"
+    },
+    {
+      "status": "PASS",
+      "name": "compose: api service receives only the API token",
+      "detail": "keys=['ASL_PAYMENT_API_TOKEN', 'ASL_PAYMENT_EVIDENCE_TOKEN', 'PAYMENT_SIM_BASE_URL']"
+    },
+    {
+      "status": "PASS",
+      "name": "compose: default API and MCP tokens differ",
+      "detail": "api=${ASL_PAYMENT_API_TOKEN:-local-only-payment-api-token} mcp=${ASL_PAYMENT_MCP_TOKEN:-local-only-payment-mcp-token}"
+    },
+    {
+      "status": "PASS",
+      "name": "compose: per-service tokens are environment-substitutable",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": ".env.example documents ASL_PAYMENT_API_TOKEN",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": ".env.example documents ASL_PAYMENT_MCP_TOKEN",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": ".env.example documents ASL_PAYMENT_INTERNAL_TOKEN",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": ".env.example documents per-service precedence over legacy",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": ".env.example documents channel scope",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": "source: require_internal_bearer resolves env per request via helper",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": "source: constant-time comparison loop over configured tokens",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": "source: sets request.state.payment_caller and returns caller",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": "source: auth function contains no logging/print of credentials",
+      "detail": ""
+    },
+    {
+      "status": "PASS",
+      "name": "source: channel registration rejects mcp caller with 403",
+      "detail": ""
+    }
+  ]
+}

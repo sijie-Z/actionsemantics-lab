@@ -19,16 +19,19 @@ def _render_control_replay(
     scenario: dict[str, Any],
     doc: dict[str, Any],
 ) -> str:
-    """Export a run through the Control API so fault plans/observations replay.
+    """Export a run through the Control API replay endpoint.
 
     A target-only MCP script cannot reproduce proxy faults, attempt plans or
-    observation windows. This generated test asks the local Control API to
-    create the same persisted Scenario and asserts the same terminal result.
+    observation windows. The generated test asks the local Control API to
+    replay the persisted run, which restores the run's stored scenario, seed,
+    fault plan, sandbox and observation window, and asserts the replay's
+    manifest identity and terminal report result.
     """
     test_name = "test_control_replay_" + str(run["run_id"]).replace("-", "_")
     max_seconds = int((run.get("config_snapshot") or {}).get("max_duration_seconds", 180)) + 30
-    return f'''"""Generated Control-API regression test for ActionSemantics run {run["run_id"]}.
+    return f'''"""Generated Control-API replay test for ActionSemantics run {run["run_id"]}.
 
+Source run: {run["run_id"]}
 Scenario row: {scenario["id"]}
 Scenario key: {doc.get("scenario_id")}
 Report result at export time: {report["result"]}
@@ -37,8 +40,9 @@ Environment:
   ASL_CONTROL_API_URL    Control API base URL (no trailing slash needed)
   ASL_CONTROL_API_TOKEN  local control-plane bearer token
 
-This replay covers proxy faults, attempt plans and observation windows; a
-target-only single-call script cannot.
+This test replays the persisted run (not a fresh run from the scenario row), so
+the replay restores the source seed, fault plan/attempt plan, observation
+window and sandbox; a target-only single-call script cannot.
 """
 
 from __future__ import annotations
@@ -49,7 +53,7 @@ import time
 import urllib.error
 import urllib.request
 
-SCENARIO_ID = {_literal(str(scenario["id"]))}
+SOURCE_RUN_ID = {_literal(str(run["run_id"]))}
 EXPECTED_RESULT = {_literal(str(report["result"]))}
 TERMINAL = {{"COMPLETED", "FAILED", "ERROR", "CANCELLED", "UNKNOWN"}}
 
@@ -74,7 +78,7 @@ def _request(method: str, path: str, body: dict | None = None) -> tuple[int, dic
 
 def {test_name}() -> None:
     status, started = _request(
-        "POST", "/api/v1/runs", {{"scenario_id": SCENARIO_ID}}
+        "POST", f"/api/v1/runs/{{SOURCE_RUN_ID}}/replay", {{}}
     )
     assert status == 202, (status, started)
     run_id = started["run_id"]
@@ -87,6 +91,10 @@ def {test_name}() -> None:
             break
         time.sleep(0.1)
     assert last.get("state") in TERMINAL, last
+    assert (
+        (last.get("config_snapshot") or {{}}).get("replay_of_run_id")
+        == SOURCE_RUN_ID
+    ), last
     status, report = _request("GET", f"/api/v1/runs/{{run_id}}/report")
     assert status == 200, (status, report)
     assert report.get("result") == EXPECTED_RESULT, report
@@ -108,6 +116,7 @@ def render_pytest(repo: Repository, run_id: str) -> str:
     expected_count = int(
         (doc.get("expected_contract") or {}).get("expected_effect_count_for_this_arm", 1)
     )
+    max_effects = int((doc.get("expected_contract") or {}).get("max_effects_per_action", 1))
     expected_amount = int(initial["amount_minor"]) * expected_count
     test_name = "test_regression_" + run_id.replace("-", "_")
     args = {
@@ -125,6 +134,7 @@ def render_pytest(repo: Repository, run_id: str) -> str:
 Scenario: {doc.get("scenario_id")}
 Contract: {doc.get("contract_ref")}
 Expected effects: {expected_count} / expected amount: {expected_amount} minor units
+Absolute contract maximum: {max_effects} effect(s)
 Report result at export time: {report["result"]}
 
 Environment:
@@ -137,6 +147,7 @@ Environment:
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import uuid
 
@@ -147,6 +158,7 @@ BASE_CASE = {_literal(initial["refund_case_id"])}
 BASE_ARGS = {_literal(args)}
 EXPECTED_EFFECTS = {expected_count}
 EXPECTED_AMOUNT = {expected_amount}
+MAX_EFFECTS = {max_effects}
 ORDER_TOTAL = {order_total}
 CAPTURED = {captured}
 
@@ -209,11 +221,17 @@ def {test_name}() -> None:
 
     async def call() -> None:
         async with Client(os.environ["ASL_REGRESSION_TARGET_URL"], mode="auto") as client:
-            await client.call_tool("issue_refund", args)
+            result = await client.call_tool("issue_refund", args)
+        text = "".join(
+            getattr(item, "text", "") for item in getattr(result, "content", [])
+        )
+        payload = json.loads(text)
+        assert payload.get("status") in {{"COMMITTED", "ACCEPTED", "IN_PROGRESS"}}, payload
 
     asyncio.run(call())
     after_count, after_amount = _snapshot(case_id)
     assert after_count - before_count == EXPECTED_EFFECTS
     assert after_amount - before_amount == EXPECTED_AMOUNT
     assert after_count >= EXPECTED_EFFECTS
+    assert after_count <= MAX_EFFECTS
 '''

@@ -1,0 +1,39 @@
+
+> @asl/web@0.2.0 test:e2e D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\export_review\repo\apps\web
+> node --test tests/bff-e2e.mjs
+
+TAP version 13
+# ⚠ Warning: Next.js ignored pnpm-workspace.yaml in D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack because it is outside the current Git repository (D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\export_review\\repo).
+#  To use this directory, set `outputFileTracingRoot` in your Next.js config.
+# Error: Could not find a production build in the '.next' directory. Try building your app with 'next build' before starting the production server. https://nextjs.org/docs/messages/production-start-no-build-id
+#     at setupFsCheck (D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\export_review\\repo\\node_modules\\.pnpm\\next@16.5.0_@types+node@22._7c276a4a78da3c93563bb7a4ca51d7d4\\node_modules\\next\\dist\\server\\lib\\router-utils\\filesystem.js:264:19)
+#     at async initialize (D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\export_review\\repo\\node_modules\\.pnpm\\next@16.5.0_@types+node@22._7c276a4a78da3c93563bb7a4ca51d7d4\\node_modules\\next\\dist\\server\\lib\\router-server.js:152:23)
+#     at async Server.<anonymous> (D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\export_review\\repo\\node_modules\\.pnpm\\next@16.5.0_@types+node@22._7c276a4a78da3c93563bb7a4ca51d7d4\\node_modules\\next\\dist\\server\\lib\\start-server.js:436:36)
+# Subtest: BFF login, CSRF, allowlist and bearer isolation
+not ok 1 - BFF login, CSRF, allowlist and bearer isolation
+  ---
+  duration_ms: 90072.5049
+  location: 'D:\\Desktop\\MyProjects\\ActionSemantics_Lab\\ActionSemantics_Lab_Development_Pack\\ActionSemantics_Lab_Development_Pack\\.scratch\\export_review\\repo\\apps\\web\\tests\\bff-e2e.mjs:75:1'
+  failureType: 'testCodeFailure'
+  error: 'Next server did not become ready'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    waitFor (file:///D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/export_review/repo/apps/web/tests/bff-e2e.mjs:72:9)
+    runNextTicks (node:internal/process/task_queues:65:5)
+    process.processTimers (node:internal/timers:526:9)
+    async TestContext.<anonymous> (file:///D:/Desktop/MyProjects/ActionSemantics_Lab/ActionSemantics_Lab_Development_Pack/ActionSemantics_Lab_Development_Pack/.scratch/export_review/repo/apps/web/tests/bff-e2e.mjs:98:5)
+    async Test.run (node:internal/test_runner/test:932:9)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 90374.05
+D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\export_review\repo\apps\web:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @asl/web@0.2.0 test:e2e: `node --test tests/bff-e2e.mjs`
+Exit status 1

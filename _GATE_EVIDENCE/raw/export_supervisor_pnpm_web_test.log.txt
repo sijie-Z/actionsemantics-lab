@@ -1,0 +1,149 @@
+
+> @asl/web@0.2.0 test D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\export_review\repo\apps\web
+> tsx --test tests/*.test.ts
+
+TAP version 13
+# Subtest: allowlisted method/path pairs pass
+ok 1 - allowlisted method/path pairs pass
+  ---
+  duration_ms: 3.0315
+  ...
+# Subtest: fault-plan dry-run is allowlisted for POST only
+ok 2 - fault-plan dry-run is allowlisted for POST only
+  ---
+  duration_ms: 1.0881
+  ...
+# Subtest: target probe route is POST-only and requires a UUID
+ok 3 - target probe route is POST-only and requires a UUID
+  ---
+  duration_ms: 0.5247
+  ...
+# Subtest: unlisted methods and arbitrary paths are rejected
+ok 4 - unlisted methods and arbitrary paths are rejected
+  ---
+  duration_ms: 0.1918
+  ...
+# Subtest: path segments cannot traverse
+ok 5 - path segments cannot traverse
+  ---
+  duration_ms: 0.5125
+  ...
+# Subtest: query parameters are filtered
+ok 6 - query parameters are filtered
+  ---
+  duration_ms: 1.5777
+  ...
+# Subtest: UUID helper
+ok 7 - UUID helper
+  ---
+  duration_ms: 0.4122
+  ...
+# Subtest: demo index contains fail, pass and UNKNOWN datasets
+ok 8 - demo index contains fail, pass and UNKNOWN datasets
+  ---
+  duration_ms: 3.3308
+  ...
+# Subtest: demo events share the report run and use strictly increasing sequences
+ok 9 - demo events share the report run and use strictly increasing sequences
+  ---
+  duration_ms: 0.8148
+  ...
+# Subtest: every event source maps to a known timeline lane
+ok 10 - every event source maps to a known timeline lane
+  ---
+  duration_ms: 0.4456
+  ...
+# Subtest: demo dataset refund-fail-duplicate is internally consistent and safe
+ok 11 - demo dataset refund-fail-duplicate is internally consistent and safe
+  ---
+  duration_ms: 1.1236
+  ...
+# Subtest: demo dataset refund-pass-single is internally consistent and safe
+ok 12 - demo dataset refund-pass-single is internally consistent and safe
+  ---
+  duration_ms: 0.4124
+  ...
+# Subtest: demo dataset refund-unknown-in-flight is internally consistent and safe
+ok 13 - demo dataset refund-unknown-in-flight is internally consistent and safe
+  ---
+  duration_ms: 0.3359
+  ...
+# Subtest: host and origin checks are exact
+ok 14 - host and origin checks are exact
+  ---
+  duration_ms: 11.3316
+  ...
+# Subtest: mutation guard rejects missing origin/fetch metadata/CSRF
+ok 15 - mutation guard rejects missing origin/fetch metadata/CSRF
+  ---
+  duration_ms: 7.8521
+  ...
+# Subtest: lane mapping matches the Control API timeline partition
+ok 16 - lane mapping matches the Control API timeline partition
+  ---
+  duration_ms: 1.0832
+  ...
+# Subtest: unknown producers fall into the backend lane instead of being dropped
+ok 17 - unknown producers fall into the backend lane instead of being dropped
+  ---
+  duration_ms: 0.3324
+  ...
+# Subtest: every demo event lands in exactly one lane
+ok 18 - every demo event lands in exactly one lane
+  ---
+  duration_ms: 0.2431
+  ...
+# Subtest: route titles cover the app routes
+ok 19 - route titles cover the app routes
+  ---
+  duration_ms: 1.584
+  ...
+# Subtest: document titles append the product name
+ok 20 - document titles append the product name
+  ---
+  duration_ms: 0.3197
+  ...
+# Subtest: issued session verifies and carries a CSRF token
+ok 21 - issued session verifies and carries a CSRF token
+  ---
+  duration_ms: 3.9397
+  ...
+# Subtest: tampered or malformed sessions are rejected
+ok 22 - tampered or malformed sessions are rejected
+  ---
+  duration_ms: 0.8904
+  ...
+# Subtest: cookie is HttpOnly/same-site strict and Secure only under HTTPS
+ok 23 - cookie is HttpOnly/same-site strict and Secure only under HTTPS
+  ---
+  duration_ms: 0.598
+  ...
+# Subtest: HTTPS uses the __Host cookie and Secure
+ok 24 - HTTPS uses the __Host cookie and Secure
+  ---
+  duration_ms: 0.3316
+  ...
+# Subtest: constant-time comparison rejects different lengths and values
+ok 25 - constant-time comparison rejects different lengths and values
+  ---
+  duration_ms: 0.3239
+  ...
+# Subtest: mergeTimelinePage appends page events into their lanes and dedupes
+ok 26 - mergeTimelinePage appends page events into their lanes and dedupes
+  ---
+  duration_ms: 2.5915
+  ...
+# Subtest: mergeEvents keeps order and drops duplicate event ids
+ok 27 - mergeEvents keeps order and drops duplicate event ids
+  ---
+  duration_ms: 0.4426
+  ...
+1..27
+# tests 27
+# suites 0
+# pass 27
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4404.779

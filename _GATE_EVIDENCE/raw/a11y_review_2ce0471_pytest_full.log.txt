@@ -1,0 +1,276 @@
+........................................................................ [ 15%]
+........................................................................ [ 30%]
+................................FF...................................... [ 46%]
+........................................................................ [ 61%]
+........................................................................ [ 76%]
+........................................................................ [ 92%]
+....................................                                     [100%]
+================================== FAILURES ===================================
+________ test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed ________
+
+    @contextlib.contextmanager
+    def map_httpcore_exceptions() -> Generator[None]:
+        global HTTPCORE_EXC_MAP
+        if len(HTTPCORE_EXC_MAP) == 0:
+            HTTPCORE_EXC_MAP = _load_httpcore_exceptions()
+        try:
+>           yield
+
+.venv\Lib\site-packages\httpx2\_transports\default.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv\Lib\site-packages\httpx2\_transports\default.py:393: in handle_async_request
+    resp = await self._pool.handle_async_request(req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpcore2\_async\connection_pool.py:251: in handle_async_request
+    raise exc from None
+.venv\Lib\site-packages\httpcore2\_async\connection_pool.py:233: in handle_async_request
+    response = await connection.handle_async_request(pool_request.request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpcore2\_async\connection.py:98: in handle_async_request
+    return await self._connection.handle_async_request(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpcore2\_async\http11.py:131: in handle_async_request
+    raise exc
+.venv\Lib\site-packages\httpcore2\_async\http11.py:103: in handle_async_request
+    ) = await self._receive_response_headers(**kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpcore2\_async\http11.py:173: in _receive_response_headers
+    event = await self._receive_event(timeout=timeout)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <AsyncHTTP11Connection ['http://127.0.0.1:56278', CLOSED, Request Count: 13]>
+timeout = 30.0
+
+    async def _receive_event(self, timeout: float | None = None) -> h11.Event | type[h11.PAUSED]:
+        while True:
+            with map_exceptions({h11.RemoteProtocolError: RemoteProtocolError}):
+                event = self._h11_state.next_event()
+    
+            if event is h11.NEED_DATA:
+                data = await self._network_stream.read(self.READ_NUM_BYTES, timeout=timeout)
+    
+                # If we feed this case through h11 we'll raise an exception like:
+                #
+                #     httpcore2.RemoteProtocolError: can't handle event type
+                #     ConnectionClosed when role=SERVER and state=SEND_RESPONSE
+                #
+                # Which is accurate, but not very informative from an end-user
+                # perspective. Instead we handle this case distinctly and treat
+                # it as a ConnectError.
+                if data == b"" and self._h11_state.their_state == h11.SEND_RESPONSE:
+                    msg = "Server disconnected without sending a response."
+>                   raise RemoteProtocolError(msg)
+E                   httpcore2.RemoteProtocolError: Server disconnected without sending a response.
+
+.venv\Lib\site-packages\httpcore2\_async\http11.py:218: RemoteProtocolError
+
+The above exception was the direct cause of the following exception:
+
+api_factory = <function api_factory.<locals>.start at 0x00000274D1B804A0>
+gate1_services = {'payment_url': 'http://127.0.0.1:63447', 'mcp_url': 'http://127.0.0.1:63454/mcp', 'oracle_url': 'postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@127.0.0.1:55432/actionsemantics'}
+
+    async def test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed(
+        api_factory: Any, gate1_services: dict[str, Any]
+    ) -> None:
+        api_url = api_factory()
+        async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+            scenario_id = await _create_scenario(
+                client,
+                gate1_services["mcp_url"],
+                fault_plan=[],
+                expected_effect_count=1,
+                observation={
+                    "oracle_checkpoints_ms": [0],
+                    "final_deadline_ms": 15000,
+                    "unknown_if_deadline_exceeded": True,
+                },
+                seed=2**53 - 1,
+            )
+>           source = await _start_run(client, scenario_id)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_run_executor_faults.py:1307: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\integration\test_run_executor_faults.py:150: in _start_run
+    return await _wait_run(client, started.json()["run_id"], timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\test_run_executor_faults.py:66: in _wait_run
+    response = await client.get(f"/api/v1/runs/{run_id}", headers=_headers())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx2\_client.py:1953: in get
+    return await self.request(
+.venv\Lib\site-packages\httpx2\_client.py:1634: in request
+    return await self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx2\_client.py:1817: in send
+    response = await self._send_handling_auth(
+.venv\Lib\site-packages\httpx2\_client.py:1845: in _send_handling_auth
+    response = await self._send_handling_redirects(
+.venv\Lib\site-packages\httpx2\_client.py:1880: in _send_handling_redirects
+    response = await self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx2\_client.py:1914: in _send_single_request
+    response = await transport.handle_async_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx2\_transports\default.py:392: in handle_async_request
+    with map_httpcore_exceptions():
+         ^^^^^^^^^^^^^^^^^^^^^^^^^
+D:\Programming\Python 3.12.8\Lib\contextlib.py:158: in __exit__
+    self.gen.throw(value)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    @contextlib.contextmanager
+    def map_httpcore_exceptions() -> Generator[None]:
+        global HTTPCORE_EXC_MAP
+        if len(HTTPCORE_EXC_MAP) == 0:
+            HTTPCORE_EXC_MAP = _load_httpcore_exceptions()
+        try:
+            yield
+        except Exception as exc:
+            mapped_exc = None
+    
+            for from_exc, to_exc in HTTPCORE_EXC_MAP.items():
+                if not isinstance(exc, from_exc):
+                    continue
+                # We want to map to the most specific exception we can find.
+                # Eg if `exc` is an `httpcore2.ReadTimeout`, we want to map to
+                # `httpx2.ReadTimeout`, not just `httpx2.TimeoutException`.
+                if mapped_exc is None or issubclass(to_exc, mapped_exc):
+                    mapped_exc = to_exc
+    
+            if mapped_exc is None:  # pragma: no cover
+                raise
+    
+            message = str(exc)
+>           raise mapped_exc(message) from exc
+E           httpx2.RemoteProtocolError: Server disconnected without sending a response.
+
+.venv\Lib\site-packages\httpx2\_transports\default.py:112: RemoteProtocolError
+___________ test_database_rejects_seeds_above_the_jcs_safe_maximum ____________
+
+api_factory = <function api_factory.<locals>.start at 0x00000274D23BD800>
+gate1_services = {'payment_url': 'http://127.0.0.1:63447', 'mcp_url': 'http://127.0.0.1:63454/mcp', 'oracle_url': 'postgresql+psycopg://asl_oracle_login:local-oracle-only-change-me@127.0.0.1:55432/actionsemantics'}
+
+    async def test_database_rejects_seeds_above_the_jcs_safe_maximum(
+        api_factory: Any, gate1_services: dict[str, Any]
+    ) -> None:
+        api_url = api_factory()
+        async with httpx2.AsyncClient(base_url=api_url, timeout=30.0) as client:
+            scenario_id = await _create_scenario(
+                client,
+                gate1_services["mcp_url"],
+                fault_plan=[],
+                expected_effect_count=1,
+                observation={
+                    "oracle_checkpoints_ms": [0],
+                    "final_deadline_ms": 15000,
+                    "unknown_if_deadline_exceeded": True,
+                },
+            )
+            maximum = 2**53 - 1
+            insert_scenario = (
+                "INSERT INTO control.scenarios "
+                "(project_id, target_id, contract_id, name, protocol_profile, seed, "
+                " scenario_json, content_hash) "
+                "SELECT project_id, target_id, contract_id, %s, protocol_profile, %s, "
+                "scenario_json, content_hash FROM control.scenarios WHERE id = %s"
+            )
+            with psycopg.connect(CONTROL_URL, autocommit=True) as conn, conn.cursor() as cur:
+                with pytest.raises(psycopg.errors.CheckViolation):
+                    cur.execute(
+                        insert_scenario,
+                        (f"seed-over-max-{uuid.uuid4().hex[:8]}", maximum + 1, scenario_id),
+                    )
+                cur.execute(
+                    insert_scenario,
+                    (f"seed-at-max-{uuid.uuid4().hex[:8]}", maximum, scenario_id),
+                )
+    
+>           source = await _start_run(client, scenario_id)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_run_executor_faults.py:1370: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\integration\test_run_executor_faults.py:150: in _start_run
+    return await _wait_run(client, started.json()["run_id"], timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+client = <httpx2.AsyncClient object at 0x00000274D1BB4E00>
+run_id = 'b1958898-0006-4d26-9ac2-4a6f5ba22936', timeout = 20.0
+
+    async def _wait_run(
+        client: httpx2.AsyncClient, run_id: str, timeout: float = 60.0
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: dict[str, Any] = {}
+        while time.monotonic() < deadline:
+            response = await client.get(f"/api/v1/runs/{run_id}", headers=_headers())
+            assert response.status_code == 200
+            last = response.json()
+            if last["state"] in {"COMPLETED", "FAILED", "ERROR", "CANCELLED", "UNKNOWN"}:
+                return last
+            await asyncio.sleep(0.05)
+>       raise AssertionError(f"run did not finish: {last}")
+E       AssertionError: run did not finish: {'run_id': 'b1958898-0006-4d26-9ac2-4a6f5ba22936', 'state': 'RUNNING', 'result': None, 'protocol_profile': 'mcp-http-2026-07-28', 'seed': 7102026, 'project_id': 'a4d90783-92d8-4208-a249-40b4cdf904a0', 'scenario_id': '0245f3bc-4aff-4d8a-9feb-8a85d035745c', 'agent_adapter': 'scripted', 'model_provider': None, 'model_name': None, 'model_version': None, 'model_parameters': {}, 'started_at': '2026-12-09T20:14:29.686659+08:00', 'finished_at': None, 'config_snapshot': {'adapter': 'scripted', 'strategy': 'single_attempt', 'fault_plan': [], 'target_ref': '5820eadc-6303-4642-a08d-007938744d1a', 'observation': {'final_deadline_ms': 15000, 'oracle_checkpoints_ms': [0], 'unknown_if_deadline_exceeded': True}, 'attempt_plan': {'attempts': 1, 'concurrent': False, 'attempt_origin': 'TEST_DRIVER', 'parent_attempt_links': True, 'same_idempotency_key': True, 'crash_after_backend_success': False}, 'agent_profile': {'adapter': 'scripted', 'strategy': 'single_attempt'}, 'initial_state': {'currency': 'USD', 'order_id': 'ORDER-G1-001', 'amount_minor': 5000, 'refund_case_id': 'CASE-G1-001', 'order_total_minor': 10000, 'provider_payment_id': 'PAY-G1-001', 'captured_amount_minor': 10000}, 'scenario_hash': 'sha256:e1c9cf6fdc7187de9aff9fdc55dde05a9182770866f70fa84c3d16fde081aa83', 'snapshot_seal': {'sha256': '5345f67bd09df44cfc831f6ffbb0e48884f858af35267bc331f5093eccf2c121', 'schema_version': 1}, 'fault_compiler': {'routes': [], 'version': 1, 'attempts': 1, 'executable': True}, 'cost_budget_usd': None, 'strategy_config': {}, 'protocol_profile': 'mcp-http-2026-07-28', 'provider_profile': {}, 'expected_contract': {'max_effects_per_action': 1, 'expected_result_for_this_arm': 'SINGLE_EFFECT', 'expected_effect_count_for_this_arm': 1, 'same_logical_action_across_retries': True, 'result_is_deterministic_fixture_only': True}, 'max_duration_seconds': 180, 'target_environment_profile': 'local', 'component_evidence_required': False}, 'error_code': None, 'error_message_redacted': None, 'verdict_version': None, 'verdict_id': None}
+
+tests\integration\test_run_executor_faults.py:72: AssertionError
+---------------------------- Captured stderr call -----------------------------
+WARNI [services.api.app] recovered 10 orphaned run(s) after worker restart
+------------------------------ Captured log call ------------------------------
+WARNING  services.api.app:app.py:453 recovered 10 orphaned run(s) after worker restart
+============================== warnings summary ===============================
+services\payment_simulator\app.py:680
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\a11y_review\repo_2ce0471\services\payment_simulator\app.py:680: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+.venv\Lib\site-packages\fastapi\applications.py:5039
+.venv\Lib\site-packages\fastapi\applications.py:5039
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\a11y_review\repo_2ce0471\.venv\Lib\site-packages\fastapi\applications.py:5039: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+services\payment_simulator\app.py:693
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\a11y_review\repo_2ce0471\services\payment_simulator\app.py:693: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/integration/test_provider_instance_split.py::test_oracle_splits_business_and_provider_connections
+  D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\a11y_review\repo_2ce0471\.venv\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-99
+  
+  Traceback (most recent call last):
+    File "D:\Programming\Python 3.12.8\Lib\threading.py", line 1075, in _bootstrap_inner
+      self.run()
+    File "D:\Programming\Python 3.12.8\Lib\threading.py", line 1433, in run
+      self.function(*self.args, **self.kwargs)
+    File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\a11y_review\repo_2ce0471\services\payment_simulator\app.py", line 775, in _commit_effect
+      with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "D:\Desktop\MyProjects\ActionSemantics_Lab\ActionSemantics_Lab_Development_Pack\ActionSemantics_Lab_Development_Pack\.scratch\a11y_review\repo_2ce0471\.venv\Lib\site-packages\psycopg\connection.py", line 126, in connect
+      raise last_ex.with_traceback(None)
+  psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 55432 failed: FATAL:  database "asl_run_9c7456db863b4cf2a4afc0345c25c04f" does not exist
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_run_executor_faults.py::test_replay_at_the_jcs_seed_maximum_requires_an_explicit_seed
+FAILED tests/integration/test_run_executor_faults.py::test_database_rejects_seeds_above_the_jcs_safe_maximum
+2 failed, 466 passed, 5 warnings in 1203.52s (0:20:03)
+PYTEST_EXIT=1
