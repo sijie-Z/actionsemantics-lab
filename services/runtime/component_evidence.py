@@ -24,7 +24,23 @@ DEFAULT_EVIDENCE_ALLOWED_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "ap
 
 
 class EvidenceDeliveryError(RuntimeError):
-    """Raised when a producer cannot deliver evidence to the control API."""
+    """Raised when a producer cannot deliver evidence to the control API.
+
+    ``status_code`` is set for an HTTP response; ``transport_error`` marks
+    network/timeout failures. Both are used by the outbox to distinguish a
+    transient failure from a permanent one that should be dead-lettered.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int | None = None,
+        transport_error: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.transport_error = transport_error
 
 
 def env_flag(name: str, default: bool = False) -> bool:
@@ -111,6 +127,8 @@ def post_evidence(
     """
     target = validate_evidence_url(url)
     last_error: str | None = None
+    last_status: int | None = None
+    last_transport = False
     for attempt in range(max(1, attempts)):
         try:
             with httpx2.Client(timeout=timeout_seconds, transport=transport) as client:
@@ -121,6 +139,8 @@ def post_evidence(
                 )
         except (httpx2.HTTPError, httpx2.InvalidURL) as exc:
             last_error = type(exc).__name__
+            last_status = None
+            last_transport = True
             if attempt + 1 < attempts:
                 continue
             break
@@ -131,6 +151,12 @@ def post_evidence(
                 body = {}
             return body if isinstance(body, dict) else {}
         last_error = f"HTTP_{response.status_code}"
+        last_status = response.status_code
+        last_transport = False
         if response.status_code < 500:
             break
-    raise EvidenceDeliveryError(last_error or "evidence delivery failed")
+    raise EvidenceDeliveryError(
+        last_error or "evidence delivery failed",
+        status_code=last_status,
+        transport_error=last_transport,
+    )

@@ -457,6 +457,18 @@ class RunStore:
             )
             return cur.fetchone() is not None
 
+    def latest_logical_action_id(self, run_id: str) -> str | None:
+        """Return the run's most recent logical action, if one was created."""
+
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM control.logical_actions WHERE run_id = %s "
+                "ORDER BY created_at DESC, id DESC LIMIT 1",
+                (run_id,),
+            )
+            row = cur.fetchone()
+        return None if row is None else str(row[0])
+
     def attempt_exists(self, run_id: str, attempt_id: str) -> bool:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
