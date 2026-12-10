@@ -26,6 +26,7 @@ from starlette.routing import Route
 from services.proxy.evidence import (
     RUN_ID_HEADER,
     EvidenceForwarder,
+    ProxyFaultConfig,
     configured_evidence_target,
     valid_run_id,
 )
@@ -245,6 +246,7 @@ def build_proxy_app(
     protocol_profile: str | None = None,
     event_sink: Callable[[dict[str, Any]], None] | None = None,
     evidence_forwarder: EvidenceForwarder | None = None,
+    fault_config: ProxyFaultConfig | None = None,
 ) -> Starlette:
     """Build the Gate 2 proxy. ``fault`` is a single proxy-layer fault.
 
@@ -261,15 +263,18 @@ def build_proxy_app(
         "drop_response_after_commit",
     }:
         raise ValueError(f"unsupported proxy fault: {fault.get('type')}")
-    max_fires = max(1, int(fault.get("max_fires", 1))) if fault is not None else 1
-    fault_fires = 0
+    fault_fires: dict[str, int] = {}
     issue_refund_calls = 0
 
     forwarder = evidence_forwarder
-    if forwarder is None:
+    fault_config_client = fault_config
+    if forwarder is None or fault_config_client is None:
         target = configured_evidence_target()
         if target is not None:
-            forwarder = EvidenceForwarder(*target)
+            if forwarder is None:
+                forwarder = EvidenceForwarder(*target)
+            if fault_config_client is None:
+                fault_config_client = ProxyFaultConfig(*target)
 
     def emit(event_type: str, **attributes: Any) -> None:
         EVENTS.append(event_type)
@@ -284,8 +289,9 @@ def build_proxy_app(
             forwarder.submit(run_id, event)
 
     async def handle_mcp(request: Request) -> Response:
-        nonlocal fault_fires, issue_refund_calls
+        nonlocal issue_refund_calls
         _RUN_ID.set(valid_run_id(request.headers.get(RUN_ID_HEADER)))
+        run_id = _RUN_ID.get()
         # Reject duplicate security-relevant headers instead of validating the
         # first and forwarding the last.
         for header_name in (
@@ -361,21 +367,27 @@ def build_proxy_app(
         )
         emit("proxy.headers.validated", method=body_doc.get("method"), tool_name=tool_name)
 
-        active_fault = (
-            fault
-            if _fault_matches(fault, body_doc, attempt_no=tool_call_attempt)
-            and fault_fires < max_fires
-            else None
-        )
+        request_fault = fault
+        if request_fault is None and fault_config_client is not None and run_id is not None:
+            request_fault = await fault_config_client.fault_for(run_id)
+        active_fault = None
+        fire_key = ""
+        if request_fault is not None and _fault_matches(
+            request_fault, body_doc, attempt_no=tool_call_attempt
+        ):
+            fire_key = f"{run_id or 'static'}:{request_fault.get('id')}"
+            request_max = max(1, int(request_fault.get("max_fires", 1)))
+            if fault_fires.get(fire_key, 0) < request_max:
+                active_fault = request_fault
         if active_fault is not None and active_fault["type"] == "drop_before_forward":
-            fault_fires += 1
+            fault_fires[fire_key] = fault_fires.get(fire_key, 0) + 1
             emit(
                 "proxy.fault.fired",
                 fault_id=str(active_fault.get("id")),
                 fault_type=str(active_fault.get("type")),
                 execution_origin="PROXY",
                 route="proxy",
-                fire_index=fault_fires,
+                fire_index=fault_fires[fire_key],
                 attempt_no=tool_call_attempt,
                 trigger_observed=True,
                 mcp_call_skipped=True,
@@ -408,7 +420,7 @@ def build_proxy_app(
             # proxy treats a 2xx response as the accepted trigger; it does not
             # parse the body or wait for the producer event.
             if 200 <= upstream.status_code < 300:
-                fault_fires += 1
+                fault_fires[fire_key] = fault_fires.get(fire_key, 0) + 1
                 at_ms = int(active_fault.get("at_ms", 0))
                 await asyncio.sleep(at_ms / 1000.0)
                 emit(
@@ -417,7 +429,7 @@ def build_proxy_app(
                     fault_type=str(active_fault.get("type")),
                     execution_origin="PROXY",
                     route="proxy",
-                    fire_index=fault_fires,
+                    fire_index=fault_fires[fire_key],
                     attempt_no=tool_call_attempt,
                     trigger_observed=True,
                     local_response_lost=True,
@@ -428,7 +440,7 @@ def build_proxy_app(
                     fault_type=str(active_fault.get("type")),
                     execution_origin="PROXY",
                     route="proxy",
-                    fire_index=fault_fires,
+                    fire_index=fault_fires[fire_key],
                     attempt_no=tool_call_attempt,
                     trigger_observed=True,
                     local_response_lost=True,
@@ -442,14 +454,14 @@ def build_proxy_app(
             METRICS["completed"] = time.monotonic()
             emit("proxy.response.completed", http_status=upstream.status_code)
             if 200 <= upstream.status_code < 300:
-                fault_fires += 1
+                fault_fires[fire_key] = fault_fires.get(fire_key, 0) + 1
                 emit(
                     "proxy.response.dropped",
                     fault_id=str(active_fault.get("id")),
                     fault_type=str(active_fault.get("type")),
                     execution_origin="PROXY",
                     route="proxy",
-                    fire_index=fault_fires,
+                    fire_index=fault_fires[fire_key],
                     attempt_no=tool_call_attempt,
                     trigger_observed=True,
                     local_response_lost=True,
@@ -460,7 +472,7 @@ def build_proxy_app(
                     fault_type=str(active_fault.get("type")),
                     execution_origin="PROXY",
                     route="proxy",
-                    fire_index=fault_fires,
+                    fire_index=fault_fires[fire_key],
                     attempt_no=tool_call_attempt,
                     trigger_observed=True,
                     local_response_lost=True,

@@ -1503,6 +1503,41 @@ def build_app(
         )
         return {"status": "accepted"}
 
+    @app.get("/internal/runs/{run_id}/proxy-config")
+    def get_proxy_config(
+        run_id: str,
+        _: None = Depends(require_proxy_evidence_bearer),
+    ) -> dict[str, Any]:
+        """Return the run's proxy-layer fault for the standalone proxy."""
+        _require_uuid_path(run_id)
+        run = repo.get_run(run_id)
+        if run is None:
+            raise HTTPException(404, "run not found")
+        snapshot = run.get("config_snapshot")
+        if not isinstance(snapshot, dict):
+            raise HTTPException(500, "run config snapshot integrity check failed")
+        try:
+            verify_snapshot_integrity(snapshot)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(500, "run config snapshot integrity check failed") from exc
+        faults = snapshot.get("fault_plan")
+        if not isinstance(faults, list):
+            faults = []
+        proxy_fault = next(
+            (
+                dict(fault)
+                for fault in faults
+                if isinstance(fault, dict) and fault.get("layer") == "proxy"
+            ),
+            None,
+        )
+        if proxy_fault is None:
+            return {"fault": None}
+        params = dict(proxy_fault.get("params") or {})
+        params.setdefault("method", "tools/call")
+        proxy_fault["params"] = params
+        return {"fault": proxy_fault}
+
     @app.get("/api/v1/runs/{run_id}/timeline")
     def get_timeline(
         run_id: str,
