@@ -134,6 +134,7 @@ def gate1_services(gate1_database: None) -> Iterator[dict[str, Any]]:
     )
     os.environ["ASL_PAYMENT_EVIDENCE_TOKEN"] = PAYMENT_EVIDENCE_TOKEN
     os.environ["ASL_PAYMENT_INTERNAL_TOKEN"] = PAYMENT_INTERNAL_TOKEN
+    os.environ["ASL_MCP_CONTROL_TOKEN"] = "test-mcp-control-token"
 
     payment: RunningAsgiApp = start_asgi_app(payment_app)
     os.environ["PAYMENT_SIM_BASE_URL"] = payment.base_url

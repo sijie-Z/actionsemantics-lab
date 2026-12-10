@@ -7,9 +7,10 @@
 
 - `provider.refund_jobs` and `provider.refund_effects` now carry an optional
   `run_id` control-plane correlation column (Alembic `0004_run_scoped_effects`).
-- The worker passes `asl_run_id` through the reference MCP tool to the local
+- The worker passes the run id through the reference MCP tool to the local
   Payment Simulator; the value is not a business idempotency key and is not
-  exposed to an Agent.
+  exposed to an Agent. Since 2026-12-11 it travels in JSON-RPC `params._meta`
+  rather than as a tool argument (`_GATE_EVIDENCE/identity_side_channel.md`).
 - `OracleReader.snapshot(..., run_id=...)` filters both jobs and effects to the
   requested run. When `run_id` is omitted, the historical case-wide read remains
   available for legacy fixtures and direct tests.

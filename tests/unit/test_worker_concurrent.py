@@ -157,8 +157,11 @@ async def test_concurrent_partial_failure_finalizes_error_unknown(
         arguments: dict[str, Any],
         *,
         mode: str = "auto",
+        meta: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         # Both attempt/request rows must already exist when either call starts.
+        assert not (set(arguments) & {"asl_run_id", "asl_attempt_id", "asl_request_id"})
+        assert meta is not None and meta.get("asl/run_id") == "run-concurrent-1"
         calls.append(
             {
                 "attempts_created": len(store.attempts),
