@@ -248,9 +248,25 @@ def parse_fault_plan(fault_plan: list[dict[str, Any]] | None) -> ProductFaultPla
     return ProductFaultPlan(items=tuple(items))
 
 
-def parse_observation(observation: dict[str, Any] | None) -> ObservationWindow:
+def normalize_observation(observation: dict[str, Any] | None) -> dict[str, Any]:
+    """Return the one canonical observation object used everywhere.
+
+    Checkpoints are sorted and deduplicated once, at the API boundary, so the
+    stored Scenario, its content hash, the run config snapshot, the replay
+    manifest and the executor all see the same values.
+
+    ``unknown_if_deadline_exceeded`` is not a user choice: an observation
+    window that ends without an authoritative terminal outcome must yield
+    UNKNOWN. Rejecting ``false`` keeps the flag from looking like a way to
+    relax that invariant.
+    """
+
     if observation is None:
-        return ObservationWindow(enabled=False)
+        return {
+            "oracle_checkpoints_ms": [],
+            "final_deadline_ms": 15000,
+            "unknown_if_deadline_exceeded": True,
+        }
     if not isinstance(observation, dict):
         raise ProductFaultPlanError("observation must be an object")
     raw_checkpoints = observation.get("oracle_checkpoints_ms", [])
@@ -267,12 +283,26 @@ def parse_observation(observation: dict[str, Any] | None) -> ObservationWindow:
     if isinstance(raw_deadline, bool) or not isinstance(raw_deadline, int) or raw_deadline < 1:
         raise ProductFaultPlanError("observation.final_deadline_ms must be a positive integer")
     raw_unknown = observation.get("unknown_if_deadline_exceeded", True)
-    if not isinstance(raw_unknown, bool):
-        raise ProductFaultPlanError("observation.unknown_if_deadline_exceeded must be a boolean")
+    if raw_unknown is not True:
+        raise ProductFaultPlanError(
+            "observation.unknown_if_deadline_exceeded must be true: "
+            "an exceeded observation deadline yields UNKNOWN"
+        )
+    return {
+        "oracle_checkpoints_ms": sorted(checkpoints),
+        "final_deadline_ms": raw_deadline,
+        "unknown_if_deadline_exceeded": True,
+    }
+
+
+def parse_observation(observation: dict[str, Any] | None) -> ObservationWindow:
+    if observation is None:
+        return ObservationWindow(enabled=False)
+    normalized = normalize_observation(observation)
     return ObservationWindow(
-        checkpoints_ms=tuple(sorted(checkpoints)),
-        final_deadline_ms=raw_deadline,
-        unknown_if_deadline_exceeded=raw_unknown,
+        checkpoints_ms=tuple(normalized["oracle_checkpoints_ms"]),
+        final_deadline_ms=normalized["final_deadline_ms"],
+        unknown_if_deadline_exceeded=True,
         enabled=True,
     )
 
