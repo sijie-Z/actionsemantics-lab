@@ -50,6 +50,15 @@
 | `custom.provider.effect.rejected` | Payment Simulator | Backend | Provider rejected the operation |
 | `custom.evidence.producer_missing` | Orchestrator | Control | A required producer event was not observed after the bounded wait; the worker did not fabricate it. |
 | `custom.fault.trigger_unmatched` | Fault Scheduler | Control | A declared trigger was not observed; no injection happened and the ledger row is SKIPPED |
+| `custom.observation.deadline_exceeded` | Worker | Control | Observation deadline exceeded before terminal evidence; the verdict stays UNKNOWN |
+| `custom.provider.effect.unknown` | Worker | Backend | Provider effect visibility could not be determined after the bounded wait |
+| `custom.response.lost` | Worker | Control | The client-facing response was lost (proxy fault) while the outcome is observed separately |
+| `custom.run.cancel.observed` | Worker | Control | Cancellation was observed during the run and recorded as evidence |
+| `custom.run.error` | Worker | Control | The run failed with a source-level error code; not a user-facing taxonomy |
+| `custom.run.result_reconciled` | Control API | Control | A terminal result was reconciled from provider effects |
+| `custom.run.timeout` | Control API | Control | The run exceeded its allowed duration or deadline |
+| `custom.run.unsupported_fault_plan` | Worker | Control | The compiled fault plan is unsupported for this execution path |
+| `custom.worker.crash_after_backend_success` | Worker | Control | Backend success was observed but the worker did not complete (crash/recovery evidence) |
 | `custom.run.verdict_downgraded` | Orchestrator | Control | A requested PASS lacked an authoritative final Oracle snapshot and was recorded as UNKNOWN |
 | `run.finalized` | Orchestrator | Control | Run terminal result; must not equate COMPLETED with PASS |
 
