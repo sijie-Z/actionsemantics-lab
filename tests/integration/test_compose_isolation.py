@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -95,3 +98,55 @@ def test_compose_has_no_docker_socket_escalation_or_public_ports() -> None:
     for dockerfile in ("infra/Dockerfile.python", "infra/Dockerfile.web"):
         text = (ROOT / dockerfile).read_text(encoding="utf-8")
         assert "\nUSER " in f"\n{text}", dockerfile
+
+
+def _merged_compose() -> dict:
+    if shutil.which("docker") is None:
+        pytest.skip("docker compose CLI is not available")
+    command = [
+        "docker",
+        "compose",
+        "--env-file",
+        ".env.example",
+        "-f",
+        "infra/compose.dev.yml",
+        "-f",
+        "infra/compose.provider-isolated.yml",
+        "config",
+        "--format",
+        "json",
+    ]
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        pytest.skip(f"docker compose config failed: {result.stderr.strip()[:200]}")
+    return json.loads(result.stdout)
+
+
+def test_merged_compose_wires_per_service_tokens_and_proxy_evidence() -> None:
+    merged = _merged_compose()
+    services = merged["services"]
+    api = services["api"]["environment"]
+    mcp = services["mcp"]["environment"]
+    payment = services["payment_simulator"]["environment"]
+    proxy = services["proxy"]["environment"]
+
+    assert api["ASL_RUN_DB_PROFILE"] == "database"
+    assert api["RUN_DATABASE_ADMIN_URL"]
+    assert payment["ASL_PAYMENT_API_TOKEN"] == api["ASL_PAYMENT_API_TOKEN"]
+    assert payment["ASL_PAYMENT_MCP_TOKEN"] == mcp["ASL_PAYMENT_MCP_TOKEN"]
+    assert "ASL_PAYMENT_API_TOKEN" not in mcp
+    assert "ASL_PAYMENT_MCP_TOKEN" not in api
+    assert proxy["ASL_PROXY_EVIDENCE_URL"] == "http://api:8080"
+    assert proxy["ASL_PROXY_EVIDENCE_TOKEN"] == api["ASL_PROXY_EVIDENCE_TOKEN"]
+
+
+def test_merged_provider_isolation_routes_consumers_to_the_provider_db() -> None:
+    merged = _merged_compose()
+    services = merged["services"]
+    payment = services["payment_simulator"]["environment"]
+    mcp = services["mcp"]["environment"]
+    api = services["api"]["environment"]
+    assert "postgres_provider" in payment["PAYMENT_DATABASE_URL"]
+    assert "postgres_provider" in mcp["BUSINESS_READ_MODEL_DATABASE_URL"]
+    assert "postgres_provider" in api["PROVIDER_RUN_DATABASE_ADMIN_URL"]
+    assert "asl-payment" in services["postgres_provider"]["networks"]

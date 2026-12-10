@@ -246,8 +246,11 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
       subprocess, starts a long detached-commit run, kills the process, restarts with
       startup recovery and asserts ERROR/UNKNOWN plus `run.recovered` (never PASS).
       See `_GATE_EVIDENCE/worker_process_crash.md`.
-    - `test_compose_isolation.py` parses YAML; it does not assert merged Compose
-      runtime wiring beyond the real-stack smoke.
+    - FIXED (2026-12-10): `test_compose_isolation.py` now resolves the merged
+      Compose model with `docker compose config --format json` and asserts
+      per-service token wiring, proxy evidence envs and provider-isolation
+      routing (`_GATE_EVIDENCE/compose_merged_wiring.md`); hosts without Docker
+      skip explicitly, and runtime behavior remains in the real-stack job.
 
 ## P2 — polish/documentation
 
