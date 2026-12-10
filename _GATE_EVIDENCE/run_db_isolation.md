@@ -16,7 +16,8 @@ existing narrow roles.
 - Control API creates the run database before starting the worker; replay also
   provisions its fresh sandbox inside the isolated database.
 - MCP server, Payment Simulator and Oracle derive the same database from
-  `asl_run_id`/`run_id`; the default shared profile is unchanged.
+  `run_id` (previously passed as `asl_run_id`, now in JSON-RPC `params._meta`);
+  the default shared profile is unchanged.
 - Detached-commit recovery scans the primary database plus all isolated run
   databases, so a restart can still commit due jobs.
 - Compose enables the profile for migrate/api/mcp/payment/oracle.

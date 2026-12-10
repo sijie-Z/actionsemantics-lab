@@ -64,6 +64,7 @@ class AgentOutcome(BaseModel):
 - `jsonrpc_request_id` 由 MCP Client 生成；本产品另生成 `mcp_request_record_id` UUID。
 - `refund_case_id` 是 reference domain 的稳定业务 identity。
 - Adapter 可以在实验 Harness Context 中保存 logical identity，但不能假称任意第三方 Client 会自动把它放入标准 MCP 字段。Reference Adapter 在发起每次工具调用前，通过受认证的本地 Control/Proxy Side Channel 注册 `run_id`、`logical_action_id`、parent attempt 与预期 target/tool；该 Side Channel 不注入 MCP 标准 Header，也不修改业务参数。
+- 参考 Adapter 同时把非敏感的 `run_id`、`logical_action_id`、`attempt_id`、`mcp_request_record_id` 放入 JSON-RPC `params._meta` 的 `asl/*` 键，供理解该约定的目标产生精确证据；这是可选的协议元数据，不是认证机制。run-scoped producer capability 不进入 `params._meta`，只通过受认证的控制通道（参考 MCP Server 的 `POST /internal/v1/run-context`）交付。第三方目标忽略 `_meta` 时，关联退回 Proxy/Harness 的 request-record 与 Contract/Oracle 关联，并如实标记 `CONTRACT`/`HEURISTIC`/`UNKNOWN`。
 - 若被测第三方 Client 不提供可验证的调用上下文，Correlation Engine 只能按 Contract 字段和 Oracle scope 关联，并记录 `CONTRACT` / `HEURISTIC` / `UNKNOWN`；并发存在多个候选 logical action 时不得猜测，必须标记 `UNKNOWN`。
 
 ## 6. 安全限制
