@@ -303,7 +303,11 @@ def _emit_pre_job_rejection(
     if not request.run_id:
         return False
     try:
-        with psycopg.connect(_db_url(request.run_id)) as conn, conn.transaction(), conn.cursor() as cur:
+        with (
+            psycopg.connect(_db_url(request.run_id)) as conn,
+            conn.transaction(),
+            conn.cursor() as cur,
+        ):
             return _enqueue_evidence(
                 cur,
                 run_id=request.run_id,

@@ -24,20 +24,17 @@ def upgrade() -> None:
         "ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()"
     )
     op.execute(
-        "ALTER TABLE provider.evidence_outbox "
-        "ADD COLUMN IF NOT EXISTS dead_lettered_at TIMESTAMPTZ"
+        "ALTER TABLE provider.evidence_outbox ADD COLUMN IF NOT EXISTS dead_lettered_at TIMESTAMPTZ"
     )
     op.execute(
-        "ALTER TABLE provider.evidence_outbox "
-        "ADD COLUMN IF NOT EXISTS dead_letter_reason TEXT"
+        "ALTER TABLE provider.evidence_outbox ADD COLUMN IF NOT EXISTS dead_letter_reason TEXT"
     )
     op.execute(
         "ALTER TABLE provider.evidence_outbox "
         "ADD COLUMN IF NOT EXISTS replay_count INTEGER NOT NULL DEFAULT 0"
     )
     op.execute(
-        "ALTER TABLE provider.evidence_outbox "
-        "ADD COLUMN IF NOT EXISTS last_replayed_at TIMESTAMPTZ"
+        "ALTER TABLE provider.evidence_outbox ADD COLUMN IF NOT EXISTS last_replayed_at TIMESTAMPTZ"
     )
     op.execute(
         "CREATE INDEX IF NOT EXISTS ix_evidence_outbox_retry "
@@ -48,16 +45,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("DROP INDEX IF EXISTS provider.ix_evidence_outbox_retry")
-    op.execute(
-        "ALTER TABLE provider.evidence_outbox DROP COLUMN IF EXISTS last_replayed_at"
-    )
+    op.execute("ALTER TABLE provider.evidence_outbox DROP COLUMN IF EXISTS last_replayed_at")
     op.execute("ALTER TABLE provider.evidence_outbox DROP COLUMN IF EXISTS replay_count")
-    op.execute(
-        "ALTER TABLE provider.evidence_outbox DROP COLUMN IF EXISTS dead_letter_reason"
-    )
-    op.execute(
-        "ALTER TABLE provider.evidence_outbox DROP COLUMN IF EXISTS dead_lettered_at"
-    )
-    op.execute(
-        "ALTER TABLE provider.evidence_outbox DROP COLUMN IF EXISTS next_attempt_at"
-    )
+    op.execute("ALTER TABLE provider.evidence_outbox DROP COLUMN IF EXISTS dead_letter_reason")
+    op.execute("ALTER TABLE provider.evidence_outbox DROP COLUMN IF EXISTS dead_lettered_at")
+    op.execute("ALTER TABLE provider.evidence_outbox DROP COLUMN IF EXISTS next_attempt_at")

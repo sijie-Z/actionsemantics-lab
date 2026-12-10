@@ -45,9 +45,7 @@ def _capability_fixture() -> tuple[str, str]:
     expires_at = datetime.now(UTC) + timedelta(hours=1)
     for producer in PRODUCERS:
         token = (
-            payment_token
-            if producer == "payment_simulator"
-            else f"{producer}-token-{uuid.uuid4()}"
+            payment_token if producer == "payment_simulator" else f"{producer}-token-{uuid.uuid4()}"
         )
         store.create_component_capability(
             run_id,

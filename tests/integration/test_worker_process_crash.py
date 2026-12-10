@@ -86,7 +86,7 @@ def _stop_api(process: subprocess.Popen[bytes]) -> None:
         process.wait(timeout=10)
 
 
-def _create_run(api_url: str, mcp_url: str) -> str:
+def _create_run(api_url: str, mcp_url: str, *, delay_ms: int = 30000) -> str:
     with httpx2.Client(base_url=api_url, headers=_HEADERS, timeout=20.0) as client:
         project = client.post("/api/v1/projects", json={"name": f"crash-{uuid.uuid4().hex[:8]}"})
         assert project.status_code == 201, project.text
@@ -130,7 +130,7 @@ def _create_run(api_url: str, mcp_url: str) -> str:
                         "layer": "payment_simulator",
                         "type": "detach_and_delay_commit",
                         "trigger": "server.downstream.accepted",
-                        "delay_ms": 30000,
+                        "delay_ms": delay_ms,
                     }
                 ],
                 "observation": {
@@ -237,5 +237,101 @@ def test_killed_api_run_is_recovered_on_restart(gate1_services: dict[str, Any]) 
         recovered = [event for event in events.json() if event["event_type"] == "run.recovered"]
         assert recovered, events.text
         assert recovered[0]["attributes"]["reason"] == "worker_restart"
+    finally:
+        _stop_api(process2)
+
+
+def test_worker_crash_late_commit_is_reconciled_after_restart(
+    gate1_services: dict[str, Any],
+) -> None:
+    """The provider may commit after the worker died; reconcile it explicitly.
+
+    The first API is killed after the target accepted the call. The provider
+    commits during the downtime, the restarted API recovers the run as
+    ERROR/UNKNOWN, and the late ``provider.effect.committed`` event triggers a
+    new verdict. The initial UNKNOWN verdict stays in the history.
+    """
+
+    from services.oracle.reader import OracleReader
+
+    port = _free_port()
+    api_url = f"http://127.0.0.1:{port}"
+    control_token = os.environ.get("ASL_MCP_CONTROL_TOKEN", "test-mcp-control-token")
+    evidence_env = {
+        "ASL_RECOVER_ORPHANED_RUNS": "false",
+        "ASL_COMPONENT_EVIDENCE": "true",
+        "ASL_COMPONENT_EVIDENCE_BASE_URL": api_url,
+        "ASL_MCP_CONTROL_TOKEN": control_token,
+    }
+    process = _spawn_api(
+        port,
+        extra_env=evidence_env,
+        log_name=f"api-late-1-{uuid.uuid4().hex[:6]}.log",
+    )
+    try:
+        run_id = _create_run(api_url, gate1_services["mcp_url"], delay_ms=6000)
+        _wait_state(api_url, run_id, {"RUNNING", "PREPARING"}, timeout=30.0)
+        _wait_event(api_url, run_id, "server.downstream.accepted", timeout=30.0)
+    finally:
+        process.kill()
+        process.wait(timeout=10)
+
+    snapshot: dict[str, Any] = {}
+    deadline = time.monotonic() + 30.0
+    while time.monotonic() < deadline:
+        snapshot = OracleReader().snapshot("CASE-G1-001", run_id=run_id, order_id="ORDER-G1-001")
+        if snapshot.get("outcome") == "COMMITTED":
+            break
+        time.sleep(0.25)
+    assert snapshot.get("outcome") == "COMMITTED", snapshot
+
+    process2 = _spawn_api(
+        port,
+        extra_env={
+            **evidence_env,
+            "ASL_RECOVER_ORPHANED_RUNS": "true",
+            "ASL_RECOVER_ALL_ON_STARTUP": "true",
+        },
+        log_name=f"api-late-2-{uuid.uuid4().hex[:6]}.log",
+    )
+    try:
+        run = _wait_state(api_url, run_id, {"ERROR", "CANCELLED", "UNKNOWN"}, timeout=30.0)
+        assert run["state"] == "ERROR", run
+        assert run["result"] != "PASS"
+
+        verdicts: list[dict[str, Any]] = []
+        deadline = time.monotonic() + 60.0
+        while time.monotonic() < deadline:
+            response = httpx2.get(
+                f"{api_url}/api/v1/runs/{run_id}/verdicts",
+                headers=_HEADERS,
+                timeout=5.0,
+            )
+            assert response.status_code == 200, response.text
+            verdicts = response.json()
+            if len(verdicts) >= 2:
+                break
+            time.sleep(0.25)
+        assert [verdict["status"] for verdict in verdicts[:2]] == ["UNKNOWN", "PASS"], verdicts
+        assert verdicts[0]["reason"] == "worker_recovery"
+        assert verdicts[1]["reason"] == "late_provider_evidence"
+        assert verdicts[1]["version"] > verdicts[0]["version"]
+        assert verdicts[1]["event_watermark"] >= verdicts[0]["event_watermark"]
+
+        final = httpx2.get(
+            f"{api_url}/api/v1/runs/{run_id}",
+            headers=_HEADERS,
+            timeout=5.0,
+        ).json()
+        assert final["state"] == "COMPLETED", final
+        assert final["result"] == "PASS", final
+
+        events = httpx2.get(
+            f"{api_url}/api/v1/runs/{run_id}/events",
+            headers=_HEADERS,
+            timeout=10.0,
+        ).json()
+        assert any(event["event_type"] == "provider.effect.committed" for event in events)
+        assert any(event["event_type"] == "custom.run.result_reconciled" for event in events)
     finally:
         _stop_api(process2)

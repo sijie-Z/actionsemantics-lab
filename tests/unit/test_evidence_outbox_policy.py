@@ -39,9 +39,7 @@ def test_timeout_rate_limit_and_server_errors_are_transient(status: int) -> None
 
 def test_transport_and_payload_failures_are_classified() -> None:
     assert (
-        _outbox_failure_is_permanent(
-            EvidenceDeliveryError("timeout", transport_error=True)
-        )
+        _outbox_failure_is_permanent(EvidenceDeliveryError("timeout", transport_error=True))
         is False
     )
     assert _outbox_failure_is_permanent(EvidenceDeliveryError("payload is not an object")) is True
