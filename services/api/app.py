@@ -20,7 +20,7 @@ import httpx2
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from jsonschema import Draft202012Validator
 from mcp.client import Client
 from pydantic import BaseModel, ConfigDict, Field
@@ -634,11 +634,32 @@ def build_app(
             }
         }
         transport = httpx2.ASGITransport(app=entry["app"])
-        async with httpx2.AsyncClient(transport=transport, base_url="http://run-proxy") as client:
-            upstream = await client.post("/mcp", content=body, headers=headers)
-        return Response(
-            content=upstream.content,
+        client = httpx2.AsyncClient(transport=transport, base_url="http://run-proxy")
+        upstream_request = client.build_request("POST", "/mcp", content=body, headers=headers)
+        try:
+            upstream = await client.send(upstream_request, stream=True)
+        except BaseException:
+            await client.aclose()
+            raise
+
+        async def stream_body() -> AsyncIterator[bytes]:
+            try:
+                async for chunk in upstream.aiter_raw():
+                    yield chunk
+            finally:
+                await upstream.aclose()
+                await client.aclose()
+
+        response_headers = {
+            key: value
+            for key, value in upstream.headers.items()
+            if key.lower()
+            not in {"content-length", "transfer-encoding", "connection", "content-type"}
+        }
+        return StreamingResponse(
+            stream_body(),
             status_code=upstream.status_code,
+            headers=response_headers,
             media_type=upstream.headers.get("content-type"),
         )
 
