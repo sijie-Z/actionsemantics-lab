@@ -8,7 +8,7 @@ catalog and schema. Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
 
 ## What changed
 
-- `tests/unit/test_event_vocabulary.py` (2 tests):
+- `tests/unit/test_event_vocabulary.py` (6 tests):
   - parses the event catalog table and the `event.schema.json` enum and asserts
     they agree (56 types after the follow-up registration below);
   - scans every `services/**/*.py` for literal `emit("<type>", …)` and
@@ -25,6 +25,9 @@ catalog and schema. Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
   `custom.run.unsupported_fault_plan`,
   `custom.worker.crash_after_backend_success`). They are now catalogued and in
   the schema enum (sorted), so emitted and persisted vocabulary match.
+- Attribute enums: a parametrized test also scans literal `source_component`,
+  `link_method`, `confidence` and `attempt_origin` values in services and
+  asserts each is in the schema enum.
 
 ## Verification
 
