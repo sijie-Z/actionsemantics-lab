@@ -23,7 +23,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from services.runtime.component_evidence import post_evidence, validate_evidence_url
-from services.runtime.run_db import database_url_for_run, profile_enabled
+from services.runtime.run_db import database_name_for_run, database_url_for_run, profile_enabled
 from services.security.log_redaction import install as install_log_redaction
 
 server = MCPServer(name="asl-refund-reference", version="0.2.0")
@@ -36,7 +36,7 @@ def _business_url(run_id: str | None = None) -> str:
     url = os.environ.get("BUSINESS_DATABASE_URL")
     if not url:
         raise RuntimeError("BUSINESS_DATABASE_URL is required")
-    if profile_enabled() and run_id is None:
+    if profile_enabled() and database_name_for_run(run_id) is None:
         raise RuntimeError("RUN_DB_REQUIRED")
     return database_url_for_run(url, run_id)
 
@@ -47,7 +47,7 @@ def _read_model_url(run_id: str | None = None) -> str:
     )
     if not url:
         raise RuntimeError("BUSINESS_DATABASE_URL is required")
-    if profile_enabled() and run_id is None:
+    if profile_enabled() and database_name_for_run(run_id) is None:
         raise RuntimeError("RUN_DB_REQUIRED")
     return database_url_for_run(url, run_id)
 

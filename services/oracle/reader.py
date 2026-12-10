@@ -17,7 +17,7 @@ from typing import Any
 import psycopg
 
 from services.oracle.base import unknown_snapshot
-from services.runtime.run_db import database_url_for_run, profile_enabled
+from services.runtime.run_db import database_name_for_run, database_url_for_run, profile_enabled
 
 
 def _oracle_url(run_id: str | None = None) -> str:
@@ -53,7 +53,7 @@ class OracleReader:
         fence; a mismatch returns UNKNOWN rather than reading another order's
         effects.
         """
-        if profile_enabled() and run_id is None:
+        if profile_enabled() and database_name_for_run(run_id) is None:
             return unknown_snapshot(
                 refund_case_id,
                 run_id=None,
