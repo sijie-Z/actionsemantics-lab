@@ -171,13 +171,21 @@ textarea {
   border-radius: 9px;
   padding: 10px 12px;
   font: inherit;
-  font-size: 14px;
+  /* 16px avoids the iOS focus zoom triggered by smaller form controls. */
+  font-size: 16px;
 }
 
 textarea {
   min-height: 150px;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  textarea {
+    /* Keep phone-width textareas at 16px so iOS does not zoom on focus. */
+    font-size: 16px;
+  }
 }
 
 button,

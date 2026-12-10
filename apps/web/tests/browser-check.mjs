@@ -210,6 +210,24 @@ async function main() {
       path: path.join(outputDir, "ui-login.png"),
       fullPage: true,
     });
+    // Mobile form controls must be at least 16px or iOS zooms on focus.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const smallLoginControls = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("input, select, textarea"))
+        .filter((element) => element.offsetParent !== null)
+        .map((element) => ({
+          tag: element.tagName.toLowerCase(),
+          size: Number.parseFloat(window.getComputedStyle(element).fontSize),
+        }))
+        .filter((control) => control.size < 16),
+    );
+    assert.deepEqual(
+      smallLoginControls,
+      [],
+      "login form controls below 16px cause iOS focus zoom",
+    );
+    await page.setViewportSize({ width: 1280, height: 900 });
+
     await page.fill("#bootstrap", "wrong-bootstrap-token");
     await page.click('button[type="submit"]');
     await page.waitForSelector("p.error[role='alert']", { timeout: 15000 });
@@ -368,6 +386,24 @@ async function main() {
       ["Workspace", "Runs", "Matrix", "Faults", "Demo", "Login"],
       "primary navigation Tab order changed",
     );
+
+    // The workspace form controls are also at least 16px at a phone width.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const smallWorkspaceControls = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("input, select, textarea"))
+        .filter((element) => element.offsetParent !== null)
+        .map((element) => ({
+          tag: element.tagName.toLowerCase(),
+          size: Number.parseFloat(window.getComputedStyle(element).fontSize),
+        }))
+        .filter((control) => control.size < 16),
+    );
+    assert.deepEqual(
+      smallWorkspaceControls,
+      [],
+      "workspace form controls below 16px cause iOS focus zoom",
+    );
+    await page.setViewportSize({ width: 1280, height: 900 });
     const withoutFocusRing = tabStops.filter((stop) => !stop?.visible);
     assert.deepEqual(
       withoutFocusRing,
