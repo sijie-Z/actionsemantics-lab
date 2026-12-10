@@ -16,6 +16,7 @@ from services.proxy.evidence import EvidenceForwarder
 from tests.protocol.uvicorn_runner import start_asgi_app, stop_asgi_app
 
 RUN_ID = "22222222-2222-4222-8222-222222222222"
+REQUEST_RECORD_ID = "33333333-3333-4333-8333-333333333333"
 
 
 class _Recorder(BaseHTTPRequestHandler):
@@ -71,7 +72,10 @@ async def test_rejected_event_is_forwarded_for_the_run_header() -> None:
             response = await client.post(
                 f"{running.base_url}/mcp",
                 json=_malformed_params_request(),
-                headers={"x-asl-run-id": RUN_ID},
+                headers={
+                    "x-asl-run-id": RUN_ID,
+                    "x-asl-request-record-id": REQUEST_RECORD_ID,
+                },
             )
         assert response.status_code == 200, response.text
         assert _wait_for(lambda: bool(recorder.requests)), "no evidence was forwarded"
@@ -81,6 +85,7 @@ async def test_rejected_event_is_forwarded_for_the_run_header() -> None:
         assert json.loads(body) == {
             "event_type": "proxy.request.rejected",
             "attributes": {"reason": "InvalidParams"},
+            "mcp_request_record_id": REQUEST_RECORD_ID,
         }
     finally:
         stop_asgi_app(running)

@@ -515,6 +515,16 @@ def build_app(
         def proxy_event_sink(event: dict[str, Any], *, run_id: str = run_id) -> None:
             try:
                 attributes = dict(event.get("attributes") or {})
+                record_id = event.get("mcp_request_record_id")
+                if isinstance(record_id, str) and record_id:
+                    if not proxy_store.mcp_request_exists(run_id, record_id):
+                        record_id = None
+                else:
+                    record_id = None
+                if record_id is None:
+                    record_id = proxy_store.find_mcp_request_id(
+                        run_id, attributes.get("jsonrpc_request_id")
+                    )
                 proxy_store.append_event(
                     run_id,
                     event_type=str(event["event_type"]),
@@ -522,6 +532,7 @@ def build_app(
                     attempt_origin="PROXY_FAULT",
                     link_method="UNKNOWN",
                     confidence="HIGH",
+                    mcp_request_record_id=record_id,
                     protocol_revision=protocol_profile,
                     attributes=attributes,
                 )
@@ -1474,13 +1485,20 @@ def build_app(
             raise HTTPException(422, "attributes must be an object")
         if len(json.dumps(attributes, separators=(",", ":"))) > 4096:
             raise HTTPException(413, "attributes too large")
-        RunStore().append_event(
+        record_id = payload.get("mcp_request_record_id")
+        store = RunStore()
+        if record_id is not None and (
+            not isinstance(record_id, str) or not store.mcp_request_exists(run_id, record_id)
+        ):
+            raise HTTPException(422, "mcp_request_record_id does not belong to the run")
+        store.append_event(
             run_id,
             event_type=event_type,
             source_component="proxy",
             attempt_origin="PROXY_FAULT",
             link_method="UNKNOWN",
             confidence="HIGH",
+            mcp_request_record_id=record_id,
             attributes=attributes,
         )
         return {"status": "accepted"}

@@ -422,6 +422,22 @@ class RunStore:
             }
         return {**event, "duplicate": False}
 
+    def find_mcp_request_id(self, run_id: str, jsonrpc_request_id: str | int | None) -> str | None:
+        """Resolve the worker's MCP request record for a JSON-RPC id."""
+        if jsonrpc_request_id is None:
+            return None
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT r.id::text FROM control.mcp_requests r "
+                "JOIN control.attempts a ON a.id = r.attempt_id "
+                "JOIN control.logical_actions la ON la.id = a.logical_action_id "
+                "WHERE la.run_id = %s AND r.jsonrpc_request_id = %s "
+                "ORDER BY r.request_started_at DESC LIMIT 1",
+                (run_id, Jsonb(jsonrpc_request_id)),
+            )
+            row = cur.fetchone()
+            return row[0] if row else None
+
     def mcp_request_exists(self, run_id: str, request_id: str) -> bool:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(

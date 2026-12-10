@@ -1573,11 +1573,11 @@ async def execute_scripted_refund(
             {
                 **tool_call_arguments,
                 "asl_run_id": run_id,
+                "asl_attempt_id": attempt_id,
+                "asl_request_id": request_id,
+                "asl_logical_action_id": action_id,
                 **(
                     {
-                        "asl_attempt_id": attempt_id,
-                        "asl_request_id": request_id,
-                        "asl_logical_action_id": action_id,
                         "asl_component_url": component_evidence["url"],
                         "asl_component_token": component_evidence["token"],
                     }
