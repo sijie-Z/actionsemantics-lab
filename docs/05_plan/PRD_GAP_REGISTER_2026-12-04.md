@@ -132,8 +132,9 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      (attempt targeting is enforced). DONE (2026-12-10): proxy events carry
      `mcp_request_record_id` derived from the explicit header or the wire
      `asl_request_id`, validated against the run, with a JSON-RPC-id fallback
-     (`_GATE_EVIDENCE/proxy_request_correlation.md`). The internal run-proxy hop
-     still buffers responses.
+     (`_GATE_EVIDENCE/proxy_request_correlation.md`). DONE (2026-12-10): the
+     internal run-proxy hop streams the proxy response instead of buffering it
+     (`_GATE_EVIDENCE/run_proxy_streaming.md`).
    - FIXED (2026-12-09): non-object `params` are rejected with JSON-RPC -32602
      (HTTP 200) before forwarding and emit `proxy.request.rejected`
      (`_GATE_EVIDENCE/proxy_invalid_params.md`); `null` stays accepted as
