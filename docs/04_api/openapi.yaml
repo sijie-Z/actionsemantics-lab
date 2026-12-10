@@ -540,6 +540,36 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /internal/runs/{run_id}/proxy-config:
+    get:
+      summary: Get the run's proxy-layer fault for the standalone proxy
+      security:
+      - ProxyEvidenceBearer: []
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The proxy fault, or null when the run has none
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fault:
+                    type: object
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Run not found
+        '503':
+          description: Proxy evidence ingest is not configured
+
   /internal/runs/{run_id}/proxy-events:
     post:
       summary: Ingest a standalone-proxy evidence event

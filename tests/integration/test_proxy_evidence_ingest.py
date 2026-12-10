@@ -167,6 +167,51 @@ def test_inproc_proxy_events_link_to_the_request_record(
     assert all(event["mcp_request_record_id"] for event in tool_calls), tool_calls
 
 
+def test_proxy_config_endpoint_returns_the_run_fault(
+    api_factory: Any, gate1_services: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ASL_PROXY_EVIDENCE_TOKEN", EVIDENCE_TOKEN)
+    api_url = api_factory()
+    run_id = _create_run(
+        api_url,
+        gate1_services["mcp_url"],
+        fault_plan=[
+            {
+                "id": "FC-CFG-DROP",
+                "layer": "proxy",
+                "type": "drop_before_forward",
+                "trigger": "proxy.request.received",
+            }
+        ],
+    )
+    no_fault_run = _create_run(api_url, gate1_services["mcp_url"])
+    with httpx2.Client(base_url=api_url, timeout=10.0) as client:
+        response = client.get(f"/internal/runs/{run_id}/proxy-config", headers=_EVIDENCE_HEADERS)
+        assert response.status_code == 200, response.text
+        fault = response.json()["fault"]
+        assert fault["id"] == "FC-CFG-DROP"
+        assert fault["layer"] == "proxy"
+        assert fault["params"]["method"] == "tools/call"
+
+        no_fault = client.get(
+            f"/internal/runs/{no_fault_run}/proxy-config", headers=_EVIDENCE_HEADERS
+        )
+        assert no_fault.status_code == 200, no_fault.text
+        assert no_fault.json()["fault"] is None
+
+        missing = client.get(f"/internal/runs/{run_id}/proxy-config")
+        wrong = client.get(
+            f"/internal/runs/{run_id}/proxy-config",
+            headers={"Authorization": "Bearer wrong"},
+        )
+        unknown = client.get(
+            f"/internal/runs/{uuid.uuid4()}/proxy-config", headers=_EVIDENCE_HEADERS
+        )
+    assert missing.status_code == 401
+    assert wrong.status_code == 401
+    assert unknown.status_code == 404
+
+
 def test_proxy_event_ingest_is_unavailable_without_a_configured_token(
     api_factory: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

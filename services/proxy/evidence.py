@@ -13,10 +13,12 @@ events are counted and never block a request.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import queue
 import threading
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -123,3 +125,55 @@ class EvidenceForwarder:
             except (urllib.error.URLError, TimeoutError, OSError):
                 # Evidence forwarding must never break forwarding of the request.
                 continue
+
+
+class ProxyFaultConfig:
+    """Fetch and cache a run's proxy-layer fault from the Control API.
+
+    The standalone proxy is stateless; when a request identifies its run via
+    ``X-ASL-Run-Id`` and an evidence target is configured, the proxy fetches
+    the run's proxy fault once and caches it briefly. Fetch errors are treated
+    as "no fault" so forwarding never fails because the control plane is down.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        *,
+        ttl_seconds: float = 60.0,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+        cache_size: int = 256,
+    ) -> None:
+        self._base_url = base_url.rstrip("/")
+        self._token = token
+        self._ttl = ttl_seconds
+        self._timeout = timeout
+        self._cache_size = cache_size
+        self._cache: dict[str, tuple[dict[str, Any] | None, float]] = {}
+
+    async def fault_for(self, run_id: str) -> dict[str, Any] | None:
+        cached = self._cache.get(run_id)
+        now = time.monotonic()
+        if cached is not None and now - cached[1] < self._ttl:
+            return cached[0]
+        fault = await asyncio.to_thread(self._fetch, run_id)
+        if len(self._cache) >= self._cache_size:
+            oldest = min(self._cache, key=lambda key: self._cache[key][1])
+            del self._cache[oldest]
+        self._cache[run_id] = (fault, now)
+        return fault
+
+    def _fetch(self, run_id: str) -> dict[str, Any] | None:
+        request = urllib.request.Request(
+            f"{self._base_url}/internal/runs/{run_id}/proxy-config",
+            method="GET",
+            headers={"Authorization": f"Bearer {self._token}"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self._timeout) as response:
+                payload = json.loads(response.read())
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            return None
+        fault = payload.get("fault") if isinstance(payload, dict) else None
+        return fault if isinstance(fault, dict) else None

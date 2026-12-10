@@ -274,6 +274,7 @@ def _api_route_matrix() -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
     assert internal == {
         ("POST", "/internal/run-events/{run_id}"),
         ("POST", "/internal/run-proxy/{run_id}/mcp"),
+        ("GET", "/internal/runs/{run_id}/proxy-config"),
         ("POST", "/internal/runs/{run_id}/proxy-events"),
     }
     return bearer, internal
@@ -302,12 +303,15 @@ async def test_every_non_health_api_endpoint_requires_401(
         for method, path in sorted(internal_routes):
             concrete = _concrete_path(path)
             if "run-proxy" in path:
-                missing = await client.post(concrete, json={})
-                invalid = await client.post(concrete, params={"asl_proxy_token": "wrong"}, json={})
+                missing = await client.request(method, concrete, json={})
+                invalid = await client.request(
+                    method, concrete, params={"asl_proxy_token": "wrong"}, json={}
+                )
             else:
                 payload = {"event_type": "server.downstream.accepted", "attributes": {}}
-                missing = await client.post(concrete, json=payload)
-                invalid = await client.post(
+                missing = await client.request(method, concrete, json=payload)
+                invalid = await client.request(
+                    method,
                     concrete,
                     headers={"x-asl-component-token": "wrong"},
                     json=payload,
