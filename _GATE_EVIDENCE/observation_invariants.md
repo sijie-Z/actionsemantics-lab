@@ -47,7 +47,7 @@
 | Check | Result |
 |---|---|
 | Observation unit tests + API validation model tests | 7 passed in 2.58 s |
-| `test_observation_normalization.py` (stored Scenario, config snapshot, checkpoint snapshots, 422 for `false`) | 2 passed in 7.72 s |
+| `test_observation_pipeline.py` (stored Scenario, config snapshot, checkpoint snapshots, 422 for `false`) | 2 passed in 7.72 s |
 | Checkpoint/late-commit executor tests + normalization | 4 passed in 32.43 s |
 | `pnpm --filter @asl/web build` | exit 0 |
 | `pnpm --filter @asl/web browser-check` | exit 0; checked+disabled assertion and note assertion pass |
