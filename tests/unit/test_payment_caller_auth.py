@@ -11,6 +11,17 @@ def _request() -> Request:
     return Request({"type": "http", "method": "GET", "path": "/", "headers": []})
 
 
+@pytest.fixture(autouse=True)
+def _clear_payment_auth_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in (
+        "ASL_PAYMENT_API_TOKEN",
+        "ASL_PAYMENT_MCP_TOKEN",
+        "ASL_PAYMENT_INTERNAL_TOKEN",
+        "ASL_PAYMENT_REVOKED_TOKENS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
 def test_caller_tokens_identify_api_mcp_and_legacy(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "api-token")
     monkeypatch.setenv("ASL_PAYMENT_MCP_TOKEN", "mcp-token")
@@ -43,3 +54,25 @@ def test_wrong_bearer_is_401_and_unconfigured_is_503(monkeypatch: pytest.MonkeyP
     with pytest.raises(HTTPException) as missing:
         require_internal_bearer(_request(), "Bearer anything")
     assert missing.value.status_code == 503
+
+
+def test_comma_separated_tokens_allow_rotation(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "old-token, new-token")
+    assert require_internal_bearer(_request(), "Bearer old-token") == "api"
+    assert require_internal_bearer(_request(), "Bearer new-token") == "api"
+
+
+def test_revoked_token_is_rejected_even_if_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "active-token,revoked-token")
+    monkeypatch.setenv("ASL_PAYMENT_REVOKED_TOKENS", "revoked-token")
+    with pytest.raises(HTTPException) as revoked:
+        require_internal_bearer(_request(), "Bearer revoked-token")
+    assert revoked.value.status_code == 401
+    assert require_internal_bearer(_request(), "Bearer active-token") == "api"
+
+
+def test_duplicate_within_one_caller_is_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "same, same")
+    assert require_internal_bearer(_request(), "Bearer same") == "api"

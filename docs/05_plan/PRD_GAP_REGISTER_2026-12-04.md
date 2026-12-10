@@ -109,11 +109,14 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      `ASL_PAYMENT_INTERNAL_TOKEN`, matches them in constant time and stores the
      caller identity on the request. Channel registration rejects the MCP token
      (403), so only the control plane can register evidence channels.
-   - Remaining: tokens remain static; there is no rotation, revocation list,
-     per-route identity beyond channel registration, or mTLS. A holder of one
-     service token can still call the shared refund/job routes, and the legacy
-     token has no scope restriction (deployments should leave it blank). The
-     network split remains a second, non-cryptographic boundary.
+   - DONE (2026-12-10): rotation is supported by comma-separated token lists per
+     caller, and `ASL_PAYMENT_REVOKED_TOKENS` is a deny list checked before
+     matching (`_GATE_EVIDENCE/payment_token_rotation.md`). Tokens remain static
+     bearer values; there is no API-driven rotation, expiry, per-route identity
+     beyond channel registration, or mTLS. A holder of one service token can
+     still call the shared refund/job routes, and the legacy token has no scope
+     restriction (deployments should leave it blank). The network split remains
+     a second, non-cryptographic boundary.
    - Evidence: `_GATE_EVIDENCE/payment_caller_tokens.md`; NFR-001/007;
      `services/payment_simulator/app.py`, `database/roles.sql`.
 
