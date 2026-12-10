@@ -41,8 +41,9 @@ is not part of this environment. Required jobs on every PR:
 2. `typecheck` — mypy.
 3. `test` — unit + protocol, no database.
 4. `integration` — full pytest suite against PostgreSQL 17.6, including the
-   coverage gate (`pytest-cov`, `--cov-fail-under`); coverage XML is uploaded
-   as an artifact.
+   branch-aware coverage gate (`pytest-cov`, `--cov-branch`,
+   `--cov-fail-under=82`; measured 84%: 5627 statements, 1866 branches);
+   coverage XML is uploaded as an artifact.
 5. `contract` — `validate_specs.py` manifest/commits/specs.
 6. `supply-chain` — secret scan + supply-chain snapshot.
 7. `node` — web unit tests, build, typecheck.
