@@ -150,7 +150,9 @@
           "minimum": 1
         },
         "unknown_if_deadline_exceeded": {
-          "type": "boolean"
+          "type": "boolean",
+          "const": true,
+          "description": "An exceeded observation deadline without an authoritative terminal outcome must remain UNKNOWN; false is not an accepted Scenario."
         }
       }
     },

@@ -288,6 +288,14 @@ async function main() {
     assert.equal(await page.inputValue("#observation-checkpoints"), "0");
     assert.equal(await page.inputValue("#observation-deadline"), "15000");
     assert.equal(await page.isChecked("#unknown-on-deadline"), true);
+    assert.equal(await page.isDisabled("#unknown-on-deadline"), true);
+    assert.equal(
+      await page
+        .locator("#unknown-on-deadline-note")
+        .textContent()
+        .then((text) => (text ?? "").includes("Required")),
+      true,
+    );
     assert.equal(
       await page.evaluate(() => {
         const skip = document.querySelector('a[href="#main-content"]');
