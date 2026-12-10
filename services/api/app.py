@@ -52,7 +52,11 @@ from services.faults.compiler import (
     FaultCompileError,
     compile_fault_plan,
 )
-from services.faults.product_plan import CLOSE_CLIENT_SSE
+from services.faults.product_plan import (
+    CLOSE_CLIENT_SSE,
+    ProductFaultPlanError,
+    normalize_observation,
+)
 from services.faults.scheduler import DeterministicScheduler
 from services.oracle.evidence import (
     reset_oracle_evidence_channel,
@@ -989,7 +993,10 @@ def build_app(
             if value is not None:
                 scenario_json[key] = value
         try:
+            scenario_json["observation"] = normalize_observation(body.observation)
             _scenario_validator().validate(scenario_json)
+        except ProductFaultPlanError as exc:
+            raise HTTPException(422, f"invalid observation: {exc}") from exc
         except Exception as exc:
             raise HTTPException(422, f"invalid scenario: {exc}") from exc
         try:

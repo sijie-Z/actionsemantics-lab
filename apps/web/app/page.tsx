@@ -143,7 +143,8 @@ export default function WorkspacePage() {
   const [expectedEffectCount, setExpectedEffectCount] = useState("1");
   const [observationCheckpoints, setObservationCheckpoints] = useState("0");
   const [observationDeadline, setObservationDeadline] = useState("15000");
-  const [unknownOnDeadline, setUnknownOnDeadline] = useState(true);
+  // UNKNOWN-on-deadline is an invariant, not a Scenario choice.
+  const unknownOnDeadline = true;
   const [providerProfile, setProviderProfile] = useState("default");
   const [agentAdapter, setAgentAdapter] = useState("scripted");
 
@@ -708,13 +709,21 @@ export default function WorkspacePage() {
                   id="unknown-on-deadline"
                   type="checkbox"
                   checked={unknownOnDeadline}
-                  onChange={(event) =>
-                    setUnknownOnDeadline(event.target.checked)
-                  }
+                  disabled
+                  readOnly
+                  aria-describedby="unknown-on-deadline-note"
                   style={{ width: "auto" }}
                 />
                 UNKNOWN if the deadline is exceeded
               </label>
+              <p
+                id="unknown-on-deadline-note"
+                className="muted"
+                style={{ margin: "4px 0 0" }}
+              >
+                Required. A deadline without an authoritative outcome is never
+                converted to PASS or FAIL.
+              </p>
             </div>
             <div>
               <label htmlFor="fault-plan">Fault plan JSON</label>

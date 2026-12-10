@@ -265,6 +265,11 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
   UNKNOWN-on-deadline) are visible and editable for every scenario, with
   client-side validation before the request
   (`_GATE_EVIDENCE/ui_observation_settings.md`).
+- DONE (2026-12-11): observation settings are canonical and the deadline flag
+  is an invariant: checkpoints are sorted/deduplicated before storage and
+  hashing, the same values reach the config snapshot and executor, and
+  UNKNOWN-on-deadline cannot be disabled in the UI or API
+  (`_GATE_EVIDENCE/observation_invariants.md`).
 - DONE (2026-12-10): `docs/09_delivery/RELEASE_NOTES_v0.3.0.md` records the
   current post-gate state and explicitly supersedes the historical v0.2.0
   notes where they differ. Older evidence screenshots remain historical by

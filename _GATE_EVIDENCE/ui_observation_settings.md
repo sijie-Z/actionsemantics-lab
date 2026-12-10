@@ -31,9 +31,14 @@ snapshot. Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
 ## Limits
 
 - Validation is client-side only; the API scenario validator remains the
-  authority (it accepted these values before).
-- Checkpoint values are not sorted or deduplicated; the executor queries them
-  in order.
+  authority.
+- **Corrected 2026-12-11:** checkpoint values are sorted and deduplicated at
+  the API boundary before the Scenario is stored or hashed; the executor uses
+  that canonical list. The earlier statement that execution used unsorted
+  values was wrong (`_GATE_EVIDENCE/observation_invariants.md`).
+- **Updated 2026-12-11:** the UNKNOWN-on-deadline checkbox is now checked and
+  disabled, and the API rejects `false` with 422. It is a safety invariant, not
+  a configurable relaxation.
 - The browser check asserts the form but does not submit a scenario through the
   mock API (it has no scenario endpoint); the real-stack UI flow submits S-005/
   S-006 with the default observation values.
