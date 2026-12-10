@@ -403,6 +403,11 @@ CREATE TABLE IF NOT EXISTS provider.evidence_outbox (
     occurred_at TIMESTAMPTZ NOT NULL,
     payload JSONB NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    dead_lettered_at TIMESTAMPTZ,
+    dead_letter_reason TEXT,
+    replay_count INTEGER NOT NULL DEFAULT 0,
+    last_replayed_at TIMESTAMPTZ,
     last_error TEXT,
     delivered_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -410,6 +415,9 @@ CREATE TABLE IF NOT EXISTS provider.evidence_outbox (
 );
 CREATE INDEX IF NOT EXISTS ix_evidence_outbox_pending
     ON provider.evidence_outbox(id) WHERE delivered_at IS NULL;
+CREATE INDEX IF NOT EXISTS ix_evidence_outbox_retry
+    ON provider.evidence_outbox(next_attempt_at, id)
+    WHERE delivered_at IS NULL AND dead_lettered_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS provider.idempotency_records (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

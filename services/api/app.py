@@ -35,7 +35,10 @@ from services.agent.llm import (
     LLMConfigError,
 )
 from services.api.export import render_pytest
-from services.api.reconciliation import reconcile_run_result
+from services.api.reconciliation import (
+    reconcile_late_provider_evidence,
+    reconcile_run_result,
+)
 from services.api.replay_manifest import (
     build_replay_manifest,
     next_replay_chain,
@@ -145,6 +148,14 @@ COMPONENT_EVENT_SOURCES: dict[str, str] = {
     "oracle.outcome.classified": "oracle",
 }
 COMPONENT_PRODUCERS = ("mcp_server", "payment_simulator", "oracle")
+TERMINAL_PROVIDER_EVIDENCE = frozenset(
+    {
+        "provider.effect.committed",
+        "provider.effect.rejected",
+        "custom.provider.effect.rejected",
+        "provider.job.cancelled_before_commit",
+    }
+)
 ALLOWED_EVENT_LINK_METHODS = {"EXPLICIT", "CONTRACT", "HEURISTIC", "UNKNOWN"}
 ALLOWED_EVENT_CONFIDENCES = {"HIGH", "MEDIUM", "LOW", "UNKNOWN"}
 ALLOWED_ATTEMPT_ORIGINS = {
@@ -669,7 +680,9 @@ def build_app(
         )
 
     @app.post("/internal/run-events/{run_id}")
-    async def internal_run_event(run_id: str, request: Request) -> JSONResponse:
+    async def internal_run_event(
+        run_id: str, request: Request, background: BackgroundTasks
+    ) -> JSONResponse:
         """Append producer-originated evidence with a run-scoped capability.
 
         The event type selects the producer; the producer token it accompanies
@@ -829,6 +842,22 @@ def build_app(
                 "component evidence append failed for %s: %s", run_uuid, type(exc).__name__
             )
             raise HTTPException(503, "component evidence unavailable") from exc
+        if source == "payment_simulator" and event_type in TERMINAL_PROVIDER_EVIDENCE:
+
+            def _reconcile_late() -> None:
+                try:
+                    reconcile_late_provider_evidence(
+                        repo,
+                        RunStore(),
+                        run_uuid,
+                        provider_event_id=client_event_id,
+                    )
+                except Exception:
+                    logger.exception(
+                        "late provider evidence reconciliation failed for %s", run_uuid
+                    )
+
+            background.add_task(_reconcile_late)
         return JSONResponse(
             {
                 "accepted": True,

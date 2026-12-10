@@ -44,7 +44,8 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
    - PARTIAL (Batch 3, 2026-12-05). Component capabilities are durable, run-scoped and producer-scoped (hashed in `control.component_capabilities`, expiry instead of process memory); ingest accepts the full Server/Backend/Oracle event set and deduplicates retries by `client_event_id`.
      The Payment Simulator now writes accepted/committed/cancelled/read-model events into `provider.evidence_outbox` in the same transaction as the business change, and delivers them at least once, including after restart recovery. The MCP server emits execution-accepted, downstream, response-started and cancellation events. The Oracle service (or the in-process adapter wrapper) emits snapshot and outcome events. The provider token is no longer passed into MCP tool arguments; channel registration is restricted to the control ingest path and guarded by an internal token when configured.
      Server fallbacks are attempt-scoped and only used when no producer event exists; the provider final check is run-scoped for the logical action. A missing final provider event in component mode becomes `custom.evidence.producer_missing`, not a fabricated commit. The crash-after-backend-success path follows the same rule in component mode, so a late outbox delivery cannot duplicate a provider commit event.
-   - DONE (2026-12-10): the standalone Compose Proxy streams run-scoped evidence and fetches run faults per request (`_GATE_EVIDENCE/proxy_evidence_ingest.md`, `_GATE_EVIDENCE/proxy_run_fault_config.md`), and proxy events carry request-record ids (`_GATE_EVIDENCE/proxy_request_correlation.md`). Remaining: the Provider Simulator does not emit a business-rejection event for pre-job HTTP validation failures (the MCP server does emit downstream rejection); capability revocation is expiry-only, with a 60s post-finalization cutoff for the target-held `mcp_server` token; Oracle evidence delivery is best-effort and reported, not outboxed; provider evidence delivery is at-least-once with ingest-side idempotency, and a permanently failing channel leaves rows pending rather than dead-lettered.
+   - DONE (2026-12-10): the standalone Compose Proxy streams run-scoped evidence and fetches run faults per request (`_GATE_EVIDENCE/proxy_evidence_ingest.md`, `_GATE_EVIDENCE/proxy_run_fault_config.md`), and proxy events carry request-record ids (`_GATE_EVIDENCE/proxy_request_correlation.md`).
+   - DONE (2026-12-11): pre-job business rejections emit `custom.provider.effect.rejected` with `rejection_phase`, `job_created`, `effect_created`, rejection code and retryability, persisted outside the rolled-back business transaction (`_GATE_EVIDENCE/provider_pre_job_rejection.md`). A permanently failing channel now has exponential backoff, attempt/window budgets, dead-letter state, status metrics and authenticated manual replay (`_GATE_EVIDENCE/evidence_outbox_dead_letter.md`). Remaining: capability revocation is expiry-only, with a 60s post-finalization cutoff for the target-held `mcp_server` token; Oracle evidence delivery is best-effort and reported, not outboxed.
    - Refs: FR-054/Gate 3–4; `docs/03_architecture/event_catalog.md`,
      `services/payment_simulator/app.py`, `services/mcp_refund_server/app.py`,
      `services/oracle_service/app.py`, `services/worker/runner.py`.
@@ -80,6 +81,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
    - DONE (2026-12-10): the run detail shows an append-only verdict history
      (`GET /runs/{run_id}/verdicts`; version, status, reason, issued) alongside
      the latest projection (`_GATE_EVIDENCE/verdict_history_ui.md`).
+   - DONE (2026-12-11): when a worker-lost run's provider effect lands after the
+     restart, the control plane appends a new verdict from a fresh Oracle read
+     with a later watermark; the initial UNKNOWN version is preserved
+     (`_GATE_EVIDENCE/late_commit_reconciliation.md`).
    - Refs: Gate 3/4; `services/worker/store.py`,
      `database/migrations/versions/0005_run_verdicts.py`,
      `services/api/reporting.py`.

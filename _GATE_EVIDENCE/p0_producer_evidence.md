@@ -179,15 +179,17 @@ build and 20 web unit tests pass.
 - The standalone Compose Proxy still has no per-run identity, fault delivery or
   evidence sink; only the in-process product proxy is covered.
 - The Payment Simulator emits provider events for accepted/committed/cancelled/
-  read-model transitions. A business rejection before a durable job does not
-  yet produce `provider.effect.rejected`; the MCP server records the downstream
-  rejection instead.
+  read-model transitions. **Superseded 2026-12-11:** a business rejection before
+  a durable job now produces `custom.provider.effect.rejected` with
+  `rejection_phase=pre_job` and `job_created=false`
+  (`_GATE_EVIDENCE/provider_pre_job_rejection.md`).
 - Provider delivery is at-least-once, not exactly-once. Duplicate commitment is
   prevented for injection and ingest evidence; the product still does not claim
-  exactly-once business execution. A permanently failing channel leaves its
-  rows pending with `last_error`; there is no dead-letter workflow. Poison rows
-  are deprioritized by attempt count but still consume a short post timeout on
-  each sweep.
+  exactly-once business execution. **Superseded 2026-12-11:** a permanently
+  failing channel now has exponential backoff, attempt/window budgets,
+  dead-letter state, status metrics and authenticated manual replay
+  (`_GATE_EVIDENCE/evidence_outbox_dead_letter.md`). Dead letters retain their
+  payload and are never silently deleted.
 - The target-held `mcp_server` capability is rejected 60s after finalization,
   but a malicious target can still append mcp_server evidence during that grace
   window (or before finalization); the verdict remains Oracle-based and is not

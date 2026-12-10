@@ -12,10 +12,11 @@ import hmac
 import json
 import logging
 import os
+import random
 import threading
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, NoReturn
 from urllib.parse import urlsplit
 
 import psycopg
@@ -34,6 +35,9 @@ from services.runtime.run_db import (
 from services.security.log_redaction import install as install_log_redaction
 
 PAYMENT_SCOPE = "refund"
+OUTBOX_MAX_ATTEMPTS = 20
+OUTBOX_MAX_AGE_SECONDS = 30 * 60
+OUTBOX_BACKOFF_SECONDS = (1, 2, 4, 8, 16, 32, 60)
 logger = logging.getLogger(__name__)
 
 install_log_redaction()
@@ -249,43 +253,212 @@ def _enqueue_evidence(
     return cur.fetchone() is not None
 
 
+def _pre_job_rejection_event_id(
+    request: RefundRequest,
+    *,
+    code: str,
+    payload_hash: str,
+    key_digest: str | None,
+) -> str:
+    """Stable idempotency key for a pre-job business rejection.
+
+    It contains only already-present correlation ids and the payload hash; the
+    raw idempotency key never enters the outbox. Repeating the same rejected
+    attempt therefore reuses one outbox row, while a new attempt gets a new one.
+    """
+
+    seed = "|".join(
+        [
+            str(request.run_id or ""),
+            str(request.asl_attempt_id or ""),
+            str(request.asl_mcp_request_id or ""),
+            str(request.asl_logical_action_id or ""),
+            code,
+            request.refund_case_id,
+            request.provider_payment_id,
+            str(request.amount_minor),
+            payload_hash,
+            key_digest or "",
+        ]
+    )
+    return f"rejection:{hashlib.sha256(seed.encode('utf-8')).hexdigest()}"
+
+
+def _emit_pre_job_rejection(
+    request: RefundRequest,
+    *,
+    code: str,
+    http_status: int,
+    payload_hash: str,
+    key_digest: str | None,
+) -> bool:
+    """Persist pre-job rejection evidence in its own transaction.
+
+    ``create_refund`` raises inside its transaction, so an outbox row written
+    there would roll back with the rejection. A separate connection commits the
+    evidence even though the business transaction aborts. When the run has no
+    evidence channel (component evidence disabled), the helper is a no-op.
+    """
+
+    if not request.run_id:
+        return False
+    try:
+        with (
+            psycopg.connect(_db_url(request.run_id)) as conn,
+            conn.transaction(),
+            conn.cursor() as cur,
+        ):
+            return _enqueue_evidence(
+                cur,
+                run_id=request.run_id,
+                event_type="custom.provider.effect.rejected",
+                client_event_id=_pre_job_rejection_event_id(
+                    request,
+                    code=code,
+                    payload_hash=payload_hash,
+                    key_digest=key_digest,
+                ),
+                occurred_at=datetime.now(UTC),
+                attributes={
+                    "rejection_phase": "pre_job",
+                    "job_created": False,
+                    "effect_created": False,
+                    "rejection_code": code,
+                    "retryable": False,
+                    "http_status": http_status,
+                    "refund_case_id": request.refund_case_id,
+                    "provider_payment_id": request.provider_payment_id,
+                    "amount_minor": request.amount_minor,
+                    "currency": request.currency,
+                    "idempotency_key_present": key_digest is not None,
+                },
+                attempt_id=request.asl_attempt_id,
+                request_record_id=request.asl_mcp_request_id,
+                logical_action_id=request.asl_logical_action_id,
+                link_method="CONTRACT",
+                confidence="MEDIUM",
+            )
+    except Exception as exc:  # noqa: BLE001 - evidence must not mask the business rejection
+        logger.warning(
+            "provider_rejection_evidence_failed code=%s error_class=%s",
+            code,
+            type(exc).__name__,
+        )
+        return False
+
+
+def _raise_pre_job_rejection(
+    request: RefundRequest,
+    *,
+    code: str,
+    http_status: int,
+    payload_hash: str,
+    key_digest: str | None,
+) -> NoReturn:
+    _emit_pre_job_rejection(
+        request,
+        code=code,
+        http_status=http_status,
+        payload_hash=payload_hash,
+        key_digest=key_digest,
+    )
+    raise HTTPException(status_code=http_status, detail=code)
+
+
+def _outbox_retry_delay_seconds(attempt: int, *, jitter: float | None = None) -> int:
+    """Backoff after the ``attempt``-th failed delivery (1-based)."""
+
+    index = max(0, min(attempt - 1, len(OUTBOX_BACKOFF_SECONDS) - 1))
+    base = OUTBOX_BACKOFF_SECONDS[index]
+    factor = random.uniform(0.8, 1.2) if jitter is None else jitter
+    return max(1, round(base * factor))
+
+
+def _outbox_failure_is_permanent(exc: EvidenceDeliveryError) -> bool:
+    """Classify a delivery failure as permanent (dead-letter) or transient."""
+
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        # Transport errors are transient; a malformed payload/URL is permanent.
+        return not bool(getattr(exc, "transport_error", False))
+    if status in {408, 429}:
+        return False
+    return 400 <= status < 500
+
+
+def _record_outbox_failure(
+    database_url: str,
+    *,
+    row_id: int,
+    attempts: int,
+    created_at: datetime,
+    exc: EvidenceDeliveryError,
+) -> None:
+    attempt_number = int(attempts) + 1
+    age_expired = created_at <= datetime.now(UTC) - timedelta(seconds=OUTBOX_MAX_AGE_SECONDS)
+    permanent = _outbox_failure_is_permanent(exc)
+    error = str(exc)[:500]
+    try:
+        with psycopg.connect(database_url) as conn, conn.transaction(), conn.cursor() as cur:
+            if permanent or attempt_number >= OUTBOX_MAX_ATTEMPTS or age_expired:
+                if permanent:
+                    status = getattr(exc, "status_code", None)
+                    reason = f"PERMANENT_HTTP_{status}" if status else "PERMANENT_ERROR"
+                elif attempt_number >= OUTBOX_MAX_ATTEMPTS:
+                    reason = "RETRY_BUDGET_EXHAUSTED"
+                else:
+                    reason = "RETRY_WINDOW_EXPIRED"
+                cur.execute(
+                    "UPDATE provider.evidence_outbox SET attempts = %s, last_error = %s, "
+                    "dead_lettered_at = now(), dead_letter_reason = %s, next_attempt_at = now() "
+                    "WHERE id = %s AND delivered_at IS NULL AND dead_lettered_at IS NULL",
+                    (attempt_number, error, reason, row_id),
+                )
+            else:
+                delay = _outbox_retry_delay_seconds(attempt_number)
+                cur.execute(
+                    "UPDATE provider.evidence_outbox SET attempts = %s, last_error = %s, "
+                    "next_attempt_at = now() + (%s * interval '1 second') "
+                    "WHERE id = %s AND delivered_at IS NULL AND dead_lettered_at IS NULL",
+                    (attempt_number, error, delay, row_id),
+                )
+    except Exception:  # noqa: BLE001 - next sweep retries the row
+        logger.warning("evidence_outbox_failure_record_failed")
+
+
 def _flush_evidence_outbox(limit: int = 100) -> int:
-    """Deliver pending provider evidence at least once, in outbox order."""
+    """Deliver due provider evidence at least once, with backoff and dead letters."""
+
     delivered = 0
     for database_url in _candidate_database_urls():
         try:
             with psycopg.connect(database_url) as conn, conn.cursor() as cur:
                 cur.execute(
-                    "SELECT o.id, o.payload, c.evidence_url, c.token "
+                    "SELECT o.id, o.payload, o.attempts, o.created_at, c.evidence_url, c.token "
                     "FROM provider.evidence_outbox o "
                     "JOIN provider.evidence_channels c ON c.run_id = o.run_id "
-                    "WHERE o.delivered_at IS NULL "
-                    "ORDER BY o.attempts, o.id LIMIT %s",
+                    "WHERE o.delivered_at IS NULL AND o.dead_lettered_at IS NULL "
+                    "AND o.next_attempt_at <= now() "
+                    "ORDER BY o.next_attempt_at, o.id LIMIT %s",
                     (max(1, min(limit, 500)),),
                 )
                 rows = cur.fetchall()
         except Exception as exc:  # noqa: BLE001 - one isolated DB must not stop others
             logger.warning("evidence_outbox_scan_failed error_class=%s", type(exc).__name__)
             continue
-        for row_id, payload, evidence_url, token in rows:
+        for row_id, payload, attempts, created_at, evidence_url, token in rows:
             try:
                 if not isinstance(payload, dict):
                     raise EvidenceDeliveryError("outbox payload is not an object")
                 post_evidence(evidence_url, token, payload, timeout_seconds=1.0, attempts=1)
             except EvidenceDeliveryError as exc:
-                try:
-                    with (
-                        psycopg.connect(database_url) as conn,
-                        conn.transaction(),
-                        conn.cursor() as cur,
-                    ):
-                        cur.execute(
-                            "UPDATE provider.evidence_outbox SET attempts = attempts + 1, "
-                            "last_error = %s WHERE id = %s AND delivered_at IS NULL",
-                            (str(exc)[:500], row_id),
-                        )
-                except Exception:  # noqa: BLE001 - next sweep retries the row
-                    logger.warning("evidence_outbox_failure_record_failed")
+                _record_outbox_failure(
+                    database_url,
+                    row_id=row_id,
+                    attempts=attempts,
+                    created_at=created_at,
+                    exc=exc,
+                )
                 continue
             try:
                 with (
@@ -295,7 +468,8 @@ def _flush_evidence_outbox(limit: int = 100) -> int:
                 ):
                     cur.execute(
                         "UPDATE provider.evidence_outbox SET delivered_at = now(), "
-                        "last_error = NULL WHERE id = %s AND delivered_at IS NULL",
+                        "last_error = NULL, next_attempt_at = now() "
+                        "WHERE id = %s AND delivered_at IS NULL",
                         (row_id,),
                     )
             except Exception:  # noqa: BLE001 - a duplicate delivery is harmless
@@ -303,6 +477,85 @@ def _flush_evidence_outbox(limit: int = 100) -> int:
                 continue
             delivered += 1
     return delivered
+
+
+@app.get("/internal/v1/evidence-outbox/status")
+def evidence_outbox_status(
+    caller: str = Depends(require_internal_bearer),
+) -> dict[str, Any]:
+    """Operator-facing outbox health across the primary and run databases."""
+
+    pending = 0
+    dead_letter = 0
+    delivered = 0
+    oldest: datetime | None = None
+    scanned = 0
+    failures = 0
+    for database_url in _candidate_database_urls():
+        try:
+            with psycopg.connect(database_url) as conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT "
+                    "count(*) FILTER (WHERE delivered_at IS NULL AND dead_lettered_at IS NULL), "
+                    "count(*) FILTER (WHERE dead_lettered_at IS NOT NULL), "
+                    "count(*) FILTER (WHERE delivered_at IS NOT NULL), "
+                    "min(created_at) FILTER "
+                    "(WHERE delivered_at IS NULL AND dead_lettered_at IS NULL) "
+                    "FROM provider.evidence_outbox"
+                )
+                row = cur.fetchone()
+                assert row is not None
+        except Exception as exc:  # noqa: BLE001 - report partial health, not a crash
+            logger.warning("evidence_outbox_status_failed error_class=%s", type(exc).__name__)
+            failures += 1
+            continue
+        scanned += 1
+        pending += int(row[0] or 0)
+        dead_letter += int(row[1] or 0)
+        delivered += int(row[2] or 0)
+        if row[3] is not None and (oldest is None or row[3] < oldest):
+            oldest = row[3]
+    age_seconds = 0
+    if oldest is not None:
+        age_seconds = max(0, int((datetime.now(UTC) - oldest).total_seconds()))
+    return {
+        "pending": pending,
+        "dead_letter": dead_letter,
+        "delivered": delivered,
+        "oldest_pending_age_seconds": age_seconds,
+        "databases_scanned": scanned,
+        "database_failures": failures,
+        "checked_at": datetime.now(UTC).isoformat(),
+    }
+
+
+@app.post("/internal/v1/evidence-outbox/{event_id}/replay")
+def replay_evidence_outbox(
+    event_id: int,
+    run_id: str,
+    caller: str = Depends(require_internal_bearer),
+) -> dict[str, Any]:
+    """Reset one undelivered row for manual replay without changing its payload."""
+
+    with psycopg.connect(_db_url(run_id)) as conn, conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "SELECT delivered_at, dead_lettered_at FROM provider.evidence_outbox "
+            "WHERE id = %s AND run_id = %s FOR UPDATE",
+            (event_id, run_id),
+        )
+        row = cur.fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="OUTBOX_EVENT_NOT_FOUND")
+        if row[0] is not None:
+            raise HTTPException(status_code=409, detail="OUTBOX_EVENT_ALREADY_DELIVERED")
+        cur.execute(
+            "UPDATE provider.evidence_outbox SET dead_lettered_at = NULL, "
+            "dead_letter_reason = NULL, attempts = 0, next_attempt_at = now(), "
+            "replay_count = replay_count + 1, last_replayed_at = now() "
+            "WHERE id = %s AND run_id = %s AND delivered_at IS NULL",
+            (event_id, run_id),
+        )
+    return {"replayed": True, "event_id": event_id, "run_id": run_id}
 
 
 @app.put("/internal/runs/{run_id}/evidence")
@@ -379,10 +632,22 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                 )
                 authorization = cur.fetchone()
                 if authorization is None:
-                    raise HTTPException(status_code=422, detail="INVALID_REFUND_CASE")
+                    _raise_pre_job_rejection(
+                        request,
+                        code="INVALID_REFUND_CASE",
+                        http_status=422,
+                        payload_hash=payload_hash,
+                        key_digest=key_digest,
+                    )
                 auth_currency, captured_minor, auth_order_id = authorization
                 if auth_currency != request.currency or auth_order_id != request.order_id:
-                    raise HTTPException(status_code=422, detail="INVALID_REFUND_CASE")
+                    _raise_pre_job_rejection(
+                        request,
+                        code="INVALID_REFUND_CASE",
+                        http_status=422,
+                        payload_hash=payload_hash,
+                        key_digest=key_digest,
+                    )
                 channel_registered = _evidence_channel_exists(cur, request.run_id)
 
                 # An existing idempotency record is authoritative even when the
@@ -399,9 +664,12 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                     if early_existing is not None:
                         existing_hash, state, effect_id, response_json = early_existing
                         if existing_hash != payload_hash:
-                            raise HTTPException(
-                                status_code=409,
-                                detail="IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                            _raise_pre_job_rejection(
+                                request,
+                                code="IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                                http_status=409,
+                                payload_hash=payload_hash,
+                                key_digest=key_digest,
                             )
                         if state == "COMMITTED":
                             stored = response_json or {}
@@ -443,7 +711,13 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                 assert reserved_row is not None
                 reserved_minor = reserved_row[0]
                 if committed_minor + reserved_minor + request.amount_minor > captured_minor:
-                    raise HTTPException(status_code=422, detail="REFUND_AMOUNT_EXCEEDS_CAPTURED")
+                    _raise_pre_job_rejection(
+                        request,
+                        code="REFUND_AMOUNT_EXCEEDS_CAPTURED",
+                        http_status=422,
+                        payload_hash=payload_hash,
+                        key_digest=key_digest,
+                    )
 
             if key_digest is not None:
                 with conn.cursor() as cur:
@@ -468,9 +742,12 @@ def create_refund(request: RefundRequest) -> RefundResponse:
                             raise HTTPException(status_code=409, detail="IDEMPOTENCY_RECORD_LOST")
                         existing_hash, state, effect_id, response_json = existing
                         if existing_hash != payload_hash:
-                            raise HTTPException(
-                                status_code=409,
-                                detail="IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                            _raise_pre_job_rejection(
+                                request,
+                                code="IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                                http_status=409,
+                                payload_hash=payload_hash,
+                                key_digest=key_digest,
                             )
                         if state == "COMMITTED":
                             stored = response_json or {}
