@@ -143,7 +143,8 @@ def register_mcp_component_context(
     return 200 <= response.status_code < 300
 
 
-def post_evidence(    url: str,
+def post_evidence(
+    url: str,
     token: str,
     payload: dict[str, Any],
     *,

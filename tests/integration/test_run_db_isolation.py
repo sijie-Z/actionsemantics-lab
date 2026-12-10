@@ -5,11 +5,12 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
-from typing import Any
+from typing import Any, cast
 
 import psycopg
 import pytest
 from mcp.client import Client
+from mcp_types import RequestParamsMeta
 
 from services.oracle.reader import OracleReader
 from services.runtime.mcp_identity import identity_meta
@@ -118,7 +119,7 @@ def test_per_run_database_clone_is_isolated(
                     "currency": "USD",
                     "idempotency_key": "run-db-isolation",
                 },
-                meta=identity_meta(run_id=run_id),
+                meta=cast(RequestParamsMeta, identity_meta(run_id=run_id)),
             )
 
     asyncio.run(call_isolated_refund())

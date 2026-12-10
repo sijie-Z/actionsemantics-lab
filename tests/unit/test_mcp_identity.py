@@ -33,7 +33,9 @@ def test_identity_meta_uses_namespaced_non_empty_strings() -> None:
 
 def test_identity_meta_drops_missing_and_blank_values() -> None:
     assert identity_meta(run_id="  ", attempt_id=None) == {}
-    assert identity_meta(run_id=123, attempt_id=" attempt-1 ") == {ATTEMPT_ID_KEY: "attempt-1"}
+    assert identity_meta(run_id=123, attempt_id=" attempt-1 ") == {  # type: ignore[arg-type]
+        ATTEMPT_ID_KEY: "attempt-1"
+    }
 
 
 def test_identity_from_meta_tolerates_unknown_shapes() -> None:

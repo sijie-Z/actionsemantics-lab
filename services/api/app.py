@@ -1294,9 +1294,7 @@ def build_app(
                 except Exception:  # noqa: BLE001 - the target may not implement the route
                     mcp_context_registered = False
                 if not mcp_context_registered:
-                    logger.warning(
-                        "MCP component context was not registered for %s", run["run_id"]
-                    )
+                    logger.warning("MCP component context was not registered for %s", run["run_id"])
             except Exception as exc:
                 logger.exception("failed to establish component evidence for %s", run["run_id"])
                 run_proxies.pop(run["run_id"], None)

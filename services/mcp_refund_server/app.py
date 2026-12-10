@@ -140,13 +140,13 @@ async def _register_run_context_route(request: Request) -> JSONResponse:
 
     expected = os.environ.get(CONTROL_TOKEN_ENV, "").strip()
     if not expected:
-        return JSONResponse(
-            {"detail": "MCP control channel is not configured"}, status_code=503
-        )
+        return JSONResponse({"detail": "MCP control channel is not configured"}, status_code=503)
     authorization = request.headers.get("authorization", "")
     scheme, _, supplied = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(
-        supplied.strip().encode("utf-8"), expected.encode("utf-8")
+    if (
+        scheme.lower() != "bearer"
+        or not supplied
+        or not hmac.compare_digest(supplied.strip().encode("utf-8"), expected.encode("utf-8"))
     ):
         return JSONResponse({"detail": "UNAUTHORIZED"}, status_code=401)
     try:
@@ -158,8 +158,10 @@ async def _register_run_context_route(request: Request) -> JSONResponse:
     run_id = body.get("run_id")
     evidence_url = body.get("evidence_url")
     evidence_token = body.get("token")
-    if not isinstance(run_id, str) or not isinstance(evidence_url, str) or not isinstance(
-        evidence_token, str
+    if (
+        not isinstance(run_id, str)
+        or not isinstance(evidence_url, str)
+        or not isinstance(evidence_token, str)
     ):
         return JSONResponse(
             {"detail": "run_id, evidence_url and token are required strings"},

@@ -273,9 +273,7 @@ async def _call_issue_refund(
     """
     async with Client(mcp_url, mode=mode) as client:
         return _result_payload(
-            await client.call_tool(
-                "issue_refund", arguments, meta=cast(RequestParamsMeta, meta)
-            )
+            await client.call_tool("issue_refund", arguments, meta=cast(RequestParamsMeta, meta))
         )
 
 

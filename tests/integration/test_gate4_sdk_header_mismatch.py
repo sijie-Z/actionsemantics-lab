@@ -20,7 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 import httpx2
 import psycopg
@@ -29,6 +29,7 @@ from mcp.client import Client
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
+from mcp_types import RequestParamsMeta
 from pydantic import Field
 
 from services.oracle.reader import OracleReader
@@ -191,7 +192,10 @@ def test_sdk_header_mismatch_retry_tagged_client_sdk(
                         "currency": "USD",
                         "idempotency_key": "gate4-sdk-header-mismatch",
                     },
-                    meta=identity_meta(run_id=run_id, logical_action_id=action_id),
+                    meta=cast(
+                        RequestParamsMeta,
+                        identity_meta(run_id=run_id, logical_action_id=action_id),
+                    ),
                 )
         finally:
             await http_client.aclose()
