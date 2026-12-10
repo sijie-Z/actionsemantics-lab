@@ -5,11 +5,10 @@ fixture server through the Gate 2 proxy, performs a basic tool call, and on
 caller cancellation emits the legacy ``notifications/cancelled`` POST. The
 proxy forwards that POST and the upstream handler observes cancellation.
 
-Known proxy scope limitation, recorded explicitly rather than skipped: the
-legacy GET back-channel used for unsolicited server-initiated messages and the
-DELETE session-termination route are not proxied (405). Basic request/response
-and ``notifications/cancelled`` over POST are unaffected, which is what
-ASL-0204 requires. This is a proxy limitation, not an SDK limitation.
+The proxy forwards the legacy GET back-channel and DELETE session termination
+transparently; raw transport forwarding is covered separately in
+``test_proxy_transport_passthrough.py``. Basic request/response and
+``notifications/cancelled`` over POST remain the ASL-0204 assertions here.
 """
 
 from __future__ import annotations
@@ -161,20 +160,3 @@ async def test_malformed_params_are_rejected_as_invalid_params() -> None:
     assert "params" in body["error"]["message"]
     assert [event["event_type"] for event in events] == ["proxy.request.rejected"]
     assert events[0]["attributes"] == {"reason": "InvalidParams"}
-
-
-async def test_legacy_get_backchannel_is_not_proxied_documented_limitation(
-    fixture_server_factory: Any,
-) -> None:
-    """Record the proxy scope gap; do not silently skip it.
-
-    The Gate 2 proxy implements POST /mcp only. A legacy session's GET
-    back-channel (and DELETE termination) therefore returns 405. The basic
-    call and cancellation tests above prove the supported POST paths, so this
-    limitation does not invalidate ASL-0204 coverage.
-    """
-    upstream_url, _state = fixture_server_factory(json_response=False, stateless_http=False)
-    with running_proxy(upstream_url) as (proxy_url, _capture):
-        async with httpx2.AsyncClient(timeout=5.0) as client:
-            response = await client.get(proxy_url)
-    assert response.status_code == 405

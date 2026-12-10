@@ -504,9 +504,44 @@ def build_proxy_app(
             headers=_forward_response_headers(upstream),
         )
 
+    async def handle_transport(request: Request) -> Response:
+        """Forward the legacy MCP GET back-channel and DELETE termination.
+
+        Faults target JSON-RPC POST semantics, so they are not injected here;
+        the stream and termination are passed through transparently.
+        """
+        method = request.method
+        client = httpx2.AsyncClient(timeout=60.0)
+        upstream_request = client.build_request(
+            method, upstream_url, headers=_forward_request_headers(request)
+        )
+        emit("proxy.upstream.request.started", method=method, tool_name=None)
+        try:
+            upstream = await client.send(upstream_request, stream=True)
+        except BaseException:
+            await client.aclose()
+            raise
+        METRICS["response_status"] = upstream.status_code
+        emit("proxy.response.completed", http_status=upstream.status_code, method=method)
+
+        async def stream_body() -> AsyncIterator[bytes]:
+            try:
+                async for chunk in upstream.aiter_raw():
+                    yield chunk
+            finally:
+                await upstream.aclose()
+                await client.aclose()
+
+        return StreamingResponse(
+            stream_body(),
+            status_code=upstream.status_code,
+            headers=_forward_response_headers(upstream),
+        )
+
     return Starlette(
         routes=[
             Route("/mcp", handle_mcp, methods=["POST"]),
+            Route("/mcp", handle_transport, methods=["GET", "DELETE"]),
             Route("/health", lambda _request: JSONResponse({"status": "ok"})),
         ]
     )
