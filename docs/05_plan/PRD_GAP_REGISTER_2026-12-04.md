@@ -114,8 +114,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      `services/payment_simulator/app.py`, `database/roles.sql`.
 
 8. **Proxy/SSE scope is narrower than the PRD wording.**
-   - Product runs with proxy faults use an in-process proxy; the standalone
-     proxy has no GET back-channel. DONE (2026-12-10): when configured with
+   - Product runs with proxy faults use an in-process proxy. DONE (2026-12-10):
+     the standalone proxy forwards the legacy GET back-channel and DELETE
+     session termination transparently (no fault injection)
+     (`_GATE_EVIDENCE/proxy_transport_passthrough.md`), and when configured with
      `ASL_PROXY_EVIDENCE_URL`/`ASL_PROXY_EVIDENCE_TOKEN`, the standalone proxy
      forwards `proxy.*` events for requests carrying `X-ASL-Run-Id` to the
      control event store through an authenticated internal ingest endpoint
