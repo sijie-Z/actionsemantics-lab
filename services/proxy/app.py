@@ -43,7 +43,9 @@ HOP_BY_HOP_HEADERS = frozenset(
     }
 )
 FRAMING_HEADERS = frozenset({"host", "content-length"})
+INTERNAL_HEADERS = frozenset({"x-asl-run-id", "x-asl-request-record-id"})
 _RUN_ID: ContextVar[str | None] = ContextVar("proxy_run_id", default=None)
+_REQUEST_RECORD: ContextVar[str | None] = ContextVar("proxy_request_record_id", default=None)
 
 MODERN_VERSION = "2026-07-28"
 MODERN_PROFILE = "mcp-http-2026-07-28"
@@ -80,7 +82,7 @@ def _forward_request_headers(request: Request) -> dict[str, str]:
     return {
         key: value
         for key, value in request.headers.items()
-        if key.lower() not in HOP_BY_HOP_HEADERS | FRAMING_HEADERS
+        if key.lower() not in HOP_BY_HOP_HEADERS | FRAMING_HEADERS | INTERNAL_HEADERS
     }
 
 
@@ -272,6 +274,9 @@ def build_proxy_app(
     def emit(event_type: str, **attributes: Any) -> None:
         EVENTS.append(event_type)
         event = {"event_type": event_type, "attributes": attributes}
+        record_id = _REQUEST_RECORD.get()
+        if record_id is not None:
+            event["mcp_request_record_id"] = record_id
         if event_sink is not None:
             event_sink(event)
         run_id = _RUN_ID.get()
@@ -308,6 +313,15 @@ def build_proxy_app(
                     body_doc = parsed
             except json.JSONDecodeError:
                 return _jsonrpc_error(None, -32700, "Parse error")
+
+        record_candidate = request.headers.get("x-asl-request-record-id")
+        if record_candidate is None:
+            raw_params = body_doc.get("params")
+            if isinstance(raw_params, dict):
+                raw_arguments = raw_params.get("arguments")
+                if isinstance(raw_arguments, dict):
+                    record_candidate = raw_arguments.get("asl_request_id")
+        _REQUEST_RECORD.set(valid_run_id(record_candidate))
 
         raw_params = body_doc.get("params")
         if raw_params is not None and not isinstance(raw_params, dict):

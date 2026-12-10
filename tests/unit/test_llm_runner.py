@@ -227,6 +227,9 @@ async def test_successful_decision_delegates_and_records_model_metadata(
                 **INITIAL_STATE,
                 "idempotency_key": "run-key-1",
                 "asl_run_id": "run-llm-1",
+                "asl_attempt_id": "attempt-1",
+                "asl_request_id": "request-1",
+                "asl_logical_action_id": "la-1",
             },
         )
     ]
