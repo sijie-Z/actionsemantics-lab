@@ -92,9 +92,10 @@ jobs:
         run: >
           uv run pytest -q
           --cov=services --cov=packages
+          --cov-branch
           --cov-report=term-missing:skip-covered
           --cov-report=xml:coverage.xml
-          --cov-fail-under=84
+          --cov-fail-under=82
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v4
