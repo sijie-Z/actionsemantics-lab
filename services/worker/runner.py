@@ -10,9 +10,10 @@ import time
 import uuid
 from contextlib import nullcontext
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from mcp.client import Client
+from mcp_types import RequestParamsMeta
 
 from services.faults.compiler import (
     BLIND_RETRY_STRATEGY,
@@ -40,6 +41,7 @@ from services.faults.product_plan import (
 from services.oracle.base import with_snapshot_hash
 from services.oracle.evidence import OracleEvidenceAdapter
 from services.oracle.registry import get_oracle_adapter
+from services.runtime.mcp_identity import identity_meta
 from services.worker.store import RunStore
 
 logger = logging.getLogger(__name__)
@@ -260,15 +262,21 @@ async def _call_issue_refund(
     arguments: dict[str, Any],
     *,
     mode: str = "auto",
+    meta: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Call ``issue_refund`` over a dedicated MCP connection.
 
     A fresh ``Client`` per call means each concurrent attempt owns its own
     transport/session, so wall-clock concurrency is real rather than an SDK
-    request queue behind one connection.
+    request queue behind one connection. Correlation identity travels in
+    ``params._meta``; business arguments stay exactly as the Scenario declares.
     """
     async with Client(mcp_url, mode=mode) as client:
-        return _result_payload(await client.call_tool("issue_refund", arguments))
+        return _result_payload(
+            await client.call_tool(
+                "issue_refund", arguments, meta=cast(RequestParamsMeta, meta)
+            )
+        )
 
 
 def _fault_origin(fault: dict[str, Any]) -> str:
@@ -633,6 +641,7 @@ async def _call_tool_new_client(
     mode: str = "auto",
     progress_callback: Any = None,
     read_timeout_seconds: float | None = None,
+    meta: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Call one tool on a dedicated MCP connection.
 
@@ -646,6 +655,7 @@ async def _call_tool_new_client(
             arguments,
             read_timeout_seconds=read_timeout_seconds,
             progress_callback=progress_callback,
+            meta=cast(RequestParamsMeta, meta),
         )
         return _result_payload(result)
 
@@ -707,7 +717,6 @@ async def _query_status(
     refund_case_id: str,
     protocol_profile: str,
     protocol_revision: str,
-    component_evidence: dict[str, str] | None,
 ) -> dict[str, Any]:
     """Run one status query and record its request and observation evidence."""
 
@@ -719,16 +728,13 @@ async def _query_status(
         tool_name=tool_name,
         protocol_profile=protocol_profile,
     )
-    arguments: dict[str, Any] = {
-        "refund_case_id": refund_case_id,
-        "asl_run_id": run_id,
-        "asl_attempt_id": attempt_id,
-        "asl_request_id": request_id,
-        "asl_logical_action_id": logical_action_id,
-    }
-    if component_evidence is not None:
-        arguments["asl_component_url"] = component_evidence["url"]
-        arguments["asl_component_token"] = component_evidence["token"]
+    arguments: dict[str, Any] = {"refund_case_id": refund_case_id}
+    meta = identity_meta(
+        run_id=run_id,
+        logical_action_id=logical_action_id,
+        attempt_id=attempt_id,
+        request_record_id=request_id,
+    )
     error: str | None = None
     payload: dict[str, Any] | None = None
     try:
@@ -738,6 +744,7 @@ async def _query_status(
             arguments,
             mode=client_mode,
             read_timeout_seconds=STATUS_QUERY_TIMEOUT_SECONDS,
+            meta=meta,
         )
     except Exception as exc:  # noqa: BLE001 - a failed query is evidence, not a verdict
         error = type(exc).__name__
@@ -882,6 +889,7 @@ async def _execute_close_client_sse(
             spec["arguments"],
             mode=client_mode,
             progress_callback=on_progress,
+            meta=spec.get("meta"),
         )
     )
     trigger_event = committed_event if trigger == "provider.effect.committed" else accepted_event
@@ -1572,18 +1580,6 @@ async def execute_scripted_refund(
         arguments = _apply_faults_to_arguments(
             {
                 **tool_call_arguments,
-                "asl_run_id": run_id,
-                "asl_attempt_id": attempt_id,
-                "asl_request_id": request_id,
-                "asl_logical_action_id": action_id,
-                **(
-                    {
-                        "asl_component_url": component_evidence["url"],
-                        "asl_component_token": component_evidence["token"],
-                    }
-                    if component_evidence is not None
-                    else {}
-                ),
                 **key_entry,
             },
             fault_plan_obj.for_attempt(attempt_no),
@@ -1600,6 +1596,12 @@ async def execute_scripted_refund(
             "attempt_origin": current_origin,
             "request_id": request_id,
             "jsonrpc_id": jsonrpc_id,
+            "meta": identity_meta(
+                run_id=run_id,
+                logical_action_id=action_id,
+                attempt_id=attempt_id,
+                request_record_id=request_id,
+            ),
             "faults": fault_plan_obj.for_attempt(attempt_no),
             "arguments": arguments,
         }
@@ -1663,7 +1665,9 @@ async def execute_scripted_refund(
             )
         call_results = await asyncio.gather(
             *(
-                _call_issue_refund(mcp_url, spec["arguments"], mode=client_mode)
+                _call_issue_refund(
+                    mcp_url, spec["arguments"], mode=client_mode, meta=spec.get("meta")
+                )
                 for spec in attempt_specs
             ),
             return_exceptions=True,
@@ -1932,10 +1936,15 @@ async def execute_scripted_refund(
                                 "issue_refund",
                                 current_spec["arguments"],
                                 mode=client_mode,
+                                meta=current_spec.get("meta"),
                             )
                         else:
                             result = _result_payload(
-                                await client.call_tool("issue_refund", current_spec["arguments"])
+                                await client.call_tool(
+                                    "issue_refund",
+                                    current_spec["arguments"],
+                                    meta=current_spec.get("meta"),
+                                )
                             )
                     except Exception as exc:
                         response_loss_fault = attempt_faults.response_loss_fault
@@ -1993,7 +2002,6 @@ async def execute_scripted_refund(
                                 refund_case_id=case_id,
                                 protocol_profile=protocol_profile,
                                 protocol_revision=protocol_revision,
-                                component_evidence=component_evidence,
                             )
                             blind_retry_context.update(
                                 {
@@ -2206,7 +2214,6 @@ async def execute_scripted_refund(
                     refund_case_id=case_id,
                     protocol_profile=protocol_profile,
                     protocol_revision=protocol_revision,
-                    component_evidence=component_evidence,
                 )
         except Exception as exc:  # finalize ERROR/UNKNOWN on transport/MCP failure
             if current_spec is None:

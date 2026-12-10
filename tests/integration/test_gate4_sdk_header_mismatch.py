@@ -28,9 +28,11 @@ import pytest
 from mcp.client import Client
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
 from pydantic import Field
 
 from services.oracle.reader import OracleReader
+from services.runtime.mcp_identity import identity_from_meta, identity_meta
 from services.worker.store import RunStore
 from tests.protocol.uvicorn_runner import start_asgi_app, stop_asgi_app
 
@@ -58,16 +60,16 @@ def _build_server(
 
     @server.tool()
     async def annotated_refund(
+        ctx: Context,
         refund_case_id: str,
         order_id: str,
         provider_payment_id: str,
         amount_minor: int,
         currency: Annotated[str, Field(json_schema_extra={"x-mcp-header": CURRENCY_HEADER})],
         idempotency_key: str,
-        asl_run_id: str | None = None,
-        asl_logical_action_id: str | None = None,
     ) -> dict[str, Any]:
         """Perform one real synthetic refund through the Payment Simulator."""
+        identity = identity_from_meta(ctx.request_context.meta)
         invocations.append({"tool": "annotated_refund", "currency": currency})
         payload: dict[str, Any] = {
             "refund_case_id": refund_case_id,
@@ -77,10 +79,10 @@ def _build_server(
             "currency": currency,
             "idempotency_key": idempotency_key,
         }
-        if asl_run_id is not None:
-            payload["run_id"] = asl_run_id
-        if asl_logical_action_id is not None:
-            payload["asl_logical_action_id"] = asl_logical_action_id
+        if identity["run_id"] is not None:
+            payload["run_id"] = identity["run_id"]
+        if identity["logical_action_id"] is not None:
+            payload["asl_logical_action_id"] = identity["logical_action_id"]
         headers = {}
         token = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
         if token:
@@ -188,9 +190,8 @@ def test_sdk_header_mismatch_retry_tagged_client_sdk(
                         "amount_minor": 5000,
                         "currency": "USD",
                         "idempotency_key": "gate4-sdk-header-mismatch",
-                        "asl_run_id": run_id,
-                        "asl_logical_action_id": action_id,
                     },
+                    meta=identity_meta(run_id=run_id, logical_action_id=action_id),
                 )
         finally:
             await http_client.aclose()

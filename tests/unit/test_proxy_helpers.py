@@ -18,6 +18,7 @@ from services.proxy.app import (
     _forward_request_headers,
     _forward_response_headers,
     _header_value_matches,
+    _request_record_id,
     _validate_mcp_params,
     _validate_modern,
 )
@@ -176,3 +177,14 @@ def test_fault_matches_method_and_attempts() -> None:
     assert _fault_matches({"params": {"method": "tools/call"}}, body) is True
     assert _fault_matches({"params": {"attempt_numbers": [2]}}, body, attempt_no=1) is False
     assert _fault_matches({"params": {"attempt_numbers": [2]}}, body, attempt_no=2) is True
+
+
+def test_request_record_prefers_header_then_meta_and_never_arguments() -> None:
+    record = "33333333-3333-4333-8333-333333333333"
+    other = "44444444-4444-4444-8444-444444444444"
+    body = {"params": {"_meta": {"asl/request_record_id": record}}}
+    assert _request_record_id({"x-asl-request-record-id": other}, body) == other
+    assert _request_record_id({}, body) == record
+    arguments_only = {"params": {"arguments": {"asl_request_id": record}}}
+    assert _request_record_id({}, arguments_only) is None
+    assert _request_record_id({}, {"params": {"_meta": {"asl/request_record_id": "bad"}}}) is None

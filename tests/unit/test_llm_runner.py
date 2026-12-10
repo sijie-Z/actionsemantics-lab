@@ -8,6 +8,7 @@ from typing import Any, ClassVar, Self, cast
 import pytest
 
 from services.agent.llm import LLMConfig, LLMConfigError, LLMDecision
+from services.runtime.mcp_identity import identity_meta
 from services.worker import llm_runner
 from services.worker import runner as runner_module
 from services.worker.store import RunStore
@@ -155,7 +156,7 @@ async def test_successful_decision_delegates_and_records_model_metadata(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     store = FakeStore()
-    calls: list[tuple[str, dict[str, Any]]] = []
+    calls: list[tuple[str, dict[str, Any], dict[str, str] | None]] = []
 
     class FakeCallResult:
         structured_content: ClassVar[dict[str, str]] = {"status": "COMMITTED"}
@@ -170,8 +171,14 @@ async def test_successful_decision_delegates_and_records_model_metadata(
         async def __aexit__(self, *exc: object) -> None:
             return None
 
-        async def call_tool(self, name: str, arguments: dict[str, Any]) -> FakeCallResult:
-            calls.append((name, arguments))
+        async def call_tool(
+            self,
+            name: str,
+            arguments: dict[str, Any],
+            *,
+            meta: dict[str, str] | None = None,
+        ) -> FakeCallResult:
+            calls.append((name, arguments, meta))
             return FakeCallResult()
 
     class FakeOracle:
@@ -226,11 +233,13 @@ async def test_successful_decision_delegates_and_records_model_metadata(
             {
                 **INITIAL_STATE,
                 "idempotency_key": "run-key-1",
-                "asl_run_id": "run-llm-1",
-                "asl_attempt_id": "attempt-1",
-                "asl_request_id": "request-1",
-                "asl_logical_action_id": "la-1",
             },
+            identity_meta(
+                run_id="run-llm-1",
+                attempt_id="attempt-1",
+                request_record_id="request-1",
+                logical_action_id="la-1",
+            ),
         )
     ]
     event_types = [event["event_type"] for event in store.events]

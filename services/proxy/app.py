@@ -30,6 +30,7 @@ from services.proxy.evidence import (
     configured_evidence_target,
     valid_run_id,
 )
+from services.runtime.mcp_identity import REQUEST_RECORD_ID_KEY
 
 HOP_BY_HOP_HEADERS = frozenset(
     {
@@ -55,6 +56,24 @@ NAMED_METHODS = {"tools/call", "resources/read", "prompts/get"}
 
 METRICS: dict[str, Any] = {}
 EVENTS: list[str] = []
+
+
+def _request_record_id(headers: Any, body: dict[str, Any]) -> str | None:
+    """Resolve the harness request-record id without touching business arguments.
+
+    An explicit internal header wins; otherwise the non-sensitive identity key
+    in JSON-RPC ``params._meta`` is used. The value is UUID-validated but its
+    membership in the run is checked by the control plane.
+    """
+
+    candidate = headers.get("x-asl-request-record-id")
+    if candidate is None:
+        params = body.get("params")
+        if isinstance(params, dict):
+            meta = params.get("_meta")
+            if isinstance(meta, dict):
+                candidate = meta.get(REQUEST_RECORD_ID_KEY)
+    return valid_run_id(candidate)
 
 
 def reset_observations() -> None:
@@ -320,14 +339,7 @@ def build_proxy_app(
             except json.JSONDecodeError:
                 return _jsonrpc_error(None, -32700, "Parse error")
 
-        record_candidate = request.headers.get("x-asl-request-record-id")
-        if record_candidate is None:
-            raw_params = body_doc.get("params")
-            if isinstance(raw_params, dict):
-                raw_arguments = raw_params.get("arguments")
-                if isinstance(raw_arguments, dict):
-                    record_candidate = raw_arguments.get("asl_request_id")
-        _REQUEST_RECORD.set(valid_run_id(record_candidate))
+        _REQUEST_RECORD.set(_request_record_id(request.headers, body_doc))
 
         raw_params = body_doc.get("params")
         if raw_params is not None and not isinstance(raw_params, dict):

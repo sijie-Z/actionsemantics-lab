@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from types import SimpleNamespace
 from typing import Any, Self
 
 import pytest
+from starlette.requests import Request
 
 from services.mcp_refund_server import app as mcp_app
+from services.runtime.mcp_identity import identity_meta
 
 pytestmark = pytest.mark.unit
 
@@ -34,13 +38,29 @@ class _CommittedResponse(_FakeResponse):
 
 
 class _FakeContext:
-    def __init__(self) -> None:
+    def __init__(self, *, meta: dict[str, str] | None = None) -> None:
         self.progress: list[tuple[float, float | None, str | None]] = []
+        self.request_context = SimpleNamespace(meta=meta or {})
 
     async def report_progress(
         self, progress: float, total: float | None = None, message: str | None = None
     ) -> None:
         self.progress.append((progress, total, message))
+
+
+@pytest.fixture(autouse=True)
+def _clear_run_contexts() -> Any:
+    mcp_app._clear_run_contexts()
+    yield
+    mcp_app._clear_run_contexts()
+
+
+def _register_evidence(run_id: str) -> None:
+    mcp_app.register_run_context(
+        run_id,
+        evidence_url=f"http://127.0.0.1:1234/internal/run-events/{run_id}",
+        evidence_token="test-server-token",
+    )
 
 
 class _PaymentClient:
@@ -88,7 +108,8 @@ async def test_non_json_downstream_failure_still_emits_rejection_evidence(
     monkeypatch.setattr(mcp_app, "_post_component_event", fake_post)
     monkeypatch.setattr(mcp_app, "_validate_business_case", lambda *args: None)
     monkeypatch.setattr(mcp_app.httpx2, "AsyncClient", _NonJsonClient)
-    ctx: Any = _FakeContext()
+    _register_evidence("run-1")
+    ctx: Any = _FakeContext(meta=identity_meta(run_id="run-1", attempt_id="attempt-1"))
 
     result = await mcp_app.issue_refund(
         ctx,
@@ -97,10 +118,6 @@ async def test_non_json_downstream_failure_still_emits_rejection_evidence(
         provider_payment_id="PAY-G1-001",
         amount_minor=5000,
         currency="USD",
-        asl_run_id="run-1",
-        asl_component_url="http://127.0.0.1:1234/internal/run-events/run-1",
-        asl_component_token="test-server-token",
-        asl_attempt_id="8f38f6de-3f79-4d40-8f95-4c1f4f6a4b1d",
     )
 
     assert result["status"] == "ERROR"
@@ -131,7 +148,8 @@ async def test_cancelled_handler_emits_cancel_observation_evidence(
     monkeypatch.setattr(mcp_app, "post_evidence", fake_sync_post)
     monkeypatch.setattr(mcp_app, "_validate_business_case", lambda *args: None)
     monkeypatch.setattr(mcp_app.httpx2, "AsyncClient", _CancellingClient)
-    ctx: Any = _FakeContext()
+    _register_evidence("run-1")
+    ctx: Any = _FakeContext(meta=identity_meta(run_id="run-1", attempt_id="attempt-1"))
 
     with pytest.raises(asyncio.CancelledError):
         await mcp_app.issue_refund(
@@ -141,10 +159,6 @@ async def test_cancelled_handler_emits_cancel_observation_evidence(
             provider_payment_id="PAY-G1-001",
             amount_minor=5000,
             currency="USD",
-            asl_run_id="run-1",
-            asl_component_url="http://127.0.0.1:1234/internal/run-events/run-1",
-            asl_component_token="test-server-token",
-            asl_attempt_id="8f38f6de-3f79-4d40-8f95-4c1f4f6a4b1d",
         )
 
     assert [item["event_type"] for item in emitted] == ["server.execution.accepted"]
@@ -156,11 +170,20 @@ async def test_cancelled_handler_emits_cancel_observation_evidence(
 
 
 async def test_payment_token_is_not_forwarded_to_the_target_server() -> None:
-    """The tool schema has no provider-capability argument at all."""
+    """No capability or correlation field leaks into the tool's business schema."""
     import inspect
 
     signature = inspect.signature(mcp_app.issue_refund)
-    assert "asl_payment_component_token" not in signature.parameters
+    forbidden = {
+        "asl_payment_component_token",
+        "asl_run_id",
+        "asl_attempt_id",
+        "asl_request_id",
+        "asl_logical_action_id",
+        "asl_component_url",
+        "asl_component_token",
+    }
+    assert not (forbidden & set(signature.parameters))
 
 
 class _CommittedClient(_PaymentClient):
@@ -219,7 +242,8 @@ async def test_cancelled_sse_handler_cancels_the_durable_provider_job(
     monkeypatch.setattr(mcp_app, "_cancel_provider_job", fake_cancel)
     monkeypatch.setattr(mcp_app, "_validate_business_case", lambda *args: None)
     monkeypatch.setattr(mcp_app.httpx2, "AsyncClient", _PaymentClient)
-    ctx: Any = _FakeContext()
+    _register_evidence("run-1")
+    ctx: Any = _FakeContext(meta=identity_meta(run_id="run-1", attempt_id="attempt-1"))
 
     task = asyncio.create_task(
         mcp_app.issue_refund(
@@ -230,10 +254,6 @@ async def test_cancelled_sse_handler_cancels_the_durable_provider_job(
             amount_minor=5000,
             currency="USD",
             hold_after_accepted_ms=5000,
-            asl_run_id="run-1",
-            asl_component_url="http://127.0.0.1:1234/internal/run-events/run-1",
-            asl_component_token="test-server-token",
-            asl_attempt_id="8f38f6de-3f79-4d40-8f95-4c1f4f6a4b1d",
         )
     )
     for _ in range(200):
@@ -256,3 +276,75 @@ async def test_cancelled_sse_handler_cancels_the_durable_provider_job(
     assert attributes["provider_cancel_status"] == "CANCELLED_BEFORE_COMMIT"
     assert attributes["post_commit"] is False
     assert attributes["cancellation_is_not_rollback"] is False
+
+
+def _control_request(body: dict[str, Any], token: str | None = None) -> Request:
+    headers = [(b"content-type", b"application/json")]
+    if token is not None:
+        headers.append((b"authorization", f"Bearer {token}".encode()))
+    raw = json.dumps(body).encode("utf-8")
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": raw, "more_body": False}
+
+    return Request(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/internal/v1/run-context",
+            "headers": headers,
+        },
+        receive,
+    )
+
+
+async def test_control_route_requires_configured_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ASL_MCP_CONTROL_TOKEN", raising=False)
+    response = await mcp_app._register_run_context_route(_control_request({}))
+    assert response.status_code == 503
+
+
+async def test_control_route_rejects_wrong_bearer(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ASL_MCP_CONTROL_TOKEN", "control-secret")
+    body = {
+        "run_id": "run-1",
+        "evidence_url": "http://127.0.0.1:1234/internal/run-events/run-1",
+        "token": "evidence-token",
+    }
+    response = await mcp_app._register_run_context_route(_control_request(body, "wrong"))
+    assert response.status_code == 401
+    assert mcp_app._lookup_run_context("run-1") is None
+
+
+async def test_control_route_registers_and_expires_context(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ASL_MCP_CONTROL_TOKEN", "control-secret")
+    body = {
+        "run_id": "run-1",
+        "evidence_url": "http://127.0.0.1:1234/internal/run-events/run-1",
+        "token": "evidence-token",
+    }
+    response = await mcp_app._register_run_context_route(_control_request(body, "control-secret"))
+    assert response.status_code == 200
+    context = mcp_app._lookup_run_context("run-1")
+    assert context is not None
+    assert context.evidence_token == "evidence-token"
+
+    real_monotonic = mcp_app.time.monotonic
+    monkeypatch.setattr(mcp_app.time, "monotonic", lambda: real_monotonic() + 10_000_000)
+    assert mcp_app._lookup_run_context("run-1") is None
+
+
+async def test_control_route_validates_evidence_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ASL_MCP_CONTROL_TOKEN", "control-secret")
+    body = {
+        "run_id": "run-1",
+        "evidence_url": "https://example.com/steal",
+        "token": "evidence-token",
+    }
+    response = await mcp_app._register_run_context_route(_control_request(body, "control-secret"))
+    assert response.status_code == 422
+    assert mcp_app._lookup_run_context("run-1") is None

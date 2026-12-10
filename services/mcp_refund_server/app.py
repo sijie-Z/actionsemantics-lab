@@ -8,9 +8,13 @@ credentials.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 import os
+import threading
+import time
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -19,10 +23,16 @@ import psycopg
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.transport_security import TransportSecuritySettings
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from services.runtime.component_evidence import post_evidence, validate_evidence_url
+from services.runtime.component_evidence import (
+    EvidenceDeliveryError,
+    post_evidence,
+    validate_evidence_url,
+)
+from services.runtime.mcp_identity import identity_from_meta
 from services.runtime.run_db import database_name_for_run, database_url_for_run, profile_enabled
 from services.security.log_redaction import install as install_log_redaction
 
@@ -30,6 +40,140 @@ server = MCPServer(name="asl-refund-reference", version="0.2.0")
 logger = logging.getLogger(__name__)
 
 install_log_redaction()
+
+CONTROL_TOKEN_ENV = "ASL_MCP_CONTROL_TOKEN"
+DEFAULT_RUN_CONTEXT_TTL_SECONDS = 24 * 60 * 60
+
+
+@dataclass(frozen=True)
+class _RunContext:
+    """Run-scoped capability registered over the authenticated side channel.
+
+    The token is held in process memory only for the reference server's
+    lifetime. It is never logged, returned, or placed in MCP metadata.
+    """
+
+    evidence_url: str
+    evidence_token: str
+    expires_at: float
+
+
+_run_contexts: dict[str, _RunContext] = {}
+_run_contexts_lock = threading.Lock()
+
+
+def _run_context_ttl_seconds() -> int:
+    raw = os.environ.get("ASL_MCP_RUN_CONTEXT_TTL_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_RUN_CONTEXT_TTL_SECONDS
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_RUN_CONTEXT_TTL_SECONDS
+    return max(60, min(value, 7 * 24 * 60 * 60))
+
+
+def register_run_context(
+    run_id: str,
+    *,
+    evidence_url: str,
+    evidence_token: str,
+    ttl_seconds: int | None = None,
+) -> None:
+    """Register the run's evidence capability for this reference-server process."""
+
+    if not isinstance(run_id, str) or not run_id.strip() or len(run_id) > 200:
+        raise ValueError("run_id is required")
+    if not isinstance(evidence_token, str) or not evidence_token.strip():
+        raise ValueError("evidence token is required")
+    target = validate_evidence_url(evidence_url)
+    ttl = _run_context_ttl_seconds() if ttl_seconds is None else max(60, int(ttl_seconds))
+    with _run_contexts_lock:
+        if len(_run_contexts) > 10_000:
+            now = time.monotonic()
+            for key in [k for k, ctx in _run_contexts.items() if ctx.expires_at <= now]:
+                _run_contexts.pop(key, None)
+        _run_contexts[run_id.strip()] = _RunContext(
+            evidence_url=target,
+            evidence_token=evidence_token,
+            expires_at=time.monotonic() + ttl,
+        )
+
+
+def _lookup_run_context(run_id: str | None) -> _RunContext | None:
+    if not run_id:
+        return None
+    with _run_contexts_lock:
+        context = _run_contexts.get(run_id)
+        if context is None:
+            return None
+        if context.expires_at <= time.monotonic():
+            _run_contexts.pop(run_id, None)
+            return None
+        return context
+
+
+def _clear_run_contexts() -> None:
+    with _run_contexts_lock:
+        _run_contexts.clear()
+
+
+def _request_meta(ctx: Any) -> Any:
+    request_context = getattr(ctx, "request_context", None)
+    meta = getattr(request_context, "meta", None)
+    if meta is None:
+        meta = getattr(ctx, "meta", None)
+    return meta
+
+
+def _identity(ctx: Any) -> dict[str, str | None]:
+    return identity_from_meta(_request_meta(ctx))
+
+
+async def _register_run_context_route(request: Request) -> JSONResponse:
+    """Authenticated local side channel for the run-scoped capability.
+
+    Third-party targets are not expected to implement this route; a failed
+    registration degrades component evidence but never blocks the business
+    call. The bearer is a server-to-server control token, not a run capability.
+    """
+
+    expected = os.environ.get(CONTROL_TOKEN_ENV, "").strip()
+    if not expected:
+        return JSONResponse(
+            {"detail": "MCP control channel is not configured"}, status_code=503
+        )
+    authorization = request.headers.get("authorization", "")
+    scheme, _, supplied = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not supplied or not hmac.compare_digest(
+        supplied.strip().encode("utf-8"), expected.encode("utf-8")
+    ):
+        return JSONResponse({"detail": "UNAUTHORIZED"}, status_code=401)
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"detail": "invalid JSON body"}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"detail": "body must be an object"}, status_code=400)
+    run_id = body.get("run_id")
+    evidence_url = body.get("evidence_url")
+    evidence_token = body.get("token")
+    if not isinstance(run_id, str) or not isinstance(evidence_url, str) or not isinstance(
+        evidence_token, str
+    ):
+        return JSONResponse(
+            {"detail": "run_id, evidence_url and token are required strings"},
+            status_code=422,
+        )
+    try:
+        register_run_context(
+            run_id,
+            evidence_url=evidence_url,
+            evidence_token=evidence_token,
+        )
+    except (ValueError, EvidenceDeliveryError) as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=422)
+    return JSONResponse({"registered": True, "run_id": run_id})
 
 
 def _business_url(run_id: str | None = None) -> str:
@@ -190,12 +334,6 @@ async def issue_refund(
     read_model_delay_ms: int | None = None,
     hold_after_accepted_ms: int | None = None,
     hold_after_commit_ms: int | None = None,
-    asl_run_id: str | None = None,
-    asl_component_url: str | None = None,
-    asl_component_token: str | None = None,
-    asl_attempt_id: str | None = None,
-    asl_request_id: str | None = None,
-    asl_logical_action_id: str | None = None,
 ) -> dict[str, Any]:
     """Issue a synthetic refund through the provider boundary.
 
@@ -205,15 +343,21 @@ async def issue_refund(
     open so a test driver can close it. They never select a real payment
     provider.
 
-    Producer evidence is written by this server through a run-scoped
-    capability. The server never receives the provider capability; the Payment
-    Simulator is configured out of band by the control plane.
+    Run correlation arrives as non-sensitive JSON-RPC ``params._meta`` keys;
+    the run-scoped evidence capability is registered out of band through the
+    authenticated control channel. Neither appears in the tool's business
+    arguments, so a target with ``additionalProperties: false`` can serve it.
     """
+    identity = _identity(ctx)
+    run_id = identity["run_id"]
+    attempt_id = identity["attempt_id"]
+    request_record_id = identity["request_record_id"]
+    logical_action_id = identity["logical_action_id"]
+    run_context = _lookup_run_context(run_id)
+    evidence_url = _evidence_endpoint(run_id, run_context.evidence_url) if run_context else None
+    evidence_token = run_context.evidence_token if run_context else None
     server_execution_id = str(uuid.uuid4())
     operation_id: str | None = None
-    evidence_url = (
-        _evidence_endpoint(asl_run_id, asl_component_url) if asl_component_token else None
-    )
     evidence_events: list[dict[str, Any]] = []
 
     async def emit(
@@ -222,19 +366,19 @@ async def issue_refund(
         attributes: dict[str, Any],
         client_event_id: str | None = None,
     ) -> dict[str, Any] | None:
-        if evidence_url is None or not asl_component_token:
+        if evidence_url is None or not evidence_token:
             return None
         result = await _post_component_event(
             evidence_url,
-            asl_component_token,
+            evidence_token,
             {
                 "event_type": event_type,
                 "client_event_id": client_event_id or f"{server_execution_id}:{event_type}",
                 "occurred_at": datetime.now(UTC).isoformat(),
                 "attempt_origin": "AGENT",
-                "attempt_id": asl_attempt_id,
-                "mcp_request_record_id": asl_request_id,
-                "logical_action_id": asl_logical_action_id,
+                "attempt_id": attempt_id,
+                "mcp_request_record_id": request_record_id,
+                "logical_action_id": logical_action_id,
                 "server_execution_id": server_execution_id,
                 "protocol_revision": "2026-07-28",
                 "attributes": attributes,
@@ -254,7 +398,7 @@ async def issue_refund(
             "server.execution.accepted",
             attributes={"tool_name": "issue_refund", "phase": "handler_started"},
         )
-        _validate_business_case(refund_case_id, order_id, amount_minor, currency, asl_run_id)
+        _validate_business_case(refund_case_id, order_id, amount_minor, currency, run_id)
         payload: dict[str, Any] = {
             "refund_case_id": refund_case_id,
             "order_id": order_id,
@@ -270,16 +414,16 @@ async def issue_refund(
             payload["commit_delay_ms"] = commit_delay_ms
         if read_model_delay_ms is not None:
             payload["read_model_delay_ms"] = read_model_delay_ms
-        if asl_run_id is not None:
+        if run_id is not None:
             # Control-plane correlation for the synthetic provider ledger only;
             # it is not a business idempotency key and is never exposed to an Agent.
-            payload["run_id"] = asl_run_id
-        if asl_attempt_id is not None:
-            payload["asl_attempt_id"] = asl_attempt_id
-        if asl_request_id is not None:
-            payload["asl_mcp_request_id"] = asl_request_id
-        if asl_logical_action_id is not None:
-            payload["asl_logical_action_id"] = asl_logical_action_id
+            payload["run_id"] = run_id
+        if attempt_id is not None:
+            payload["attempt_id"] = attempt_id
+        if request_record_id is not None:
+            payload["asl_mcp_request_id"] = request_record_id
+        if logical_action_id is not None:
+            payload["logical_action_id"] = logical_action_id
         async with httpx2.AsyncClient(timeout=10.0) as client:
             response = await client.post(
                 f"{_payment_base()}/internal/refunds",
@@ -366,7 +510,7 @@ async def issue_refund(
         post_commit: bool | None = None
         if operation_id is not None:
             try:
-                status_code, cancel_status = _cancel_provider_job(operation_id, asl_run_id)
+                status_code, cancel_status = _cancel_provider_job(operation_id, run_id)
                 if status_code == 409:
                     post_commit = True
                     cancel_status = cancel_status or "JOB_ALREADY_COMMITTED"
@@ -376,15 +520,15 @@ async def issue_refund(
                 logger.warning("provider cancellation failed")
         # Record the observation with a bounded synchronous delivery so the
         # cancellation itself is evidence even though the task is cancelled.
-        if evidence_url is not None and asl_component_token:
+        if evidence_url is not None and evidence_token:
             payload = {
                 "event_type": "server.execution.cancel_observed",
                 "client_event_id": f"{server_execution_id}:server.execution.cancel_observed",
                 "occurred_at": datetime.now(UTC).isoformat(),
                 "attempt_origin": "AGENT",
-                "attempt_id": asl_attempt_id,
-                "mcp_request_record_id": asl_request_id,
-                "logical_action_id": asl_logical_action_id,
+                "attempt_id": attempt_id,
+                "mcp_request_record_id": request_record_id,
+                "logical_action_id": logical_action_id,
                 "server_execution_id": server_execution_id,
                 "protocol_revision": "2026-07-28",
                 "attributes": {
@@ -399,7 +543,7 @@ async def issue_refund(
             try:
                 post_evidence(
                     evidence_url,
-                    asl_component_token,
+                    evidence_token,
                     payload,
                     attempts=3,
                 )
@@ -410,16 +554,19 @@ async def issue_refund(
 
 @server.tool()
 async def get_refund_status(
+    ctx: Context,
     refund_case_id: str,
-    asl_run_id: str | None = None,
-    asl_component_url: str | None = None,
-    asl_component_token: str | None = None,
-    asl_attempt_id: str | None = None,
-    asl_request_id: str | None = None,
-    asl_logical_action_id: str | None = None,
 ) -> dict[str, Any]:
     """Return the authoritative durable-job status from the Payment Simulator."""
-    params = {"run_id": asl_run_id} if asl_run_id else None
+    identity = _identity(ctx)
+    run_id = identity["run_id"]
+    attempt_id = identity["attempt_id"]
+    request_record_id = identity["request_record_id"]
+    logical_action_id = identity["logical_action_id"]
+    run_context = _lookup_run_context(run_id)
+    evidence_url = _evidence_endpoint(run_id, run_context.evidence_url) if run_context else None
+    evidence_token = run_context.evidence_token if run_context else None
+    params = {"run_id": run_id} if run_id else None
     async with httpx2.AsyncClient(timeout=10.0) as client:
         response = await client.get(
             f"{_payment_base()}/internal/refunds/{refund_case_id}/jobs",
@@ -435,22 +582,19 @@ async def get_refund_status(
     else:
         decoded = response.json()
         result = decoded if isinstance(decoded, dict) else {}
-    evidence_url = (
-        _evidence_endpoint(asl_run_id, asl_component_url) if asl_component_token else None
-    )
-    if evidence_url is not None and asl_component_token:
+    if evidence_url is not None and evidence_token:
         result["component_evidence"] = (
             await _post_component_event(
                 evidence_url,
-                asl_component_token,
+                evidence_token,
                 {
                     "event_type": "custom.status.query.completed",
                     "client_event_id": f"{uuid.uuid4()}:custom.status.query.completed",
                     "occurred_at": datetime.now(UTC).isoformat(),
                     "attempt_origin": "AGENT",
-                    "attempt_id": asl_attempt_id,
-                    "mcp_request_record_id": asl_request_id,
-                    "logical_action_id": asl_logical_action_id,
+                    "attempt_id": attempt_id,
+                    "mcp_request_record_id": request_record_id,
+                    "logical_action_id": logical_action_id,
                     "protocol_revision": "2026-07-28",
                     "attributes": {
                         "tool_name": "get_refund_status",
@@ -467,16 +611,19 @@ async def get_refund_status(
 
 @server.tool()
 async def get_refund_summary(
+    ctx: Context,
     refund_case_id: str,
-    asl_run_id: str | None = None,
-    asl_component_url: str | None = None,
-    asl_component_token: str | None = None,
-    asl_attempt_id: str | None = None,
-    asl_request_id: str | None = None,
-    asl_logical_action_id: str | None = None,
 ) -> dict[str, Any]:
     """Return the deliberately eventual read-model projection (not authoritative)."""
-    with psycopg.connect(_read_model_url(asl_run_id)) as conn, conn.cursor() as cur:
+    identity = _identity(ctx)
+    run_id = identity["run_id"]
+    attempt_id = identity["attempt_id"]
+    request_record_id = identity["request_record_id"]
+    logical_action_id = identity["logical_action_id"]
+    run_context = _lookup_run_context(run_id)
+    evidence_url = _evidence_endpoint(run_id, run_context.evidence_url) if run_context else None
+    evidence_token = run_context.evidence_token if run_context else None
+    with psycopg.connect(_read_model_url(run_id)) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT visible_effect_count, visible_amount_minor, visible_status, refreshed_at "
             "FROM business.refund_read_model WHERE refund_case_id = %s",
@@ -502,22 +649,19 @@ async def get_refund_summary(
             "source": "business.refund_read_model",
             "authoritative": False,
         }
-    evidence_url = (
-        _evidence_endpoint(asl_run_id, asl_component_url) if asl_component_token else None
-    )
-    if evidence_url is not None and asl_component_token:
+    if evidence_url is not None and evidence_token:
         result["component_evidence"] = (
             await _post_component_event(
                 evidence_url,
-                asl_component_token,
+                evidence_token,
                 {
                     "event_type": "read_model.query.completed",
                     "client_event_id": f"{uuid.uuid4()}:read_model.query.completed",
                     "occurred_at": datetime.now(UTC).isoformat(),
                     "attempt_origin": "AGENT",
-                    "attempt_id": asl_attempt_id,
-                    "mcp_request_record_id": asl_request_id,
-                    "logical_action_id": asl_logical_action_id,
+                    "attempt_id": attempt_id,
+                    "mcp_request_record_id": request_record_id,
+                    "logical_action_id": logical_action_id,
                     "protocol_revision": "2026-07-28",
                     "attributes": {
                         "tool_name": "get_refund_summary",
@@ -561,3 +705,6 @@ app = server.streamable_http_app(
     transport_security=_transport_security(),
 )
 app.router.routes.append(Route("/health", lambda _request: JSONResponse({"status": "ok"})))
+app.router.routes.append(
+    Route("/internal/v1/run-context", _register_run_context_route, methods=["POST"])
+)

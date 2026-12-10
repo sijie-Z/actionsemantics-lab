@@ -15,7 +15,7 @@ import ipaddress
 import os
 import secrets
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx2
 
@@ -94,8 +94,56 @@ def validate_evidence_url(url: str, *, allowed_hosts: frozenset[str] | None = No
     return candidate
 
 
-def post_evidence(
-    url: str,
+def mcp_control_base_url(endpoint: str) -> str | None:
+    """Derive the reference MCP server's control base URL from its MCP endpoint."""
+
+    if not isinstance(endpoint, str) or not endpoint.strip():
+        return None
+    parsed = urlsplit(endpoint.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    path = parsed.path.rstrip("/")
+    path = path.removesuffix("/mcp")
+    return urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
+
+
+def register_mcp_component_context(
+    endpoint: str,
+    *,
+    run_id: str,
+    evidence_url: str,
+    token: str,
+    timeout_seconds: float = 2.0,
+) -> bool:
+    """Register a run-scoped evidence capability over the authenticated side channel.
+
+    The reference MCP server binds this capability to the run in its own
+    process memory; the token never appears in MCP tool arguments or ``_meta``.
+    A target that does not implement the control route returns a non-2xx
+    response and component evidence is simply unavailable for that target.
+    """
+
+    base = mcp_control_base_url(endpoint)
+    control_token = os.environ.get("ASL_MCP_CONTROL_TOKEN", "").strip()
+    if not base or not control_token or not run_id:
+        return False
+    try:
+        with httpx2.Client(timeout=timeout_seconds) as client:
+            response = client.post(
+                f"{base}/internal/v1/run-context",
+                headers={"Authorization": f"Bearer {control_token}"},
+                json={
+                    "run_id": run_id,
+                    "evidence_url": evidence_url,
+                    "token": token,
+                },
+            )
+    except (httpx2.HTTPError, httpx2.InvalidURL):
+        return False
+    return 200 <= response.status_code < 300
+
+
+def post_evidence(    url: str,
     token: str,
     payload: dict[str, Any],
     *,

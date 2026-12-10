@@ -31,6 +31,7 @@ Proxy 是受控测试环境中的协议观察与故障注入组件，不是通�
 - `Mcp-Method` / `Mcp-Name` 用于快速路由、策略选择和诊断；Header names case-insensitive，values case-sensitive。
 - `Mcp-Name` 的 Base64 sentinel `=?base64?{...}?=` 必须按规范解码后比较。
 - `Mcp-Param-*` 仅映射 `x-mcp-header` 标注的 tool input schema 字段；未知 custom header 必须原样 forward，不可作为本产品逻辑 ID / idempotency 通道。
+- 关联身份使用 JSON-RPC `params._meta` 中的非敏感 `asl/*` 键（run、logical action、attempt、request record）。Proxy 读取 request record 以关联自己的事件，但绝不改写业务参数；run-scoped capability 不进入 `_meta`，只通过受认证的本地控制通道交给参考 MCP Server。
 - JSON-RPC Body 是请求方法和 tool params 的权威来源。
 - 对现代 Profile，要求版本/方法/名称 Header 与 Body 对应；不一致时默认在转发前拒绝，并返回 400 / -32020（当 Proxy 承担协议终止/验证责任时）。若只做透明中继，则保留并观察目标 Server 的拒绝结果。
 - 兼容旧 Profile 时遵从对应版本的规范，不把现代 Header 强行要求给旧客户端。

@@ -65,6 +65,7 @@ from services.runtime.component_evidence import (
     env_flag,
     hash_component_token,
     mint_component_token,
+    register_mcp_component_context,
 )
 from services.runtime.run_db import (
     create_provider_run_database,
@@ -1283,6 +1284,19 @@ def build_app(
                     evidence_url=issued["url"],
                     token=issued["payment_token"],
                 )
+                try:
+                    mcp_context_registered = register_mcp_component_context(
+                        target["endpoint"],
+                        run_id=run["run_id"],
+                        evidence_url=issued["url"],
+                        token=issued["token"],
+                    )
+                except Exception:  # noqa: BLE001 - the target may not implement the route
+                    mcp_context_registered = False
+                if not mcp_context_registered:
+                    logger.warning(
+                        "MCP component context was not registered for %s", run["run_id"]
+                    )
             except Exception as exc:
                 logger.exception("failed to establish component evidence for %s", run["run_id"])
                 run_proxies.pop(run["run_id"], None)
@@ -2094,6 +2108,19 @@ def build_app(
                     evidence_url=issued["url"],
                     token=issued["payment_token"],
                 )
+                try:
+                    mcp_context_registered = register_mcp_component_context(
+                        target["endpoint"],
+                        run_id=replay["run_id"],
+                        evidence_url=issued["url"],
+                        token=issued["token"],
+                    )
+                except Exception:  # noqa: BLE001 - the target may not implement the route
+                    mcp_context_registered = False
+                if not mcp_context_registered:
+                    logger.warning(
+                        "MCP component context was not registered for %s", replay["run_id"]
+                    )
             except Exception as exc:
                 logger.exception("failed to establish component evidence for %s", replay["run_id"])
                 run_proxies.pop(replay["run_id"], None)
