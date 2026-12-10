@@ -446,6 +446,20 @@ async function main() {
       (await page.locator(".table-scroll").count()) >= 1,
       "run detail tables are not in a horizontal scroll region",
     );
+    const verdictHistory = page.locator("section.panel", {
+      hasText: "Verdict history",
+    });
+    assert.equal(await verdictHistory.count(), 1, "verdict history missing");
+    assert.equal(
+      await verdictHistory.locator("tbody tr").count(),
+      2,
+      "verdict history does not list both versions",
+    );
+    assert.match(
+      await verdictHistory.locator("tbody tr").nth(1).innerText(),
+      /PASS/,
+      "latest verdict version is not PASS",
+    );
     await assertNoSeriousAxeViolations(page, "run detail");
     await page.screenshot({
       path: path.join(outputDir, "ui-run.png"),

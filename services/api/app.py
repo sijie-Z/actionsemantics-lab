@@ -1559,6 +1559,16 @@ def build_app(
         proxy_fault["params"] = params
         return {"fault": proxy_fault}
 
+    @app.get("/api/v1/runs/{run_id}/verdicts")
+    def get_verdicts(
+        run_id: str,
+        _: None = Depends(require_bearer),
+    ) -> list[dict[str, Any]]:
+        _require_uuid_path(run_id)
+        if repo.get_run(run_id) is None:
+            raise HTTPException(404, "run not found")
+        return repo.list_verdicts(run_id)
+
     @app.get("/api/v1/runs/{run_id}/timeline")
     def get_timeline(
         run_id: str,

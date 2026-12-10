@@ -391,6 +391,19 @@ class Repository:
             cur.execute(query, tuple(params))
             return list(cur.fetchall())
 
+    def list_verdicts(self, run_id: str) -> list[dict[str, Any]]:
+        """Return a run's append-only verdict versions, oldest first."""
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id::text AS verdict_id, version, status, reason, "
+                "oracle_snapshot_id::text AS oracle_snapshot_id, event_watermark, "
+                "contract_hash, issued_at, "
+                "supersedes_verdict_id::text AS supersedes_verdict_id "
+                "FROM control.run_verdicts WHERE run_id = %s ORDER BY version",
+                (run_id,),
+            )
+            return list(cur.fetchall())
+
     def reliability_matrix(self, project_id: str | None = None) -> list[dict[str, Any]]:
         """Aggregate run outcomes by profile, contract, policy and fault signature.
 

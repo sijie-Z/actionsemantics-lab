@@ -672,6 +672,31 @@ paths:
         '503':
           description: Proxy evidence ingest is not configured
 
+  /runs/{run_id}/verdicts:
+    get:
+      summary: List a run's append-only verdict versions
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Verdict versions ordered by version
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Run not found
+
   /runs/{run_id}/timeline:
     get:
       summary: Get Agent/MCP/Backend three-lane timeline
