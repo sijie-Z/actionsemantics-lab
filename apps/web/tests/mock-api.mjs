@@ -69,6 +69,31 @@ const events = [
   },
 ];
 
+const verdicts = [
+  {
+    verdict_id: "88888888-8888-4888-8888-888888888888",
+    version: 1,
+    status: "UNKNOWN",
+    reason: "finalize",
+    oracle_snapshot_id: null,
+    event_watermark: 3,
+    contract_hash: "mock-contract-hash",
+    issued_at: MOCK_NOW,
+    supersedes_verdict_id: null,
+  },
+  {
+    verdict_id: "99999999-9999-4999-8999-999999999999",
+    version: 2,
+    status: "PASS",
+    reason: "finalize",
+    oracle_snapshot_id: null,
+    event_watermark: 3,
+    contract_hash: "mock-contract-hash",
+    issued_at: MOCK_NOW,
+    supersedes_verdict_id: "88888888-8888-4888-8888-888888888888",
+  },
+];
+
 const timeline = {
   run_id: run.run_id,
   lanes: [
@@ -255,22 +280,24 @@ const server = http.createServer((request, response) => {
     return;
   }
   const fixtures = {
-    [run.run_id]: { run, events, timeline, report },
+    [run.run_id]: { run, events, timeline, report, verdicts },
     [unknownRun.run_id]: {
       run: unknownRun,
       events: unknownEvents,
       timeline: unknownTimeline,
       report: unknownReport,
+      verdicts: [verdicts[0]],
     },
     [pagedRun.run_id]: {
       run: pagedRun,
       events: pagedEvents,
       timeline,
       report: pagedReport,
+      verdicts,
     },
   };
   const runMatch = url.pathname.match(
-    /^\/api\/v1\/runs\/([0-9a-f-]{36})(?:\/(events|timeline|report))?$/,
+    /^\/api\/v1\/runs\/([0-9a-f-]{36})(?:\/(events|timeline|report|verdicts))?$/,
   );
   if (request.method === "GET" && runMatch) {
     if (runMatch[1] === errorRun.run_id) {

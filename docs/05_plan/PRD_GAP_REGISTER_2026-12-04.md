@@ -77,8 +77,9 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      run / matrix read it. A PASS without an authoritative final snapshot is
      downgraded and emits `custom.run.verdict_downgraded`; a database trigger
      enforces the same invariant for direct SQL writers.
-   - Remaining: the UI does not yet display verdict version/history; it reads the
-     latest projection only.
+   - DONE (2026-12-10): the run detail shows an append-only verdict history
+     (`GET /runs/{run_id}/verdicts`; version, status, reason, issued) alongside
+     the latest projection (`_GATE_EVIDENCE/verdict_history_ui.md`).
    - Refs: Gate 3/4; `services/worker/store.py`,
      `database/migrations/versions/0005_run_verdicts.py`,
      `services/api/reporting.py`.

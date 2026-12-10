@@ -33,6 +33,10 @@ const RULES: Rule[] = [
     pattern: new RegExp(`^/runs/${UUID_SOURCE}/timeline$`, "i"),
   },
   { method: "GET", pattern: new RegExp(`^/runs/${UUID_SOURCE}/report$`, "i") },
+  {
+    method: "GET",
+    pattern: new RegExp(`^/runs/${UUID_SOURCE}/verdicts$`, "i"),
+  },
   { method: "POST", pattern: new RegExp(`^/runs/${UUID_SOURCE}/replay$`, "i") },
 ];
 
