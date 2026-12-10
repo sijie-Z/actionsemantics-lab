@@ -38,6 +38,18 @@ type Run = {
   };
 };
 
+type Verdict = {
+  verdict_id: string;
+  version: number;
+  status: string;
+  reason: string;
+  oracle_snapshot_id: string | null;
+  event_watermark: number;
+  contract_hash: string | null;
+  issued_at: string;
+  supersedes_verdict_id: string | null;
+};
+
 type Event = TimelineEvent;
 
 type Report = {
@@ -87,6 +99,7 @@ export default function RunDetailPage() {
   const [events, setEvents] = useState<Event[]>([]);
   const [timeline, setTimeline] = useState<Timeline | null>(null);
   const [report, setReport] = useState<Report | null>(null);
+  const [verdicts, setVerdicts] = useState<Verdict[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [laneFilter, setLaneFilter] = useState<
@@ -131,10 +144,18 @@ export default function RunDetailPage() {
         )
       ) {
         try {
-          const reportData = await apiJson<Report>(`/runs/${runId}/report`, {
-            signal: controller.signal,
-          });
-          if (!stale()) setReport(reportData);
+          const [reportData, verdictData] = await Promise.all([
+            apiJson<Report>(`/runs/${runId}/report`, {
+              signal: controller.signal,
+            }),
+            apiJson<Verdict[]>(`/runs/${runId}/verdicts`, {
+              signal: controller.signal,
+            }).catch(() => [] as Verdict[]),
+          ]);
+          if (!stale()) {
+            setReport(reportData);
+            setVerdicts(verdictData);
+          }
         } catch (reportErr) {
           if (stale()) return;
           if (!(
@@ -146,6 +167,7 @@ export default function RunDetailPage() {
         }
       } else {
         setReport(null);
+        setVerdicts([]);
       }
     } catch (err) {
       if (stale()) return;
@@ -448,6 +470,49 @@ export default function RunDetailPage() {
             </p>
           )}
         </section>
+
+        {verdicts.length > 0 ? (
+          <section className="panel">
+            <h2>Verdict history</h2>
+            <div
+              className="table-scroll"
+              role="region"
+              aria-label="Scrollable table"
+              tabIndex={0}
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Version</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Reason</th>
+                    <th scope="col">Watermark</th>
+                    <th scope="col">Oracle snapshot</th>
+                    <th scope="col">Issued</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {verdicts.map((verdict) => (
+                    <tr key={verdict.verdict_id}>
+                      <td>v{verdict.version}</td>
+                      <td>
+                        <span className={badge(verdict.status)}>
+                          {verdict.status}
+                        </span>
+                      </td>
+                      <td>{verdict.reason}</td>
+                      <td>{verdict.event_watermark}</td>
+                      <td className="mono">
+                        {verdict.oracle_snapshot_id ?? "—"}
+                      </td>
+                      <td>{verdict.issued_at}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
 
         <section className="panel">
           <h2>Evidence summary</h2>
