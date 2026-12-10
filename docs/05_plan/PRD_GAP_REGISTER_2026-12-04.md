@@ -257,7 +257,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
 - FIXED (2026-12-08): `control.runs.error_code` is populated on terminal failure
   paths (see `_GATE_EVIDENCE/diagnostics_batch.md`); it is a source-level code,
   not a user-facing error taxonomy.
-- Observation settings are hidden in the UI when a fault plan is empty.
+- DONE (2026-12-10): observation settings (checkpoints, deadline,
+  UNKNOWN-on-deadline) are visible and editable for every scenario, with
+  client-side validation before the request
+  (`_GATE_EVIDENCE/ui_observation_settings.md`).
 - DONE (2026-12-10): `docs/09_delivery/RELEASE_NOTES_v0.3.0.md` records the
   current post-gate state and explicitly supersedes the historical v0.2.0
   notes where they differ. Older evidence screenshots remain historical by

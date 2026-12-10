@@ -279,9 +279,15 @@ async function main() {
       "#fault-plan",
       "#expected-effects",
       "#provider-profile",
+      "#observation-checkpoints",
+      "#observation-deadline",
+      "#unknown-on-deadline",
     ]) {
       assert.equal(await page.locator(field).count(), 1, `missing ${field}`);
     }
+    assert.equal(await page.inputValue("#observation-checkpoints"), "0");
+    assert.equal(await page.inputValue("#observation-deadline"), "15000");
+    assert.equal(await page.isChecked("#unknown-on-deadline"), true);
     assert.equal(
       await page.evaluate(() => {
         const skip = document.querySelector('a[href="#main-content"]');

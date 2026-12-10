@@ -141,6 +141,9 @@ export default function WorkspacePage() {
   const [amountMinor, setAmountMinor] = useState("5000");
   const [faultPlanText, setFaultPlanText] = useState("[]");
   const [expectedEffectCount, setExpectedEffectCount] = useState("1");
+  const [observationCheckpoints, setObservationCheckpoints] = useState("0");
+  const [observationDeadline, setObservationDeadline] = useState("15000");
+  const [unknownOnDeadline, setUnknownOnDeadline] = useState(true);
   const [providerProfile, setProviderProfile] = useState("default");
   const [agentAdapter, setAgentAdapter] = useState("scripted");
 
@@ -300,6 +303,25 @@ export default function WorkspacePage() {
           "Expected effect count must be a non-negative integer.",
         );
       }
+      const checkpoints = observationCheckpoints
+        .split(",")
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
+        .map((item) => Number(item));
+      if (
+        checkpoints.length === 0 ||
+        checkpoints.some((value) => !Number.isInteger(value) || value < 0)
+      ) {
+        throw new Error(
+          "Oracle checkpoints must be a comma-separated list of non-negative integers.",
+        );
+      }
+      const deadline = Number(observationDeadline);
+      if (!Number.isInteger(deadline) || deadline <= 0) {
+        throw new Error(
+          "Final deadline must be a positive integer (milliseconds).",
+        );
+      }
       const selectedTarget =
         targets.find((target) => target.id === targetId) ?? targets[0];
       const created = await apiJson<ScenarioCreated>("/scenarios", {
@@ -322,9 +344,9 @@ export default function WorkspacePage() {
           },
           fault_plan: faultPlan,
           observation: {
-            oracle_checkpoints_ms: [0],
-            final_deadline_ms: 15000,
-            unknown_if_deadline_exceeded: true,
+            oracle_checkpoints_ms: checkpoints,
+            final_deadline_ms: deadline,
+            unknown_if_deadline_exceeded: unknownOnDeadline,
           },
           agent_profile: {
             adapter: agentAdapter,
@@ -657,6 +679,42 @@ export default function WorkspacePage() {
                 <option value="default">Default (immediate commit)</option>
                 <option value="detached">Detached durable job</option>
               </select>
+              <label htmlFor="observation-checkpoints">
+                Oracle checkpoints (ms, comma-separated)
+              </label>
+              <input
+                id="observation-checkpoints"
+                value={observationCheckpoints}
+                onChange={(event) =>
+                  setObservationCheckpoints(event.target.value)
+                }
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="observation-deadline">Final deadline (ms)</label>
+              <input
+                id="observation-deadline"
+                value={observationDeadline}
+                onChange={(event) => setObservationDeadline(event.target.value)}
+                inputMode="numeric"
+                required
+              />
+              <label
+                htmlFor="unknown-on-deadline"
+                style={{ display: "flex", gap: 8, alignItems: "center" }}
+              >
+                <input
+                  id="unknown-on-deadline"
+                  type="checkbox"
+                  checked={unknownOnDeadline}
+                  onChange={(event) =>
+                    setUnknownOnDeadline(event.target.checked)
+                  }
+                  style={{ width: "auto" }}
+                />
+                UNKNOWN if the deadline is exceeded
+              </label>
             </div>
             <div>
               <label htmlFor="fault-plan">Fault plan JSON</label>
