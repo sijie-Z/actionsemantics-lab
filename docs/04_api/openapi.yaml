@@ -540,6 +540,69 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /internal/run-events/{run_id}:
+    post:
+      summary: Append producer-originated evidence with a run-scoped capability
+      security:
+      - ComponentEvidenceToken: []
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Evidence accepted (duplicate retries are idempotent)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: Invalid run id or evidence payload
+        '503':
+          description: Component evidence storage unavailable
+
+  /internal/run-proxy/{run_id}/mcp:
+    post:
+      summary: Dispatch a worker call through the run-scoped in-process proxy
+      security:
+      - RunProxyCapability: []
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asl_proxy_token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Proxied response (JSON or SSE)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Request body too large
+        '504':
+          description: Proxy fault returned a timeout or lost response
+
   /internal/runs/{run_id}/proxy-config:
     get:
       summary: Get the run's proxy-layer fault for the standalone proxy
@@ -1333,6 +1396,16 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   securitySchemes:
+    ComponentEvidenceToken:
+      type: apiKey
+      in: header
+      name: x-asl-component-token
+      description: Run-scoped producer capability minted by the control plane.
+    RunProxyCapability:
+      type: apiKey
+      in: query
+      name: asl_proxy_token
+      description: Unguessable per-run capability for the in-process run proxy.
     ProxyEvidenceBearer:
       type: http
       scheme: bearer
