@@ -15,8 +15,9 @@ remain `PASS`/`SUPERVISOR_REVIEWED`.
   404 unknown run); OpenAPI documents it (23 paths).
 - `apps/web/lib/allowlist.ts`: the BFF allows the new read.
 - `apps/web/app/runs/[id]/page.tsx`: fetches verdicts alongside the report and
-  renders a **Verdict history** table (version, status badge, reason, issued)
-  in the same scrollable region pattern as the other tables.
+  renders a **Verdict history** table (version, status badge, reason, event
+  watermark, oracle snapshot id or an em-dash placeholder, issued) in the same
+  scrollable region pattern as the other tables.
 - `apps/web/tests/mock-api.mjs` / `browser-check.mjs`: the mock run has two
   versions and the check asserts two rows with the latest status PASS.
 
@@ -25,7 +26,7 @@ remain `PASS`/`SUPERVISOR_REVIEWED`.
 | Check | Result |
 |---|---|
 | `uv run pytest tests/integration/test_verdict_history.py tests/integration/test_openapi_route_sync.py -q` | 3 passed in 13.21 s |
-| `pnpm --filter @asl/web browser-check` | exit 0, verdict history asserted (2 versions, PASS latest) |
+| `pnpm --filter @asl/web browser-check` | exit 0, verdict history asserted (2 versions, PASS latest, watermark, snapshot placeholder) |
 | `pnpm --filter @asl/web test` / build | 27 passed / build exit 0 |
 | `uv run pytest -q` | 562 passed, 5 warnings in 996.09 s |
 | ruff / format / mypy / validators | exit 0 |
@@ -35,5 +36,7 @@ remain `PASS`/`SUPERVISOR_REVIEWED`.
 - The history is read-only; there is no version diff view or filtering.
 - Reason strings are shown verbatim (source-level codes, not a taxonomy).
 - No pagination: verdict counts are small by design (append-only finalization).
-- The UI does not link a version to its oracle snapshot or event watermark yet
-  (the API returns them).
+- The oracle snapshot is shown as an id reference only; the run page does not
+  render the snapshot contents for older versions.
+- Verdict watermark is displayed as a number; the event list is not filtered to
+  that watermark.

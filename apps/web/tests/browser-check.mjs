@@ -455,11 +455,13 @@ async function main() {
       2,
       "verdict history does not list both versions",
     );
-    assert.match(
-      await verdictHistory.locator("tbody tr").nth(1).innerText(),
-      /PASS/,
-      "latest verdict version is not PASS",
-    );
+    const latestVerdict = await verdictHistory
+      .locator("tbody tr")
+      .nth(1)
+      .innerText();
+    assert.match(latestVerdict, /PASS/, "latest verdict version is not PASS");
+    assert.match(latestVerdict, /3/, "verdict watermark missing");
+    assert.match(latestVerdict, /—/, "no-snapshot placeholder missing");
     await assertNoSeriousAxeViolations(page, "run detail");
     await page.screenshot({
       path: path.join(outputDir, "ui-run.png"),

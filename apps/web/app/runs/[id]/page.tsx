@@ -486,6 +486,8 @@ export default function RunDetailPage() {
                     <th scope="col">Version</th>
                     <th scope="col">Status</th>
                     <th scope="col">Reason</th>
+                    <th scope="col">Watermark</th>
+                    <th scope="col">Oracle snapshot</th>
                     <th scope="col">Issued</th>
                   </tr>
                 </thead>
@@ -499,6 +501,10 @@ export default function RunDetailPage() {
                         </span>
                       </td>
                       <td>{verdict.reason}</td>
+                      <td>{verdict.event_watermark}</td>
+                      <td className="mono">
+                        {verdict.oracle_snapshot_id ?? "—"}
+                      </td>
                       <td>{verdict.issued_at}</td>
                     </tr>
                   ))}
