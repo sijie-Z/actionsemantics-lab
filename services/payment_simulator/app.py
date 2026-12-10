@@ -63,12 +63,28 @@ PAYMENT_CALLER_TOKEN_ENVS = (
 )
 
 
+REVOKED_TOKENS_ENV = "ASL_PAYMENT_REVOKED_TOKENS"
+
+
+def _split_tokens(raw: str) -> list[str]:
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
 def _configured_caller_tokens() -> list[tuple[str, str]]:
-    tokens = [
-        (caller, os.environ.get(env_name, "").strip())
-        for caller, env_name in PAYMENT_CALLER_TOKEN_ENVS
-    ]
-    return [(caller, token) for caller, token in tokens if token]
+    """Return (caller, token) pairs; each env may hold comma-separated tokens.
+
+    Comma-separated values support rotation: add the new token, deploy, then
+    remove the old one. A token value may repeat within one caller but not
+    across callers (that would be ambiguous and is rejected).
+    """
+    configured: list[tuple[str, str]] = []
+    for caller, env_name in PAYMENT_CALLER_TOKEN_ENVS:
+        configured.extend((caller, token) for token in _split_tokens(os.environ.get(env_name, "")))
+    return configured
+
+
+def _revoked_tokens() -> list[str]:
+    return _split_tokens(os.environ.get(REVOKED_TOKENS_ENV, ""))
 
 
 def require_internal_bearer(
@@ -87,12 +103,13 @@ def require_internal_bearer(
     configured = _configured_caller_tokens()
     if not configured:
         raise HTTPException(503, "PAYMENT_AUTH_NOT_CONFIGURED")
-    values = [token for _caller, token in configured]
-    if len(set(values)) != len(values):
-        # The same secret configured for two callers would make the caller
-        # identity depend on tuple order (and could downgrade scoping to
-        # legacy). Require distinct tokens and fail closed until fixed.
-        raise HTTPException(503, "PAYMENT_AUTH_AMBIGUOUS")
+    owners: dict[str, str] = {}
+    for caller, token in configured:
+        if owners.setdefault(token, caller) != caller:
+            # The same secret configured for two callers would make the caller
+            # identity depend on tuple order (and could downgrade scoping to
+            # legacy). Require distinct tokens and fail closed until fixed.
+            raise HTTPException(503, "PAYMENT_AUTH_AMBIGUOUS")
     if not authorization:
         raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
     scheme, _, supplied = authorization.partition(" ")
@@ -100,6 +117,12 @@ def require_internal_bearer(
     if scheme.lower() != "bearer" or not supplied:
         raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
     supplied_bytes = supplied.encode("utf-8")
+    revoked = False
+    for token in _revoked_tokens():
+        if hmac.compare_digest(supplied_bytes, token.encode("utf-8")):
+            revoked = True
+    if revoked:
+        raise HTTPException(401, "UNAUTHORIZED", headers={"WWW-Authenticate": "Bearer"})
     matched: str | None = None
     for caller, token in configured:
         if hmac.compare_digest(supplied_bytes, token.encode("utf-8")):
