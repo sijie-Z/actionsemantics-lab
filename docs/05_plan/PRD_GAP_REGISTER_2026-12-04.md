@@ -57,8 +57,12 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      no longer behaves as shared and `database` without an admin URL aborts
      instead of failing per run (`_GATE_EVIDENCE/run_db_profile_guard.md`).
      Compose, the product topology, already sets `database` in all services.
-     Remaining: removing direct/unscoped write paths, and the bare local/test
-     default stays shared by design.
+     DONE (2026-12-10): under `ASL_RUN_DB_PROFILE=database`, a missing or
+     malformed run id no longer falls back to the shared database: the MCP
+     business/read-model resolvers raise `RUN_DB_REQUIRED`, the Oracle reader
+     returns UNKNOWN with that code, and payment refund creation returns 422
+     (`_GATE_EVIDENCE/unscoped_write_guard.md`). The control database remains
+     shared by design; the bare local/test default stays shared.
    - Refs: FR-044/Gate 4; `services/oracle/reader.py`,
      `services/worker/runner.py`.
 

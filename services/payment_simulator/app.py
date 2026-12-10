@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 from services.runtime.component_evidence import EvidenceDeliveryError, post_evidence
 from services.runtime.run_db import (
     RUN_TEMPLATE,
+    database_name_for_run,
     database_url_for_run,
     profile_enabled,
     url_for_database,
@@ -326,7 +327,7 @@ def register_evidence_channel(
     dependencies=[Depends(require_internal_bearer)],
 )
 def create_refund(request: RefundRequest) -> RefundResponse:
-    if profile_enabled() and not request.run_id:
+    if profile_enabled() and database_name_for_run(request.run_id) is None:
         raise HTTPException(status_code=422, detail="RUN_DB_REQUIRED")
     payload = {
         "refund_case_id": request.refund_case_id,
