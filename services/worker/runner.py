@@ -2455,6 +2455,22 @@ async def execute_scripted_refund(
             protocol_revision=protocol_revision,
         )
     effect_id = final["effects"][0]["effect_id"] if final["effects"] else None
+    if store.cancel_requested(run_id):
+        # A cancel may arrive while the observation window is polling. The
+        # provider job can be cancelled and look terminal to the Oracle before
+        # the worker's next pre-call check; an explicit cancel still wins over
+        # a PASS/FAIL verdict.
+        return _finalize_cancelled(
+            store,
+            oracle,
+            run_id=run_id,
+            action_id=action_id,
+            case_id=case_id,
+            order_id=initial_state["order_id"],
+            baseline=baseline,
+            attempts=attempt_records,
+            protocol_revision=protocol_revision,
+        )
     if crash_after_backend_success and final["effect_count"] > 0:
         crash_spec = dict(attempt_records[0])
         crash_spec["attempt_no"] = 1

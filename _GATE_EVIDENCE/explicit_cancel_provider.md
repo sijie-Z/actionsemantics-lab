@@ -30,14 +30,19 @@ worker crash must not auto-cancel.
   explicitly enabled) for both evidence-channel registration and this call.
 - Worker crash recovery is unchanged: it does not call this path, so a crash
   never cancels a job that may still commit.
+- `services/worker/runner.py`: after the final snapshot, an explicit
+  `CANCEL_REQUESTED` now wins over a PASS/FAIL verdict. CI exposed a race where
+  cancelling during the observation window made the provider job look terminal
+  (CANCELLED_BEFORE_COMMIT) before the worker's next pre-call check, so the run
+  completed instead of cancelling.
 - OpenAPI documents the attempted provider cancellation and the response field.
 
 ## Verification
 
 | Check | Result |
 |---|---|
-| `tests/integration/test_explicit_cancel_provider.py` | 1 passed in 14.96 s: detached job ACCEPTED, cancel returns 202 with `provider_cancel_attempted >= 1`, provider job becomes `CANCELLED_BEFORE_COMMIT`, run becomes `CANCELLED/CANCELLED`, cancellation and provider evidence events present |
-| `tests/integration/test_batch4_scenarios.py` + `test_gate5.py` (cancel regressions) | 6 passed in 112.13 s |
+| `tests/integration/test_explicit_cancel_provider.py` | 3 consecutive runs passed (11.78 s, 12.32 s, 11.89 s): detached job ACCEPTED, cancel returns 202 with `provider_cancel_attempted >= 1`, provider job becomes `CANCELLED_BEFORE_COMMIT`, run becomes `CANCELLED/CANCELLED`, cancellation and provider evidence events present |
+| `tests/integration/test_batch4_scenarios.py` + `test_gate5.py` (cancel regressions) | 6 passed in 76.40 s |
 | `ruff` / `mypy services tests packages` | clean |
 
 ## Limits
