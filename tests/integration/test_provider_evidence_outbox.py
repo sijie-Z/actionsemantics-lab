@@ -44,7 +44,7 @@ def _headers() -> dict[str, str]:
 
 
 def _internal_headers() -> dict[str, str]:
-    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_INTERNAL_TOKEN', '')}"}
+    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_API_TOKEN', '')}"}
 
 
 def _capability_fixture() -> tuple[str, str]:

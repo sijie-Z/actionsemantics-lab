@@ -35,7 +35,7 @@ def _payment_dsn() -> str:
 
 
 def _internal_headers() -> dict[str, str]:
-    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_INTERNAL_TOKEN', '')}"}
+    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_API_TOKEN', '')}"}
 
 
 def _capability_fixture() -> tuple[str, str]:
@@ -259,6 +259,11 @@ def test_permanent_failure_dead_letters_and_manual_replay_delivers(
     assert status.status_code == 200, status.text
     assert status.json()["dead_letter"] >= 1
 
+    # Restore real delivery and point the channel at the API before replay, so
+    # a periodic sweep that races the replay delivers instead of dead-lettering.
+    monkeypatch.setattr(payment_app, "post_evidence", original_post)
+    _register_channel(gate1_services["payment_url"], run_id, api_url=api_url, token=token)
+
     replay = httpx2.post(
         f"{gate1_services['payment_url']}/internal/v1/evidence-outbox/{row['id']}/replay",
         params={"run_id": run_id},
@@ -266,14 +271,10 @@ def test_permanent_failure_dead_letters_and_manual_replay_delivers(
         timeout=5.0,
     )
     assert replay.status_code == 200, replay.text
-    replayed = _outbox_rows(run_id)[0]
-    assert replayed["dead_lettered_at"] is None
-    assert replayed["attempts"] == 0
-    assert replayed["replay_count"] == 1
-
-    monkeypatch.setattr(payment_app, "post_evidence", original_post)
-    _register_channel(gate1_services["payment_url"], run_id, api_url=api_url, token=token)
     rows = _flush_until_delivered(run_id, "provider.effect.accepted")
     assert rows[0]["delivered"] is True
+    assert rows[0]["replay_count"] == 1
+    assert rows[0]["dead_lettered_at"] is None
+
     events = _wait_events(api_url, run_id, {"provider.effect.accepted"})
     assert any(event["event_type"] == "provider.effect.accepted" for event in events)

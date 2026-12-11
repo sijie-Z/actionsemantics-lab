@@ -53,17 +53,21 @@ The FastAPI API uses an HTTP Bearer scheme named `LocalControlBearer` for all pa
 ## Payment Simulator internal auth
 
 - Every Payment Simulator `/internal/*` route (refund create, cancel, job status,
-  evidence-channel registration) requires
-  `Authorization: Bearer <ASL_PAYMENT_INTERNAL_TOKEN>`.
-- A blank server-side token fails closed with 503
-  `PAYMENT_AUTH_NOT_CONFIGURED`; missing, wrong or non-Bearer credentials return
-  401 with `WWW-Authenticate: Bearer`.
-- The MCP server and Control API send the token. It is a static shared secret:
-  there is no per-service identity, rotation, revocation list or mTLS.
+  evidence-channel registration) requires a per-caller bearer:
+  `ASL_PAYMENT_API_TOKEN` for the Control API or `ASL_PAYMENT_MCP_TOKEN` for the
+  MCP server.
+- The legacy shared `ASL_PAYMENT_INTERNAL_TOKEN` is ignored unless
+  `ASL_ALLOW_LEGACY_PAYMENT_TOKEN=true`. Even when enabled, it may create,
+  cancel and query jobs but cannot register evidence channels.
+- A blank token set fails closed with 503 `PAYMENT_AUTH_NOT_CONFIGURED`;
+  missing, wrong or non-Bearer credentials return 401 with
+  `WWW-Authenticate: Bearer`.
+- The tokens are static bearer values; rotation uses comma-separated values and
+  a revoked-token deny list. There is no expiry, API-driven rotation or mTLS.
 - The evidence-channel route keeps its required second factor
   `x-asl-internal-token` (`ASL_PAYMENT_EVIDENCE_TOKEN`; 503 when either the
   bearer or this token is unconfigured) and rejects any path other than
-  `/internal/run-events/{run_id}`.
+  `/internal/run-events/{run_id}`. Only the API caller may register.
 - Never log either token or include it in evidence/reports.
 
 ## HTML report and untrusted content

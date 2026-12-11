@@ -23,7 +23,7 @@ def _payment_url() -> str:
 
 
 def _payment_headers() -> dict[str, str]:
-    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_INTERNAL_TOKEN', '')}"}
+    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_API_TOKEN', '')}"}
 
 
 def _insert_job(*, run_id: str | None, state: str) -> None:

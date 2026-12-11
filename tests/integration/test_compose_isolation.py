@@ -134,6 +134,8 @@ def test_merged_compose_wires_per_service_tokens_and_proxy_evidence() -> None:
     assert api["RUN_DATABASE_ADMIN_URL"]
     assert payment["ASL_PAYMENT_API_TOKEN"] == api["ASL_PAYMENT_API_TOKEN"]
     assert payment["ASL_PAYMENT_MCP_TOKEN"] == mcp["ASL_PAYMENT_MCP_TOKEN"]
+    assert "ASL_PAYMENT_INTERNAL_TOKEN" not in payment
+    assert "ASL_ALLOW_LEGACY_PAYMENT_TOKEN" not in payment
     assert "ASL_PAYMENT_API_TOKEN" not in mcp
     assert "ASL_PAYMENT_MCP_TOKEN" not in api
     assert proxy["ASL_PROXY_EVIDENCE_URL"] == "http://api:8080"

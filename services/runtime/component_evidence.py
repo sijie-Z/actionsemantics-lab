@@ -21,6 +21,26 @@ import httpx2
 
 DEFAULT_CAPABILITY_TTL_SECONDS = 24 * 60 * 60
 DEFAULT_EVIDENCE_ALLOWED_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "api"})
+LEGACY_PAYMENT_TOKEN_ENV = "ASL_PAYMENT_INTERNAL_TOKEN"
+ALLOW_LEGACY_PAYMENT_TOKEN_ENV = "ASL_ALLOW_LEGACY_PAYMENT_TOKEN"
+
+
+def legacy_payment_token_enabled() -> bool:
+    """Return whether the shared legacy Payment Simulator bearer is allowed.
+
+    The legacy token is disabled unless the operator explicitly opts in. This
+    keeps Compose and new deployments on per-service tokens while still
+    permitting a local-only compatibility window.
+    """
+
+    raw = os.environ.get(ALLOW_LEGACY_PAYMENT_TOKEN_ENV, "")
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def legacy_payment_token() -> str:
+    if not legacy_payment_token_enabled():
+        return ""
+    return os.environ.get(LEGACY_PAYMENT_TOKEN_ENV, "").strip()
 
 
 class EvidenceDeliveryError(RuntimeError):

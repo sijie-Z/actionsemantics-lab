@@ -71,6 +71,7 @@ from services.runtime.component_evidence import (
     capability_ttl_seconds,
     env_flag,
     hash_component_token,
+    legacy_payment_token,
     mint_component_token,
     register_mcp_component_context,
 )
@@ -217,11 +218,12 @@ def _register_payment_evidence_channel(
         raise RuntimeError("PAYMENT_SIM_BASE_URL is required for component evidence")
     internal_auth = (os.environ.get("ASL_PAYMENT_API_TOKEN") or "").strip()
     if not internal_auth:
-        internal_auth = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
+        internal_auth = legacy_payment_token()
     if not internal_auth:
         raise RuntimeError(
-            "ASL_PAYMENT_API_TOKEN (or legacy ASL_PAYMENT_INTERNAL_TOKEN) "
-            "is required for component evidence"
+            "ASL_PAYMENT_API_TOKEN is required for component evidence "
+            "(the legacy ASL_PAYMENT_INTERNAL_TOKEN requires "
+            "ASL_ALLOW_LEGACY_PAYMENT_TOKEN=true)"
         )
     with httpx2.Client(timeout=5.0) as client:
         headers = {"Authorization": f"Bearer {internal_auth}"}

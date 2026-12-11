@@ -85,7 +85,7 @@ def _build_server(
         if identity["logical_action_id"] is not None:
             payload["asl_logical_action_id"] = identity["logical_action_id"]
         headers = {}
-        token = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
+        token = os.environ.get("ASL_PAYMENT_API_TOKEN", "").strip()
         if token:
             headers["Authorization"] = f"Bearer {token}"
         async with httpx2.AsyncClient(timeout=10.0) as client:

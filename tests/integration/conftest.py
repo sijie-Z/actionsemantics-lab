@@ -54,6 +54,8 @@ SANDBOX_URL = os.environ.get(
 )
 
 PAYMENT_INTERNAL_TOKEN = "test-payment-internal-token"
+PAYMENT_API_TOKEN = "test-payment-api-token"
+PAYMENT_MCP_TOKEN = "test-payment-mcp-token"
 PAYMENT_EVIDENCE_TOKEN = "test-payment-evidence-token"
 
 
@@ -134,6 +136,9 @@ def gate1_services(gate1_database: None) -> Iterator[dict[str, Any]]:
     )
     os.environ["ASL_PAYMENT_EVIDENCE_TOKEN"] = PAYMENT_EVIDENCE_TOKEN
     os.environ["ASL_PAYMENT_INTERNAL_TOKEN"] = PAYMENT_INTERNAL_TOKEN
+    os.environ["ASL_PAYMENT_API_TOKEN"] = PAYMENT_API_TOKEN
+    os.environ["ASL_PAYMENT_MCP_TOKEN"] = PAYMENT_MCP_TOKEN
+    os.environ.pop("ASL_ALLOW_LEGACY_PAYMENT_TOKEN", None)
     os.environ["ASL_MCP_CONTROL_TOKEN"] = "test-mcp-control-token"
 
     payment: RunningAsgiApp = start_asgi_app(payment_app)

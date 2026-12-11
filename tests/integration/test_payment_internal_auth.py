@@ -13,8 +13,13 @@ pytestmark = pytest.mark.integration
 
 
 def _headers(token: str | None = None) -> dict[str, str]:
-    value = token if token is not None else os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "")
+    value = token if token is not None else os.environ.get("ASL_PAYMENT_API_TOKEN", "")
     return {"Authorization": f"Bearer {value}"}
+
+
+@pytest.fixture(autouse=True)
+def _legacy_token_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ASL_ALLOW_LEGACY_PAYMENT_TOKEN", raising=False)
 
 
 def _refund_body() -> dict[str, Any]:
@@ -148,7 +153,7 @@ def test_api_and_mcp_tokens_are_identified_and_channel_scoped(
             json=bad_url,
         )
         assert mcp_attempt.status_code == 403, mcp_attempt.text
-        assert "MCP token" in mcp_attempt.json()["detail"]
+        assert "control API token" in mcp_attempt.json()["detail"]
 
         api_attempt = client.put(
             f"{payment_url}/internal/runs/{run_id}/evidence",
@@ -160,3 +165,41 @@ def test_api_and_mcp_tokens_are_identified_and_channel_scoped(
         )
         # Authentication passed; the URL-shape check rejects the bad target.
         assert api_attempt.status_code == 422, api_attempt.text
+
+
+def test_legacy_token_is_rejected_unless_explicitly_enabled(
+    gate1_services: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "legacy-caller-token")
+    payment_url = gate1_services["payment_url"]
+    legacy = {"Authorization": "Bearer legacy-caller-token"}
+    with httpx2.Client(timeout=10.0) as client:
+        rejected = client.get(f"{payment_url}/internal/refunds/CASE-G1-001/jobs", headers=legacy)
+        assert rejected.status_code == 401, rejected.text
+
+        monkeypatch.setenv("ASL_ALLOW_LEGACY_PAYMENT_TOKEN", "true")
+        allowed = client.get(f"{payment_url}/internal/refunds/CASE-G1-001/jobs", headers=legacy)
+        assert allowed.status_code == 200, allowed.text
+
+
+def test_legacy_caller_cannot_register_evidence_channels(
+    gate1_services: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "legacy-caller-token")
+    monkeypatch.setenv("ASL_ALLOW_LEGACY_PAYMENT_TOKEN", "true")
+    monkeypatch.setenv("ASL_PAYMENT_EVIDENCE_TOKEN", "evidence-capability")
+    run_id = str(uuid.uuid4())
+    response = httpx2.put(
+        f"{gate1_services['payment_url']}/internal/runs/{run_id}/evidence",
+        headers={
+            "Authorization": "Bearer legacy-caller-token",
+            "x-asl-internal-token": "evidence-capability",
+        },
+        json={
+            "evidence_url": f"http://127.0.0.1:1/internal/run-events/{run_id}",
+            "token": "t",
+        },
+        timeout=10.0,
+    )
+    assert response.status_code == 403, response.text
+    assert "control API token" in response.json()["detail"]

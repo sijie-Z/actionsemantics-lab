@@ -42,7 +42,7 @@ def _headers() -> dict[str, str]:
 
 
 def _payment_headers() -> dict[str, str]:
-    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_INTERNAL_TOKEN', '')}"}
+    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_API_TOKEN', '')}"}
 
 
 def _initial_state() -> dict[str, Any]:
@@ -978,7 +978,7 @@ async def test_create_run_with_blank_payment_internal_token_returns_503(
     api_factory: Any, gate1_services: dict[str, Any], monkeypatch: Any
 ) -> None:
     monkeypatch.setenv("ASL_COMPONENT_EVIDENCE", "true")
-    monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "   ")
+    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "   ")
     api_url = api_factory()
     async with httpx2.AsyncClient(base_url=api_url, timeout=20.0) as client:
         scenario_id = await _create_scenario(
@@ -1048,7 +1048,7 @@ async def test_replay_with_blank_payment_internal_token_returns_503(
         source_id = _insert_terminal_run(
             scenario_id, overrides={"component_evidence_required": True}
         )
-        monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "")
+        monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "")
         rejected = await client.post(
             f"/api/v1/runs/{source_id}/replay", headers=_headers(), json={}
         )

@@ -29,6 +29,7 @@ from starlette.routing import Route
 
 from services.runtime.component_evidence import (
     EvidenceDeliveryError,
+    legacy_payment_token,
     post_evidence,
     validate_evidence_url,
 )
@@ -207,7 +208,7 @@ def _payment_headers() -> dict[str, str]:
 
     token = (os.environ.get("ASL_PAYMENT_MCP_TOKEN") or "").strip()
     if not token:
-        token = os.environ.get("ASL_PAYMENT_INTERNAL_TOKEN", "").strip()
+        token = legacy_payment_token()
     return {"Authorization": f"Bearer {token}"} if token else {}
 
 
