@@ -287,9 +287,7 @@ def _attempt_provider_cancel(run_id: str, run: dict[str, Any]) -> int:
                 if response.status_code in {200, 409}:
                     attempted += 1
     except Exception as exc:  # noqa: BLE001 - cancellation remains requested
-        logger.warning(
-            "provider cancel attempt failed for %s: %s", run_id, type(exc).__name__
-        )
+        logger.warning("provider cancel attempt failed for %s: %s", run_id, type(exc).__name__)
     return attempted
 
 

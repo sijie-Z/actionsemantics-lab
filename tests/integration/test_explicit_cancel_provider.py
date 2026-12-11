@@ -109,13 +109,13 @@ def _wait_event(
     )
 
 
-def _wait_state(api_url: str, run_id: str, states: set[str], *, timeout: float = 30.0) -> dict[str, Any]:
+def _wait_state(
+    api_url: str, run_id: str, states: set[str], *, timeout: float = 30.0
+) -> dict[str, Any]:
     deadline = time.monotonic() + timeout
     last: dict[str, Any] = {}
     while time.monotonic() < deadline:
-        response = httpx2.get(
-            f"{api_url}/api/v1/runs/{run_id}", headers=_HEADERS, timeout=5.0
-        )
+        response = httpx2.get(f"{api_url}/api/v1/runs/{run_id}", headers=_HEADERS, timeout=5.0)
         assert response.status_code == 200, response.text
         last = response.json()
         if last.get("state") in states:
@@ -140,7 +140,8 @@ def _wait_provider_terminal(run_id: str, *, timeout: float = 20.0) -> list[str]:
     while time.monotonic() < deadline:
         states = _provider_job_states(run_id)
         if states and all(
-            state in {"COMMITTED", "CANCELLED_BEFORE_COMMIT", "FAILED_CONFIRMED"} for state in states
+            state in {"COMMITTED", "CANCELLED_BEFORE_COMMIT", "FAILED_CONFIRMED"}
+            for state in states
         ):
             return states
         time.sleep(0.1)
