@@ -107,4 +107,6 @@ Contract freeze (2026-12-03): docs/schemas/SQL-reference contradictions resolved
 
 | Explicit cancel attempts provider cancellation | DONE (post-gate) | `_GATE_EVIDENCE/explicit_cancel_provider.md`; `services/api/app.py` | Coding Agent | An explicit run cancel asks the Payment Simulator to cancel the run's non-terminal jobs and reports `provider_cancel_attempted`; committed effects are not rolled back and the worker-crash path still does not auto-cancel. A detached job cancels before commit in the integration test; 6 cancel regressions pass; ruff/mypy clean. The attempt is best-effort with a 3 s client timeout. |
 
+| A11y automation expansion + manual audit checklist | PARTIAL (manual audit open) | `_GATE_EVIDENCE/axe_a11y_scan.md`; `docs/05_plan/MANUAL_A11Y_AUDIT.md`; `apps/web/tests/browser-check.mjs` | Coding Agent | axe now runs WCAG 2.0/2.1/2.2 A/AA tags on login, workspace, run detail, demo, matrix and faults; the browser check passes with no serious/critical violations. The manual NVDA/VoiceOver + keyboard + dark-theme contrast + zoom/reduced-motion audit is documented with an exit record; it remains the only release-blocking item. The product ships one dark theme. |
+
 Every implementation change must update this table and link to test output or commit hash. Do not mark a gate complete based only on generated code.

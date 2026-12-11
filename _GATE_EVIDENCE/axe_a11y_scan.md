@@ -46,3 +46,16 @@ violations. Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
 - The scan uses the axe-core WCAG 2 A/AA rule set; it is not a substitute for a
   manual keyboard or screen-reader audit, and theme contrast is only covered to
   the extent axe checks it on the scanned pages.
+
+## 2026-12-12 update
+
+- `assertNoSeriousAxeViolations` now runs axe with `wcag2a`, `wcag2aa`,
+  `wcag21a`, `wcag21aa` and `wcag22aa` tags.
+- The faults support page is now scanned; the not-found route remains
+  unscanned.
+- `pnpm --filter @asl/web browser-check` passes with no serious/critical
+  violations; web build, lint and 27 web tests pass.
+- `docs/05_plan/MANUAL_A11Y_AUDIT.md` defines the remaining human audit
+  (keyboard, NVDA/VoiceOver, forms, tables/timeline, dark-theme contrast, zoom
+  and reduced motion) and the record required to close the P2 item. Automated
+  checks are still not a signed audit.
