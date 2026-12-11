@@ -504,6 +504,62 @@ paths:
           $ref: '#/components/responses/Conflict'
         '404':
           $ref: '#/components/responses/NotFound'
+  /runs/{run_id}/capabilities/revoke:
+    post:
+      summary: Revoke run-scoped component capabilities (operator emergency action)
+      description: Sets revoked_at for the selected producers, appends one
+        security.component_capability.revoked audit event per producer in the
+        same transaction, and rejects future evidence from them. Revocation is
+        never automatic at finalization; late evidence must remain deliverable
+        until expiry or an explicit operator action.
+      parameters:
+      - in: path
+        name: run_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                producers:
+                  type: array
+                  description: Omit to revoke all producers.
+                  items:
+                    type: string
+                    enum:
+                    - mcp_server
+                    - payment_simulator
+                    - oracle
+                revoked_by:
+                  type: string
+                  maxLength: 120
+                  default: control_api
+                reason:
+                  type: string
+                  maxLength: 500
+                  default: operator revocation
+      responses:
+        '200':
+          description: Revocation result (revoked, already_revoked, missing)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Public demo is read-only
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Unknown or empty producer list
   /runs/{run_id}/events:
     get:
       summary: Get append-only run events

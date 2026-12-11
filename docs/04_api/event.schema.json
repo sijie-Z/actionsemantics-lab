@@ -86,6 +86,7 @@
             "read_model.query.completed",
             "run.finalized",
             "run.recovered",
+            "security.component_capability.revoked",
             "server.commit.completed",
             "server.commit.started",
             "server.downstream.accepted",

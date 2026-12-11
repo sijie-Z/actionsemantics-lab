@@ -61,6 +61,7 @@
 | `custom.worker.crash_after_backend_success` | Worker | Control | Backend success was observed but the worker did not complete (crash/recovery evidence) |
 | `custom.run.verdict_downgraded` | Orchestrator | Control | A requested PASS lacked an authoritative final Oracle snapshot and was recorded as UNKNOWN |
 | `run.finalized` | Orchestrator | Control | Run terminal result; must not equate COMPLETED with PASS |
+| `security.component_capability.revoked` | Control API | Control | Operator revoked one or more run-scoped producer capabilities; carries producer, revoked_by, reason and revoked_at, never a token or hash. Validation rejects the capability immediately. |
 
 ## Fault trigger rules
 
@@ -68,6 +69,7 @@
 - `fault_plan.trigger` must reference a canonical event above or a namespaced custom event `custom.<owner>.<event>` registered by a fixture.
 - `custom.run.result_reconciled` is emitted by the orchestrator when the contract report disagrees with the worker's count/amount verdict, including a report-level PASS->UNKNOWN weakest-link downgrade; `run.finalized` remains the worker event and the correction is append-only. The corrected result is persisted as a new verdict version, never by rewriting the original.
 - `custom.run.verdict_downgraded` is emitted when a writer requests PASS without an authoritative final Oracle snapshot; the effective result is UNKNOWN and a new verdict version records the correction.
+- `security.component_capability.revoked` is appended in the same transaction as the operator revocation (`revoked_at`, `revoked_by`, `revoked_reason`). Revocation is not automatic at finalization: late detached-commit and outbox evidence must remain deliverable until expiry or an explicit operator action. The event carries producer/actor/reason/time only; token hashes are never exposed.
 - `control.run_verdicts` is append-only. `control.runs.result` is the projection of the latest verdict version; do not treat an older version as current.
 - `at_ms` is a delay after the matching trigger event; `delay_ms` is the induced delay applied by the fault. They are not interchangeable.
 - A fault must define its event match cardinality when more than one matching event can occur. Use `params.attempt_numbers`, `params.attempt_no`, or an explicit `max_fires`; do not let an event-gated fault fire an undocumented number of times.

@@ -556,7 +556,8 @@ class RunStore:
                 "SELECT c.token_hash, r.state, r.finished_at "
                 "FROM control.component_capabilities c "
                 "JOIN control.runs r ON r.id = c.run_id "
-                "WHERE c.run_id = %s AND c.producer = %s AND c.expires_at > now()",
+                "WHERE c.run_id = %s AND c.producer = %s AND c.expires_at > now() "
+                "AND c.revoked_at IS NULL",
                 (run_id, producer),
             )
             row = cur.fetchone()
@@ -573,6 +574,73 @@ class RunStore:
             if finished_at < datetime.now(UTC) - timedelta(seconds=grace):
                 return False
         return True
+
+    def revoke_component_capabilities(
+        self,
+        run_id: str,
+        *,
+        producers: list[str],
+        revoked_by: str,
+        reason: str,
+    ) -> dict[str, Any]:
+        """Revoke unrevoked capabilities for a run and append one audit event each.
+
+        The update and the events share one transaction: either the capability is
+        revoked with its audit trail or neither changes. Token hashes are never
+        returned or placed in the event.
+        """
+
+        if not producers:
+            raise ValueError("producers is required")
+        revoked: list[dict[str, Any]] = []
+        with self._connect() as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                "UPDATE control.component_capabilities SET revoked_at = now(), "
+                "revoked_by = %s, revoked_reason = %s "
+                "WHERE run_id = %s AND producer = ANY(%s) AND revoked_at IS NULL "
+                "RETURNING producer, revoked_at",
+                (revoked_by, reason, run_id, producers),
+            )
+            revoked = [
+                {"producer": producer, "revoked_at": revoked_at.isoformat()}
+                for producer, revoked_at in cur.fetchall()
+            ]
+            for item in revoked:
+                cur.execute(
+                    "UPDATE control.runs SET last_sequence = last_sequence + 1 "
+                    "WHERE id = %s RETURNING last_sequence",
+                    (run_id,),
+                )
+                sequence_row = cur.fetchone()
+                assert sequence_row is not None
+                _append_event_in_transaction(
+                    cur,
+                    run_id,
+                    int(sequence_row[0]),
+                    "security.component_capability.revoked",
+                    {
+                        "producer": item["producer"],
+                        "revoked_by": revoked_by,
+                        "reason": reason,
+                        "revoked_at": item["revoked_at"],
+                    },
+                )
+            cur.execute(
+                "SELECT producer, revoked_at FROM control.component_capabilities "
+                "WHERE run_id = %s AND producer = ANY(%s) ORDER BY producer",
+                (run_id, producers),
+            )
+            existing = {producer: revoked_at for producer, revoked_at in cur.fetchall()}
+        revoked_producers = {item["producer"] for item in revoked}
+        return {
+            "revoked": revoked,
+            "already_revoked": [
+                {"producer": producer, "revoked_at": revoked_at.isoformat()}
+                for producer, revoked_at in existing.items()
+                if producer not in revoked_producers and revoked_at is not None
+            ],
+            "missing": [producer for producer in producers if producer not in existing],
+        }
 
     def record_snapshot(
         self,
