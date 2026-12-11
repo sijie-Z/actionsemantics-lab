@@ -16,7 +16,7 @@ const appDir = path.resolve(import.meta.dirname, "..");
  */
 async function assertNoSeriousAxeViolations(page, label) {
   const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   const blocking = results.violations.filter(
     (violation) =>
@@ -610,6 +610,10 @@ async function main() {
       path: path.join(outputDir, "ui-matrix.png"),
       fullPage: true,
     });
+
+    await page.goto(`${base}/faults`, { waitUntil: "networkidle" });
+    await page.waitForSelector("h1", { timeout: 15000 });
+    await assertNoSeriousAxeViolations(page, "faults");
 
     await page.goto(`${base}/definitely-not-a-route`, {
       waitUntil: "networkidle",
