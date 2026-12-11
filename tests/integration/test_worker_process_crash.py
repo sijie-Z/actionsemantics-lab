@@ -272,6 +272,11 @@ def test_worker_crash_late_commit_is_reconciled_after_restart(
         run_id = _create_run(api_url, gate1_services["mcp_url"], delay_ms=6000)
         _wait_state(api_url, run_id, {"RUNNING", "PREPARING"}, timeout=30.0)
         _wait_event(api_url, run_id, "server.downstream.accepted", timeout=30.0)
+        # Wait for the handler's terminal evidence before killing the client: a
+        # kill while the request-scoped handler is still active is a client
+        # cancellation by design and would cancel the durable provider job.
+        _wait_event(api_url, run_id, "server.response.started", timeout=30.0)
+        time.sleep(0.5)
     finally:
         process.kill()
         process.wait(timeout=10)

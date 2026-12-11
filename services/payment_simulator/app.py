@@ -24,7 +24,11 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from services.runtime.component_evidence import EvidenceDeliveryError, post_evidence
+from services.runtime.component_evidence import (
+    EvidenceDeliveryError,
+    legacy_payment_token_enabled,
+    post_evidence,
+)
 from services.runtime.run_db import (
     RUN_TEMPLATE,
     database_name_for_run,
@@ -57,9 +61,9 @@ def _secret() -> bytes:
     return value.encode("utf-8")
 
 
-# Per-caller internal tokens. The legacy shared token remains accepted for
-# local scripts and existing environments; the service-specific tokens let the
-# payment boundary identify the caller and revoke one service independently.
+# Per-caller internal tokens. The legacy shared token is accepted only when
+# ASL_ALLOW_LEGACY_PAYMENT_BEARER explicitly opts in; Compose uses the
+# per-service tokens so the shared secret has no default place in the topology.
 PAYMENT_CALLER_TOKEN_ENVS = (
     ("api", "ASL_PAYMENT_API_TOKEN"),
     ("mcp", "ASL_PAYMENT_MCP_TOKEN"),
@@ -83,6 +87,8 @@ def _configured_caller_tokens() -> list[tuple[str, str]]:
     """
     configured: list[tuple[str, str]] = []
     for caller, env_name in PAYMENT_CALLER_TOKEN_ENVS:
+        if caller == "legacy" and not legacy_payment_token_enabled():
+            continue
         configured.extend((caller, token) for token in _split_tokens(os.environ.get(env_name, "")))
     return configured
 
@@ -98,10 +104,11 @@ def require_internal_bearer(
 
     Tokens are read per request so tests and local restarts can configure them
     without re-importing this module. The supplied bearer is compared with every
-    configured caller token (API, MCP, legacy shared) in constant time; the
-    matched caller is stored on ``request.state.payment_caller``. Missing
-    configuration fails closed with 503; a missing, malformed or unknown bearer
-    is 401 with the standard challenge. Values are never logged or echoed.
+    configured caller token (API, MCP, and legacy only when explicitly enabled)
+    in constant time; the matched caller is stored on
+    ``request.state.payment_caller``. Missing configuration fails closed with
+    503; a missing, malformed or unknown bearer is 401 with the standard
+    challenge. Values are never logged or echoed.
     """
 
     configured = _configured_caller_tokens()
@@ -574,8 +581,8 @@ def register_evidence_channel(
     """
     from services.runtime.component_evidence import validate_evidence_url
 
-    if caller == "mcp":
-        raise HTTPException(403, "MCP token may not register evidence channels")
+    if caller != "api":
+        raise HTTPException(403, "only the control API token may register evidence channels")
     expected_internal = os.environ.get("ASL_PAYMENT_EVIDENCE_TOKEN", "").strip()
     if not expected_internal:
         raise HTTPException(503, "internal evidence capability is not configured")

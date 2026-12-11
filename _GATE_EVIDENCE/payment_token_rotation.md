@@ -5,6 +5,10 @@
 **Scope:** close the static-token limitation of the payment caller identity
 work. Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
 
+**Superseded in part 2026-12-11:** the legacy shared token is disabled unless
+`ASL_ALLOW_LEGACY_PAYMENT_BEARER=true`; rotation still applies to all configured
+tokens. See `_GATE_EVIDENCE/legacy_payment_token_lockdown.md`.
+
 ## What changed
 
 - `services/payment_simulator/app.py`: each caller token env

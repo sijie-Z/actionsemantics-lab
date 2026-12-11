@@ -31,7 +31,7 @@ BUSINESS_URL = (
 
 
 def _payment_headers() -> dict[str, str]:
-    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_INTERNAL_TOKEN', '')}"}
+    return {"Authorization": f"Bearer {os.environ.get('ASL_PAYMENT_API_TOKEN', '')}"}
 
 
 REFUND_001 = {

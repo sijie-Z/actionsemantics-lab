@@ -18,19 +18,44 @@ def _clear_payment_auth_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "ASL_PAYMENT_MCP_TOKEN",
         "ASL_PAYMENT_INTERNAL_TOKEN",
         "ASL_PAYMENT_REVOKED_TOKENS",
+        "ASL_ALLOW_LEGACY_PAYMENT_BEARER",
     ):
         monkeypatch.delenv(name, raising=False)
 
 
-def test_caller_tokens_identify_api_mcp_and_legacy(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_caller_tokens_identify_api_mcp_and_enabled_legacy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "api-token")
     monkeypatch.setenv("ASL_PAYMENT_MCP_TOKEN", "mcp-token")
     monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "legacy-token")
+    monkeypatch.setenv("ASL_ALLOW_LEGACY_PAYMENT_BEARER", "true")
     request = _request()
     assert require_internal_bearer(request, "Bearer api-token") == "api"
     assert request.state.payment_caller == "api"
     assert require_internal_bearer(_request(), "Bearer mcp-token") == "mcp"
     assert require_internal_bearer(_request(), "Bearer legacy-token") == "legacy"
+
+
+def test_legacy_token_is_ignored_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "api-token")
+    monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "legacy-token")
+    with pytest.raises(HTTPException) as rejected:
+        require_internal_bearer(_request(), "Bearer legacy-token")
+    assert rejected.value.status_code == 401
+    assert require_internal_bearer(_request(), "Bearer api-token") == "api"
+
+
+@pytest.mark.parametrize("value", ["false", "0", "off", ""])
+def test_legacy_token_stays_disabled_for_non_truthy_flags(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("ASL_PAYMENT_API_TOKEN", "api-token")
+    monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "legacy-token")
+    monkeypatch.setenv("ASL_ALLOW_LEGACY_PAYMENT_BEARER", value)
+    with pytest.raises(HTTPException) as rejected:
+        require_internal_bearer(_request(), "Bearer legacy-token")
+    assert rejected.value.status_code == 401
 
 
 def test_duplicate_token_values_fail_closed(monkeypatch: pytest.MonkeyPatch) -> None:

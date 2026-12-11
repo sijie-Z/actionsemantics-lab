@@ -285,7 +285,7 @@ async def test_provider_rejects_same_key_changed_payload_with_409(
     gate1_services: dict[str, Any],
 ) -> None:
     url = f"{gate1_services['payment_url']}/internal/refunds"
-    headers = {"Authorization": f"Bearer {os.environ['ASL_PAYMENT_INTERNAL_TOKEN']}"}
+    headers = {"Authorization": f"Bearer {os.environ['ASL_PAYMENT_API_TOKEN']}"}
     body = {**REFUND_BASE, "idempotency_key": "gate3-409"}
     async with httpx2.AsyncClient(timeout=30.0) as client:
         first = await client.post(url, headers=headers, json=body)

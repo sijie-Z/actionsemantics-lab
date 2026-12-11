@@ -52,7 +52,6 @@ services:
     environment:
       PAYMENT_DATABASE_URL: postgresql+psycopg://asl_payment_login:local-payment-only-change-me@postgres:5432/actionsemantics
       PAYMENT_IDEMPOTENCY_HMAC_SECRET: ${PAYMENT_IDEMPOTENCY_HMAC_SECRET:-local-only-replace-with-32-random-bytes}
-      ASL_PAYMENT_INTERNAL_TOKEN: ${ASL_PAYMENT_INTERNAL_TOKEN:-local-only-payment-internal-token}
       ASL_PAYMENT_API_TOKEN: ${ASL_PAYMENT_API_TOKEN:-local-only-payment-api-token}
       ASL_PAYMENT_MCP_TOKEN: ${ASL_PAYMENT_MCP_TOKEN:-local-only-payment-mcp-token}
       ASL_PAYMENT_EVIDENCE_TOKEN: ${ASL_PAYMENT_EVIDENCE_TOKEN:-local-only-payment-evidence-token}

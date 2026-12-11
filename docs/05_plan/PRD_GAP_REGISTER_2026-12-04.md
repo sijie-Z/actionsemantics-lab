@@ -114,18 +114,21 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
 
 7. **Payment boundary identifies the API and MCP callers (2026-12-09).**
    - PARTIAL-improved: the payment service accepts per-service tokens
-     (`ASL_PAYMENT_API_TOKEN`, `ASL_PAYMENT_MCP_TOKEN`) plus the legacy shared
-     `ASL_PAYMENT_INTERNAL_TOKEN`, matches them in constant time and stores the
-     caller identity on the request. Channel registration rejects the MCP token
-     (403), so only the control plane can register evidence channels.
+     (`ASL_PAYMENT_API_TOKEN`, `ASL_PAYMENT_MCP_TOKEN`), matches them in
+     constant time and stores the caller identity on the request. Channel
+     registration rejects every caller except the control API (403), so only
+     the control plane can register evidence channels.
    - DONE (2026-12-10): rotation is supported by comma-separated token lists per
      caller, and `ASL_PAYMENT_REVOKED_TOKENS` is a deny list checked before
-     matching (`_GATE_EVIDENCE/payment_token_rotation.md`). Tokens remain static
-     bearer values; there is no API-driven rotation, expiry, per-route identity
-     beyond channel registration, or mTLS. A holder of one service token can
-     still call the shared refund/job routes, and the legacy token has no scope
-     restriction (deployments should leave it blank). The network split remains
-     a second, non-cryptographic boundary.
+     matching (`_GATE_EVIDENCE/payment_token_rotation.md`).
+   - DONE (2026-12-11): the legacy shared `ASL_PAYMENT_INTERNAL_TOKEN` is
+     disabled unless `ASL_ALLOW_LEGACY_PAYMENT_BEARER=true`; Compose no longer
+     supplies it and clients no longer fall back to it by default
+     (`_GATE_EVIDENCE/legacy_payment_token_lockdown.md`). Tokens remain static
+     bearer values; there is no API-driven rotation, expiry or mTLS. A holder of
+     one service token can still call the shared refund/job routes, but only the
+     API caller can register evidence channels. The network split remains a
+     second, non-cryptographic boundary.
    - Evidence: `_GATE_EVIDENCE/payment_caller_tokens.md`; NFR-001/007;
      `services/payment_simulator/app.py`, `database/roles.sql`.
 
