@@ -57,7 +57,7 @@ The FastAPI API uses an HTTP Bearer scheme named `LocalControlBearer` for all pa
   `ASL_PAYMENT_API_TOKEN` for the Control API or `ASL_PAYMENT_MCP_TOKEN` for the
   MCP server.
 - The legacy shared `ASL_PAYMENT_INTERNAL_TOKEN` is ignored unless
-  `ASL_ALLOW_LEGACY_PAYMENT_TOKEN=true`. Even when enabled, it may create,
+  `ASL_ALLOW_LEGACY_PAYMENT_BEARER=true`. Even when enabled, it may create,
   cancel and query jobs but cannot register evidence channels.
 - A blank token set fails closed with 503 `PAYMENT_AUTH_NOT_CONFIGURED`;
   missing, wrong or non-Bearer credentials return 401 with

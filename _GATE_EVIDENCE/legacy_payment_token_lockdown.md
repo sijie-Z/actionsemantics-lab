@@ -16,7 +16,7 @@ topology after per-service tokens were introduced.
 ## What changed
 
 - `services/runtime/component_evidence.py`: `legacy_payment_token_enabled()`
-  reads `ASL_ALLOW_LEGACY_PAYMENT_TOKEN` (truthy values only) and
+  reads `ASL_ALLOW_LEGACY_PAYMENT_BEARER` (truthy values only) and
   `legacy_payment_token()` returns the legacy value only when enabled.
 - `services/payment_simulator/app.py`: `_configured_caller_tokens()` omits the
   legacy caller entirely unless the flag is true. A legacy bearer presented
@@ -53,5 +53,5 @@ topology after per-service tokens were introduced.
   list; there is no expiry, API-driven rotation or mTLS.
 - The opt-in flag is process-wide, not per-route or per-run.
 - Compose no longer supplies the legacy token, but an operator can still add
-  `ASL_ALLOW_LEGACY_PAYMENT_TOKEN=true` and the legacy value with an override
+  `ASL_ALLOW_LEGACY_PAYMENT_BEARER=true` and the legacy value with an override
   file; that choice is visible in the environment.

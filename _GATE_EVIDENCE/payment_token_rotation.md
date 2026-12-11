@@ -6,7 +6,7 @@
 work. Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
 
 **Superseded in part 2026-12-11:** the legacy shared token is disabled unless
-`ASL_ALLOW_LEGACY_PAYMENT_TOKEN=true`; rotation still applies to all configured
+`ASL_ALLOW_LEGACY_PAYMENT_BEARER=true`; rotation still applies to all configured
 tokens. See `_GATE_EVIDENCE/legacy_payment_token_lockdown.md`.
 
 ## What changed

@@ -223,7 +223,7 @@ def _register_payment_evidence_channel(
         raise RuntimeError(
             "ASL_PAYMENT_API_TOKEN is required for component evidence "
             "(the legacy ASL_PAYMENT_INTERNAL_TOKEN requires "
-            "ASL_ALLOW_LEGACY_PAYMENT_TOKEN=true)"
+            "ASL_ALLOW_LEGACY_PAYMENT_BEARER=true)"
         )
     with httpx2.Client(timeout=5.0) as client:
         headers = {"Authorization": f"Bearer {internal_auth}"}

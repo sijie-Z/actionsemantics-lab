@@ -62,7 +62,7 @@ def _secret() -> bytes:
 
 
 # Per-caller internal tokens. The legacy shared token is accepted only when
-# ASL_ALLOW_LEGACY_PAYMENT_TOKEN explicitly opts in; Compose uses the
+# ASL_ALLOW_LEGACY_PAYMENT_BEARER explicitly opts in; Compose uses the
 # per-service tokens so the shared secret has no default place in the topology.
 PAYMENT_CALLER_TOKEN_ENVS = (
     ("api", "ASL_PAYMENT_API_TOKEN"),

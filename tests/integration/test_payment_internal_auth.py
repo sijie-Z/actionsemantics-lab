@@ -19,7 +19,7 @@ def _headers(token: str | None = None) -> dict[str, str]:
 
 @pytest.fixture(autouse=True)
 def _legacy_token_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ASL_ALLOW_LEGACY_PAYMENT_TOKEN", raising=False)
+    monkeypatch.delenv("ASL_ALLOW_LEGACY_PAYMENT_BEARER", raising=False)
 
 
 def _refund_body() -> dict[str, Any]:
@@ -177,7 +177,7 @@ def test_legacy_token_is_rejected_unless_explicitly_enabled(
         rejected = client.get(f"{payment_url}/internal/refunds/CASE-G1-001/jobs", headers=legacy)
         assert rejected.status_code == 401, rejected.text
 
-        monkeypatch.setenv("ASL_ALLOW_LEGACY_PAYMENT_TOKEN", "true")
+        monkeypatch.setenv("ASL_ALLOW_LEGACY_PAYMENT_BEARER", "true")
         allowed = client.get(f"{payment_url}/internal/refunds/CASE-G1-001/jobs", headers=legacy)
         assert allowed.status_code == 200, allowed.text
 
@@ -186,7 +186,7 @@ def test_legacy_caller_cannot_register_evidence_channels(
     gate1_services: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("ASL_PAYMENT_INTERNAL_TOKEN", "legacy-caller-token")
-    monkeypatch.setenv("ASL_ALLOW_LEGACY_PAYMENT_TOKEN", "true")
+    monkeypatch.setenv("ASL_ALLOW_LEGACY_PAYMENT_BEARER", "true")
     monkeypatch.setenv("ASL_PAYMENT_EVIDENCE_TOKEN", "evidence-capability")
     run_id = str(uuid.uuid4())
     response = httpx2.put(

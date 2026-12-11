@@ -7,7 +7,7 @@ used by the Control API and the MCP server with no caller identity. Not a Gate;
 Gates 0–7 remain `PASS`/`SUPERVISOR_REVIEWED`.
 
 **Superseded in part 2026-12-11:** the legacy shared token is now disabled
-unless `ASL_ALLOW_LEGACY_PAYMENT_TOKEN=true`, Compose no longer supplies it,
+unless `ASL_ALLOW_LEGACY_PAYMENT_BEARER=true`, Compose no longer supplies it,
 and only the API caller may register evidence channels. See
 `_GATE_EVIDENCE/legacy_payment_token_lockdown.md`.
 

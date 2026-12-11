@@ -55,7 +55,7 @@ actionsemantics-lab/
    defaults for the payment tokens; a host-run profile must set them explicitly,
    otherwise every Payment Simulator `/internal/*` call fails closed with 503
    `PAYMENT_AUTH_NOT_CONFIGURED`. The legacy `ASL_PAYMENT_INTERNAL_TOKEN` is
-   disabled unless `ASL_ALLOW_LEGACY_PAYMENT_TOKEN=true`.
+   disabled unless `ASL_ALLOW_LEGACY_PAYMENT_BEARER=true`.
 2. Start the full local stack:
 
    ```bash
@@ -102,8 +102,8 @@ For host-run development, use the host-loopback profile from `.env.example` and
 | `PAYMENT_SIM_BASE_URL` | Reference Payment Simulator; host-run profile uses `127.0.0.1:58002`, Compose profile uses service DNS | Yes | No |
 | `ASL_PAYMENT_API_TOKEN` | Control API bearer for every Payment Simulator `/internal/*` route; the only caller allowed to register evidence channels | Yes | Yes |
 | `ASL_PAYMENT_MCP_TOKEN` | MCP server bearer for Payment Simulator `/internal/*` routes; may create/cancel/query but not register evidence channels | Yes | Yes |
-| `ASL_PAYMENT_INTERNAL_TOKEN` | Legacy shared bearer; ignored unless `ASL_ALLOW_LEGACY_PAYMENT_TOKEN=true`, and even then it cannot register evidence channels | No | Yes |
-| `ASL_ALLOW_LEGACY_PAYMENT_TOKEN` | Explicit opt-in for the legacy shared bearer; default `false`; local compatibility only | No | No |
+| `ASL_PAYMENT_INTERNAL_TOKEN` | Legacy shared bearer; ignored unless `ASL_ALLOW_LEGACY_PAYMENT_BEARER=true`, and even then it cannot register evidence channels | No | Yes |
+| `ASL_ALLOW_LEGACY_PAYMENT_BEARER` | Explicit opt-in for the legacy shared bearer; default `false`; local compatibility only | No | No |
 | `ASL_PAYMENT_EVIDENCE_TOKEN` | Second factor (`x-asl-internal-token`) for evidence-channel registration; required when component evidence is enabled | When `ASL_COMPONENT_EVIDENCE=true` | Yes |
 | `ASL_COMPONENT_EVIDENCE` | Enables producer-originated component evidence; Compose uses `true`. `env_flag` also accepts `1`/`yes`/`on` | No | No |
 | `MODEL_PROVIDER` | Optional real LLM provider | No | No |

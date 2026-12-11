@@ -122,7 +122,7 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      caller, and `ASL_PAYMENT_REVOKED_TOKENS` is a deny list checked before
      matching (`_GATE_EVIDENCE/payment_token_rotation.md`).
    - DONE (2026-12-11): the legacy shared `ASL_PAYMENT_INTERNAL_TOKEN` is
-     disabled unless `ASL_ALLOW_LEGACY_PAYMENT_TOKEN=true`; Compose no longer
+     disabled unless `ASL_ALLOW_LEGACY_PAYMENT_BEARER=true`; Compose no longer
      supplies it and clients no longer fall back to it by default
      (`_GATE_EVIDENCE/legacy_payment_token_lockdown.md`). Tokens remain static
      bearer values; there is no API-driven rotation, expiry or mTLS. A holder of
