@@ -261,6 +261,13 @@ class ContractCreate(BaseModel):
     contract: dict[str, Any]
 
 
+class CapabilityRevoke(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    producers: list[str] | None = None
+    revoked_by: str = Field(default="control_api", min_length=1, max_length=120)
+    reason: str = Field(default="operator revocation", min_length=1, max_length=500)
+
+
 class InitialState(BaseModel):
     model_config = ConfigDict(extra="forbid")
     refund_case_id: str = Field(min_length=1)
@@ -1525,6 +1532,37 @@ def build_app(
         if state is None:
             raise HTTPException(409, "run is already terminal")
         return {"run_id": run_id, "state": state}
+
+    @app.post("/api/v1/runs/{run_id}/capabilities/revoke")
+    def revoke_run_capabilities(
+        run_id: str,
+        body: CapabilityRevoke,
+        _: None = Depends(require_bearer),
+    ) -> dict[str, Any]:
+        """Operator emergency revocation; never automatic at run finalization."""
+
+        _require_uuid_path(run_id)
+        if public_demo:
+            raise HTTPException(403, "public demo is read-only")
+        if repo.get_run(run_id) is None:
+            raise HTTPException(404, "run not found")
+        requested = (
+            list(COMPONENT_PRODUCERS)
+            if body.producers is None
+            else list(dict.fromkeys(body.producers))
+        )
+        if not requested:
+            raise HTTPException(422, "producers must not be empty")
+        invalid = sorted(set(requested) - set(COMPONENT_PRODUCERS))
+        if invalid:
+            raise HTTPException(422, f"unknown producers: {', '.join(invalid)}")
+        result = RunStore().revoke_component_capabilities(
+            run_id,
+            producers=requested,
+            revoked_by=body.revoked_by,
+            reason=body.reason,
+        )
+        return {"run_id": run_id, "requested": requested, **result}
 
     @app.get("/api/v1/runs/{run_id}/events")
     def get_events(

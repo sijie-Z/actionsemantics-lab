@@ -233,10 +233,15 @@ CREATE TABLE IF NOT EXISTS control.component_capabilities (
     token_hash TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ,
+    revoked_by TEXT,
+    revoked_reason TEXT,
     UNIQUE (run_id, producer)
 );
 CREATE INDEX IF NOT EXISTS ix_component_capabilities_expiry
     ON control.component_capabilities(expires_at);
+CREATE INDEX IF NOT EXISTS ix_component_capabilities_revoked
+    ON control.component_capabilities(revoked_at) WHERE revoked_at IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS control.oracle_snapshots (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
