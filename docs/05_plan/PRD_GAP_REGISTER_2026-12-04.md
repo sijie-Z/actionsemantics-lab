@@ -157,7 +157,12 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
    - FIXED (2026-12-09): non-object `params` are rejected with JSON-RPC -32602
      (HTTP 200) before forwarding and emit `proxy.request.rejected`
      (`_GATE_EVIDENCE/proxy_invalid_params.md`); `null` stays accepted as
-     absent. Some cancellation/cleanup paths remain open.
+     absent.
+   - DONE (2026-12-11): an explicit run cancel now attempts to cancel the run's
+     non-terminal provider jobs; a committed effect is not rolled back and the
+     worker-crash path still does not auto-cancel
+     (`_GATE_EVIDENCE/explicit_cancel_provider.md`). Proxy disconnect evidence
+     for the direct-client SSE close path remains out of scope.
    - The modern request-scoped SSE close path is executed directly by the
      worker (no proxy); proxy disconnect evidence remains out of scope for that
      direct-client path.

@@ -486,8 +486,10 @@ paths:
   /runs/{run_id}/cancel:
     post:
       summary: Request cancellation of a queued or running experiment
-      description: Cancellation is a request to stop the test run; it does not roll
-        back a committed business effect. The final outcome can be UNKNOWN.
+      description: Cancellation is a request to stop the test run; it also
+        attempts to cancel non-terminal provider jobs for the run. It does not
+        roll back a committed business effect. The final outcome can be UNKNOWN;
+        provider_cancel_attempted reports how many jobs were asked to cancel.
       parameters:
       - in: path
         name: run_id

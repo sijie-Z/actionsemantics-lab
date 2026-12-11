@@ -202,6 +202,13 @@ def _issue_component_capabilities(
     }
 
 
+def _payment_internal_auth() -> str:
+    """Return the API caller's Payment Simulator bearer, legacy only if enabled."""
+
+    token = (os.environ.get("ASL_PAYMENT_API_TOKEN") or "").strip()
+    return token or legacy_payment_token()
+
+
 def _register_payment_evidence_channel(
     run_id: str,
     *,
@@ -216,9 +223,7 @@ def _register_payment_evidence_channel(
     base_url = os.environ.get("PAYMENT_SIM_BASE_URL", "").rstrip("/")
     if not base_url:
         raise RuntimeError("PAYMENT_SIM_BASE_URL is required for component evidence")
-    internal_auth = (os.environ.get("ASL_PAYMENT_API_TOKEN") or "").strip()
-    if not internal_auth:
-        internal_auth = legacy_payment_token()
+    internal_auth = _payment_internal_auth()
     if not internal_auth:
         raise RuntimeError(
             "ASL_PAYMENT_API_TOKEN is required for component evidence "
@@ -237,6 +242,55 @@ def _register_payment_evidence_channel(
         )
     if response.status_code >= 400:
         raise RuntimeError(f"payment evidence channel registration failed: {response.status_code}")
+
+
+def _attempt_provider_cancel(run_id: str, run: dict[str, Any]) -> int:
+    """Best-effort cancellation of non-terminal provider jobs for an explicit cancel.
+
+    A committed effect is never rolled back: the provider returns 409 and its
+    committed evidence is retained. Worker crashes do not use this path.
+    """
+
+    base_url = os.environ.get("PAYMENT_SIM_BASE_URL", "").rstrip("/")
+    auth = _payment_internal_auth()
+    snapshot = run.get("config_snapshot")
+    initial = snapshot.get("initial_state") if isinstance(snapshot, dict) else None
+    case_id = initial.get("refund_case_id") if isinstance(initial, dict) else None
+    if not base_url or not auth or not isinstance(case_id, str) or not case_id:
+        return 0
+    attempted = 0
+    headers = {"Authorization": f"Bearer {auth}"}
+    try:
+        with httpx2.Client(timeout=3.0) as client:
+            jobs = client.get(
+                f"{base_url}/internal/refunds/{case_id}/jobs",
+                params={"run_id": run_id},
+                headers=headers,
+            )
+            if jobs.status_code >= 400:
+                return 0
+            body = jobs.json()
+            operations = body.get("operations") if isinstance(body, dict) else None
+            for operation in operations or []:
+                if not isinstance(operation, dict):
+                    continue
+                if operation.get("state") not in {"ACCEPTED", "IN_PROGRESS"}:
+                    continue
+                operation_id = operation.get("provider_operation_id")
+                if not isinstance(operation_id, str) or not operation_id:
+                    continue
+                response = client.post(
+                    f"{base_url}/internal/refunds/{operation_id}/cancel",
+                    params={"run_id": run_id},
+                    headers=headers,
+                )
+                if response.status_code in {200, 409}:
+                    attempted += 1
+    except Exception as exc:  # noqa: BLE001 - cancellation remains requested
+        logger.warning(
+            "provider cancel attempt failed for %s: %s", run_id, type(exc).__name__
+        )
+    return attempted
 
 
 class ProjectCreate(BaseModel):
@@ -1521,7 +1575,7 @@ def build_app(
         return run
 
     @app.post("/api/v1/runs/{run_id}/cancel", status_code=202)
-    def cancel_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, str]:
+    def cancel_run(run_id: str, _: None = Depends(require_bearer)) -> dict[str, Any]:
         _require_uuid_path(run_id)
         if public_demo:
             raise HTTPException(403, "public demo is read-only")
@@ -1531,7 +1585,12 @@ def build_app(
         state = repo.request_cancel(run_id)
         if state is None:
             raise HTTPException(409, "run is already terminal")
-        return {"run_id": run_id, "state": state}
+        provider_cancel_attempted = _attempt_provider_cancel(run_id, run)
+        return {
+            "run_id": run_id,
+            "state": state,
+            "provider_cancel_attempted": provider_cancel_attempted,
+        }
 
     @app.post("/api/v1/runs/{run_id}/capabilities/revoke")
     def revoke_run_capabilities(
