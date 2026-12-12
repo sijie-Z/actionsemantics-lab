@@ -470,6 +470,24 @@ async function main() {
     assert.match(latestVerdict, /PASS/, "latest verdict version is not PASS");
     assert.match(latestVerdict, /3/, "verdict watermark missing");
     assert.match(latestVerdict, /—/, "no-snapshot placeholder missing");
+
+    const revokeButton = page.locator("#revoke-capabilities");
+    assert.equal(
+      await revokeButton.isDisabled(),
+      true,
+      "revoke button must require acknowledgement",
+    );
+    await page.check("#revoke-ack");
+    assert.equal(await revokeButton.isDisabled(), false);
+    await page.click("#revoke-capabilities");
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector("#revoke-result")
+          ?.textContent?.includes("Revoked: mcp_server") ?? false,
+      undefined,
+      { timeout: 15000 },
+    );
     await assertNoSeriousAxeViolations(page, "run detail");
     await page.screenshot({
       path: path.join(outputDir, "ui-run.png"),

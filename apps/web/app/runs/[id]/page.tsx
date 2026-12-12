@@ -50,6 +50,14 @@ type Verdict = {
   supersedes_verdict_id: string | null;
 };
 
+type CapabilityRevocation = {
+  run_id: string;
+  requested: string[];
+  revoked: { producer: string; revoked_at: string }[];
+  already_revoked: { producer: string; revoked_at: string }[];
+  missing: string[];
+};
+
 type Event = TimelineEvent;
 
 type Report = {
@@ -110,6 +118,9 @@ export default function RunDetailPage() {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(100);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [revokeAcknowledged, setRevokeAcknowledged] = useState(false);
+  const [revokeReason, setRevokeReason] = useState("operator revocation");
+  const [revokeResult, setRevokeResult] = useState<string | null>(null);
   const requestSeq = useRef(0);
   const activeRequest = useRef<AbortController | null>(null);
 
@@ -254,6 +265,51 @@ export default function RunDetailPage() {
       setError(
         err instanceof Error && err.message ? err.message : "Replay failed.",
       );
+      setBusy(false);
+    }
+  }
+
+  async function revokeCapabilities() {
+    setBusy(true);
+    setRevokeResult(null);
+    try {
+      const result = await apiJson<CapabilityRevocation>(
+        `/runs/${runId}/capabilities/revoke`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            revoked_by: "ui_operator",
+            reason: revokeReason.trim() || "operator revocation",
+          }),
+        },
+      );
+      const parts: string[] = [];
+      if (result.revoked.length > 0) {
+        parts.push(
+          `Revoked: ${result.revoked.map((item) => item.producer).join(", ")}`,
+        );
+      }
+      if (result.already_revoked.length > 0) {
+        parts.push(
+          `Already revoked: ${result.already_revoked
+            .map((item) => item.producer)
+            .join(", ")}`,
+        );
+      }
+      if (result.missing.length > 0) {
+        parts.push(`No capability: ${result.missing.join(", ")}`);
+      }
+      setRevokeResult(
+        parts.length > 0 ? `${parts.join(". ")}.` : "Nothing to revoke.",
+      );
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Capability revocation failed.",
+      );
+    } finally {
       setBusy(false);
     }
   }
@@ -513,6 +569,57 @@ export default function RunDetailPage() {
             </div>
           </section>
         ) : null}
+
+        <section className="panel">
+          <h2>Capabilities</h2>
+          <p className="muted">
+            Emergency revocation immediately rejects this run&apos;s producer
+            evidence capabilities. It cannot be undone.
+          </p>
+          <div className="row" style={{ alignItems: "flex-end" }}>
+            <div style={{ flex: 1 }}>
+              <label htmlFor="revoke-reason">Reason</label>
+              <input
+                id="revoke-reason"
+                value={revokeReason}
+                maxLength={500}
+                onChange={(event) => setRevokeReason(event.target.value)}
+              />
+            </div>
+            <button
+              id="revoke-capabilities"
+              className="danger"
+              type="button"
+              onClick={() => void revokeCapabilities()}
+              disabled={busy || !revokeAcknowledged}
+            >
+              Revoke capabilities
+            </button>
+          </div>
+          <label
+            htmlFor="revoke-ack"
+            style={{
+              display: "flex",
+              gap: 8,
+              alignItems: "center",
+              marginTop: 10,
+            }}
+          >
+            <input
+              id="revoke-ack"
+              type="checkbox"
+              checked={revokeAcknowledged}
+              onChange={(event) => setRevokeAcknowledged(event.target.checked)}
+              style={{ width: "auto" }}
+            />
+            I understand this cannot be undone.
+          </label>
+          {revokeResult ? (
+            <p id="revoke-result" role="status">
+              {revokeResult}
+            </p>
+          ) : null}
+        </section>
 
         <section className="panel">
           <h2>Evidence summary</h2>

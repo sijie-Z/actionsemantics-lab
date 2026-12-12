@@ -32,6 +32,8 @@ options were waiting up to the TTL or deleting the run.
   `security.component_capability.revoked`; the OpenAPI spec includes the route.
 - Revocation remains **operator-only**: it is never automatic at finalization,
   because late detached-commit and outbox evidence must remain deliverable.
+- The run detail exposes the action behind an acknowledgement checkbox, with a
+  reason field and a status message (`_GATE_EVIDENCE/capability_revocation_ui.md`).
 
 ## Verification
 
