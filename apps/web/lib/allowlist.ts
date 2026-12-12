@@ -27,6 +27,10 @@ const RULES: Rule[] = [
   { method: "POST", pattern: /^\/runs$/ },
   { method: "GET", pattern: new RegExp(`^/runs/${UUID_SOURCE}$`, "i") },
   { method: "POST", pattern: new RegExp(`^/runs/${UUID_SOURCE}/cancel$`, "i") },
+  {
+    method: "POST",
+    pattern: new RegExp(`^/runs/${UUID_SOURCE}/capabilities/revoke$`, "i"),
+  },
   { method: "GET", pattern: new RegExp(`^/runs/${UUID_SOURCE}/events$`, "i") },
   {
     method: "GET",

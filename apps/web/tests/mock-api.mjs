@@ -296,6 +296,23 @@ const server = http.createServer((request, response) => {
       verdicts,
     },
   };
+  const revokeMatch = url.pathname.match(
+    /^\/api\/v1\/runs\/([0-9a-f-]{36})\/capabilities\/revoke$/,
+  );
+  if (request.method === "POST" && revokeMatch) {
+    response.end(
+      JSON.stringify({
+        run_id: revokeMatch[1],
+        requested: ["mcp_server", "payment_simulator", "oracle"],
+        revoked: [{ producer: "mcp_server", revoked_at: MOCK_NOW }],
+        already_revoked: [
+          { producer: "payment_simulator", revoked_at: MOCK_NOW },
+        ],
+        missing: ["oracle"],
+      }),
+    );
+    return;
+  }
   const runMatch = url.pathname.match(
     /^\/api\/v1\/runs\/([0-9a-f-]{36})(?:\/(events|timeline|report|verdicts))?$/,
   );
