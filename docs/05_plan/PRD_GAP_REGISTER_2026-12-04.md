@@ -30,7 +30,10 @@ a release claim. Status references: `docs/05_plan/acceptance_gates.md`,
      `(run_id, fault_id)`, with an atomic `SCHEDULED -> FIRED` claim,
      `SKIPPED` on an unobserved trigger, and one `proxy.fault.scheduled` event
      per inserted row. Duplicate worker/proxy delivery cannot inject twice.
-   - Remaining: a live event-driven scheduler. DONE (2026-12-10): the
+   - DEFERRED (2026-12-12, product decision): a live event-driven scheduler is
+     Post-MVP, not an open MVP gate. The deterministic scheduler plus
+     `control.fault_executions` remain the shipped behavior. DONE (2026-12-10):
+     the
      standalone proxy fetches a run's proxy fault from an authenticated control
      endpoint and applies `max_fires` per run/fault
      (`_GATE_EVIDENCE/proxy_run_fault_config.md`). S-004's two-attempt blind
